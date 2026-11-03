@@ -6,21 +6,26 @@ interface OverlayCanvasProps {
   cursorPos: Point | null;
   cropRect: Rect | null;
   dragSelectionRect: Rect | null;
+  lassoPoints?: Point[];
+  startPoint?: Point | null;
 }
 
 export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   cursorPos,
   cropRect,
   dragSelectionRect,
+  lassoPoints = [],
+  startPoint = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { activeTool, toolOptions, zoom, pan, selectionMask } = useEditorStore();
 
-  // Keep references to frequently changing state so the animation loop doesn't restart on every mouse move
   const stateRef = useRef({
     cursorPos,
     cropRect,
     dragSelectionRect,
+    lassoPoints,
+    startPoint,
     activeTool,
     toolOptions,
     zoom,
@@ -33,13 +38,15 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       cursorPos,
       cropRect,
       dragSelectionRect,
+      lassoPoints,
+      startPoint,
       activeTool,
       toolOptions,
       zoom,
       pan,
       selectionMask,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, activeTool, toolOptions, zoom, pan, selectionMask]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask]);
 
   // Keep canvas buffer matching parent container size without stretching distortion
   useEffect(() => {
@@ -81,42 +88,101 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
       offset = (offset + 0.35) % 8;
 
-      // 1. Draw Active Selection (Marching Ants)
-      if (state.selectionMask.hasSelection() && state.selectionMask.rect) {
-        const sel = state.selectionMask.rect;
+      // 1. Draw Active Selection (Marching Ants) - supports Rect, Ellipse, Lasso
+      if (state.selectionMask.hasSelection()) {
+        const mask = state.selectionMask;
         ctx.save();
+
+        const drawSelectionPath = () => {
+          ctx.beginPath();
+          if (mask.type === 'ellipse' && mask.rect) {
+            const cx = mask.rect.x + mask.rect.width / 2;
+            const cy = mask.rect.y + mask.rect.height / 2;
+            const rx = Math.max(0, mask.rect.width / 2);
+            const ry = Math.max(0, mask.rect.height / 2);
+            ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          } else if (mask.type === 'lasso' && mask.points.length > 2) {
+            ctx.moveTo(mask.points[0].x, mask.points[0].y);
+            for (let i = 1; i < mask.points.length; i++) {
+              ctx.lineTo(mask.points[i].x, mask.points[i].y);
+            }
+            ctx.closePath();
+          } else if (mask.rect) {
+            ctx.rect(mask.rect.x, mask.rect.y, mask.rect.width, mask.rect.height);
+          }
+        };
+
+        // Solid under-stroke
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1 / state.zoom;
-        ctx.strokeRect(sel.x, sel.y, sel.width, sel.height);
+        ctx.setLineDash([]);
+        drawSelectionPath();
+        ctx.stroke();
 
+        // Animated dashed top-stroke
         ctx.strokeStyle = '#ffffff';
         ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
         ctx.lineDashOffset = -offset / state.zoom;
-        ctx.strokeRect(sel.x, sel.y, sel.width, sel.height);
+        drawSelectionPath();
+        ctx.stroke();
+
         ctx.restore();
       }
 
-      // 2. Draw Live In-progress Selection Drag
-      if (state.dragSelectionRect) {
+      // 2. Draw Live In-progress Selection / Shape Drag
+      if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length > 1) {
+        // Draw live lasso trail
+        ctx.save();
+        ctx.strokeStyle = '#3b82f6';
+        ctx.lineWidth = 1.2 / state.zoom;
+        ctx.setLineDash([3 / state.zoom, 3 / state.zoom]);
+        ctx.beginPath();
+        ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
+        for (let i = 1; i < state.lassoPoints.length; i++) {
+          ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (state.activeTool === 'shape-line' && state.startPoint && state.cursorPos) {
+        // Draw live line drag
+        ctx.save();
+        ctx.strokeStyle = state.toolOptions.shapeStrokeColor || '#3b82f6';
+        ctx.lineWidth = Math.max(1, state.toolOptions.shapeStrokeWidth || 2) / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(state.startPoint.x, state.startPoint.y);
+        ctx.lineTo(state.cursorPos.x, state.cursorPos.y);
+        ctx.stroke();
+        ctx.restore();
+      } else if (state.dragSelectionRect) {
         const ds = state.dragSelectionRect;
         ctx.save();
         ctx.strokeStyle = '#3b82f6';
         ctx.lineWidth = 1 / state.zoom;
         ctx.setLineDash([3 / state.zoom, 3 / state.zoom]);
-        ctx.strokeRect(ds.x, ds.y, ds.width, ds.height);
+
+        if (state.activeTool === 'marquee-ellipse' || state.activeTool === 'shape-ellipse') {
+          const cx = ds.x + ds.width / 2;
+          const cy = ds.y + ds.height / 2;
+          const rx = Math.max(0, ds.width / 2);
+          const ry = Math.max(0, ds.height / 2);
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(ds.x, ds.y, ds.width, ds.height);
+        }
         ctx.restore();
       }
 
-      // 3. Draw Crop Overlay Box & Handles
+      // 3. Draw Crop Overlay Box & Thirds Grid
       if (state.activeTool === 'crop' && state.cropRect) {
         const cr = state.cropRect;
         ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
         ctx.fillRect(-10000, -10000, 20000, 20000);
         ctx.clearRect(cr.x, cr.y, cr.width, cr.height);
 
-        // Rule of thirds grid
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.lineWidth = 1 / state.zoom;
         ctx.strokeRect(cr.x, cr.y, cr.width, cr.height);
 
@@ -136,7 +202,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
-      // 4. Draw Brush / Eraser Circle Cursor
+      // 4. Draw Brush / Eraser / Clone Stamp Circle Cursor
       if (state.cursorPos && (state.activeTool === 'brush' || state.activeTool === 'eraser' || state.activeTool === 'clone-stamp')) {
         const radius =
           state.activeTool === 'eraser'
@@ -164,7 +230,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
     animId = requestAnimationFrame(render);
     return () => cancelAnimationFrame(animId);
-  }, []); // Run single continuous animation loop
+  }, []);
 
   return (
     <canvas

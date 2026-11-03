@@ -32,6 +32,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     fill: () => {},
     rect: () => {},
     arc: () => {},
+    ellipse: () => {},
     clearRect: () => {},
     fillRect: () => {},
     strokeRect: () => {},

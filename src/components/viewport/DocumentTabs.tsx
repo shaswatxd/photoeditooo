@@ -1,23 +1,39 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { X } from 'lucide-react';
+import { X, Plus } from 'lucide-react';
 
 export const DocumentTabs: React.FC = () => {
-  const { document: doc } = useEditorStore();
+  const { document: doc, openModal } = useEditorStore();
+
+  const handleClose = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (window.confirm(`Close "${doc.name}" and start a new canvas?`)) {
+      openModal('new-doc');
+    }
+  };
 
   return (
-    <div className="h-6 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none overflow-x-auto text-xs">
-      <div className="flex items-center space-x-1 px-3 py-1 bg-pea-darker border-t-2 border-t-pea-accent border-r border-l border-pea-border text-pea-bright font-medium rounded-t-xs">
-        <span className="truncate max-w-[150px]">{doc.name}</span>
+    <div className="h-6 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none overflow-x-auto text-xs space-x-1">
+      {/* Active Tab */}
+      <div className="flex items-center space-x-1 px-3 py-0.5 bg-pea-darker border-t-2 border-t-pea-accent border-r border-l border-pea-border text-pea-bright font-medium rounded-t-xs">
+        <span className="truncate max-w-[160px] text-[11px]">{doc.name}</span>
         <button
-          onClick={(e) => {
-            e.stopPropagation();
-          }}
-          className="text-pea-text hover:text-pea-bright p-0.5 rounded-full"
+          onClick={handleClose}
+          title="Close Project (Alt+W)"
+          className="text-pea-text hover:text-pea-bright p-0.5 rounded-xs hover:bg-pea-hover cursor-pointer"
         >
           <X size={11} />
         </button>
       </div>
+
+      {/* New Project Tab Button (+) */}
+      <button
+        onClick={() => openModal('new-doc')}
+        title="Create New Project"
+        className="w-5 h-5 flex items-center justify-center text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer ml-1"
+      >
+        <Plus size={12} />
+      </button>
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { TextTool } from '../../src/core/tools/TextTool';
 import { TransformTool } from '../../src/core/tools/TransformTool';
 import { CropTool } from '../../src/core/tools/CropTool';
 import { CloneStampTool } from '../../src/core/tools/CloneStampTool';
+import { SelectionMask } from '../../src/core/SelectionMask';
 
 describe('Shapes, Typography, Transform & Crop Tools', () => {
   it('should render shapes (rect, ellipse, line) onto layer', () => {
@@ -19,6 +20,38 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
     shapeTool.drawShape(10, 10, 80, 50, layer);
     expect(shapeTool.options.fillColor).toBe('#00ff00');
     expect(shapeTool.options.type).toBe('rect');
+
+    // Test Line drawing
+    shapeTool.options.type = 'line';
+    shapeTool.drawShape(0, 0, 100, 100, layer);
+    expect(shapeTool.options.type).toBe('line');
+
+    // Test Ellipse drawing
+    shapeTool.options.type = 'ellipse';
+    shapeTool.drawShape(20, 20, 60, 60, layer);
+    expect(shapeTool.options.type).toBe('ellipse');
+  });
+
+  it('should support elliptical and lasso selection masks with point testing', () => {
+    const mask = new SelectionMask();
+
+    // Ellipse mask centered at (50, 50) with width 40, height 40 (rx=20, ry=20)
+    mask.setEllipse(30, 30, 40, 40);
+    expect(mask.hasSelection()).toBe(true);
+    expect(mask.type).toBe('ellipse');
+    expect(mask.isInside(50, 50)).toBe(true);
+    expect(mask.isInside(10, 10)).toBe(false);
+
+    // Lasso mask triangle (0,0), (100,0), (50,100)
+    mask.setLasso([
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 50, y: 100 },
+    ]);
+    expect(mask.hasSelection()).toBe(true);
+    expect(mask.type).toBe('lasso');
+    expect(mask.isInside(50, 20)).toBe(true);
+    expect(mask.isInside(100, 100)).toBe(false);
   });
 
   it('should render text onto layer with typography styling', () => {
@@ -30,7 +63,7 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
       bold: true,
     });
 
-    textTool.renderText('Photopea Clone', 20, 50, layer);
+    textTool.renderText('photoeditooo', 20, 50, layer);
     expect(textTool.options.fontSize).toBe(24);
     expect(textTool.options.bold).toBe(true);
   });

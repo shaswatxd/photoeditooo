@@ -9,7 +9,7 @@ import { BrushTool } from '../../core/tools/BrushTool';
 import { EraserTool } from '../../core/tools/EraserTool';
 import { PaintBucketTool } from '../../core/tools/PaintBucketTool';
 import { EyedropperTool } from '../../core/tools/EyedropperTool';
-import { ShapeTool } from '../../core/tools/ShapeTool';
+import { ShapeTool, ShapeType } from '../../core/tools/ShapeTool';
 import { TextTool } from '../../core/tools/TextTool';
 import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
@@ -23,6 +23,7 @@ export const DocumentViewport: React.FC = () => {
   const [isPanning, setIsPanning] = useState(false);
   const [panStart, setPanStart] = useState<Point>({ x: 0, y: 0 });
   const [isSpacePressed, setIsSpacePressed] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // In-progress interactive tool states
   const [dragSelectionRect, setDragSelectionRect] = useState<Rect | null>(null);
@@ -44,7 +45,14 @@ export const DocumentViewport: React.FC = () => {
     clone: new CloneStampTool(),
   });
 
-  // Track space key for panning
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage((cur) => (cur === msg ? null : cur));
+    }, 3200);
+  };
+
+  // Track space key for panning and Enter key for crop
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLInputElement)) {
@@ -73,7 +81,9 @@ export const DocumentViewport: React.FC = () => {
   // Initialize crop rect to document bounds if crop tool is active
   useEffect(() => {
     if (store.activeTool === 'crop') {
-      setCropRect({ x: 0, y: 0, width: store.document.width, height: store.document.height });
+      const initialCrop = { x: 0, y: 0, width: store.document.width, height: store.document.height };
+      setCropRect(initialCrop);
+      store.setCropRect(initialCrop);
     } else {
       setCropRect(null);
     }
@@ -142,6 +152,22 @@ export const DocumentViewport: React.FC = () => {
     setStartPoint(docPos);
     setIsToolActive(true);
 
+    // Zoom tool click on canvas (Left Click zooms in, Alt+Click zooms out)
+    if (store.activeTool === 'zoom') {
+      const zoomFactor = e.altKey ? 0.8 : 1.25;
+      const newZoom = Math.max(0.05, Math.min(15, store.zoom * zoomFactor));
+      if (containerRef.current) {
+        const bounds = containerRef.current.getBoundingClientRect();
+        const screenX = e.clientX - bounds.left;
+        const screenY = e.clientY - bounds.top;
+        const newPanX = screenX - docPos.x * newZoom;
+        const newPanY = screenY - docPos.y * newZoom;
+        store.setZoom(newZoom);
+        store.setPan({ x: newPanX, y: newPanY });
+      }
+      return;
+    }
+
     if (!activeLayer) return;
 
     // Eyedropper tool
@@ -165,18 +191,20 @@ export const DocumentViewport: React.FC = () => {
 
     // Text tool
     if (store.activeTool === 'text') {
-      const text = window.prompt('Enter text to add:', 'Photopea Clone');
-      if (text) {
+      const text = window.prompt('Enter text to add to layer:', 'photoeditooo');
+      if (text && text.trim().length > 0) {
         toolsRef.current.text.options = {
-          fontSize: store.toolOptions.fontSize,
-          fontFamily: store.toolOptions.fontFamily,
-          color: store.foregroundColor,
+          fontSize: store.toolOptions.fontSize || 32,
+          fontFamily: store.toolOptions.fontFamily || 'Arial, sans-serif',
+          color: store.toolOptions.textColor || store.foregroundColor,
           bold: false,
           italic: false,
           align: 'left',
         };
+        toolsRef.current.text.setSelectionMask(store.selectionMask);
         toolsRef.current.text.renderText(text, docPos.x, docPos.y, activeLayer);
-        store.pushHistory(`Text: "${text}"`);
+        useEditorStore.setState({ layers: [...store.layers] });
+        store.pushHistory(`Text: "${text.slice(0, 15)}"`);
       }
       return;
     }
@@ -210,6 +238,11 @@ export const DocumentViewport: React.FC = () => {
     if (store.activeTool === 'clone-stamp') {
       if (e.altKey) {
         toolsRef.current.clone.setSource(docPos.x, docPos.y);
+        showToast(`Clone stamp source set to (${Math.round(docPos.x)}, ${Math.round(docPos.y)})`);
+        return;
+      }
+      if (!toolsRef.current.clone.hasSource()) {
+        showToast('Hold Alt and click to set a clone stamp source point first.');
         return;
       }
       toolsRef.current.clone.options = {
@@ -221,7 +254,7 @@ export const DocumentViewport: React.FC = () => {
       return;
     }
 
-    // Transform Tool
+    // Transform / Move Tool
     if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, activeLayer);
       return;
@@ -261,7 +294,7 @@ export const DocumentViewport: React.FC = () => {
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
-    } else if (store.activeTool === 'marquee-rect') {
+    } else if (store.activeTool === 'marquee-rect' || store.activeTool === 'marquee-ellipse') {
       setDragSelectionRect({
         x: Math.min(startPoint.x, docPos.x),
         y: Math.min(startPoint.y, docPos.y),
@@ -271,11 +304,29 @@ export const DocumentViewport: React.FC = () => {
     } else if (store.activeTool === 'lasso') {
       setLassoPoints((prev) => [...prev, docPos]);
     } else if (store.activeTool === 'crop') {
+      let rawW = Math.abs(docPos.x - startPoint.x);
+      let rawH = Math.abs(docPos.y - startPoint.y);
+
+      // Enforce aspect ratio preset if chosen
+      const aspect = store.toolOptions.cropAspect;
+      if (aspect === '1:1') {
+        const side = Math.max(rawW, rawH);
+        rawW = side;
+        rawH = side;
+      } else if (aspect === '16:9') {
+        rawH = rawW * (9 / 16);
+      } else if (aspect === '4:3') {
+        rawH = rawW * (3 / 4);
+      }
+
+      const crX = docPos.x >= startPoint.x ? startPoint.x : startPoint.x - rawW;
+      const crY = docPos.y >= startPoint.y ? startPoint.y : startPoint.y - rawH;
+
       const cr: Rect = {
-        x: Math.min(startPoint.x, docPos.x),
-        y: Math.min(startPoint.y, docPos.y),
-        width: Math.abs(docPos.x - startPoint.x),
-        height: Math.abs(docPos.y - startPoint.y),
+        x: crX,
+        y: crY,
+        width: Math.max(1, rawW),
+        height: Math.max(1, rawH),
       };
       setCropRect(cr);
       store.setCropRect(cr);
@@ -290,7 +341,7 @@ export const DocumentViewport: React.FC = () => {
   };
 
   // Handle pointer up
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (isPanning) {
       setIsPanning(false);
       return;
@@ -302,6 +353,7 @@ export const DocumentViewport: React.FC = () => {
     }
 
     setIsToolActive(false);
+    const docPos = screenToDoc(e.clientX, e.clientY);
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
@@ -323,27 +375,53 @@ export const DocumentViewport: React.FC = () => {
         dragSelectionRect.height
       );
       setDragSelectionRect(null);
+    } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
+      store.selectionMask.setEllipse(
+        dragSelectionRect.x,
+        dragSelectionRect.y,
+        dragSelectionRect.width,
+        dragSelectionRect.height
+      );
+      setDragSelectionRect(null);
     } else if (store.activeTool === 'lasso' && lassoPoints.length >= 3) {
       store.selectionMask.setLasso(lassoPoints);
       setLassoPoints([]);
-    } else if (store.activeTool.startsWith('shape-') && dragSelectionRect) {
-      const shapeType = store.activeTool === 'shape-ellipse' ? 'ellipse' : 'rect';
+    } else if (store.activeTool.startsWith('shape-') && (dragSelectionRect || startPoint)) {
+      const shapeType: ShapeType =
+        store.activeTool === 'shape-ellipse'
+          ? 'ellipse'
+          : store.activeTool === 'shape-line'
+          ? 'line'
+          : 'rect';
+
       toolsRef.current.shape.options = {
         type: shapeType,
         fillColor: store.toolOptions.shapeFillColor,
         strokeColor: store.toolOptions.shapeStrokeColor,
-        strokeWidth: store.toolOptions.shapeStrokeWidth,
+        strokeWidth: Math.max(1, store.toolOptions.shapeStrokeWidth),
       };
       toolsRef.current.shape.setSelectionMask(store.selectionMask);
-      toolsRef.current.shape.drawShape(
-        dragSelectionRect.x,
-        dragSelectionRect.y,
-        dragSelectionRect.width,
-        dragSelectionRect.height,
-        activeLayer
-      );
+
+      if (shapeType === 'line' && startPoint) {
+        toolsRef.current.shape.drawShape(
+          startPoint.x,
+          startPoint.y,
+          docPos.x - startPoint.x,
+          docPos.y - startPoint.y,
+          activeLayer
+        );
+      } else if (dragSelectionRect) {
+        toolsRef.current.shape.drawShape(
+          dragSelectionRect.x,
+          dragSelectionRect.y,
+          dragSelectionRect.width,
+          dragSelectionRect.height,
+          activeLayer
+        );
+      }
       setDragSelectionRect(null);
-      store.pushHistory('Draw Shape');
+      store.pushHistory(`Draw ${shapeType === 'line' ? 'Line' : shapeType === 'ellipse' ? 'Ellipse' : 'Rectangle'}`);
+      useEditorStore.setState({ layers: [...store.layers] });
     }
 
     setStartPoint(null);
@@ -353,12 +431,22 @@ export const DocumentViewport: React.FC = () => {
     <div className="flex-1 flex flex-col bg-pea-darkest relative overflow-hidden select-none">
       <DocumentTabs />
 
+      {/* Floating toast notification banner */}
+      {toastMessage && (
+        <div className="absolute top-8 left-1/2 transform -translate-x-1/2 z-50 bg-pea-darker border border-pea-border text-pea-bright text-xs px-3.5 py-1.5 rounded-xs shadow-lg flex items-center space-x-2 animate-fade-in pointer-events-none">
+          <div className="w-1.5 h-1.5 rounded-full bg-pea-accent" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       <div
         ref={containerRef}
         onWheel={handleWheel}
         className={`flex-1 relative overflow-hidden bg-pea-darkest ${
           isSpacePressed || store.activeTool === 'hand'
             ? 'cursor-grab active:cursor-grabbing'
+            : store.activeTool === 'zoom'
+            ? 'cursor-zoom-in'
             : 'cursor-crosshair'
         }`}
       >
@@ -389,6 +477,8 @@ export const DocumentViewport: React.FC = () => {
           cursorPos={cursorPos}
           cropRect={cropRect}
           dragSelectionRect={dragSelectionRect}
+          lassoPoints={lassoPoints}
+          startPoint={startPoint}
         />
       </div>
     </div>

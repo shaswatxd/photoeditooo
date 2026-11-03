@@ -1,7 +1,19 @@
-import React from 'react';
+import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode } from '../../types/editor';
-import { Eye, EyeOff, Lock, Unlock, Plus, Copy, Trash2, ArrowDownToLine } from 'lucide-react';
+import { Layer } from '../../core/Layer';
+import {
+  Eye,
+  EyeOff,
+  Lock,
+  Unlock,
+  Plus,
+  Copy,
+  Trash2,
+  ArrowDownToLine,
+  ChevronUp,
+  ChevronDown,
+} from 'lucide-react';
 
 const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Normal', value: 'source-over' },
@@ -16,6 +28,45 @@ const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Exclusion', value: 'exclusion' },
 ];
 
+// Live mini-canvas thumbnail of the actual layer raster buffer
+const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Checkerboard background
+    const patternSize = 4;
+    for (let x = 0; x < canvas.width; x += patternSize) {
+      for (let y = 0; y < canvas.height; y += patternSize) {
+        ctx.fillStyle = (Math.floor(x / patternSize) + Math.floor(y / patternSize)) % 2 === 0 ? '#1f2127' : '#2b2d35';
+        ctx.fillRect(x, y, patternSize, patternSize);
+      }
+    }
+
+    // Draw miniature layer content
+    try {
+      ctx.drawImage(layer.canvas, 0, 0, canvas.width, canvas.height);
+    } catch {
+      // Ignore boundary errors
+    }
+  }, [layer, layer.canvas]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={28}
+      height={20}
+      className="border border-pea-border rounded-2xs mr-2 bg-pea-darkest pointer-events-none"
+    />
+  );
+};
+
 export const LayersPanel: React.FC = () => {
   const {
     layers,
@@ -29,12 +80,43 @@ export const LayersPanel: React.FC = () => {
     duplicateLayer,
     deleteLayer,
     mergeDown,
+    reorderLayers,
   } = useEditorStore();
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
+  const activeIndex = layers.findIndex((l) => l.id === activeLayerId);
 
-  // Reversed for Photoshop display order (top layer at top of list)
+  // Reversed for Photoshop display order (top layer at top of UI list)
   const displayLayers = [...layers].reverse();
+
+  const moveLayerUp = () => {
+    if (activeIndex < layers.length - 1) {
+      reorderLayers(activeIndex, activeIndex + 1);
+    }
+  };
+
+  const moveLayerDown = () => {
+    if (activeIndex > 0) {
+      reorderLayers(activeIndex, activeIndex - 1);
+    }
+  };
+
+  const handleDragStart = (e: React.DragEvent, layerId: string) => {
+    e.dataTransfer.setData('text/plain', layerId);
+  };
+
+  const handleDrop = (e: React.DragEvent, targetLayerId: string) => {
+    e.preventDefault();
+    const sourceLayerId = e.dataTransfer.getData('text/plain');
+    if (!sourceLayerId || sourceLayerId === targetLayerId) return;
+
+    const sourceIndex = layers.findIndex((l) => l.id === sourceLayerId);
+    const targetIndex = layers.findIndex((l) => l.id === targetLayerId);
+
+    if (sourceIndex !== -1 && targetIndex !== -1) {
+      reorderLayers(sourceIndex, targetIndex);
+    }
+  };
 
   return (
     <div className="flex flex-col h-full text-xs text-pea-text select-none">
@@ -70,7 +152,7 @@ export const LayersPanel: React.FC = () => {
         </div>
       </div>
 
-      {/* Layer List Items */}
+      {/* Layer List Items with drag-and-drop reordering & live thumbnails */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/50 bg-pea-panel">
         {displayLayers.map((layer) => {
           const isSelected = layer.id === activeLayerId;
@@ -78,9 +160,13 @@ export const LayersPanel: React.FC = () => {
           return (
             <div
               key={layer.id}
+              draggable
+              onDragStart={(e) => handleDragStart(e, layer.id)}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => handleDrop(e, layer.id)}
               onClick={() => selectLayer(layer.id)}
               className={`flex items-center px-2 py-1.5 cursor-pointer transition-colors ${
-                isSelected ? 'bg-pea-hover text-pea-bright font-medium' : 'hover:bg-pea-darker/60 text-pea-text'
+                isSelected ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent' : 'hover:bg-pea-darker/60 text-pea-text'
               }`}
             >
               {/* Visibility Eye */}
@@ -101,18 +187,14 @@ export const LayersPanel: React.FC = () => {
                   e.stopPropagation();
                   setLayerLocked(layer.id, !layer.locked);
                 }}
-                className="p-1 text-pea-text hover:text-pea-bright mr-2"
+                className="p-1 text-pea-text hover:text-pea-bright mr-1"
                 title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
               >
                 {layer.locked ? <Lock size={12} className="text-amber-400" /> : <Unlock size={12} className="opacity-20 hover:opacity-100" />}
               </button>
 
-              {/* Thumbnail representation */}
-              <div className="w-8 h-6 bg-pea-darkest border border-pea-border/70 rounded-2xs mr-2 overflow-hidden flex items-center justify-center">
-                <div className="text-[9px] font-mono text-pea-text/50">
-                  {layer.name.slice(0, 2).toUpperCase()}
-                </div>
-              </div>
+              {/* Live Thumbnail Preview */}
+              <LayerThumbnail layer={layer} />
 
               {/* Title & Stats */}
               <span className="flex-1 truncate text-xs">{layer.name}</span>
@@ -121,42 +203,65 @@ export const LayersPanel: React.FC = () => {
         })}
       </div>
 
-      {/* Footer Action Buttons */}
-      <div className="h-8 bg-pea-darker border-t border-pea-border flex items-center justify-end px-2 space-x-1">
-        <button
-          onClick={() => activeLayer && mergeDown(activeLayer.id)}
-          disabled={!activeLayer || layers.findIndex((l) => l.id === activeLayerId) <= 0}
-          title="Merge Down (Ctrl+E)"
-          className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30 disabled:hover:bg-transparent"
-        >
-          <ArrowDownToLine size={14} />
-        </button>
+      {/* Footer Action Buttons with Layer Up/Down Reorder */}
+      <div className="h-8 bg-pea-darker border-t border-pea-border flex items-center justify-between px-2">
+        {/* Layer order adjustments */}
+        <div className="flex items-center space-x-0.5">
+          <button
+            onClick={moveLayerUp}
+            disabled={activeIndex >= layers.length - 1}
+            title="Move Layer Up"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
+          >
+            <ChevronUp size={14} />
+          </button>
+          <button
+            onClick={moveLayerDown}
+            disabled={activeIndex <= 0}
+            title="Move Layer Down"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
+          >
+            <ChevronDown size={14} />
+          </button>
+        </div>
 
-        <button
-          onClick={() => activeLayer && duplicateLayer(activeLayer.id)}
-          disabled={!activeLayer}
-          title="Duplicate Layer (Ctrl+J)"
-          className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
-        >
-          <Copy size={14} />
-        </button>
+        {/* Standard layer actions */}
+        <div className="flex items-center space-x-1">
+          <button
+            onClick={() => activeLayer && mergeDown(activeLayer.id)}
+            disabled={!activeLayer || layers.findIndex((l) => l.id === activeLayerId) <= 0}
+            title="Merge Down (Ctrl+E)"
+            className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <ArrowDownToLine size={14} />
+          </button>
 
-        <button
-          onClick={() => addLayer()}
-          title="Create New Layer"
-          className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
-        >
-          <Plus size={15} />
-        </button>
+          <button
+            onClick={() => activeLayer && duplicateLayer(activeLayer.id)}
+            disabled={!activeLayer}
+            title="Duplicate Layer (Ctrl+J)"
+            className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
+          >
+            <Copy size={14} />
+          </button>
 
-        <button
-          onClick={() => activeLayer && deleteLayer(activeLayer.id)}
-          disabled={layers.length <= 1}
-          title="Delete Layer"
-          className="p-1.5 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
-        >
-          <Trash2 size={14} />
-        </button>
+          <button
+            onClick={() => addLayer()}
+            title="Create New Layer"
+            className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
+          >
+            <Plus size={15} />
+          </button>
+
+          <button
+            onClick={() => activeLayer && deleteLayer(activeLayer.id)}
+            disabled={layers.length <= 1}
+            title="Delete Layer"
+            className="p-1.5 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -39,6 +39,21 @@ describe('useEditorStore', () => {
     expect(useEditorStore.getState().layers.length).toBe(2);
   });
 
+  it('should reorder layers and maintain history', () => {
+    const store = useEditorStore.getState();
+    store.addLayer('Layer 1');
+    store.addLayer('Layer 2');
+
+    // Currently: [Background, Layer 1, Layer 2]
+    expect(useEditorStore.getState().layers[1].name).toBe('Layer 1');
+    expect(useEditorStore.getState().layers[2].name).toBe('Layer 2');
+
+    // Move Layer 2 down to index 1
+    store.reorderLayers(2, 1);
+    expect(useEditorStore.getState().layers[1].name).toBe('Layer 2');
+    expect(useEditorStore.getState().layers[2].name).toBe('Layer 1');
+  });
+
   it('should switch active tool and update tool options', () => {
     const store = useEditorStore.getState();
     store.setActiveTool('brush');
