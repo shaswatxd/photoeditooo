@@ -1,0 +1,345 @@
+import { create } from 'zustand';
+import { Layer } from '../core/Layer';
+import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
+import { SelectionMask } from '../core/SelectionMask';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect } from '../types/editor';
+
+export interface EditorStore {
+  // Document state
+  document: DocumentState;
+  layers: Layer[];
+  activeLayerId: string;
+  history: HistoryManager;
+  historyEntries: HistoryEntry[];
+  selectionMask: SelectionMask;
+
+  // Tool state
+  activeTool: ToolType;
+  toolOptions: ToolOptions;
+  foregroundColor: string;
+  backgroundColor: string;
+
+  // Viewport / Camera state
+  zoom: number;
+  pan: Point;
+  rulerVisible: boolean;
+  gridVisible: boolean;
+
+  // Dialogs & Modals
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | null;
+
+  // Actions
+  initDocument: (params: { name?: string; width: number; height: number; fillWhite?: boolean }) => void;
+  setActiveTool: (tool: ToolType) => void;
+  setToolOptions: (options: Partial<ToolOptions>) => void;
+  setForegroundColor: (color: string) => void;
+  setBackgroundColor: (color: string) => void;
+  swapColors: () => void;
+  resetColors: () => void;
+
+  // Layer actions
+  addLayer: (name?: string) => Layer;
+  duplicateLayer: (id: string) => void;
+  deleteLayer: (id: string) => void;
+  selectLayer: (id: string) => void;
+  setLayerVisibility: (id: string, visible: boolean) => void;
+  setLayerOpacity: (id: string, opacity: number) => void;
+  setLayerBlendMode: (id: string, blendMode: BlendMode) => void;
+  setLayerLocked: (id: string, locked: boolean) => void;
+  reorderLayers: (startIndex: number, endIndex: number) => void;
+  mergeDown: (id: string) => void;
+
+  // Viewport actions
+  setZoom: (zoom: number) => void;
+  setPan: (pan: Point) => void;
+  toggleRuler: () => void;
+  toggleGrid: () => void;
+
+  // History actions
+  pushHistory: (description: string) => void;
+  undo: () => void;
+  redo: () => void;
+  jumpToHistory: (index: number) => void;
+
+  // Modal actions
+  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | null) => void;
+}
+
+export const useEditorStore = create<EditorStore>((set, get) => {
+  const history = new HistoryManager(50);
+  const selectionMask = new SelectionMask();
+
+  const defaultDoc: DocumentState = {
+    id: 'doc_1',
+    name: 'Untitled-1',
+    width: 1280,
+    height: 720,
+    zoom: 1.0,
+    pan: { x: 0, y: 0 },
+    activeLayerId: '',
+  };
+
+  const defaultToolOptions: ToolOptions = {
+    brushSize: 15,
+    brushHardness: 0.9,
+    brushOpacity: 1.0,
+    eraserSize: 25,
+    tolerance: 32,
+    fontSize: 28,
+    fontFamily: 'Inter, sans-serif',
+    textColor: '#ffffff',
+    shapeFillColor: '#3b82f6',
+    shapeStrokeColor: '#1d4ed8',
+    shapeStrokeWidth: 2,
+    cropAspect: 'free',
+  };
+
+  return {
+    document: defaultDoc,
+    layers: [],
+    activeLayerId: '',
+    history,
+    historyEntries: [],
+    selectionMask,
+
+    activeTool: 'brush',
+    toolOptions: defaultToolOptions,
+    foregroundColor: '#ffffff',
+    backgroundColor: '#000000',
+
+    zoom: 1.0,
+    pan: { x: 0, y: 0 },
+    rulerVisible: true,
+    gridVisible: false,
+    modalOpen: null,
+
+    initDocument: ({ name = 'Untitled-1', width, height, fillWhite = true }) => {
+      const bgLayer = new Layer({
+        name: 'Background',
+        width,
+        height,
+      });
+
+      if (fillWhite) {
+        bgLayer.ctx.fillStyle = '#ffffff';
+        bgLayer.ctx.fillRect(0, 0, width, height);
+      }
+
+      const layers = [bgLayer];
+      history.clear();
+      history.pushState('New Document', layers, bgLayer.id);
+
+      set({
+        document: {
+          id: 'doc_' + Date.now(),
+          name,
+          width,
+          height,
+          zoom: 1.0,
+          pan: { x: 0, y: 0 },
+          activeLayerId: bgLayer.id,
+        },
+        layers,
+        activeLayerId: bgLayer.id,
+        historyEntries: history.getEntries(),
+      });
+    },
+
+    setActiveTool: (tool) => set({ activeTool: tool }),
+
+    setToolOptions: (options) =>
+      set((state) => ({ toolOptions: { ...state.toolOptions, ...options } })),
+
+    setForegroundColor: (color) => set({ foregroundColor: color }),
+    setBackgroundColor: (color) => set({ backgroundColor: color }),
+
+    swapColors: () =>
+      set((state) => ({
+        foregroundColor: state.backgroundColor,
+        backgroundColor: state.foregroundColor,
+      })),
+
+    resetColors: () => set({ foregroundColor: '#000000', backgroundColor: '#ffffff' }),
+
+    addLayer: (name) => {
+      const state = get();
+      const count = state.layers.length;
+      const layer = new Layer({
+        name: name || `Layer ${count + 1}`,
+        width: state.document.width,
+        height: state.document.height,
+      });
+
+      const newLayers = [...state.layers, layer];
+      history.pushState(`New Layer: ${layer.name}`, newLayers, layer.id);
+
+      set({
+        layers: newLayers,
+        activeLayerId: layer.id,
+        historyEntries: history.getEntries(),
+      });
+
+      return layer;
+    },
+
+    duplicateLayer: (id) => {
+      const state = get();
+      const targetIndex = state.layers.findIndex((l) => l.id === id);
+      if (targetIndex === -1) return;
+
+      const target = state.layers[targetIndex];
+      const clone = target.clone();
+      const newLayers = [...state.layers];
+      newLayers.splice(targetIndex + 1, 0, clone);
+
+      history.pushState(`Duplicate ${target.name}`, newLayers, clone.id);
+
+      set({
+        layers: newLayers,
+        activeLayerId: clone.id,
+        historyEntries: history.getEntries(),
+      });
+    },
+
+    deleteLayer: (id) => {
+      const state = get();
+      if (state.layers.length <= 1) return; // Keep at least one layer
+
+      const newLayers = state.layers.filter((l) => l.id !== id);
+      const newActive = newLayers[Math.max(0, newLayers.length - 1)].id;
+
+      history.pushState('Delete Layer', newLayers, newActive);
+
+      set({
+        layers: newLayers,
+        activeLayerId: newActive,
+        historyEntries: history.getEntries(),
+      });
+    },
+
+    selectLayer: (id) => set({ activeLayerId: id }),
+
+    setLayerVisibility: (id, visible) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setVisible(visible);
+        set({ layers: [...state.layers] });
+      }
+    },
+
+    setLayerOpacity: (id, opacity) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setOpacity(opacity);
+        set({ layers: [...state.layers] });
+      }
+    },
+
+    setLayerBlendMode: (id, blendMode) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setBlendMode(blendMode);
+        set({ layers: [...state.layers] });
+      }
+    },
+
+    setLayerLocked: (id, locked) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setLocked(locked);
+        set({ layers: [...state.layers] });
+      }
+    },
+
+    reorderLayers: (startIndex, endIndex) => {
+      const state = get();
+      const newLayers = [...state.layers];
+      const [removed] = newLayers.splice(startIndex, 1);
+      newLayers.splice(endIndex, 0, removed);
+
+      history.pushState('Reorder Layers', newLayers, state.activeLayerId);
+
+      set({
+        layers: newLayers,
+        historyEntries: history.getEntries(),
+      });
+    },
+
+    mergeDown: (id) => {
+      const state = get();
+      const index = state.layers.findIndex((l) => l.id === id);
+      if (index <= 0) return; // Cannot merge bottom layer
+
+      const top = state.layers[index];
+      const bottom = state.layers[index - 1];
+
+      // Draw top layer onto bottom
+      bottom.ctx.save();
+      bottom.ctx.globalAlpha = top.opacity;
+      bottom.ctx.globalCompositeOperation = top.blendMode;
+      bottom.ctx.drawImage(top.canvas, top.x - bottom.x, top.y - bottom.y);
+      bottom.ctx.restore();
+
+      const newLayers = state.layers.filter((l) => l.id !== top.id);
+      history.pushState(`Merge ${top.name}`, newLayers, bottom.id);
+
+      set({
+        layers: newLayers,
+        activeLayerId: bottom.id,
+        historyEntries: history.getEntries(),
+      });
+    },
+
+    setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(10, zoom)) }),
+    setPan: (pan) => set({ pan }),
+    toggleRuler: () => set((state) => ({ rulerVisible: !state.rulerVisible })),
+    toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
+
+    pushHistory: (description) => {
+      const state = get();
+      history.pushState(description, state.layers, state.activeLayerId);
+      set({ historyEntries: history.getEntries() });
+    },
+
+    undo: () => {
+      const state = get();
+      const snapshot = history.undo();
+      if (snapshot) {
+        set({
+          layers: snapshot.layers,
+          activeLayerId: snapshot.activeLayerId,
+          historyEntries: history.getEntries(),
+        });
+      }
+    },
+
+    redo: () => {
+      const state = get();
+      const snapshot = history.redo();
+      if (snapshot) {
+        set({
+          layers: snapshot.layers,
+          activeLayerId: snapshot.activeLayerId,
+          historyEntries: history.getEntries(),
+        });
+      }
+    },
+
+    jumpToHistory: (index) => {
+      const snapshot = history.jumpTo(index);
+      if (snapshot) {
+        set({
+          layers: snapshot.layers,
+          activeLayerId: snapshot.activeLayerId,
+          historyEntries: history.getEntries(),
+        });
+      }
+    },
+
+    openModal: (modal) => set({ modalOpen: modal }),
+  };
+});
