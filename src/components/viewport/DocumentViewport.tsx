@@ -1,0 +1,382 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+import { DocumentTabs } from './DocumentTabs';
+import { Rulers } from './Rulers';
+import { CanvasRenderer } from './CanvasRenderer';
+import { OverlayCanvas } from './OverlayCanvas';
+import { Point, Rect } from '../../types/editor';
+import { BrushTool } from '../../core/tools/BrushTool';
+import { EraserTool } from '../../core/tools/EraserTool';
+import { PaintBucketTool } from '../../core/tools/PaintBucketTool';
+import { EyedropperTool } from '../../core/tools/EyedropperTool';
+import { ShapeTool } from '../../core/tools/ShapeTool';
+import { TextTool } from '../../core/tools/TextTool';
+import { TransformTool } from '../../core/tools/TransformTool';
+import { CropTool } from '../../core/tools/CropTool';
+import { CloneStampTool } from '../../core/tools/CloneStampTool';
+
+export const DocumentViewport: React.FC = () => {
+  const store = useEditorStore();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const [cursorPos, setCursorPos] = useState<Point | null>(null);
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStart, setPanStart] = useState<Point>({ x: 0, y: 0 });
+  const [isSpacePressed, setIsSpacePressed] = useState(false);
+
+  // In-progress interactive tool states
+  const [dragSelectionRect, setDragSelectionRect] = useState<Rect | null>(null);
+  const [lassoPoints, setLassoPoints] = useState<Point[]>([]);
+  const [cropRect, setCropRect] = useState<Rect | null>(null);
+  const [startPoint, setStartPoint] = useState<Point | null>(null);
+  const [isToolActive, setIsToolActive] = useState(false);
+
+  // Tool instances
+  const toolsRef = useRef({
+    brush: new BrushTool(),
+    eraser: new EraserTool(),
+    bucket: new PaintBucketTool(),
+    eyedropper: new EyedropperTool(),
+    shape: new ShapeTool(),
+    text: new TextTool(),
+    transform: new TransformTool(),
+    crop: new CropTool(),
+    clone: new CloneStampTool(),
+  });
+
+  // Track space key for panning
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLInputElement)) {
+        setIsSpacePressed(true);
+      }
+    };
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') {
+        setIsSpacePressed(false);
+        setIsPanning(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('keyup', handleKeyUp);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+    };
+  }, []);
+
+  // Initialize crop rect to document bounds if crop tool is active
+  useEffect(() => {
+    if (store.activeTool === 'crop') {
+      setCropRect({ x: 0, y: 0, width: store.document.width, height: store.document.height });
+    } else {
+      setCropRect(null);
+    }
+  }, [store.activeTool, store.document.width, store.document.height]);
+
+  // Center document on initial load
+  useEffect(() => {
+    if (containerRef.current) {
+      const rect = containerRef.current.getBoundingClientRect();
+      const cx = (rect.width - store.document.width) / 2;
+      const cy = (rect.height - store.document.height) / 2;
+      store.setPan({ x: Math.max(20, cx), y: Math.max(20, cy) });
+    }
+  }, []);
+
+  // Convert client (screen) coordinates to document space
+  const screenToDoc = useCallback(
+    (clientX: number, clientY: number): Point => {
+      if (!containerRef.current) return { x: 0, y: 0 };
+      const bounds = containerRef.current.getBoundingClientRect();
+      const screenX = clientX - bounds.left;
+      const screenY = clientY - bounds.top;
+
+      return {
+        x: (screenX - store.pan.x) / store.zoom,
+        y: (screenY - store.pan.y) / store.zoom,
+      };
+    },
+    [store.pan, store.zoom]
+  );
+
+  // Mouse wheel zoom centered at cursor
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const docPos = screenToDoc(e.clientX, e.clientY);
+    const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
+    const newZoom = Math.max(0.05, Math.min(15, store.zoom * zoomFactor));
+
+    if (containerRef.current) {
+      const bounds = containerRef.current.getBoundingClientRect();
+      const screenX = e.clientX - bounds.left;
+      const screenY = e.clientY - bounds.top;
+
+      const newPanX = screenX - docPos.x * newZoom;
+      const newPanY = screenY - docPos.y * newZoom;
+
+      store.setZoom(newZoom);
+      store.setPan({ x: newPanX, y: newPanY });
+    }
+  };
+
+  const activeLayer = store.layers.find((l) => l.id === store.activeLayerId);
+
+  // Handle pointer down
+  const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Middle click or Spacebar drag initiates pan
+    if (e.button === 1 || isSpacePressed || store.activeTool === 'hand') {
+      setIsPanning(true);
+      setPanStart({ x: e.clientX - store.pan.x, y: e.clientY - store.pan.y });
+      return;
+    }
+
+    if (e.button !== 0) return; // Only process left click for tools
+
+    const docPos = screenToDoc(e.clientX, e.clientY);
+    setStartPoint(docPos);
+    setIsToolActive(true);
+
+    if (!activeLayer) return;
+
+    // Eyedropper tool
+    if (store.activeTool === 'eyedropper') {
+      const hex = toolsRef.current.eyedropper.sampleColor(docPos.x, docPos.y, activeLayer);
+      store.setForegroundColor(hex);
+      return;
+    }
+
+    // Paint Bucket tool
+    if (store.activeTool === 'paint-bucket') {
+      toolsRef.current.bucket.options = {
+        color: store.foregroundColor,
+        tolerance: store.toolOptions.tolerance,
+      };
+      toolsRef.current.bucket.setSelectionMask(store.selectionMask);
+      toolsRef.current.bucket.fill(docPos.x, docPos.y, activeLayer);
+      store.pushHistory('Paint Bucket');
+      return;
+    }
+
+    // Text tool
+    if (store.activeTool === 'text') {
+      const text = window.prompt('Enter text to add:', 'Photopea Clone');
+      if (text) {
+        toolsRef.current.text.options = {
+          fontSize: store.toolOptions.fontSize,
+          fontFamily: store.toolOptions.fontFamily,
+          color: store.foregroundColor,
+          bold: false,
+          italic: false,
+          align: 'left',
+        };
+        toolsRef.current.text.renderText(text, docPos.x, docPos.y, activeLayer);
+        store.pushHistory(`Text: "${text}"`);
+      }
+      return;
+    }
+
+    // Brush tool
+    if (store.activeTool === 'brush') {
+      toolsRef.current.brush.options = {
+        size: store.toolOptions.brushSize,
+        color: store.foregroundColor,
+        opacity: store.toolOptions.brushOpacity,
+        hardness: store.toolOptions.brushHardness,
+      };
+      toolsRef.current.brush.setSelectionMask(store.selectionMask);
+      toolsRef.current.brush.onPointerDown(docPos.x, docPos.y, activeLayer);
+      return;
+    }
+
+    // Eraser tool
+    if (store.activeTool === 'eraser') {
+      toolsRef.current.eraser.options = {
+        size: store.toolOptions.eraserSize,
+        opacity: 1.0,
+        hardness: 1.0,
+      };
+      toolsRef.current.eraser.setSelectionMask(store.selectionMask);
+      toolsRef.current.eraser.onPointerDown(docPos.x, docPos.y, activeLayer);
+      return;
+    }
+
+    // Clone Stamp tool
+    if (store.activeTool === 'clone-stamp') {
+      if (e.altKey) {
+        toolsRef.current.clone.setSource(docPos.x, docPos.y);
+        return;
+      }
+      toolsRef.current.clone.options = {
+        size: store.toolOptions.brushSize,
+        opacity: store.toolOptions.brushOpacity,
+      };
+      toolsRef.current.clone.setSelectionMask(store.selectionMask);
+      toolsRef.current.clone.onPointerDown(docPos.x, docPos.y, activeLayer);
+      return;
+    }
+
+    // Transform Tool
+    if (store.activeTool === 'move') {
+      toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, activeLayer);
+      return;
+    }
+
+    // Lasso Tool
+    if (store.activeTool === 'lasso') {
+      setLassoPoints([docPos]);
+      return;
+    }
+  };
+
+  // Handle pointer move
+  const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const docPos = screenToDoc(e.clientX, e.clientY);
+    setCursorPos(docPos);
+
+    if (isPanning) {
+      store.setPan({
+        x: e.clientX - panStart.x,
+        y: e.clientY - panStart.y,
+      });
+      return;
+    }
+
+    if (!isToolActive || !startPoint || !activeLayer) return;
+
+    if (store.activeTool === 'brush') {
+      toolsRef.current.brush.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'eraser') {
+      toolsRef.current.eraser.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'clone-stamp') {
+      toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'move') {
+      toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'marquee-rect') {
+      setDragSelectionRect({
+        x: Math.min(startPoint.x, docPos.x),
+        y: Math.min(startPoint.y, docPos.y),
+        width: Math.abs(docPos.x - startPoint.x),
+        height: Math.abs(docPos.y - startPoint.y),
+      });
+    } else if (store.activeTool === 'lasso') {
+      setLassoPoints((prev) => [...prev, docPos]);
+    } else if (store.activeTool.startsWith('shape-')) {
+      setDragSelectionRect({
+        x: Math.min(startPoint.x, docPos.x),
+        y: Math.min(startPoint.y, docPos.y),
+        width: Math.abs(docPos.x - startPoint.x),
+        height: Math.abs(docPos.y - startPoint.y),
+      });
+    }
+  };
+
+  // Handle pointer up
+  const handlePointerUp = () => {
+    if (isPanning) {
+      setIsPanning(false);
+      return;
+    }
+
+    if (!isToolActive || !activeLayer) {
+      setIsToolActive(false);
+      return;
+    }
+
+    setIsToolActive(false);
+
+    if (store.activeTool === 'brush') {
+      toolsRef.current.brush.onPointerUp(activeLayer);
+      store.pushHistory('Brush Tool');
+    } else if (store.activeTool === 'eraser') {
+      toolsRef.current.eraser.onPointerUp(activeLayer);
+      store.pushHistory('Eraser Tool');
+    } else if (store.activeTool === 'clone-stamp') {
+      toolsRef.current.clone.onPointerUp(activeLayer);
+      store.pushHistory('Clone Stamp');
+    } else if (store.activeTool === 'move') {
+      toolsRef.current.transform.onPointerUp(activeLayer);
+      store.pushHistory('Move Layer');
+    } else if (store.activeTool === 'marquee-rect' && dragSelectionRect) {
+      store.selectionMask.setRect(
+        dragSelectionRect.x,
+        dragSelectionRect.y,
+        dragSelectionRect.width,
+        dragSelectionRect.height
+      );
+      setDragSelectionRect(null);
+    } else if (store.activeTool === 'lasso' && lassoPoints.length >= 3) {
+      store.selectionMask.setLasso(lassoPoints);
+      setLassoPoints([]);
+    } else if (store.activeTool.startsWith('shape-') && dragSelectionRect) {
+      const shapeType = store.activeTool === 'shape-ellipse' ? 'ellipse' : 'rect';
+      toolsRef.current.shape.options = {
+        type: shapeType,
+        fillColor: store.toolOptions.shapeFillColor,
+        strokeColor: store.toolOptions.shapeStrokeColor,
+        strokeWidth: store.toolOptions.shapeStrokeWidth,
+      };
+      toolsRef.current.shape.setSelectionMask(store.selectionMask);
+      toolsRef.current.shape.drawShape(
+        dragSelectionRect.x,
+        dragSelectionRect.y,
+        dragSelectionRect.width,
+        dragSelectionRect.height,
+        activeLayer
+      );
+      setDragSelectionRect(null);
+      store.pushHistory('Draw Shape');
+    }
+
+    setStartPoint(null);
+  };
+
+  return (
+    <div className="flex-1 flex flex-col bg-pea-darkest relative overflow-hidden select-none">
+      <DocumentTabs />
+
+      <div
+        ref={containerRef}
+        onWheel={handleWheel}
+        className={`flex-1 relative overflow-hidden bg-pea-darkest ${
+          isSpacePressed || store.activeTool === 'hand'
+            ? 'cursor-grab active:cursor-grabbing'
+            : 'cursor-crosshair'
+        }`}
+      >
+        {/* Rulers */}
+        {store.rulerVisible && (
+          <Rulers
+            width={store.document.width}
+            height={store.document.height}
+            zoom={store.zoom}
+            panX={store.pan.x}
+            panY={store.pan.y}
+          />
+        )}
+
+        {/* Viewport Canvas Layer */}
+        <CanvasRenderer
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerLeave={() => {
+            setIsPanning(false);
+            setCursorPos(null);
+          }}
+        />
+
+        {/* Scratch Overlay Layer */}
+        <OverlayCanvas
+          cursorPos={cursorPos}
+          cropRect={cropRect}
+          dragSelectionRect={dragSelectionRect}
+        />
+      </div>
+    </div>
+  );
+};
