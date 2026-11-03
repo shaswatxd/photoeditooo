@@ -1,0 +1,121 @@
+import { BaseTool } from './BaseTool';
+import { Layer } from '../Layer';
+
+export interface PaintBucketOptions {
+  color: string;
+  tolerance: number; // 0 to 255
+}
+
+export class PaintBucketTool extends BaseTool {
+  public readonly name = 'paint-bucket';
+  public options: PaintBucketOptions;
+
+  constructor(options?: Partial<PaintBucketOptions>) {
+    super();
+    this.options = {
+      color: options?.color ?? '#000000',
+      tolerance: options?.tolerance ?? 32,
+    };
+  }
+
+  public onPointerDown(x: number, y: number, layer: Layer): void {
+    if (layer.locked) return;
+    this.fill(x, y, layer);
+  }
+
+  public onPointerMove(_x: number, _y: number, _layer: Layer): void {}
+  public onPointerUp(_layer: Layer): void {}
+
+  public fill(startX: number, startY: number, layer: Layer): void {
+    const lx = Math.floor(startX - layer.x);
+    const ly = Math.floor(startY - layer.y);
+
+    if (lx < 0 || lx >= layer.width || ly < 0 || ly >= layer.height) return;
+    if (this.selectionMask?.hasSelection() && !this.selectionMask.isInside(startX, startY)) return;
+
+    const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+    const data = imgData.data;
+    const width = layer.width;
+    const height = layer.height;
+
+    const fillColor = this.parseHexColor(this.options.color);
+    const startIdx = (ly * width + lx) * 4;
+    const targetR = data[startIdx];
+    const targetG = data[startIdx + 1];
+    const targetB = data[startIdx + 2];
+    const targetA = data[startIdx + 3];
+
+    // If target color already matches fill color within tolerance, no-op
+    if (this.colorMatch(targetR, targetG, targetB, targetA, fillColor[0], fillColor[1], fillColor[2], fillColor[3], 0)) {
+      return;
+    }
+
+    const queue: [number, number][] = [[lx, ly]];
+    const visited = new Uint8Array(width * height);
+    visited[ly * width + lx] = 1;
+
+    const tol = this.options.tolerance;
+
+    while (queue.length > 0) {
+      const [cx, cy] = queue.pop()!;
+      const idx = (cy * width + cx) * 4;
+
+      // Color current pixel
+      data[idx] = fillColor[0];
+      data[idx + 1] = fillColor[1];
+      data[idx + 2] = fillColor[2];
+      data[idx + 3] = fillColor[3];
+
+      // Neighbors (4-way)
+      const neighbors = [
+        [cx + 1, cy],
+        [cx - 1, cy],
+        [cx, cy + 1],
+        [cx, cy - 1],
+      ];
+
+      for (const [nx, ny] of neighbors) {
+        if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
+          const nVisitedIdx = ny * width + nx;
+          if (!visited[nVisitedIdx]) {
+            visited[nVisitedIdx] = 1;
+
+            if (this.selectionMask?.hasSelection() && !this.selectionMask.isInside(nx + layer.x, ny + layer.y)) {
+              continue;
+            }
+
+            const nIdx = nVisitedIdx * 4;
+            const nr = data[nIdx];
+            const ng = data[nIdx + 1];
+            const nb = data[nIdx + 2];
+            const na = data[nIdx + 3];
+
+            if (this.colorMatch(nr, ng, nb, na, targetR, targetG, targetB, targetA, tol)) {
+              queue.push([nx, ny]);
+            }
+          }
+        }
+      }
+    }
+
+    layer.ctx.putImageData(imgData, 0, 0);
+  }
+
+  private colorMatch(
+    r1: number, g1: number, b1: number, a1: number,
+    r2: number, g2: number, b2: number, a2: number,
+    tolerance: number
+  ): boolean {
+    const diff = Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2) + Math.abs(a1 - a2);
+    return diff <= tolerance * 4;
+  }
+
+  private parseHexColor(hex: string): [number, number, number, number] {
+    let clean = hex.replace('#', '');
+    if (clean.length === 3) {
+      clean = clean.split('').map((c) => c + c).join('');
+    }
+    const num = parseInt(clean, 16);
+    return [(num >> 16) & 255, (num >> 8) & 255, num & 255, 255];
+  }
+}
