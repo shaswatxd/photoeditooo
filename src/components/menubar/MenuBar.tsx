@@ -1,10 +1,11 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { Layers } from 'lucide-react';
+import { createSampleProject } from '../../assets/sampleImage';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -13,8 +14,34 @@ interface MenuBarProps {
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const menuBarRef = useRef<HTMLDivElement>(null);
   const store = useEditorStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Close menus when clicking outside or pressing Escape
+  useEffect(() => {
+    if (activeMenu === null) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuBarRef.current && !menuBarRef.current.contains(e.target as Node)) {
+        setActiveMenu(null);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setActiveMenu(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [activeMenu]);
 
   const activeLayer = store.layers.find((l) => l.id === store.activeLayerId);
 
@@ -27,6 +54,58 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     store.pushHistory(`Filter: ${name}`);
   };
 
+  const flipActiveLayer = (direction: 'horizontal' | 'vertical') => {
+    if (!activeLayer || activeLayer.locked) return;
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = activeLayer.width;
+    tempCanvas.height = activeLayer.height;
+    const tempCtx = tempCanvas.getContext('2d');
+    if (!tempCtx) return;
+    tempCtx.drawImage(activeLayer.canvas, 0, 0);
+
+    activeLayer.ctx.save();
+    activeLayer.ctx.clearRect(0, 0, activeLayer.width, activeLayer.height);
+    if (direction === 'horizontal') {
+      activeLayer.ctx.translate(activeLayer.width, 0);
+      activeLayer.ctx.scale(-1, 1);
+    } else {
+      activeLayer.ctx.translate(0, activeLayer.height);
+      activeLayer.ctx.scale(1, -1);
+    }
+    activeLayer.ctx.drawImage(tempCanvas, 0, 0);
+    activeLayer.ctx.restore();
+
+    useEditorStore.setState({ layers: [...store.layers] });
+    store.pushHistory(`Flip ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+  };
+
+  const rotateActiveLayer90 = () => {
+    if (!activeLayer || activeLayer.locked) return;
+    const origW = activeLayer.width;
+    const origH = activeLayer.height;
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = origW;
+    tempCanvas.height = origH;
+    const tempCtx = tempCanvas.getContext('2d');
+    if (!tempCtx) return;
+    tempCtx.drawImage(activeLayer.canvas, 0, 0);
+
+    activeLayer.canvas.width = origH;
+    activeLayer.canvas.height = origW;
+    activeLayer.width = origH;
+    activeLayer.height = origW;
+
+    activeLayer.ctx.save();
+    activeLayer.ctx.translate(origH, 0);
+    activeLayer.ctx.rotate(Math.PI / 2);
+    activeLayer.ctx.drawImage(tempCanvas, 0, 0);
+    activeLayer.ctx.restore();
+
+    useEditorStore.setState({ layers: [...store.layers] });
+    store.pushHistory('Rotate 90° CW');
+  };
+
+  // 1. File Menu
   const fileItems: MenuItem[] = [
     {
       label: 'New Project...',
@@ -39,6 +118,28 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => {
         if (onOpenFile) onOpenFile();
         else fileInputRef.current?.click();
+      },
+    },
+    {
+      label: 'Reset to Sample Artwork',
+      onClick: () => {
+        const sampleLayers = createSampleProject();
+        store.history.clear();
+        store.history.pushState('Reset Sample', sampleLayers, sampleLayers[1].id);
+        useEditorStore.setState({
+          document: {
+            id: 'doc_sample_' + Date.now(),
+            name: 'photoeditooo-canvas-1',
+            width: 1200,
+            height: 800,
+            zoom: 0.85,
+            pan: { x: 40, y: 30 },
+            activeLayerId: sampleLayers[1].id,
+          },
+          layers: sampleLayers,
+          activeLayerId: sampleLayers[1].id,
+          historyEntries: store.history.getEntries(),
+        });
       },
     },
     { divider: true },
@@ -66,6 +167,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
   ];
 
+  // 2. Edit Menu
   const editItems: MenuItem[] = [
     {
       label: 'Undo',
@@ -107,8 +209,21 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         }
       },
     },
+    {
+      label: 'Fill with Background',
+      shortcut: 'Ctrl+Backspace',
+      onClick: () => {
+        if (activeLayer && !activeLayer.locked) {
+          activeLayer.ctx.fillStyle = store.backgroundColor;
+          activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+          useEditorStore.setState({ layers: [...store.layers] });
+          store.pushHistory('Fill Background');
+        }
+      },
+    },
   ];
 
+  // 3. Image Menu
   const imageItems: MenuItem[] = [
     {
       label: 'Adjustments...',
@@ -120,17 +235,31 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Invert',
+      label: 'Invert Colors',
       shortcut: 'Ctrl+I',
       onClick: () => applyActiveLayerFilter('Invert', (d) => Adjustments.applyInvert(d)),
     },
     {
-      label: 'Desaturate',
+      label: 'Desaturate (Grayscale)',
       shortcut: 'Ctrl+Shift+U',
       onClick: () => applyActiveLayerFilter('Grayscale', (d) => Adjustments.applyGrayscale(d)),
     },
+    { divider: true },
+    {
+      label: 'Flip Horizontal',
+      onClick: () => flipActiveLayer('horizontal'),
+    },
+    {
+      label: 'Flip Vertical',
+      onClick: () => flipActiveLayer('vertical'),
+    },
+    {
+      label: 'Rotate 90° CW',
+      onClick: () => rotateActiveLayer90(),
+    },
   ];
 
+  // 4. Layer Menu
   const layerItems: MenuItem[] = [
     {
       label: 'New Layer',
@@ -163,6 +292,21 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
   ];
 
+  // 5. Select Menu
+  const selectItems: MenuItem[] = [
+    {
+      label: 'Select All',
+      shortcut: 'Ctrl+A',
+      onClick: () => store.selectionMask.selectAll(store.document.width, store.document.height),
+    },
+    {
+      label: 'Deselect',
+      shortcut: 'Ctrl+D',
+      onClick: () => store.selectionMask.clear(),
+    },
+  ];
+
+  // 6. Filter Menu
   const filterItems: MenuItem[] = [
     {
       label: 'Gaussian Blur',
@@ -173,6 +317,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
     },
     {
+      label: 'High Pass',
+      onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
+    },
+    {
       label: 'Find Edges',
       onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
     },
@@ -180,8 +328,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Emboss',
       onClick: () => applyActiveLayerFilter('Emboss', (d) => Convolution.applyEmboss(d)),
     },
+    {
+      label: 'Add Noise',
+      onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+    },
   ];
 
+  // 7. View Menu
   const viewItems: MenuItem[] = [
     {
       label: 'Zoom In',
@@ -213,24 +366,73 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
   ];
 
+  // 8. Window Menu
+  const windowItems: MenuItem[] = [
+    {
+      label: 'Layers & Panels',
+      shortcut: 'F7',
+      onClick: () => store.toggleSidebar(),
+    },
+    {
+      label: 'Reset Workspace',
+      onClick: () => {
+        store.setZoom(1.0);
+        store.setPan({ x: 40, y: 30 });
+      },
+    },
+  ];
+
+  // 9. More Menu
+  const moreItems: MenuItem[] = [
+    {
+      label: 'About photoeditooo',
+      onClick: () => {
+        alert('photoeditooo v1.0.0\nProfessional In-Browser Layered Raster Graphics Editor.\nFull PSD support, zero-server client privacy.\nLicense: MIT 2026 Shaswatxd');
+      },
+    },
+    {
+      label: 'GitHub Repository',
+      onClick: () => {
+        window.open('https://github.com/shaswatxd/photoeditooo', '_blank');
+      },
+    },
+    {
+      label: 'Toggle Fullscreen',
+      shortcut: 'F11',
+      onClick: () => {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          document.exitFullscreen().catch(() => {});
+        }
+      },
+    },
+  ];
+
   const menus = [
     { title: 'File', items: fileItems },
     { title: 'Edit', items: editItems },
     { title: 'Image', items: imageItems },
     { title: 'Layer', items: layerItems },
+    { title: 'Select', items: selectItems },
     { title: 'Filter', items: filterItems },
     { title: 'View', items: viewItems },
+    { title: 'Window', items: windowItems },
+    { title: 'More', items: moreItems },
   ];
 
   return (
-    <div className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40 justify-between">
-      {/* 1. Permanently Fixed Brand Logo - NEVER scrolled, NEVER cut off */}
-      <div className="flex items-center space-x-1.5 mr-2 sm:mr-3 pr-2 sm:pr-3 border-r border-pea-border shrink-0">
+    <div
+      ref={menuBarRef}
+      className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 sm:px-2 select-none relative z-50 overflow-visible justify-between"
+    >
+      {/* 1. Permanently Fixed Brand Logo */}
+      <div className="flex items-center space-x-1.5 mr-2 sm:mr-3 pr-2 sm:pr-3 border-r border-pea-border shrink-0 select-none">
         <PhotoeditoooLogo />
       </div>
 
-      {/* 2. Menu Items - Smooth horizontal scroll if viewport is narrow */}
-      <div className="flex items-center space-x-0.5 overflow-x-auto flex-1 min-w-0 py-0.5">
+      {/* 2. Menu Items - overflow-visible so dropdowns pop down cleanly */}
+      <div className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5">
         {menus.map((menu) => (
           <MenuDropdown
             key={menu.title}
@@ -239,6 +441,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             isOpen={activeMenu === menu.title}
             onToggle={() => setActiveMenu(activeMenu === menu.title ? null : menu.title)}
             onClose={() => setActiveMenu(null)}
+            onMouseEnter={() => {
+              if (activeMenu !== null && activeMenu !== menu.title) {
+                setActiveMenu(menu.title);
+              }
+            }}
           />
         ))}
       </div>

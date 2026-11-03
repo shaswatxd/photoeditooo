@@ -25,6 +25,10 @@ export class SelectionMask {
     this.active = rw > 0 && rh > 0;
   }
 
+  public selectAll(width: number, height: number): void {
+    this.setRect(0, 0, width, height);
+  }
+
   public setEllipse(x: number, y: number, width: number, height: number): void {
     const rx = width < 0 ? x + width : x;
     const ry = height < 0 ? y + height : y;

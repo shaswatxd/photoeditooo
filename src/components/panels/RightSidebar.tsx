@@ -107,7 +107,7 @@ export const RightSidebar: React.FC = () => {
 
       {/* Mobile slide-out drawer overlay */}
       {isSidebarOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className="fixed inset-0 z-[150] flex md:hidden">
           {/* Backdrop */}
           <div
             onClick={() => setSidebarOpen(false)}

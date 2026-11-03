@@ -65,4 +65,24 @@ describe('Image Adjustments and Convolution Filters', () => {
     const neighborIdx = (0 * 3 + 1) * 4;
     expect(imgData.data[neighborIdx]).toBeGreaterThan(0);
   });
+
+  it('should apply noise without modifying alpha channel', () => {
+    const data = new Uint8ClampedArray([128, 128, 128, 255]);
+    const imgData = { width: 1, height: 1, data } as ImageData;
+    Convolution.applyNoise(imgData, 20);
+
+    expect(imgData.data[3]).toBe(255); // Alpha preserved
+  });
+
+  it('should apply high pass filter normalizing uniform background to neutral gray', () => {
+    // 3x3 uniform image
+    const data = new Uint8ClampedArray(3 * 3 * 4).fill(100);
+    for (let i = 3; i < data.length; i += 4) data[i] = 255;
+    const imgData = { width: 3, height: 3, data } as ImageData;
+
+    Convolution.applyHighPass(imgData);
+
+    // Uniform area minus blurred uniform area is 0, offset by 128 = 128
+    expect(imgData.data[0]).toBeCloseTo(128, 0);
+  });
 });

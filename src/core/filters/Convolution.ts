@@ -78,4 +78,32 @@ export class Convolution {
     ];
     this.applyKernel(imageData, kernel);
   }
+
+  public static applyNoise(imageData: ImageData, amount: number = 25): void {
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 4) {
+      const noise = (Math.random() - 0.5) * amount * 2;
+      data[i] = Math.max(0, Math.min(255, data[i] + noise));
+      data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
+      data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
+    }
+  }
+
+  public static applyHighPass(imageData: ImageData): void {
+    const data = imageData.data;
+    const clone = new Uint8ClampedArray(data);
+    const blurred = {
+      width: imageData.width,
+      height: imageData.height,
+      data: new Uint8ClampedArray(clone),
+    } as ImageData;
+    this.applyGaussianBlur(blurred);
+    const bData = blurred.data;
+
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = Math.max(0, Math.min(255, 128 + (clone[i] - bData[i])));
+      data[i + 1] = Math.max(0, Math.min(255, 128 + (clone[i + 1] - bData[i + 1])));
+      data[i + 2] = Math.max(0, Math.min(255, 128 + (clone[i + 2] - bData[i + 2])));
+    }
+  }
 }

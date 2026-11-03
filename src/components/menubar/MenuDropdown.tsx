@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React from 'react';
 
 export interface MenuItem {
   label?: string;
@@ -14,6 +14,7 @@ interface MenuDropdownProps {
   isOpen: boolean;
   onToggle: () => void;
   onClose: () => void;
+  onMouseEnter?: () => void;
 }
 
 export const MenuDropdown: React.FC<MenuDropdownProps> = ({
@@ -22,44 +23,38 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   isOpen,
   onToggle,
   onClose,
+  onMouseEnter,
 }) => {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, onClose]);
-
   return (
-    <div className="relative inline-block text-xs select-none" ref={ref}>
+    <div className="relative inline-block text-xs select-none">
       <button
+        type="button"
         onClick={onToggle}
-        className={`px-3 py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors ${
-          isOpen ? 'bg-pea-active text-pea-bright' : ''
+        onMouseEnter={onMouseEnter}
+        className={`px-2.5 py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
+          isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
       >
         {title}
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 mt-0.5 w-56 bg-pea-panel border border-pea-border shadow-2xl z-50 py-1 text-pea-text">
+        <div
+          className="absolute left-0 top-full mt-0.5 w-60 bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs"
+          style={{ minWidth: '14.5rem' }}
+        >
           {items.map((item, idx) => {
             if (item.divider) {
-              return <div key={idx} className="my-1 border-t border-pea-border" />;
+              return <div key={idx} className="my-1 border-t border-pea-border/80" />;
             }
 
             return (
               <button
                 key={idx}
+                type="button"
                 disabled={item.disabled}
-                onClick={() => {
+                onClick={(e) => {
+                  e.stopPropagation();
                   if (!item.disabled && item.onClick) {
                     item.onClick();
                     onClose();
@@ -67,13 +62,13 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                 }}
                 className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
                   item.disabled
-                    ? 'opacity-40 cursor-not-allowed'
-                    : 'hover:bg-pea-accent hover:text-white cursor-pointer'
+                    ? 'opacity-35 cursor-not-allowed text-pea-text/50'
+                    : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
                 }`}
               >
-                <span>{item.label}</span>
+                <span className="whitespace-nowrap">{item.label}</span>
                 {item.shortcut && (
-                  <span className="text-[10px] opacity-60 ml-4 font-mono">{item.shortcut}</span>
+                  <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
                 )}
               </button>
             );
