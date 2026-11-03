@@ -35,6 +35,8 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     clearRect: () => {},
     fillRect: () => {},
     strokeRect: () => {},
+    fillText: () => {},
+    measureText: (text: string) => ({ width: text.length * 10 }),
     drawImage: () => {},
     getImageData: (x: number, y: number, w: number, h: number) => ({
       width: w,

@@ -1,0 +1,86 @@
+import { BaseTool } from './BaseTool';
+import { Layer } from '../Layer';
+
+export type ShapeType = 'rect' | 'rounded-rect' | 'ellipse' | 'line';
+
+export interface ShapeOptions {
+  type: ShapeType;
+  fillColor: string;
+  strokeColor: string;
+  strokeWidth: number;
+  cornerRadius?: number;
+}
+
+export class ShapeTool extends BaseTool {
+  public readonly name = 'shape';
+  public options: ShapeOptions;
+  private startX: number = 0;
+  private startY: number = 0;
+  private isDrawing: boolean = false;
+
+  constructor(options?: Partial<ShapeOptions>) {
+    super();
+    this.options = {
+      type: options?.type ?? 'rect',
+      fillColor: options?.fillColor ?? '#3b82f6',
+      strokeColor: options?.strokeColor ?? '#1d4ed8',
+      strokeWidth: options?.strokeWidth ?? 2,
+      cornerRadius: options?.cornerRadius ?? 8,
+    };
+  }
+
+  public onPointerDown(x: number, y: number, layer: Layer): void {
+    if (layer.locked) return;
+    this.startX = x;
+    this.startY = y;
+    this.isDrawing = true;
+  }
+
+  public onPointerMove(_x: number, _y: number, _layer: Layer): void {}
+
+  public onPointerUp(layer: Layer, currentX?: number, currentY?: number): void {
+    if (!this.isDrawing || layer.locked) return;
+    this.isDrawing = false;
+    if (currentX !== undefined && currentY !== undefined) {
+      this.drawShape(this.startX, this.startY, currentX - this.startX, currentY - this.startY, layer);
+    }
+  }
+
+  public drawShape(x: number, y: number, width: number, height: number, layer: Layer): void {
+    const ctx = layer.ctx;
+    ctx.save();
+    if (this.selectionMask?.hasSelection()) {
+      this.selectionMask.applyClip(ctx);
+    }
+
+    ctx.fillStyle = this.options.fillColor;
+    ctx.strokeStyle = this.options.strokeColor;
+    ctx.lineWidth = this.options.strokeWidth;
+
+    const rx = width < 0 ? x + width : x;
+    const ry = height < 0 ? y + height : y;
+    const rw = Math.abs(width);
+    const rh = Math.abs(height);
+
+    ctx.beginPath();
+    if (this.options.type === 'rect') {
+      ctx.rect(rx - layer.x, ry - layer.y, rw, rh);
+    } else if (this.options.type === 'ellipse') {
+      const cx = rx - layer.x + rw / 2;
+      const cy = ry - layer.y + rh / 2;
+      ctx.ellipse(cx, cy, rw / 2, rh / 2, 0, 0, Math.PI * 2);
+    } else if (this.options.type === 'line') {
+      ctx.moveTo(x - layer.x, y - layer.y);
+      ctx.lineTo(x + width - layer.x, y + height - layer.y);
+    }
+
+    if (this.options.fillColor && this.options.fillColor !== 'transparent' && this.options.type !== 'line') {
+      ctx.fill();
+    }
+    if (this.options.strokeWidth > 0 && this.options.strokeColor && this.options.strokeColor !== 'transparent') {
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+}
