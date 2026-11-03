@@ -104,22 +104,27 @@ export class SelectionMask {
     return true;
   }
 
-  public applyClip(ctx: CanvasRenderingContext2D): void {
+  public applyClip(ctx: CanvasRenderingContext2D, offsetX: number = 0, offsetY: number = 0): void {
     if (!this.hasSelection() || !this.rect) return;
 
     ctx.beginPath();
     if (this.type === 'rect') {
-      ctx.rect(this.rect.x, this.rect.y, this.rect.width, this.rect.height);
+      ctx.rect(
+        this.rect.x - offsetX,
+        this.rect.y - offsetY,
+        this.rect.width,
+        this.rect.height
+      );
     } else if (this.type === 'ellipse') {
-      const cx = this.rect.x + this.rect.width / 2;
-      const cy = this.rect.y + this.rect.height / 2;
+      const cx = this.rect.x - offsetX + this.rect.width / 2;
+      const cy = this.rect.y - offsetY + this.rect.height / 2;
       const rx = Math.max(0, this.rect.width / 2);
       const ry = Math.max(0, this.rect.height / 2);
       ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     } else if (this.type === 'lasso' && this.points.length > 0) {
-      ctx.moveTo(this.points[0].x, this.points[0].y);
+      ctx.moveTo(this.points[0].x - offsetX, this.points[0].y - offsetY);
       for (let i = 1; i < this.points.length; i++) {
-        ctx.lineTo(this.points[i].x, this.points[i].y);
+        ctx.lineTo(this.points[i].x - offsetX, this.points[i].y - offsetY);
       }
       ctx.closePath();
     }

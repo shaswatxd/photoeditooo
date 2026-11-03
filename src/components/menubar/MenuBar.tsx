@@ -21,6 +21,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
     filterFn(imgData);
     activeLayer.ctx.putImageData(imgData, 0, 0);
+    useEditorStore.setState({ layers: [...store.layers] });
     store.pushHistory(`Filter: ${name}`);
   };
 
@@ -87,6 +88,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.clear();
+          useEditorStore.setState({ layers: [...store.layers] });
           store.pushHistory('Clear Layer');
         }
       },
@@ -98,6 +100,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.ctx.fillStyle = store.foregroundColor;
           activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+          useEditorStore.setState({ layers: [...store.layers] });
           store.pushHistory('Fill Foreground');
         }
       },

@@ -9,6 +9,27 @@ interface CanvasRendererProps {
   onPointerLeave: (e: React.PointerEvent<HTMLCanvasElement>) => void;
 }
 
+// Cached checkerboard pattern
+let cachedPattern: CanvasPattern | null = null;
+function getCheckerboardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (cachedPattern) return cachedPattern;
+  if (typeof document === 'undefined') return null;
+
+  const patternCanvas = document.createElement('canvas');
+  patternCanvas.width = 16;
+  patternCanvas.height = 16;
+  const pctx = patternCanvas.getContext('2d');
+  if (pctx) {
+    pctx.fillStyle = '#ffffff';
+    pctx.fillRect(0, 0, 16, 16);
+    pctx.fillStyle = '#e5e5e5';
+    pctx.fillRect(0, 0, 8, 8);
+    pctx.fillRect(8, 8, 8, 8);
+    cachedPattern = ctx.createPattern(patternCanvas, 'repeat');
+  }
+  return cachedPattern;
+}
+
 export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   onPointerDown,
   onPointerMove,
@@ -17,6 +38,27 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { document: doc, layers, zoom, pan, gridVisible } = useEditorStore();
+
+  // Keep canvas buffer matching parent container size without stretching distortion
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !canvas.parentElement) return;
+
+    const updateSize = () => {
+      const rect = canvas.parentElement!.getBoundingClientRect();
+      const w = Math.floor(rect.width);
+      const h = Math.floor(rect.height);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = Math.max(1, w);
+        canvas.height = Math.max(1, h);
+      }
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(canvas.parentElement);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -34,21 +76,10 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     ctx.scale(zoom, zoom);
 
     // 1. Draw Checkerboard background for transparency
-    const patternCanvas = document.createElement('canvas');
-    patternCanvas.width = 16;
-    patternCanvas.height = 16;
-    const pctx = patternCanvas.getContext('2d');
-    if (pctx) {
-      pctx.fillStyle = '#ffffff';
-      pctx.fillRect(0, 0, 16, 16);
-      pctx.fillStyle = '#e5e5e5';
-      pctx.fillRect(0, 0, 8, 8);
-      pctx.fillRect(8, 8, 8, 8);
-      const pattern = ctx.createPattern(patternCanvas, 'repeat');
-      if (pattern) {
-        ctx.fillStyle = pattern;
-        ctx.fillRect(0, 0, doc.width, doc.height);
-      }
+    const pattern = getCheckerboardPattern(ctx);
+    if (pattern) {
+      ctx.fillStyle = pattern;
+      ctx.fillRect(0, 0, doc.width, doc.height);
     }
 
     // 2. Composite all active layers
@@ -82,13 +113,11 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      width={window.innerWidth}
-      height={window.innerHeight}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={onPointerLeave}
-      className="absolute inset-0 touch-none"
+      className="absolute inset-0 touch-none w-full h-full"
     />
   );
 };

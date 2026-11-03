@@ -155,6 +155,26 @@ export const ToolOptionsBar: React.FC = () => {
             <option value="16:9">16 : 9</option>
             <option value="4:3">4 : 3</option>
           </select>
+
+          <button
+            onClick={() => {
+              const state = useEditorStore.getState();
+              const rect = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
+              state.executeCrop(rect);
+            }}
+            className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1"
+          >
+            <span>✓ Apply Crop</span>
+          </button>
+
+          <button
+            onClick={() => {
+              useEditorStore.getState().setActiveTool('move');
+            }}
+            className="px-2 py-0.5 bg-pea-hover hover:bg-pea-active text-pea-text rounded-xs text-xs"
+          >
+            <span>Cancel</span>
+          </button>
         </div>
       )}
     </div>

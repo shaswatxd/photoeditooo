@@ -50,14 +50,25 @@ export class PaintBucketTool extends BaseTool {
       return;
     }
 
-    const queue: [number, number][] = [[lx, ly]];
+    // Use flat Int32Array queue to prevent GC thrashing and allocation pauses
+    const maxQueue = width * height * 2;
+    const queue = new Int32Array(maxQueue);
+    let qHead = 0;
+    let qTail = 0;
+
+    queue[qTail++] = lx;
+    queue[qTail++] = ly;
+
     const visited = new Uint8Array(width * height);
     visited[ly * width + lx] = 1;
 
     const tol = this.options.tolerance;
+    const hasSel = this.selectionMask?.hasSelection() ?? false;
+    const selRect = this.selectionMask?.rect;
 
-    while (queue.length > 0) {
-      const [cx, cy] = queue.pop()!;
+    while (qHead < qTail) {
+      const cx = queue[qHead++];
+      const cy = queue[qHead++];
       const idx = (cy * width + cx) * 4;
 
       // Color current pixel
@@ -66,22 +77,39 @@ export class PaintBucketTool extends BaseTool {
       data[idx + 2] = fillColor[2];
       data[idx + 3] = fillColor[3];
 
-      // Neighbors (4-way)
+      // 4-way neighbors
       const neighbors = [
-        [cx + 1, cy],
-        [cx - 1, cy],
-        [cx, cy + 1],
-        [cx, cy - 1],
+        cx + 1, cy,
+        cx - 1, cy,
+        cx, cy + 1,
+        cx, cy - 1,
       ];
 
-      for (const [nx, ny] of neighbors) {
+      for (let i = 0; i < 8; i += 2) {
+        const nx = neighbors[i];
+        const ny = neighbors[i + 1];
+
         if (nx >= 0 && nx < width && ny >= 0 && ny < height) {
           const nVisitedIdx = ny * width + nx;
-          if (!visited[nVisitedIdx]) {
+          if (visited[nVisitedIdx] === 0) {
             visited[nVisitedIdx] = 1;
 
-            if (this.selectionMask?.hasSelection() && !this.selectionMask.isInside(nx + layer.x, ny + layer.y)) {
-              continue;
+            if (hasSel) {
+              const docX = nx + layer.x;
+              const docY = ny + layer.y;
+              // Fast bounding box reject before ray casting
+              if (
+                selRect &&
+                (docX < selRect.x ||
+                  docX > selRect.x + selRect.width ||
+                  docY < selRect.y ||
+                  docY > selRect.y + selRect.height)
+              ) {
+                continue;
+              }
+              if (!this.selectionMask!.isInside(docX, docY)) {
+                continue;
+              }
             }
 
             const nIdx = nVisitedIdx * 4;
@@ -91,7 +119,10 @@ export class PaintBucketTool extends BaseTool {
             const na = data[nIdx + 3];
 
             if (this.colorMatch(nr, ng, nb, na, targetR, targetG, targetB, targetA, tol)) {
-              queue.push([nx, ny]);
+              if (qTail < maxQueue - 1) {
+                queue[qTail++] = nx;
+                queue[qTail++] = ny;
+              }
             }
           }
         }

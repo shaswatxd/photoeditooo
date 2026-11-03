@@ -25,7 +25,7 @@ export const AdjustmentsModal: React.FC = () => {
       Adjustments.applyHueSaturation(imgData, hue, saturation);
     }
     activeLayer.ctx.putImageData(imgData, 0, 0);
-
+    useEditorStore.setState({ layers: [...layers] });
     pushHistory('Apply Adjustments');
     openModal(null);
   };

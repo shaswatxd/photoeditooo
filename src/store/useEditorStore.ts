@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect } from '../types/editor';
+import { CropTool } from '../core/tools/CropTool';
 
 export interface EditorStore {
   // Document state
@@ -18,6 +19,7 @@ export interface EditorStore {
   toolOptions: ToolOptions;
   foregroundColor: string;
   backgroundColor: string;
+  cropRect: Rect | null;
 
   // Viewport / Camera state
   zoom: number;
@@ -31,6 +33,7 @@ export interface EditorStore {
   // Actions
   initDocument: (params: { name?: string; width: number; height: number; fillWhite?: boolean }) => void;
   setActiveTool: (tool: ToolType) => void;
+  setCropRect: (rect: Rect | null) => void;
   setToolOptions: (options: Partial<ToolOptions>) => void;
   setForegroundColor: (color: string) => void;
   setBackgroundColor: (color: string) => void;
@@ -48,6 +51,7 @@ export interface EditorStore {
   setLayerLocked: (id: string, locked: boolean) => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
   mergeDown: (id: string) => void;
+  executeCrop: (rect: Rect) => void;
 
   // Viewport actions
   setZoom: (zoom: number) => void;
@@ -106,6 +110,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     toolOptions: defaultToolOptions,
     foregroundColor: '#ffffff',
     backgroundColor: '#000000',
+    cropRect: null,
 
     zoom: 1.0,
     pan: { x: 0, y: 0 },
@@ -146,6 +151,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     setActiveTool: (tool) => set({ activeTool: tool }),
+    setCropRect: (rect) => set({ cropRect: rect }),
 
     setToolOptions: (options) =>
       set((state) => ({ toolOptions: { ...state.toolOptions, ...options } })),
@@ -292,6 +298,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeLayerId: bottom.id,
         historyEntries: history.getEntries(),
       });
+    },
+
+    executeCrop: (rect: Rect) => {
+      const state = get();
+      const cropTool = new CropTool();
+      const result = cropTool.applyCrop(rect, state.layers);
+
+      set({
+        document: {
+          ...state.document,
+          width: result.newWidth,
+          height: result.newHeight,
+        },
+        layers: [...state.layers],
+        activeTool: 'move',
+      });
+      state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
     },
 
     setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(10, zoom)) }),

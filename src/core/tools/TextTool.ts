@@ -36,7 +36,7 @@ export class TextTool extends BaseTool {
     const ctx = layer.ctx;
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
-      this.selectionMask.applyClip(ctx);
+      this.selectionMask.applyClip(ctx, layer.x, layer.y);
     }
 
     const fontStyle = `${this.options.italic ? 'italic ' : ''}${this.options.bold ? 'bold ' : ''}${this.options.fontSize}px ${this.options.fontFamily}`;

@@ -2,8 +2,6 @@ import { useEffect } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 
 export function useKeyboardShortcuts() {
-  const store = useEditorStore();
-
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if user is typing in an input or textarea
@@ -14,6 +12,7 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      const store = useEditorStore.getState();
       const isCtrl = e.ctrlKey || e.metaKey;
 
       // Undo / Redo
@@ -119,5 +118,5 @@ export function useKeyboardShortcuts() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [store]);
+  }, []);
 }

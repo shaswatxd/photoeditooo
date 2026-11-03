@@ -50,6 +50,11 @@ export const DocumentViewport: React.FC = () => {
       if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLInputElement)) {
         setIsSpacePressed(true);
       }
+      if (e.key === 'Enter' && store.activeTool === 'crop') {
+        const state = useEditorStore.getState();
+        const r = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
+        state.executeCrop(r);
+      }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -265,6 +270,15 @@ export const DocumentViewport: React.FC = () => {
       });
     } else if (store.activeTool === 'lasso') {
       setLassoPoints((prev) => [...prev, docPos]);
+    } else if (store.activeTool === 'crop') {
+      const cr: Rect = {
+        x: Math.min(startPoint.x, docPos.x),
+        y: Math.min(startPoint.y, docPos.y),
+        width: Math.abs(docPos.x - startPoint.x),
+        height: Math.abs(docPos.y - startPoint.y),
+      };
+      setCropRect(cr);
+      store.setCropRect(cr);
     } else if (store.activeTool.startsWith('shape-')) {
       setDragSelectionRect({
         x: Math.min(startPoint.x, docPos.x),

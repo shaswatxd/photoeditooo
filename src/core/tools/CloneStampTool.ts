@@ -55,23 +55,38 @@ export class CloneStampTool extends BaseTool {
 
     const dx = targetX - this.anchorX;
     const dy = targetY - this.anchorY;
-    const curSourceX = this.sourceX + dx;
-    const curSourceY = this.sourceY + dy;
+    // Source coordinates in layer space
+    const srcLayerX = this.sourceX + dx - layer.x;
+    const srcLayerY = this.sourceY + dy - layer.y;
+    const dstLayerX = targetX - layer.x;
+    const dstLayerY = targetY - layer.y;
 
     const ctx = layer.ctx;
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
-      this.selectionMask.applyClip(ctx);
+      this.selectionMask.applyClip(ctx, layer.x, layer.y);
     }
 
-    ctx.globalAlpha = this.options.opacity;
     const r = this.options.size / 2;
+
+    // Circular clip path for smooth circular brush footprint
+    ctx.beginPath();
+    ctx.arc(dstLayerX, dstLayerY, r, 0, Math.PI * 2);
+    ctx.clip();
+
+    ctx.globalAlpha = this.options.opacity;
 
     try {
       ctx.drawImage(
         layer.canvas,
-        curSourceX - r, curSourceY - r, this.options.size, this.options.size,
-        targetX - r - layer.x, targetY - r - layer.y, this.options.size, this.options.size
+        srcLayerX - r,
+        srcLayerY - r,
+        this.options.size,
+        this.options.size,
+        dstLayerX - r,
+        dstLayerY - r,
+        this.options.size,
+        this.options.size
       );
     } catch {
       // Ignore boundary errors

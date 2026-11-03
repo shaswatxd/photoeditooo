@@ -13,7 +13,7 @@ export class HistoryManager {
   private currentIndex: number = -1;
   private readonly maxEntries: number;
 
-  constructor(maxEntries: number = 50) {
+  constructor(maxEntries: number = 25) {
     this.maxEntries = maxEntries;
   }
 
@@ -21,8 +21,12 @@ export class HistoryManager {
     // Clone layers to create an independent snapshot
     const clonedLayers = layers.map((l) => l.clone(l.name));
 
-    // If we've undone steps, truncate future redo branch
+    // If we've undone steps, actively prune and free GPU canvases of future redo branch
     if (this.currentIndex < this.entries.length - 1) {
+      const discarded = this.entries.slice(this.currentIndex + 1);
+      for (const d of discarded) {
+        this.destroyEntry(d);
+      }
       this.entries = this.entries.slice(0, this.currentIndex + 1);
     }
 
@@ -36,12 +40,26 @@ export class HistoryManager {
 
     this.entries.push(entry);
 
-    // Limit maximum history stack size
-    if (this.entries.length > this.maxEntries) {
-      this.entries.shift();
+    // Limit maximum history stack size and free oldest canvas memory
+    while (this.entries.length > this.maxEntries) {
+      const oldest = this.entries.shift();
+      if (oldest) {
+        this.destroyEntry(oldest);
+      }
     }
 
     this.currentIndex = this.entries.length - 1;
+  }
+
+  private destroyEntry(entry: HistoryEntry): void {
+    for (const l of entry.layers) {
+      try {
+        l.canvas.width = 0;
+        l.canvas.height = 0;
+      } catch {
+        // Ignore mock/headless error
+      }
+    }
   }
 
   public canUndo(): boolean {
