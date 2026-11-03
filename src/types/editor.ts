@@ -1,0 +1,83 @@
+export type ToolType =
+  | 'move'
+  | 'marquee-rect'
+  | 'marquee-ellipse'
+  | 'lasso'
+  | 'crop'
+  | 'eyedropper'
+  | 'brush'
+  | 'clone-stamp'
+  | 'eraser'
+  | 'paint-bucket'
+  | 'gradient'
+  | 'text'
+  | 'shape-rect'
+  | 'shape-ellipse'
+  | 'shape-line'
+  | 'hand'
+  | 'zoom';
+
+export type BlendMode =
+  | 'source-over'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'exclusion';
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface LayerData {
+  id: string;
+  name: string;
+  visible: boolean;
+  locked: boolean;
+  opacity: number; // 0 to 1
+  blendMode: BlendMode;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  imageData?: ImageData;
+}
+
+export interface ToolOptions {
+  brushSize: number;
+  brushHardness: number;
+  brushOpacity: number;
+  eraserSize: number;
+  tolerance: number; // For paint bucket
+  fontSize: number;
+  fontFamily: string;
+  textColor: string;
+  shapeFillColor: string;
+  shapeStrokeColor: string;
+  shapeStrokeWidth: number;
+  cropAspect: 'free' | '1:1' | '16:9' | '4:3';
+}
+
+export interface DocumentState {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  zoom: number; // 1 = 100%
+  pan: Point;
+  activeLayerId: string;
+}
