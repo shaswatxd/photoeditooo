@@ -113,7 +113,7 @@ export class ProjectSerializer {
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.download = `${project.name}.photopea.json`;
+    link.download = `${project.name}.photoeditooo`;
     link.href = url;
     document.body.appendChild(link);
     link.click();

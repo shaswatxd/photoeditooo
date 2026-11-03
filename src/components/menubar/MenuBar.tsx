@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
+import { Sparkles } from 'lucide-react';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -58,7 +59,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Save Project (.json)',
+      label: 'Save Project (.photoeditooo)',
       shortcut: 'Ctrl+S',
       onClick: () => onSaveFile?.('json'),
     },
@@ -221,13 +222,21 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   ];
 
   return (
-    <div className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40">
-      {/* Photopea brand badge */}
-      <div className="flex items-center space-x-1.5 mr-3 pr-3 border-r border-pea-border">
-        <div className="w-4 h-4 rounded-xs bg-pea-accent flex items-center justify-center font-bold text-white text-[10px]">
-          P
+    <div className="h-8 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40 shadow-xs">
+      {/* photoeditooo modern brand badge */}
+      <div className="flex items-center space-x-2 mr-3 pr-3 border-r border-pea-border/80">
+        <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-brand text-white">
+          <Sparkles size={11} className="animate-pulse" />
         </div>
-        <span className="font-bold text-pea-bright text-xs tracking-tight">Photopea</span>
+        <div className="flex items-center space-x-1">
+          <span className="font-bold text-pea-bright text-xs tracking-tight">photo</span>
+          <span className="font-extrabold bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent text-xs tracking-tight">
+            editooo
+          </span>
+        </div>
+        <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.2 bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 rounded-sm">
+          Studio
+        </span>
       </div>
 
       {menus.map((menu) => (

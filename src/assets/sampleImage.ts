@@ -4,83 +4,85 @@ export function createSampleProject(): Layer[] {
   const width = 1200;
   const height = 800;
 
-  // 1. Background Layer (Deep dark gradient)
+  // 1. Background Layer (Deep dark obsidian/indigo gradient)
   const bgLayer = new Layer({
-    name: 'Background',
+    name: 'Background Ambient',
     width,
     height,
   });
   const bgCtx = bgLayer.ctx;
   const grad = bgCtx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, '#0f172a');
-  grad.addColorStop(0.5, '#1e1b4b');
-  grad.addColorStop(1, '#090d16');
+  grad.addColorStop(0, '#090a0f');
+  grad.addColorStop(0.4, '#131127');
+  grad.addColorStop(0.8, '#1e1145');
+  grad.addColorStop(1, '#08090d');
   bgCtx.fillStyle = grad;
   bgCtx.fillRect(0, 0, width, height);
 
-  // 2. Mountain Silhouette Layer
+  // 2. Cosmic Mountain & Glow Silhouette
   const artLayer = new Layer({
-    name: 'Mountains Art',
+    name: 'Landscape Art',
     width,
     height,
-    opacity: 0.9,
+    opacity: 0.95,
   });
   const artCtx = artLayer.ctx;
 
-  // Draw stylized glowing neon sun
-  const sunGrad = artCtx.createRadialGradient(600, 340, 20, 600, 340, 160);
+  // Glowing neon celestial orb
+  const sunGrad = artCtx.createRadialGradient(600, 330, 20, 600, 330, 180);
   sunGrad.addColorStop(0, '#f43f5e');
-  sunGrad.addColorStop(0.7, '#fb923c');
-  sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  sunGrad.addColorStop(0.5, '#ec4899');
+  sunGrad.addColorStop(0.8, '#8b5cf6');
+  sunGrad.addColorStop(1, 'rgba(139, 92, 246, 0)');
   artCtx.fillStyle = sunGrad;
   artCtx.beginPath();
-  artCtx.arc(600, 340, 160, 0, Math.PI * 2);
+  artCtx.arc(600, 330, 180, 0, Math.PI * 2);
   artCtx.fill();
 
-  // Mountain ridge 1 (back)
-  artCtx.fillStyle = '#4338ca';
+  // Mountain ridge 1 (back violet)
+  artCtx.fillStyle = '#4c1d95';
   artCtx.beginPath();
-  artCtx.moveTo(100, 600);
-  artCtx.lineTo(400, 320);
-  artCtx.lineTo(650, 560);
-  artCtx.lineTo(850, 380);
-  artCtx.lineTo(1100, 600);
-  artCtx.lineTo(100, 600);
+  artCtx.moveTo(80, 620);
+  artCtx.lineTo(380, 310);
+  artCtx.lineTo(620, 540);
+  artCtx.lineTo(870, 350);
+  artCtx.lineTo(1120, 620);
+  artCtx.lineTo(80, 620);
   artCtx.fill();
 
-  // Mountain ridge 2 (front)
-  artCtx.fillStyle = '#1e1b4b';
+  // Mountain ridge 2 (mid indigo)
+  artCtx.fillStyle = '#311042';
   artCtx.beginPath();
-  artCtx.moveTo(0, 650);
-  artCtx.lineTo(250, 420);
-  artCtx.lineTo(550, 650);
-  artCtx.lineTo(750, 480);
-  artCtx.lineTo(1050, 700);
-  artCtx.lineTo(1200, 650);
+  artCtx.moveTo(0, 660);
+  artCtx.lineTo(240, 410);
+  artCtx.lineTo(540, 640);
+  artCtx.lineTo(760, 460);
+  artCtx.lineTo(1040, 690);
+  artCtx.lineTo(1200, 640);
   artCtx.lineTo(1200, 800);
   artCtx.lineTo(0, 800);
   artCtx.fill();
 
   // Ground plane
-  artCtx.fillStyle = '#0f172a';
-  artCtx.fillRect(0, 650, width, 150);
+  artCtx.fillStyle = '#090a0f';
+  artCtx.fillRect(0, 660, width, 140);
 
   // 3. Typography Layer
   const textLayer = new Layer({
-    name: 'Photopea Title',
+    name: 'Brand Typography',
     width,
     height,
     blendMode: 'screen',
   });
   const textCtx = textLayer.ctx;
-  textCtx.font = 'bold 54px -apple-system, sans-serif';
-  textCtx.fillStyle = '#38bdf8';
+  textCtx.font = '800 56px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  textCtx.fillStyle = '#818cf8';
   textCtx.textAlign = 'center';
-  textCtx.fillText('PHOTOPEA CLONE', 600, 180);
+  textCtx.fillText('photoeditooo', 600, 175);
 
-  textCtx.font = '20px sans-serif';
-  textCtx.fillStyle = '#94a3b8';
-  textCtx.fillText('Online Photoshop-Style Photo & Graphics Editor', 600, 220);
+  textCtx.font = '500 19px -apple-system, sans-serif';
+  textCtx.fillStyle = '#c7d2fe';
+  textCtx.fillText('Next-Gen Creative Photo & Vector Graphics Studio', 600, 215);
 
   return [bgLayer, artLayer, textLayer];
 }

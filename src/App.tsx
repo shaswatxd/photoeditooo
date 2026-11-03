@@ -19,7 +19,7 @@ export const App: React.FC = () => {
   const store = useEditorStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Enable Photopea keyboard shortcuts
+  // Enable keyboard shortcuts
   useKeyboardShortcuts();
 
   // Initialize sample project with layered artwork on first load
@@ -31,7 +31,7 @@ export const App: React.FC = () => {
     useEditorStore.setState({
       document: {
         id: 'doc_sample',
-        name: 'Artwork-Sample.psd',
+        name: 'photoeditooo-studio.psd',
         width: 1200,
         height: 800,
         zoom: 0.85,
@@ -83,7 +83,7 @@ export const App: React.FC = () => {
       }
 
       // 2. Project JSON format
-      if (fileName.endsWith('.json')) {
+      if (fileName.endsWith('.json') || fileName.endsWith('.photoeditooo')) {
         const text = await file.text();
         const project = await ProjectSerializer.deserialize(text);
 
@@ -175,7 +175,7 @@ export const App: React.FC = () => {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept="image/*,.psd,.json"
+        accept="image/*,.psd,.json,.photoeditooo"
         className="hidden"
       />
 
@@ -196,14 +196,27 @@ export const App: React.FC = () => {
       </div>
 
       {/* Bottom Status Bar */}
-      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/70 select-none">
+      <div className="h-6 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[11px] text-pea-text/75 select-none">
         <div className="flex items-center space-x-4">
-          <span>Doc: {store.document.width} × {store.document.height} px</span>
-          <span>Zoom: {Math.round(store.zoom * 100)}%</span>
-          <span>RGB / 8-bit</span>
+          <div className="flex items-center space-x-1.5">
+            <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-semibold text-pea-bright">photoeditooo</span>
+          </div>
+          <span className="text-pea-border">|</span>
+          <span>{store.document.width} × {store.document.height} px</span>
+          <span className="text-pea-border">|</span>
+          <span className="font-mono text-pea-bright">{Math.round(store.zoom * 100)}%</span>
+          <span className="text-pea-border">|</span>
+          <span className="px-1.5 py-0.2 bg-pea-panel border border-pea-border/80 rounded-2xs text-[10px]">
+            sRGB 8-bit
+          </span>
         </div>
-        <div className="flex items-center space-x-3">
-          <span className="text-pea-text/90">Tip: Space + Drag to Pan | Scroll to Zoom | Ctrl+Z to Undo</span>
+        <div className="flex items-center space-x-3 text-[10px] text-pea-text/60">
+          <span>Space + Drag: Pan</span>
+          <span>•</span>
+          <span>Wheel: Zoom</span>
+          <span>•</span>
+          <span>Ctrl+Z: Undo</span>
         </div>
       </div>
 

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { X } from 'lucide-react';
+import { X, Scaling } from 'lucide-react';
 
 export const CanvasSizeModal: React.FC = () => {
   const { modalOpen, openModal, document: doc, layers, pushHistory } = useEditorStore();
@@ -30,59 +30,62 @@ export const CanvasSizeModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs">
-      <div className="bg-pea-panel border border-pea-border w-[380px] shadow-2xl text-pea-text text-sm">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs">
+      <div className="bg-pea-panel border border-pea-border w-[400px] shadow-2xl rounded-lg text-pea-text text-sm overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-semibold text-pea-bright text-xs">Canvas Size</span>
+        <div className="flex items-center justify-between px-5 py-3 bg-pea-darker border-b border-pea-border">
+          <div className="flex items-center space-x-2">
+            <Scaling size={14} className="text-indigo-400" />
+            <span className="font-semibold text-pea-bright text-xs">Resize Canvas</span>
+          </div>
           <button
             onClick={() => openModal(null)}
-            className="text-pea-text hover:text-pea-bright p-1"
+            className="text-pea-text hover:text-pea-bright p-1 cursor-pointer transition-colors"
           >
             <X size={16} />
           </button>
         </div>
 
         {/* Content */}
-        <div className="p-4 space-y-4">
-          <div className="text-xs text-pea-text/80 mb-2">
-            Current size: {doc.width} × {doc.height} px
+        <div className="p-5 space-y-4">
+          <div className="text-xs text-pea-text/80 bg-pea-darkest p-2 rounded-md border border-pea-border/60">
+            Current Dimensions: <span className="font-mono text-pea-bright">{doc.width} × {doc.height} px</span>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs text-pea-text mb-1">New Width (px)</label>
+              <label className="block text-xs font-medium text-pea-bright mb-1">New Width (px)</label>
               <input
                 type="number"
                 value={width}
                 onChange={(e) => setWidth(Number(e.target.value))}
-                className="w-full bg-pea-darkest border border-pea-border px-3 py-1.5 text-pea-bright text-xs focus:outline-none focus:border-pea-accent"
+                className="w-full bg-pea-darkest border border-pea-border rounded-md px-3 py-1.5 text-pea-bright text-xs font-mono focus:outline-none focus:border-indigo-500"
               />
             </div>
             <div>
-              <label className="block text-xs text-pea-text mb-1">New Height (px)</label>
+              <label className="block text-xs font-medium text-pea-bright mb-1">New Height (px)</label>
               <input
                 type="number"
                 value={height}
                 onChange={(e) => setHeight(Number(e.target.value))}
-                className="w-full bg-pea-darkest border border-pea-border px-3 py-1.5 text-pea-bright text-xs focus:outline-none focus:border-pea-accent"
+                className="w-full bg-pea-darkest border border-pea-border rounded-md px-3 py-1.5 text-pea-bright text-xs font-mono focus:outline-none focus:border-indigo-500"
               />
             </div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-4 py-3 bg-pea-darker border-t border-pea-border">
+        <div className="flex items-center justify-end gap-2 px-5 py-3 bg-pea-darker border-t border-pea-border">
           <button
             onClick={() => openModal(null)}
-            className="px-4 py-1.5 text-xs text-pea-text hover:bg-pea-hover"
+            className="px-4 py-1.5 text-xs text-pea-text hover:bg-pea-hover rounded-md cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-5 py-1.5 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover"
+            className="px-5 py-1.5 text-xs bg-indigo-600 text-white font-medium hover:bg-indigo-500 rounded-md shadow-brand transition-colors cursor-pointer"
           >
-            Apply
+            Apply Resize
           </button>
         </div>
       </div>
