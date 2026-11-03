@@ -3,7 +3,6 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
-import { Sparkles } from 'lucide-react';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -33,7 +32,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('new-doc'),
     },
     {
-      label: 'Open Image / PSD...',
+      label: 'Open...',
       shortcut: 'Ctrl+O',
       onClick: () => {
         if (onOpenFile) onOpenFile();
@@ -42,19 +41,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Quick Export as PNG',
+      label: 'Export as PNG',
       onClick: () => onSaveFile?.('png'),
     },
     {
-      label: 'Save as JPEG',
+      label: 'Export as JPEG',
       onClick: () => onSaveFile?.('jpeg'),
     },
     {
-      label: 'Save as WEBP',
+      label: 'Export as WEBP',
       onClick: () => onSaveFile?.('webp'),
     },
     {
-      label: 'Save as PSD',
+      label: 'Export as PSD',
       onClick: () => onSaveFile?.('psd'),
     },
     { divider: true },
@@ -95,7 +94,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Fill with Foreground Color',
+      label: 'Fill with Foreground',
       shortcut: 'Alt+Backspace',
       onClick: () => {
         if (activeLayer && !activeLayer.locked) {
@@ -110,7 +109,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
   const imageItems: MenuItem[] = [
     {
-      label: 'Brightness / Contrast & Hue...',
+      label: 'Adjustments...',
       onClick: () => store.openModal('adjustments'),
     },
     {
@@ -119,12 +118,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Invert Colors',
+      label: 'Invert',
       shortcut: 'Ctrl+I',
       onClick: () => applyActiveLayerFilter('Invert', (d) => Adjustments.applyInvert(d)),
     },
     {
-      label: 'Desaturate / Grayscale',
+      label: 'Desaturate',
       shortcut: 'Ctrl+Shift+U',
       onClick: () => applyActiveLayerFilter('Grayscale', (d) => Adjustments.applyGrayscale(d)),
     },
@@ -172,7 +171,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
     },
     {
-      label: 'Find Edges / Edge Detect',
+      label: 'Find Edges',
       onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
     },
     {
@@ -193,7 +192,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.setZoom(store.zoom / 1.25),
     },
     {
-      label: 'Actual Pixels (100%)',
+      label: 'Fit to 100%',
       shortcut: 'Ctrl 1',
       onClick: () => {
         store.setZoom(1.0);
@@ -222,21 +221,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   ];
 
   return (
-    <div className="h-8 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40 shadow-xs">
-      {/* photoeditooo modern brand badge */}
-      <div className="flex items-center space-x-2 mr-3 pr-3 border-r border-pea-border/80">
-        <div className="w-5 h-5 rounded-md bg-gradient-to-tr from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center shadow-brand text-white">
-          <Sparkles size={11} className="animate-pulse" />
+    <div className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40">
+      {/* Clean, minimalist brand mark */}
+      <div className="flex items-center space-x-1.5 mr-3 pr-3 border-r border-pea-border">
+        <div className="w-4 h-4 rounded-xs bg-pea-accent flex items-center justify-center text-white">
+          <div className="w-1.5 h-1.5 rounded-full bg-white" />
         </div>
-        <div className="flex items-center space-x-1">
-          <span className="font-bold text-pea-bright text-xs tracking-tight">photo</span>
-          <span className="font-extrabold bg-gradient-to-r from-indigo-400 via-purple-300 to-pink-400 bg-clip-text text-transparent text-xs tracking-tight">
-            editooo
-          </span>
-        </div>
-        <span className="text-[9px] font-semibold uppercase tracking-wider px-1.5 py-0.2 bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 rounded-sm">
-          Studio
-        </span>
+        <span className="font-semibold text-pea-bright text-xs tracking-tight">photoeditooo</span>
       </div>
 
       {menus.map((menu) => (

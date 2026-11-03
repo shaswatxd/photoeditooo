@@ -26,12 +26,12 @@ export const App: React.FC = () => {
   useEffect(() => {
     const sampleLayers = createSampleProject();
     store.history.clear();
-    store.history.pushState('Sample Project', sampleLayers, sampleLayers[2].id);
+    store.history.pushState('Initial Document', sampleLayers, sampleLayers[2].id);
 
     useEditorStore.setState({
       document: {
         id: 'doc_sample',
-        name: 'photoeditooo-studio.psd',
+        name: 'Untitled-1.psd',
         width: 1200,
         height: 800,
         zoom: 0.85,
@@ -196,27 +196,20 @@ export const App: React.FC = () => {
       </div>
 
       {/* Bottom Status Bar */}
-      <div className="h-6 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[11px] text-pea-text/75 select-none">
-        <div className="flex items-center space-x-4">
-          <div className="flex items-center space-x-1.5">
-            <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-semibold text-pea-bright">photoeditooo</span>
-          </div>
-          <span className="text-pea-border">|</span>
+      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
+        <div className="flex items-center space-x-3 font-mono">
           <span>{store.document.width} × {store.document.height} px</span>
           <span className="text-pea-border">|</span>
-          <span className="font-mono text-pea-bright">{Math.round(store.zoom * 100)}%</span>
+          <span>{Math.round(store.zoom * 100)}%</span>
           <span className="text-pea-border">|</span>
-          <span className="px-1.5 py-0.2 bg-pea-panel border border-pea-border/80 rounded-2xs text-[10px]">
-            sRGB 8-bit
-          </span>
+          <span>RGB / 8-bit</span>
         </div>
-        <div className="flex items-center space-x-3 text-[10px] text-pea-text/60">
-          <span>Space + Drag: Pan</span>
+        <div className="flex items-center space-x-3 text-[10px] text-pea-text/50">
+          <span>Space + Drag to Pan</span>
           <span>•</span>
-          <span>Wheel: Zoom</span>
+          <span>Scroll to Zoom</span>
           <span>•</span>
-          <span>Ctrl+Z: Undo</span>
+          <span>Ctrl+Z to Undo</span>
         </div>
       </div>
 

@@ -8,29 +8,19 @@ export default {
     extend: {
       colors: {
         pea: {
-          darkest: '#0e0f12',
-          darker: '#14161b',
-          dark: '#1a1d24',
-          panel: '#20232c',
-          hover: '#2b2f3b',
-          border: '#2d313d',
-          active: '#393f4e',
-          text: '#9ca3af',
+          darkest: '#101114',
+          darker: '#16171b',
+          dark: '#1c1d22',
+          panel: '#22232a',
+          hover: '#2b2d35',
+          border: '#2f313a',
+          active: '#383a45',
+          text: '#9ba0ab',
           bright: '#f3f4f6',
-          accent: '#6366f1',
-          accentHover: '#4f46e5',
+          accent: '#3b82f6',
+          accentHover: '#2563eb',
         },
-        brand: {
-          primary: '#6366f1',
-          secondary: '#ec4899',
-          cyan: '#06b6d4',
-          purple: '#8b5cf6',
-        }
       },
-      boxShadow: {
-        'brand': '0 0 20px -5px rgba(99, 102, 241, 0.35)',
-        'panel': '0 4px 20px -2px rgba(0, 0, 0, 0.45)',
-      }
     },
   },
   plugins: [],
