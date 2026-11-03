@@ -33,7 +33,7 @@ export const DocumentViewport: React.FC = () => {
   const [isToolActive, setIsToolActive] = useState(false);
 
   // Multi-touch gestures for mobile / tablet pinch-to-zoom & two-finger pan
-  const activePointersRef = useRef<Map<number, Point>>(new Map());
+  const activeTouchPointersRef = useRef<Map<number, Point>>(new Map());
   const touchStartDistRef = useRef<number | null>(null);
   const touchStartZoomRef = useRef<number>(1);
   const touchStartCenterRef = useRef<Point>({ x: 0, y: 0 });
@@ -100,9 +100,9 @@ export const DocumentViewport: React.FC = () => {
   useEffect(() => {
     if (containerRef.current) {
       const rect = containerRef.current.getBoundingClientRect();
-      const cx = (rect.width - store.document.width) / 2;
-      const cy = (rect.height - store.document.height) / 2;
-      store.setPan({ x: Math.max(20, cx), y: Math.max(20, cy) });
+      const cx = (rect.width - store.document.width * store.zoom) / 2;
+      const cy = (rect.height - store.document.height * store.zoom) / 2;
+      store.setPan({ x: Math.max(20, Math.round(cx)), y: Math.max(20, Math.round(cy)) });
     }
   }, []);
 
@@ -146,21 +146,29 @@ export const DocumentViewport: React.FC = () => {
 
   // Handle pointer down
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    // Record pointer for touch tracking
-    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    // Pointer capture guarantees drag events continue outside canvas element
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore fallback
+    }
 
-    // Multi-touch: If two or more touches detected, switch to pinch-to-zoom & two-finger pan
-    if (activePointersRef.current.size >= 2) {
-      setIsToolActive(false);
-      const points = Array.from(activePointersRef.current.values());
-      const p1 = points[0];
-      const p2 = points[1];
-      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      touchStartDistRef.current = dist;
-      touchStartZoomRef.current = store.zoom;
-      touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-      touchStartPanRef.current = { ...store.pan };
-      return;
+    // Touch only: Track multi-touch for pinch-to-zoom
+    if (e.pointerType === 'touch') {
+      activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (activeTouchPointersRef.current.size >= 2) {
+        setIsToolActive(false);
+        const points = Array.from(activeTouchPointersRef.current.values());
+        const p1 = points[0];
+        const p2 = points[1];
+        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        touchStartDistRef.current = dist;
+        touchStartZoomRef.current = store.zoom;
+        touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+        touchStartPanRef.current = { ...store.pan };
+        return;
+      }
     }
 
     // Middle click or Spacebar drag initiates pan
@@ -170,7 +178,7 @@ export const DocumentViewport: React.FC = () => {
       return;
     }
 
-    if (e.button !== 0 && e.pointerType === 'mouse') return; // Only process primary click for tools
+    if (e.button !== 0 && e.pointerType === 'mouse') return; // Only process left click for tools
 
     const docPos = screenToDoc(e.clientX, e.clientY);
     setStartPoint(docPos);
@@ -192,14 +200,14 @@ export const DocumentViewport: React.FC = () => {
       return;
     }
 
-    if (!activeLayer) return;
-
-    // Eyedropper tool
+    // Eyedropper tool - samples true visible composite color across layers
     if (store.activeTool === 'eyedropper') {
-      const hex = toolsRef.current.eyedropper.sampleColor(docPos.x, docPos.y, activeLayer);
+      const hex = toolsRef.current.eyedropper.sampleColor(docPos.x, docPos.y, store.layers);
       store.setForegroundColor(hex);
       return;
     }
+
+    if (!activeLayer) return;
 
     // Paint Bucket tool
     if (store.activeTool === 'paint-bucket') {
@@ -209,6 +217,7 @@ export const DocumentViewport: React.FC = () => {
       };
       toolsRef.current.bucket.setSelectionMask(store.selectionMask);
       toolsRef.current.bucket.fill(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Paint Bucket');
       return;
     }
@@ -233,7 +242,7 @@ export const DocumentViewport: React.FC = () => {
       return;
     }
 
-    // Brush tool
+    // Brush tool - immediate dot render on click
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.options = {
         size: store.toolOptions.brushSize,
@@ -243,10 +252,11 @@ export const DocumentViewport: React.FC = () => {
       };
       toolsRef.current.brush.setSelectionMask(store.selectionMask);
       toolsRef.current.brush.onPointerDown(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
 
-    // Eraser tool
+    // Eraser tool - immediate erase dot render on click
     if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.options = {
         size: store.toolOptions.eraserSize,
@@ -255,6 +265,7 @@ export const DocumentViewport: React.FC = () => {
       };
       toolsRef.current.eraser.setSelectionMask(store.selectionMask);
       toolsRef.current.eraser.onPointerDown(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
 
@@ -275,6 +286,7 @@ export const DocumentViewport: React.FC = () => {
       };
       toolsRef.current.clone.setSelectionMask(store.selectionMask);
       toolsRef.current.clone.onPointerDown(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
 
@@ -293,31 +305,30 @@ export const DocumentViewport: React.FC = () => {
 
   // Handle pointer move
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    // Update pointer position
-    if (activePointersRef.current.has(e.pointerId)) {
-      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    }
+    // Multi-touch gestures (Pinch-to-zoom & two-finger pan on touch)
+    if (e.pointerType === 'touch' && activeTouchPointersRef.current.has(e.pointerId)) {
+      activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    // Multi-touch gestures (Pinch-to-zoom & two-finger pan)
-    if (activePointersRef.current.size >= 2 && touchStartDistRef.current && containerRef.current) {
-      const points = Array.from(activePointersRef.current.values());
-      const p1 = points[0];
-      const p2 = points[1];
-      const currentDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      const currentCenter = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      if (activeTouchPointersRef.current.size >= 2 && touchStartDistRef.current && containerRef.current) {
+        const points = Array.from(activeTouchPointersRef.current.values());
+        const p1 = points[0];
+        const p2 = points[1];
+        const currentDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+        const currentCenter = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
 
-      const scale = currentDist / touchStartDistRef.current;
-      const newZoom = Math.max(0.1, Math.min(10, touchStartZoomRef.current * scale));
+        const scale = currentDist / touchStartDistRef.current;
+        const newZoom = Math.max(0.1, Math.min(10, touchStartZoomRef.current * scale));
 
-      const dx = currentCenter.x - touchStartCenterRef.current.x;
-      const dy = currentCenter.y - touchStartCenterRef.current.y;
+        const dx = currentCenter.x - touchStartCenterRef.current.x;
+        const dy = currentCenter.y - touchStartCenterRef.current.y;
 
-      store.setZoom(newZoom);
-      store.setPan({
-        x: touchStartPanRef.current.x + dx,
-        y: touchStartPanRef.current.y + dy,
-      });
-      return;
+        store.setZoom(newZoom);
+        store.setPan({
+          x: touchStartPanRef.current.x + dx,
+          y: touchStartPanRef.current.y + dy,
+        });
+        return;
+      }
     }
 
     const docPos = screenToDoc(e.clientX, e.clientY);
@@ -393,9 +404,19 @@ export const DocumentViewport: React.FC = () => {
 
   // Handle pointer up
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    activePointersRef.current.delete(e.pointerId);
-    if (activePointersRef.current.size < 2) {
-      touchStartDistRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore
+    }
+
+    if (e.pointerType === 'touch') {
+      activeTouchPointersRef.current.delete(e.pointerId);
+      if (activeTouchPointersRef.current.size < 2) {
+        touchStartDistRef.current = null;
+      }
     }
 
     if (isPanning) {
@@ -413,15 +434,19 @@ export const DocumentViewport: React.FC = () => {
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Brush Tool');
     } else if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.onPointerUp(activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Eraser Tool');
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Clone Stamp');
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Move Layer');
     } else if (store.activeTool === 'marquee-rect' && dragSelectionRect) {
       store.selectionMask.setRect(
@@ -483,12 +508,21 @@ export const DocumentViewport: React.FC = () => {
     setStartPoint(null);
   };
 
-  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    activePointersRef.current.delete(e.pointerId);
-    if (activePointersRef.current.size < 2) {
-      touchStartDistRef.current = null;
-    }
+  const handlePointerLeave = () => {
     setIsPanning(false);
+    setCursorPos(null);
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {}
+    activeTouchPointersRef.current.clear();
+    touchStartDistRef.current = null;
+    setIsPanning(false);
+    setIsToolActive(false);
     setCursorPos(null);
   };
 
@@ -532,6 +566,7 @@ export const DocumentViewport: React.FC = () => {
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerLeave}
+          onPointerCancel={handlePointerCancel}
         />
 
         {/* Scratch Overlay Layer */}

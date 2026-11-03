@@ -80,7 +80,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
   const defaultDoc: DocumentState = {
     id: 'doc_1',
-    name: 'Untitled-1',
+    name: 'photoeditooo-canvas-1',
     width: 1280,
     height: 720,
     zoom: 1.0,
@@ -127,7 +127,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
     setSidebarOpen: (open) => set({ isSidebarOpen: open }),
 
-    initDocument: ({ name = 'Untitled-1', width, height, fillWhite = true }) => {
+    initDocument: ({ name = 'photoeditooo-canvas-1', width, height, fillWhite = true }) => {
       const bgLayer = new Layer({
         name: 'Background',
         width,

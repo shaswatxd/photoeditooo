@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { X } from 'lucide-react';
 
 interface Preset {
@@ -20,7 +21,7 @@ const PRESETS: Preset[] = [
 
 export const NewDocumentModal: React.FC = () => {
   const { modalOpen, openModal, initDocument } = useEditorStore();
-  const [docName, setDocName] = useState('Untitled-1');
+  const [docName, setDocName] = useState('photoeditooo-canvas');
   const [width, setWidth] = useState(1280);
   const [height, setHeight] = useState(720);
   const [bgType, setBgType] = useState<'white' | 'transparent'>('white');
@@ -29,7 +30,7 @@ export const NewDocumentModal: React.FC = () => {
 
   const handleCreate = () => {
     initDocument({
-      name: docName || 'Untitled',
+      name: docName || 'photoeditooo-canvas',
       width: Number(width),
       height: Number(height),
       fillWhite: bgType === 'white',
@@ -42,7 +43,10 @@ export const NewDocumentModal: React.FC = () => {
       <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[460px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-medium text-pea-bright text-xs">New Document</span>
+          <div className="flex items-center space-x-2">
+            <PhotoeditoooIcon size={14} />
+            <span className="font-medium text-pea-bright text-xs">New Document</span>
+          </div>
           <button
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"

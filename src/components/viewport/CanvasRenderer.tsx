@@ -3,31 +3,31 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
 
 interface CanvasRendererProps {
-  onPointerDown: (e: React.PointerEvent<HTMLCanvasElement>) => void;
-  onPointerMove: (e: React.PointerEvent<HTMLCanvasElement>) => void;
-  onPointerUp: (e: React.PointerEvent<HTMLCanvasElement>) => void;
-  onPointerLeave: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerMove?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerUp?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerLeave?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onPointerCancel?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
 }
 
-// Cached checkerboard pattern
-let cachedPattern: CanvasPattern | null = null;
+// Cached transparency checkerboard pattern
+let checkerPattern: CanvasPattern | null = null;
 function getCheckerboardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
-  if (cachedPattern) return cachedPattern;
-  if (typeof document === 'undefined') return null;
-
+  if (checkerPattern) return checkerPattern;
   const patternCanvas = document.createElement('canvas');
   patternCanvas.width = 16;
   patternCanvas.height = 16;
-  const pctx = patternCanvas.getContext('2d');
-  if (pctx) {
-    pctx.fillStyle = '#ffffff';
-    pctx.fillRect(0, 0, 16, 16);
-    pctx.fillStyle = '#e5e5e5';
-    pctx.fillRect(0, 0, 8, 8);
-    pctx.fillRect(8, 8, 8, 8);
-    cachedPattern = ctx.createPattern(patternCanvas, 'repeat');
-  }
-  return cachedPattern;
+  const pCtx = patternCanvas.getContext('2d');
+  if (!pCtx) return null;
+
+  pCtx.fillStyle = '#1e2026';
+  pCtx.fillRect(0, 0, 16, 16);
+  pCtx.fillStyle = '#262930';
+  pCtx.fillRect(0, 0, 8, 8);
+  pCtx.fillRect(8, 8, 8, 8);
+
+  checkerPattern = ctx.createPattern(patternCanvas, 'repeat');
+  return checkerPattern;
 }
 
 export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
@@ -35,11 +35,12 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   onPointerMove,
   onPointerUp,
   onPointerLeave,
+  onPointerCancel,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { document: doc, layers, zoom, pan, gridVisible } = useEditorStore();
 
-  // Keep canvas buffer matching parent container size without stretching distortion
+  // Resize canvas resolution to match its container viewport exactly
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !canvas.parentElement) return;
@@ -87,7 +88,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
 
     // 3. Optional Grid Overlay
     if (gridVisible) {
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.15)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1 / zoom;
       const gridSize = 50;
       ctx.beginPath();
@@ -117,6 +118,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerLeave={onPointerLeave}
+      onPointerCancel={onPointerCancel}
       className="absolute inset-0 touch-none w-full h-full"
     />
   );

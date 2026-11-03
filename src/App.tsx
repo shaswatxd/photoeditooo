@@ -26,20 +26,20 @@ export const App: React.FC = () => {
   useEffect(() => {
     const sampleLayers = createSampleProject();
     store.history.clear();
-    store.history.pushState('Initial Document', sampleLayers, sampleLayers[2].id);
+    store.history.pushState('Initial Document', sampleLayers, sampleLayers[1].id);
 
     useEditorStore.setState({
       document: {
         id: 'doc_sample',
-        name: 'Untitled-1.psd',
+        name: 'photoeditooo-canvas-1',
         width: 1200,
         height: 800,
         zoom: 0.85,
         pan: { x: 40, y: 30 },
-        activeLayerId: sampleLayers[2].id,
+        activeLayerId: sampleLayers[1].id,
       },
       layers: sampleLayers,
-      activeLayerId: sampleLayers[2].id,
+      activeLayerId: sampleLayers[1].id,
       historyEntries: store.history.getEntries(),
     });
   }, []);
@@ -204,7 +204,7 @@ export const App: React.FC = () => {
           <span className="text-pea-border">|</span>
           <span>RGB / 8-bit</span>
         </div>
-        <div className="flex items-center space-x-3 text-[10px] text-pea-text/50">
+        <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
           <span>Space + Drag to Pan</span>
           <span>•</span>
           <span>Scroll to Zoom</span>

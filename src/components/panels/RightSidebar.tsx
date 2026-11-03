@@ -4,6 +4,7 @@ import { LayersPanel } from './LayersPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
+import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { Layers, History, Palette, Sliders, X } from 'lucide-react';
 
 export const RightSidebar: React.FC = () => {
@@ -14,8 +15,11 @@ export const RightSidebar: React.FC = () => {
   const sidebarContent = (
     <div className="flex flex-col h-full bg-pea-panel select-none">
       {/* Mobile Drawer Header with Close Button */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-pea-darkest border-b border-pea-border md:hidden">
-        <span className="font-semibold text-pea-bright text-xs">Workstation Panels</span>
+      <div className="flex items-center justify-between px-3 py-2 bg-pea-darkest border-b border-pea-border md:hidden">
+        <div className="flex items-center space-x-2">
+          <PhotoeditoooIcon size={14} />
+          <span className="font-semibold text-pea-bright text-xs">Workstation Panels</span>
+        </div>
         <button
           onClick={() => setSidebarOpen(false)}
           className="p-1 text-pea-text hover:text-pea-bright cursor-pointer"
