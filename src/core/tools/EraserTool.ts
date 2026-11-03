@@ -58,7 +58,7 @@ export class EraserTool extends BaseTool {
     this.lastY = y;
   }
 
-  public onPointerUp(layer: Layer): void {
+  public onPointerUp(_layer: Layer): void {
     this.isErasing = false;
   }
 

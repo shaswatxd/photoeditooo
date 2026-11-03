@@ -1,12 +1,10 @@
-import { useEffect } from 'vitest';
-// In browser runtime, React.useEffect will be used
-import React from 'react';
+import { useEffect } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 
 export function useKeyboardShortcuts() {
   const store = useEditorStore();
 
-  React.useEffect(() => {
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if user is typing in an input or textarea
       if (

@@ -38,7 +38,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     fillText: () => {},
     measureText: (text: string) => ({ width: text.length * 10 }),
     drawImage: () => {},
-    getImageData: (x: number, y: number, w: number, h: number) => ({
+    getImageData: (_x: number, _y: number, w: number, h: number) => ({
       width: w,
       height: h,
       data: new Uint8ClampedArray(w * h * 4),

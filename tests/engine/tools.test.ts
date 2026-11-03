@@ -35,7 +35,7 @@ describe('Interactive Drawing Tools', () => {
     const eyedropper = new EyedropperTool();
 
     // Mock getImageData returning an opaque blue pixel (0, 0, 255, 255)
-    layer.ctx.getImageData = (x: number, y: number, w: number, h: number) => ({
+    layer.ctx.getImageData = (_x: number, _y: number, _w: number, _h: number) => ({
       width: 1,
       height: 1,
       data: new Uint8ClampedArray([0, 0, 255, 255]),

@@ -63,7 +63,6 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
   });
 
   it('should clone stamp pixels from anchor point', () => {
-    const layer = new Layer({ name: 'CloneLayer', width: 100, height: 100 });
     const cloneStamp = new CloneStampTool({ size: 10 });
 
     cloneStamp.setSource(10, 10);

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point } from '../types/editor';
 
 export interface EditorStore {
   // Document state
@@ -306,7 +306,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     undo: () => {
-      const state = get();
       const snapshot = history.undo();
       if (snapshot) {
         set({
@@ -318,7 +317,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     redo: () => {
-      const state = get();
       const snapshot = history.redo();
       if (snapshot) {
         set({
