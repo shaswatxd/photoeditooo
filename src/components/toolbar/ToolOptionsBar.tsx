@@ -8,8 +8,8 @@ export const ToolOptionsBar: React.FC = () => {
   return (
     <div className="h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-3 text-xs text-pea-text select-none overflow-x-auto">
       {/* Left tool options */}
-      <div className="flex items-center space-x-4">
-        <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2 border-r border-pea-border">
+      <div className="flex items-center space-x-4 shrink-0">
+        <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none">
           {activeTool.replace('-', ' ')}
         </span>
 
