@@ -1,16 +1,29 @@
 import React, { useState } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
 import { LayersPanel } from './LayersPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
-import { Layers, History, Palette, Sliders } from 'lucide-react';
+import { Layers, History, Palette, Sliders, X } from 'lucide-react';
 
 export const RightSidebar: React.FC = () => {
   const [topTab, setTopTab] = useState<'layers' | 'history'>('layers');
   const [bottomTab, setBottomTab] = useState<'color' | 'properties'>('color');
+  const { isSidebarOpen, setSidebarOpen } = useEditorStore();
 
-  return (
-    <div className="w-64 bg-pea-panel border-l border-pea-border flex flex-col h-full select-none z-30">
+  const sidebarContent = (
+    <div className="flex flex-col h-full bg-pea-panel select-none">
+      {/* Mobile Drawer Header with Close Button */}
+      <div className="flex items-center justify-between px-3 py-1.5 bg-pea-darkest border-b border-pea-border md:hidden">
+        <span className="font-semibold text-pea-bright text-xs">Workstation Panels</span>
+        <button
+          onClick={() => setSidebarOpen(false)}
+          className="p-1 text-pea-text hover:text-pea-bright cursor-pointer"
+        >
+          <X size={15} />
+        </button>
+      </div>
+
       {/* Top Half: Layers & History */}
       <div className="flex-1 flex flex-col min-h-0 border-b border-pea-border">
         {/* Tabs header */}
@@ -79,5 +92,30 @@ export const RightSidebar: React.FC = () => {
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      {/* Desktop docked sidebar */}
+      <div className="hidden md:flex w-64 border-l border-pea-border flex-col h-full z-30 shrink-0">
+        {sidebarContent}
+      </div>
+
+      {/* Mobile slide-out drawer overlay */}
+      {isSidebarOpen && (
+        <div className="fixed inset-0 z-50 flex md:hidden">
+          {/* Backdrop */}
+          <div
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 bg-black/60 backdrop-blur-2xs transition-opacity"
+          />
+
+          {/* Drawer container */}
+          <div className="relative ml-auto w-72 max-w-[85vw] h-full shadow-2xl border-l border-pea-border z-10">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
+    </>
   );
 };

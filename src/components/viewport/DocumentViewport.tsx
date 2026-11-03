@@ -32,6 +32,13 @@ export const DocumentViewport: React.FC = () => {
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [isToolActive, setIsToolActive] = useState(false);
 
+  // Multi-touch gestures for mobile / tablet pinch-to-zoom & two-finger pan
+  const activePointersRef = useRef<Map<number, Point>>(new Map());
+  const touchStartDistRef = useRef<number | null>(null);
+  const touchStartZoomRef = useRef<number>(1);
+  const touchStartCenterRef = useRef<Point>({ x: 0, y: 0 });
+  const touchStartPanRef = useRef<Point>({ x: 0, y: 0 });
+
   // Tool instances
   const toolsRef = useRef({
     brush: new BrushTool(),
@@ -139,6 +146,23 @@ export const DocumentViewport: React.FC = () => {
 
   // Handle pointer down
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Record pointer for touch tracking
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    // Multi-touch: If two or more touches detected, switch to pinch-to-zoom & two-finger pan
+    if (activePointersRef.current.size >= 2) {
+      setIsToolActive(false);
+      const points = Array.from(activePointersRef.current.values());
+      const p1 = points[0];
+      const p2 = points[1];
+      const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      touchStartDistRef.current = dist;
+      touchStartZoomRef.current = store.zoom;
+      touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      touchStartPanRef.current = { ...store.pan };
+      return;
+    }
+
     // Middle click or Spacebar drag initiates pan
     if (e.button === 1 || isSpacePressed || store.activeTool === 'hand') {
       setIsPanning(true);
@@ -146,7 +170,7 @@ export const DocumentViewport: React.FC = () => {
       return;
     }
 
-    if (e.button !== 0) return; // Only process left click for tools
+    if (e.button !== 0 && e.pointerType === 'mouse') return; // Only process primary click for tools
 
     const docPos = screenToDoc(e.clientX, e.clientY);
     setStartPoint(docPos);
@@ -269,6 +293,33 @@ export const DocumentViewport: React.FC = () => {
 
   // Handle pointer move
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Update pointer position
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    // Multi-touch gestures (Pinch-to-zoom & two-finger pan)
+    if (activePointersRef.current.size >= 2 && touchStartDistRef.current && containerRef.current) {
+      const points = Array.from(activePointersRef.current.values());
+      const p1 = points[0];
+      const p2 = points[1];
+      const currentDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+      const currentCenter = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+
+      const scale = currentDist / touchStartDistRef.current;
+      const newZoom = Math.max(0.1, Math.min(10, touchStartZoomRef.current * scale));
+
+      const dx = currentCenter.x - touchStartCenterRef.current.x;
+      const dy = currentCenter.y - touchStartCenterRef.current.y;
+
+      store.setZoom(newZoom);
+      store.setPan({
+        x: touchStartPanRef.current.x + dx,
+        y: touchStartPanRef.current.y + dy,
+      });
+      return;
+    }
+
     const docPos = screenToDoc(e.clientX, e.clientY);
     setCursorPos(docPos);
 
@@ -342,6 +393,11 @@ export const DocumentViewport: React.FC = () => {
 
   // Handle pointer up
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      touchStartDistRef.current = null;
+    }
+
     if (isPanning) {
       setIsPanning(false);
       return;
@@ -427,6 +483,15 @@ export const DocumentViewport: React.FC = () => {
     setStartPoint(null);
   };
 
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      touchStartDistRef.current = null;
+    }
+    setIsPanning(false);
+    setCursorPos(null);
+  };
+
   return (
     <div className="flex-1 flex flex-col bg-pea-darkest relative overflow-hidden select-none">
       <DocumentTabs />
@@ -466,10 +531,7 @@ export const DocumentViewport: React.FC = () => {
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerLeave={() => {
-            setIsPanning(false);
-            setCursorPos(null);
-          }}
+          onPointerLeave={handlePointerLeave}
         />
 
         {/* Scratch Overlay Layer */}

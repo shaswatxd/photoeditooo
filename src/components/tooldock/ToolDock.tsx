@@ -29,23 +29,23 @@ export const ToolDock: React.FC = () => {
   const { activeTool, setActiveTool } = useEditorStore();
 
   const tools: ToolItem[] = [
-    { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={16} /> },
-    { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={16} /> },
-    { id: 'lasso', label: 'Lasso Selection', hotkey: 'L', icon: <Lasso size={16} /> },
-    { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={16} /> },
-    { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={16} /> },
-    { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={16} /> },
-    { id: 'clone-stamp', label: 'Clone Stamp', hotkey: 'S', icon: <Stamp size={16} /> },
-    { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={16} /> },
-    { id: 'paint-bucket', label: 'Paint Bucket Tool', hotkey: 'G', icon: <PaintBucket size={16} /> },
-    { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={16} /> },
-    { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={16} /> },
-    { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={16} /> },
-    { id: 'zoom', label: 'Zoom Tool', hotkey: 'Z', icon: <ZoomIn size={16} /> },
+    { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={15} /> },
+    { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={15} /> },
+    { id: 'lasso', label: 'Lasso Selection', hotkey: 'L', icon: <Lasso size={15} /> },
+    { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={15} /> },
+    { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={15} /> },
+    { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={15} /> },
+    { id: 'clone-stamp', label: 'Clone Stamp', hotkey: 'S', icon: <Stamp size={15} /> },
+    { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={15} /> },
+    { id: 'paint-bucket', label: 'Paint Bucket Tool', hotkey: 'G', icon: <PaintBucket size={15} /> },
+    { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={15} /> },
+    { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={15} /> },
+    { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={15} /> },
+    { id: 'zoom', label: 'Zoom Tool', hotkey: 'Z', icon: <ZoomIn size={15} /> },
   ];
 
   return (
-    <div className="w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1.5 select-none z-30">
+    <div className="w-9 sm:w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0">
       <div className="flex flex-col space-y-0.5">
         {tools.map((t) => {
           const isActive =

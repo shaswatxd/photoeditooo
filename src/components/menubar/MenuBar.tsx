@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
+import { Layers } from 'lucide-react';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -221,25 +222,39 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   ];
 
   return (
-    <div className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40">
+    <div className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-2 select-none relative z-40 overflow-x-auto">
       {/* Clean, minimalist brand mark */}
-      <div className="flex items-center space-x-1.5 mr-3 pr-3 border-r border-pea-border">
+      <div className="flex items-center space-x-1.5 mr-3 pr-3 border-r border-pea-border shrink-0">
         <div className="w-4 h-4 rounded-xs bg-pea-accent flex items-center justify-center text-white">
           <div className="w-1.5 h-1.5 rounded-full bg-white" />
         </div>
         <span className="font-semibold text-pea-bright text-xs tracking-tight">photoeditooo</span>
       </div>
 
-      {menus.map((menu) => (
-        <MenuDropdown
-          key={menu.title}
-          title={menu.title}
-          items={menu.items}
-          isOpen={activeMenu === menu.title}
-          onToggle={() => setActiveMenu(activeMenu === menu.title ? null : menu.title)}
-          onClose={() => setActiveMenu(null)}
-        />
-      ))}
+      <div className="flex items-center space-x-0.5">
+        {menus.map((menu) => (
+          <MenuDropdown
+            key={menu.title}
+            title={menu.title}
+            items={menu.items}
+            isOpen={activeMenu === menu.title}
+            onToggle={() => setActiveMenu(activeMenu === menu.title ? null : menu.title)}
+            onClose={() => setActiveMenu(null)}
+          />
+        ))}
+      </div>
+
+      {/* Mobile Right Sidebar Toggle Button */}
+      <div className="ml-auto flex items-center md:hidden pl-2">
+        <button
+          onClick={store.toggleSidebar}
+          title="Toggle Layers & Panels"
+          className="flex items-center space-x-1 px-2 py-0.5 bg-pea-darker hover:bg-pea-hover text-pea-bright border border-pea-border rounded-xs text-[11px] cursor-pointer"
+        >
+          <Layers size={12} />
+          <span>Panels</span>
+        </button>
+      </div>
     </div>
   );
 };

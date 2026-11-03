@@ -30,6 +30,11 @@ export interface EditorStore {
   // Dialogs & Modals
   modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | null;
 
+  // Mobile & Sidebar state
+  isSidebarOpen: boolean;
+  toggleSidebar: () => void;
+  setSidebarOpen: (open: boolean) => void;
+
   // Actions
   initDocument: (params: { name?: string; width: number; height: number; fillWhite?: boolean }) => void;
   setActiveTool: (tool: ToolType) => void;
@@ -117,6 +122,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     rulerVisible: true,
     gridVisible: false,
     modalOpen: null,
+    isSidebarOpen: false,
+
+    toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
+    setSidebarOpen: (open) => set({ isSidebarOpen: open }),
 
     initDocument: ({ name = 'Untitled-1', width, height, fillWhite = true }) => {
       const bgLayer = new Layer({

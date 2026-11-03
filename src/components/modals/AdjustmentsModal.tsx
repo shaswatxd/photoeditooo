@@ -31,8 +31,8 @@ export const AdjustmentsModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-2xs">
-      <div className="bg-pea-panel border border-pea-border w-[380px] shadow-xl text-pea-text text-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3">
+      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
           <span className="font-medium text-pea-bright text-xs">Adjustments</span>
@@ -109,17 +109,6 @@ export const AdjustmentsModal: React.FC = () => {
 
         {/* Footer */}
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
-          <button
-            onClick={() => {
-              setBrightness(0);
-              setContrast(0);
-              setHue(0);
-              setSaturation(0);
-            }}
-            className="px-2.5 py-1 text-xs text-pea-text hover:bg-pea-hover mr-auto cursor-pointer"
-          >
-            Reset
-          </button>
           <button
             onClick={() => openModal(null)}
             className="px-3 py-1 text-xs text-pea-text hover:bg-pea-hover cursor-pointer"

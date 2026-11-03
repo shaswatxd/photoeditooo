@@ -6,15 +6,16 @@ interface Preset {
   name: string;
   width: number;
   height: number;
+  category: string;
 }
 
 const PRESETS: Preset[] = [
-  { name: 'Full HD (1920×1080)', width: 1920, height: 1080 },
-  { name: 'Square (1080×1080)', width: 1080, height: 1080 },
-  { name: 'Vertical 9:16 (1080×1920)', width: 1080, height: 1920 },
-  { name: 'Standard HD (1280×720)', width: 1280, height: 720 },
-  { name: '4K UHD (3840×2160)', width: 3840, height: 2160 },
-  { name: 'A4 Document (2480×3508)', width: 2480, height: 3508 },
+  { name: 'HD Canvas', width: 1920, height: 1080, category: 'Screen' },
+  { name: 'Standard HD', width: 1280, height: 720, category: 'Screen' },
+  { name: 'Cinema 4K', width: 3840, height: 2160, category: 'Screen' },
+  { name: 'Square Art', width: 1080, height: 1080, category: 'Social' },
+  { name: 'Portrait Post', width: 1080, height: 1350, category: 'Social' },
+  { name: 'Banner Wide', width: 1200, height: 630, category: 'Social' },
 ];
 
 export const NewDocumentModal: React.FC = () => {
@@ -37,8 +38,8 @@ export const NewDocumentModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-2xs">
-      <div className="bg-pea-panel border border-pea-border w-[460px] shadow-xl text-pea-text text-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3">
+      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[460px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
           <span className="font-medium text-pea-bright text-xs">New Document</span>
@@ -84,41 +85,53 @@ export const NewDocumentModal: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-[11px] text-pea-text mb-1">Background</label>
-            <select
-              value={bgType}
-              onChange={(e) => setBgType(e.target.value as 'white' | 'transparent')}
-              className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent"
-            >
-              <option value="white">White</option>
-              <option value="transparent">Transparent</option>
-            </select>
+            <label className="block text-[11px] text-pea-text mb-1.5">Presets</label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PRESETS.map((p) => (
+                <button
+                  key={p.name}
+                  onClick={() => {
+                    setWidth(p.width);
+                    setHeight(p.height);
+                  }}
+                  className={`text-left p-2 border transition-colors cursor-pointer ${
+                    width === p.width && height === p.height
+                      ? 'border-pea-accent bg-pea-hover text-pea-bright'
+                      : 'border-pea-border/60 bg-pea-darker/60 hover:bg-pea-hover text-pea-text'
+                  }`}
+                >
+                  <div className="font-medium text-xs">{p.name}</div>
+                  <div className="text-[10px] text-pea-text/60 font-mono mt-0.5">
+                    {p.width} × {p.height}
+                  </div>
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Quick Presets */}
           <div>
-            <span className="block text-[11px] font-medium text-pea-bright mb-1.5">Presets</span>
-            <div className="grid grid-cols-2 gap-1.5 max-h-36 overflow-y-auto">
-              {PRESETS.map((p, idx) => {
-                const isSelected = width === p.width && height === p.height;
-                return (
-                  <button
-                    key={idx}
-                    onClick={() => {
-                      setWidth(p.width);
-                      setHeight(p.height);
-                    }}
-                    className={`text-left p-2 border text-xs cursor-pointer transition-colors ${
-                      isSelected
-                        ? 'border-pea-accent bg-pea-accent/10 text-pea-bright'
-                        : 'border-pea-border bg-pea-darker hover:border-pea-hover hover:bg-pea-hover text-pea-text'
-                    }`}
-                  >
-                    <div className="font-medium text-pea-bright truncate">{p.name}</div>
-                    <div className="text-[10px] opacity-60 font-mono">{p.width} × {p.height} px</div>
-                  </button>
-                );
-              })}
+            <label className="block text-[11px] text-pea-text mb-1.5">Background</label>
+            <div className="flex gap-2">
+              <label className="flex items-center space-x-1.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="bgType"
+                  checked={bgType === 'white'}
+                  onChange={() => setBgType('white')}
+                  className="accent-pea-accent"
+                />
+                <span>White</span>
+              </label>
+              <label className="flex items-center space-x-1.5 cursor-pointer">
+                <input
+                  type="radio"
+                  name="bgType"
+                  checked={bgType === 'transparent'}
+                  onChange={() => setBgType('transparent')}
+                  className="accent-pea-accent"
+                />
+                <span>Transparent</span>
+              </label>
             </div>
           </div>
         </div>
