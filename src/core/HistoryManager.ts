@@ -1,0 +1,92 @@
+import { Layer } from './Layer';
+
+export interface HistoryEntry {
+  id: string;
+  description: string;
+  timestamp: number;
+  layers: Layer[];
+  activeLayerId: string;
+}
+
+export class HistoryManager {
+  private entries: HistoryEntry[] = [];
+  private currentIndex: number = -1;
+  private readonly maxEntries: number;
+
+  constructor(maxEntries: number = 50) {
+    this.maxEntries = maxEntries;
+  }
+
+  public pushState(description: string, layers: Layer[], activeLayerId: string): void {
+    // Clone layers to create an independent snapshot
+    const clonedLayers = layers.map((l) => l.clone(l.name));
+
+    // If we've undone steps, truncate future redo branch
+    if (this.currentIndex < this.entries.length - 1) {
+      this.entries = this.entries.slice(0, this.currentIndex + 1);
+    }
+
+    const entry: HistoryEntry = {
+      id: 'hist_' + Math.random().toString(36).substring(2, 9),
+      description,
+      timestamp: Date.now(),
+      layers: clonedLayers,
+      activeLayerId,
+    };
+
+    this.entries.push(entry);
+
+    // Limit maximum history stack size
+    if (this.entries.length > this.maxEntries) {
+      this.entries.shift();
+    }
+
+    this.currentIndex = this.entries.length - 1;
+  }
+
+  public canUndo(): boolean {
+    return this.currentIndex > 0;
+  }
+
+  public canRedo(): boolean {
+    return this.currentIndex < this.entries.length - 1;
+  }
+
+  public undo(): HistoryEntry | null {
+    if (!this.canUndo()) return null;
+    this.currentIndex--;
+    return this.cloneEntry(this.entries[this.currentIndex]);
+  }
+
+  public redo(): HistoryEntry | null {
+    if (!this.canRedo()) return null;
+    this.currentIndex++;
+    return this.cloneEntry(this.entries[this.currentIndex]);
+  }
+
+  public jumpTo(index: number): HistoryEntry | null {
+    if (index < 0 || index >= this.entries.length) return null;
+    this.currentIndex = index;
+    return this.cloneEntry(this.entries[this.currentIndex]);
+  }
+
+  public getEntries(): HistoryEntry[] {
+    return [...this.entries];
+  }
+
+  public getCurrentIndex(): number {
+    return this.currentIndex;
+  }
+
+  public clear(): void {
+    this.entries = [];
+    this.currentIndex = -1;
+  }
+
+  private cloneEntry(entry: HistoryEntry): HistoryEntry {
+    return {
+      ...entry,
+      layers: entry.layers.map((l) => l.clone(l.name)),
+    };
+  }
+}
