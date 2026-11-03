@@ -118,6 +118,107 @@ export const LayersPanel: React.FC = () => {
     }
   };
 
+  const handleLayerContextMenu = (e: React.MouseEvent, layer: Layer) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    selectLayer(layer.id);
+    const store = useEditorStore.getState();
+
+    store.openContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      title: `Layer: ${layer.name}`,
+      items: [
+        {
+          label: 'Duplicate Layer',
+          shortcut: 'Ctrl+J',
+          onClick: () => store.duplicateLayer(layer.id),
+        },
+        {
+          label: 'Delete Layer',
+          shortcut: 'Del',
+          disabled: store.layers.length <= 1,
+          onClick: () => store.deleteLayer(layer.id),
+        },
+        { divider: true },
+        {
+          label: 'Merge Down',
+          shortcut: 'Ctrl+E',
+          disabled: store.layers.findIndex((l) => l.id === layer.id) <= 0,
+          onClick: () => store.mergeDown(layer.id),
+        },
+        {
+          label: layer.locked ? 'Unlock Layer' : 'Lock Layer',
+          onClick: () => store.setLayerLocked(layer.id, !layer.locked),
+        },
+        {
+          label: layer.visible ? 'Hide Layer' : 'Show Layer',
+          onClick: () => store.setLayerVisibility(layer.id, !layer.visible),
+        },
+        { divider: true },
+        {
+          label: 'Invert Colors',
+          shortcut: 'Ctrl+I',
+          disabled: layer.locked,
+          onClick: () => {
+            if (layer.locked) return;
+            const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+            for (let i = 0; i < imgData.data.length; i += 4) {
+              imgData.data[i] = 255 - imgData.data[i];
+              imgData.data[i + 1] = 255 - imgData.data[i + 1];
+              imgData.data[i + 2] = 255 - imgData.data[i + 2];
+            }
+            layer.ctx.putImageData(imgData, 0, 0);
+            useEditorStore.setState({ layers: [...store.layers] });
+            store.pushHistory('Invert Layer');
+          },
+        },
+        {
+          label: 'Desaturate (Grayscale)',
+          disabled: layer.locked,
+          onClick: () => {
+            if (layer.locked) return;
+            const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+            for (let i = 0; i < imgData.data.length; i += 4) {
+              const gray = 0.299 * imgData.data[i] + 0.587 * imgData.data[i + 1] + 0.114 * imgData.data[i + 2];
+              imgData.data[i] = gray;
+              imgData.data[i + 1] = gray;
+              imgData.data[i + 2] = gray;
+            }
+            layer.ctx.putImageData(imgData, 0, 0);
+            useEditorStore.setState({ layers: [...store.layers] });
+            store.pushHistory('Desaturate Layer');
+          },
+        },
+        {
+          label: 'Clear Content',
+          disabled: layer.locked,
+          onClick: () => {
+            if (!layer.locked) {
+              layer.clear();
+              useEditorStore.setState({ layers: [...store.layers] });
+              store.pushHistory('Clear Layer');
+            }
+          },
+        },
+        { divider: true },
+        {
+          label: 'Quick Export as PNG',
+          onClick: () => {
+            const dataUrl = layer.canvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = `${layer.name.replace(/\s+/g, '_')}.png`;
+            link.href = dataUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+          },
+        },
+      ],
+    });
+  };
+
   return (
     <div className="flex flex-col h-full text-xs text-pea-text select-none">
       {/* Top Layer Controls: Blend mode & Opacity */}
@@ -165,6 +266,7 @@ export const LayersPanel: React.FC = () => {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, layer.id)}
               onClick={() => selectLayer(layer.id)}
+              onContextMenu={(e) => handleLayerContextMenu(e, layer)}
               className={`flex items-center px-2 py-1.5 cursor-pointer transition-colors ${
                 isSelected ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent' : 'hover:bg-pea-darker/60 text-pea-text'
               }`}

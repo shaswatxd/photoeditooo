@@ -8,6 +8,7 @@ interface CanvasRendererProps {
   onPointerUp?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerLeave?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
   onPointerCancel?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
+  onContextMenu?: (e: React.MouseEvent<HTMLCanvasElement>) => void;
 }
 
 // Cached transparency checkerboard pattern
@@ -36,6 +37,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   onPointerUp,
   onPointerLeave,
   onPointerCancel,
+  onContextMenu,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { document: doc, layers, zoom, pan, gridVisible } = useEditorStore();
@@ -119,6 +121,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       onPointerUp={onPointerUp}
       onPointerLeave={onPointerLeave}
       onPointerCancel={onPointerCancel}
+      onContextMenu={onContextMenu}
       className="absolute inset-0 touch-none w-full h-full"
     />
   );

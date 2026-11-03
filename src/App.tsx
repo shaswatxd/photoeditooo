@@ -9,6 +9,7 @@ import { DocumentViewport } from './components/viewport/DocumentViewport';
 import { NewDocumentModal } from './components/modals/NewDocumentModal';
 import { AdjustmentsModal } from './components/modals/AdjustmentsModal';
 import { CanvasSizeModal } from './components/modals/CanvasSizeModal';
+import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
@@ -21,6 +22,21 @@ export const App: React.FC = () => {
 
   // Enable keyboard shortcuts
   useKeyboardShortcuts();
+
+  // Suppress native browser context menu globally (Photopea desktop standard)
+  useEffect(() => {
+    const handleContextMenu = (e: MouseEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
+      e.preventDefault();
+    };
+    window.addEventListener('contextmenu', handleContextMenu);
+    return () => window.removeEventListener('contextmenu', handleContextMenu);
+  }, []);
 
   // Initialize sample project with layered artwork on first load
   useEffect(() => {
@@ -217,6 +233,7 @@ export const App: React.FC = () => {
       <NewDocumentModal />
       <AdjustmentsModal />
       <CanvasSizeModal />
+      <GlobalContextMenu />
     </div>
   );
 };

@@ -23,6 +23,7 @@ interface ToolItem {
   label: string;
   hotkey: string;
   icon: React.ReactNode;
+  hasSubTools?: boolean;
 }
 
 export const ToolDock: React.FC = () => {
@@ -30,19 +31,127 @@ export const ToolDock: React.FC = () => {
 
   const tools: ToolItem[] = [
     { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={15} /> },
-    { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={15} /> },
+    { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={15} />, hasSubTools: true },
     { id: 'lasso', label: 'Lasso Selection', hotkey: 'L', icon: <Lasso size={15} /> },
     { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={15} /> },
     { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={15} /> },
-    { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={15} /> },
+    { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={15} />, hasSubTools: true },
     { id: 'clone-stamp', label: 'Clone Stamp', hotkey: 'S', icon: <Stamp size={15} /> },
     { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={15} /> },
     { id: 'paint-bucket', label: 'Paint Bucket Tool', hotkey: 'G', icon: <PaintBucket size={15} /> },
     { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={15} /> },
-    { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={15} /> },
-    { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={15} /> },
+    { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={15} />, hasSubTools: true },
+    { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={15} />, hasSubTools: true },
     { id: 'zoom', label: 'Zoom Tool', hotkey: 'Z', icon: <ZoomIn size={15} /> },
   ];
+
+  const handleToolContextMenu = (e: React.MouseEvent, toolId: ToolType) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const store = useEditorStore.getState();
+
+    if (toolId === 'marquee-rect' || toolId === 'marquee-ellipse' || toolId === 'lasso') {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Selection Tools',
+        items: [
+          {
+            label: 'Rectangular Marquee',
+            shortcut: 'M',
+            onClick: () => store.setActiveTool('marquee-rect'),
+          },
+          {
+            label: 'Elliptical Marquee',
+            shortcut: 'M',
+            onClick: () => store.setActiveTool('marquee-ellipse'),
+          },
+          {
+            label: 'Lasso Selection',
+            shortcut: 'L',
+            onClick: () => store.setActiveTool('lasso'),
+          },
+        ],
+      });
+      return;
+    }
+
+    if (toolId === 'brush' || toolId === 'clone-stamp' || toolId === 'eraser') {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Painting & Erasing',
+        items: [
+          {
+            label: 'Brush Tool',
+            shortcut: 'B',
+            onClick: () => store.setActiveTool('brush'),
+          },
+          {
+            label: 'Clone Stamp Tool',
+            shortcut: 'S',
+            onClick: () => store.setActiveTool('clone-stamp'),
+          },
+          {
+            label: 'Eraser Tool',
+            shortcut: 'E',
+            onClick: () => store.setActiveTool('eraser'),
+          },
+        ],
+      });
+      return;
+    }
+
+    if (toolId === 'shape-rect' || toolId.startsWith('shape-')) {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Shape Tools',
+        items: [
+          {
+            label: 'Rectangle Shape',
+            shortcut: 'U',
+            onClick: () => store.setActiveTool('shape-rect'),
+          },
+          {
+            label: 'Ellipse Shape',
+            shortcut: 'U',
+            onClick: () => store.setActiveTool('shape-ellipse'),
+          },
+          {
+            label: 'Line Shape',
+            shortcut: 'U',
+            onClick: () => store.setActiveTool('shape-line'),
+          },
+        ],
+      });
+      return;
+    }
+
+    if (toolId === 'hand' || toolId === 'zoom') {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Navigation Tools',
+        items: [
+          {
+            label: 'Hand Tool',
+            shortcut: 'H',
+            onClick: () => store.setActiveTool('hand'),
+          },
+          {
+            label: 'Zoom Tool',
+            shortcut: 'Z',
+            onClick: () => store.setActiveTool('zoom'),
+          },
+        ],
+      });
+      return;
+    }
+
+    store.setActiveTool(toolId);
+  };
 
   return (
     <div className="w-9 sm:w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0">
@@ -57,14 +166,18 @@ export const ToolDock: React.FC = () => {
             <button
               key={t.id}
               onClick={() => setActiveTool(t.id)}
-              title={`${t.label} (${t.hotkey})`}
-              className={`w-7 h-7 flex items-center justify-center rounded-xs transition-colors cursor-pointer ${
+              onContextMenu={(e) => handleToolContextMenu(e, t.id)}
+              title={`${t.label} (${t.hotkey}) — Right-click for options`}
+              className={`w-7 h-7 relative flex items-center justify-center rounded-xs transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-pea-hover text-pea-bright border border-pea-border'
                   : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
               }`}
             >
               {t.icon}
+              {t.hasSubTools && (
+                <div className="absolute bottom-0.5 right-0.5 w-0 h-0 border-l-[3px] border-l-transparent border-b-[3px] border-b-pea-text/60 pointer-events-none" />
+              )}
             </button>
           );
         })}

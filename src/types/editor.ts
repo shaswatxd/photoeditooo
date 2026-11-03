@@ -81,3 +81,20 @@ export interface DocumentState {
   pan: Point;
   activeLayerId: string;
 }
+
+export interface ContextMenuItem {
+  label?: string;
+  shortcut?: string;
+  disabled?: boolean;
+  divider?: boolean;
+  header?: boolean;
+  onClick?: () => void;
+}
+
+export interface ContextMenuState {
+  x: number;
+  y: number;
+  title?: string;
+  items: ContextMenuItem[];
+  isBrushPicker?: boolean;
+}

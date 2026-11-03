@@ -4,7 +4,7 @@ import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
 import { CanvasRenderer } from './CanvasRenderer';
 import { OverlayCanvas } from './OverlayCanvas';
-import { Point, Rect } from '../../types/editor';
+import { Point, Rect, ContextMenuItem } from '../../types/editor';
 import { BrushTool } from '../../core/tools/BrushTool';
 import { EraserTool } from '../../core/tools/EraserTool';
 import { PaintBucketTool } from '../../core/tools/PaintBucketTool';
@@ -526,6 +526,258 @@ export const DocumentViewport: React.FC = () => {
     setCursorPos(null);
   };
 
+  const handleCanvasContextMenu = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const docPos = screenToDoc(e.clientX, e.clientY);
+    const state = useEditorStore.getState();
+    const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+
+    // 1. Brush / Eraser / Clone Stamp -> Quick Brush Dynamics Picker
+    if (state.activeTool === 'brush' || state.activeTool === 'eraser' || state.activeTool === 'clone-stamp') {
+      state.openContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        isBrushPicker: true,
+        items: [],
+      });
+      return;
+    }
+
+    // 2. Move Tool -> Layer Hit Testing under cursor + layer actions
+    if (state.activeTool === 'move') {
+      const hitLayers = state.layers.filter((layer) => {
+        if (!layer.visible) return false;
+        const lx = docPos.x - layer.x;
+        const ly = docPos.y - layer.y;
+        if (lx >= 0 && lx < layer.width && ly >= 0 && ly < layer.height) {
+          try {
+            const pixel = layer.ctx.getImageData(Math.floor(lx), Math.floor(ly), 1, 1).data;
+            return pixel[3] > 0;
+          } catch {
+            return true;
+          }
+        }
+        return false;
+      });
+
+      const menuItems: ContextMenuItem[] = [];
+
+      if (hitLayers.length > 0) {
+        menuItems.push({ header: true, label: 'Select Layer' });
+        hitLayers.forEach((l) => {
+          menuItems.push({
+            label: (l.id === state.activeLayerId ? '✓ ' : '  ') + l.name,
+            onClick: () => state.selectLayer(l.id),
+          });
+        });
+        menuItems.push({ divider: true });
+      }
+
+      menuItems.push(
+        {
+          label: 'Duplicate Layer',
+          shortcut: 'Ctrl+J',
+          disabled: !activeLayer,
+          onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
+        },
+        {
+          label: 'Delete Layer',
+          shortcut: 'Del',
+          disabled: state.layers.length <= 1,
+          onClick: () => activeLayer && state.deleteLayer(activeLayer.id),
+        },
+        { divider: true },
+        {
+          label: 'Merge Down',
+          shortcut: 'Ctrl+E',
+          disabled: state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
+          onClick: () => activeLayer && state.mergeDown(activeLayer.id),
+        },
+        {
+          label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+          disabled: !activeLayer,
+          onClick: () => activeLayer && state.setLayerLocked(activeLayer.id, !activeLayer.locked),
+        },
+        { divider: true },
+        {
+          label: 'Clear Layer Content',
+          disabled: !activeLayer || activeLayer.locked,
+          onClick: () => {
+            if (activeLayer && !activeLayer.locked) {
+              activeLayer.clear();
+              useEditorStore.setState({ layers: [...state.layers] });
+              state.pushHistory('Clear Layer');
+            }
+          },
+        }
+      );
+
+      state.openContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        title: activeLayer ? `Layer: ${activeLayer.name}` : 'Canvas',
+        items: menuItems,
+      });
+      return;
+    }
+
+    // 3. Selection Tools (Marquee / Lasso)
+    if (state.activeTool === 'marquee-rect' || state.activeTool === 'marquee-ellipse' || state.activeTool === 'lasso') {
+      const hasSel = state.selectionMask.hasSelection();
+      state.openContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        title: 'Selection',
+        items: [
+          {
+            label: 'Deselect',
+            shortcut: 'Ctrl+D',
+            disabled: !hasSel,
+            onClick: () => state.selectionMask.clear(),
+          },
+          {
+            label: 'Select All',
+            shortcut: 'Ctrl+A',
+            onClick: () => state.selectionMask.selectAll(state.document.width, state.document.height),
+          },
+          { divider: true },
+          {
+            label: 'Duplicate Layer (Copy)',
+            shortcut: 'Ctrl+J',
+            disabled: !activeLayer,
+            onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
+          },
+          {
+            label: 'Fill with Foreground',
+            shortcut: 'Alt+Bksp',
+            disabled: !activeLayer || activeLayer.locked,
+            onClick: () => {
+              if (activeLayer && !activeLayer.locked) {
+                activeLayer.ctx.fillStyle = state.foregroundColor;
+                activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+                useEditorStore.setState({ layers: [...state.layers] });
+                state.pushHistory('Fill Foreground');
+              }
+            },
+          },
+          {
+            label: 'Fill with Background',
+            shortcut: 'Ctrl+Bksp',
+            disabled: !activeLayer || activeLayer.locked,
+            onClick: () => {
+              if (activeLayer && !activeLayer.locked) {
+                activeLayer.ctx.fillStyle = state.backgroundColor;
+                activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+                useEditorStore.setState({ layers: [...state.layers] });
+                state.pushHistory('Fill Background');
+              }
+            },
+          },
+          { divider: true },
+          {
+            label: 'Clear Pixels',
+            shortcut: 'Del',
+            disabled: !activeLayer || activeLayer.locked,
+            onClick: () => {
+              if (activeLayer && !activeLayer.locked) {
+                activeLayer.clear();
+                useEditorStore.setState({ layers: [...state.layers] });
+                state.pushHistory('Clear Pixels');
+              }
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    // 4. Hand / Zoom Tool
+    if (state.activeTool === 'hand' || state.activeTool === 'zoom') {
+      state.openContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        title: 'View Navigation',
+        items: [
+          {
+            label: 'Fit to 100%',
+            shortcut: 'Ctrl+1',
+            onClick: () => {
+              state.setZoom(1.0);
+              state.setPan({ x: 0, y: 0 });
+            },
+          },
+          {
+            label: 'Fit to Window',
+            shortcut: 'Ctrl+0',
+            onClick: () => {
+              state.setZoom(0.85);
+              state.setPan({ x: 40, y: 30 });
+            },
+          },
+          { divider: true },
+          {
+            label: 'Zoom In',
+            shortcut: 'Ctrl++',
+            onClick: () => state.setZoom(state.zoom * 1.25),
+          },
+          {
+            label: 'Zoom Out',
+            shortcut: 'Ctrl+-',
+            onClick: () => state.setZoom(state.zoom / 1.25),
+          },
+        ],
+      });
+      return;
+    }
+
+    // 5. Default Context Menu
+    state.openContextMenu({
+      x: e.clientX,
+      y: e.clientY,
+      title: activeLayer ? `Layer: ${activeLayer.name}` : 'Canvas',
+      items: [
+        {
+          label: 'Duplicate Layer',
+          shortcut: 'Ctrl+J',
+          disabled: !activeLayer,
+          onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
+        },
+        {
+          label: 'Delete Layer',
+          shortcut: 'Del',
+          disabled: state.layers.length <= 1,
+          onClick: () => activeLayer && state.deleteLayer(activeLayer.id),
+        },
+        { divider: true },
+        {
+          label: 'Merge Down',
+          shortcut: 'Ctrl+E',
+          disabled: state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
+          onClick: () => activeLayer && state.mergeDown(activeLayer.id),
+        },
+        {
+          label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+          disabled: !activeLayer,
+          onClick: () => activeLayer && state.setLayerLocked(activeLayer.id, !activeLayer.locked),
+        },
+        { divider: true },
+        {
+          label: 'Clear Layer Content',
+          disabled: !activeLayer || activeLayer.locked,
+          onClick: () => {
+            if (activeLayer && !activeLayer.locked) {
+              activeLayer.clear();
+              useEditorStore.setState({ layers: [...state.layers] });
+              state.pushHistory('Clear Layer');
+            }
+          },
+        },
+      ],
+    });
+  };
+
   return (
     <div className="flex-1 flex flex-col bg-pea-darkest relative overflow-hidden select-none">
       <DocumentTabs />
@@ -541,6 +793,7 @@ export const DocumentViewport: React.FC = () => {
       <div
         ref={containerRef}
         onWheel={handleWheel}
+        onContextMenu={handleCanvasContextMenu}
         className={`flex-1 relative overflow-hidden bg-pea-darkest ${
           isSpacePressed || store.activeTool === 'hand'
             ? 'cursor-grab active:cursor-grabbing'
@@ -567,6 +820,7 @@ export const DocumentViewport: React.FC = () => {
           onPointerUp={handlePointerUp}
           onPointerLeave={handlePointerLeave}
           onPointerCancel={handlePointerCancel}
+          onContextMenu={handleCanvasContextMenu}
         />
 
         {/* Scratch Overlay Layer */}

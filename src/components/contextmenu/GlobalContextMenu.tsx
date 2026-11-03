@@ -1,0 +1,224 @@
+import React, { useRef, useEffect, useState } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+
+export const GlobalContextMenu: React.FC = () => {
+  const { contextMenu, closeContextMenu, toolOptions, setToolOptions } = useEditorStore();
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+
+  useEffect(() => {
+    if (!contextMenu) return;
+
+    // Clamp coordinates so menu stays inside viewport
+    const menuWidth = contextMenu.isBrushPicker ? 260 : 220;
+    const menuHeight = contextMenu.isBrushPicker ? 240 : Math.min(400, (contextMenu.items.length || 5) * 32);
+
+    const winW = window.innerWidth;
+    const winH = window.innerHeight;
+
+    let targetX = contextMenu.x;
+    let targetY = contextMenu.y;
+
+    if (targetX + menuWidth > winW - 8) {
+      targetX = Math.max(8, winW - menuWidth - 8);
+    }
+    if (targetY + menuHeight > winH - 8) {
+      targetY = Math.max(8, winH - menuHeight - 8);
+    }
+
+    setPos({ x: targetX, y: targetY });
+  }, [contextMenu]);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+
+    const handleMouseDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        closeContextMenu();
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeContextMenu();
+      }
+    };
+
+    document.addEventListener('mousedown', handleMouseDown);
+    document.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handleMouseDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [contextMenu, closeContextMenu]);
+
+  if (!contextMenu) return null;
+
+  return (
+    <div
+      ref={menuRef}
+      style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
+      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs"
+    >
+      {/* 1. Quick Brush Dynamics Picker */}
+      {contextMenu.isBrushPicker ? (
+        <div className="w-64 p-3 space-y-3 text-pea-text">
+          <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-[11px] uppercase tracking-wider">
+            <span>Quick Brush Settings</span>
+            <span className="font-mono text-blue-400">{toolOptions.brushSize}px</span>
+          </div>
+
+          {/* Size slider */}
+          <div>
+            <div className="flex justify-between text-[11px] mb-1">
+              <span>Size</span>
+              <span className="font-mono text-pea-bright">{toolOptions.brushSize} px</span>
+            </div>
+            <input
+              type="range"
+              min="1"
+              max="150"
+              value={toolOptions.brushSize}
+              onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
+              className="w-full accent-blue-500 cursor-pointer"
+            />
+          </div>
+
+          {/* Hardness slider */}
+          <div>
+            <div className="flex justify-between text-[11px] mb-1">
+              <span>Hardness</span>
+              <span className="font-mono text-pea-bright">{Math.round(toolOptions.brushHardness * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0.1"
+              max="1.0"
+              step="0.05"
+              value={toolOptions.brushHardness}
+              onChange={(e) => setToolOptions({ brushHardness: Number(e.target.value) })}
+              className="w-full accent-blue-500 cursor-pointer"
+            />
+          </div>
+
+          {/* Opacity slider */}
+          <div>
+            <div className="flex justify-between text-[11px] mb-1">
+              <span>Opacity</span>
+              <span className="font-mono text-pea-bright">{Math.round(toolOptions.brushOpacity * 100)}%</span>
+            </div>
+            <input
+              type="range"
+              min="0.05"
+              max="1.0"
+              step="0.05"
+              value={toolOptions.brushOpacity}
+              onChange={(e) => setToolOptions({ brushOpacity: Number(e.target.value) })}
+              className="w-full accent-blue-500 cursor-pointer"
+            />
+          </div>
+
+          {/* Preset Buttons */}
+          <div className="pt-1.5 border-t border-pea-border flex justify-between gap-1">
+            <button
+              onClick={() => {
+                setToolOptions({ brushHardness: 0.2 });
+                closeContextMenu();
+              }}
+              className="flex-1 py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[10px] text-center cursor-pointer transition-colors"
+            >
+              Soft
+            </button>
+            <button
+              onClick={() => {
+                setToolOptions({ brushHardness: 1.0 });
+                closeContextMenu();
+              }}
+              className="flex-1 py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[10px] text-center cursor-pointer transition-colors"
+            >
+              Hard
+            </button>
+            <button
+              onClick={() => {
+                setToolOptions({ brushSize: 5 });
+                closeContextMenu();
+              }}
+              className="flex-1 py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[10px] text-center cursor-pointer transition-colors"
+            >
+              5px
+            </button>
+            <button
+              onClick={() => {
+                setToolOptions({ brushSize: 25 });
+                closeContextMenu();
+              }}
+              className="flex-1 py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[10px] text-center cursor-pointer transition-colors"
+            >
+              25px
+            </button>
+            <button
+              onClick={() => {
+                setToolOptions({ brushSize: 60 });
+                closeContextMenu();
+              }}
+              className="flex-1 py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[10px] text-center cursor-pointer transition-colors"
+            >
+              60px
+            </button>
+          </div>
+        </div>
+      ) : (
+        /* 2. Standard Context Menu */
+        <div className="w-56 py-1 min-w-[13rem]">
+          {contextMenu.title && (
+            <div className="px-3 py-1 font-semibold text-[10px] uppercase tracking-wider text-pea-text/60 border-b border-pea-border/50 mb-0.5">
+              {contextMenu.title}
+            </div>
+          )}
+
+          {contextMenu.items.map((item, idx) => {
+            if (item.divider) {
+              return <div key={idx} className="my-1 border-t border-pea-border/70" />;
+            }
+
+            if (item.header) {
+              return (
+                <div
+                  key={idx}
+                  className="px-3 py-1 font-semibold text-[10px] uppercase tracking-wider text-blue-400 bg-pea-darker/60"
+                >
+                  {item.label}
+                </div>
+              );
+            }
+
+            return (
+              <button
+                key={idx}
+                type="button"
+                disabled={item.disabled}
+                onClick={() => {
+                  if (!item.disabled && item.onClick) {
+                    item.onClick();
+                    closeContextMenu();
+                  }
+                }}
+                className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                  item.disabled
+                    ? 'opacity-35 cursor-not-allowed text-pea-text/50'
+                    : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                }`}
+              >
+                <span className="truncate">{item.label}</span>
+                {item.shortcut && (
+                  <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 
 export interface EditorStore {
@@ -13,6 +13,11 @@ export interface EditorStore {
   history: HistoryManager;
   historyEntries: HistoryEntry[];
   selectionMask: SelectionMask;
+
+  // Context Menu state
+  contextMenu: ContextMenuState | null;
+  openContextMenu: (menu: ContextMenuState) => void;
+  closeContextMenu: () => void;
 
   // Tool state
   activeTool: ToolType;
@@ -123,6 +128,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     gridVisible: false,
     modalOpen: null,
     isSidebarOpen: false,
+    contextMenu: null,
+
+    openContextMenu: (menu) => set({ contextMenu: menu }),
+    closeContextMenu: () => set({ contextMenu: null }),
 
     toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
     setSidebarOpen: (open) => set({ isSidebarOpen: open }),
