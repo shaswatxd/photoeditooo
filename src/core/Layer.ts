@@ -1,0 +1,108 @@
+import { BlendMode } from '../types/editor';
+import { createCanvas } from '../utils/canvasHelper';
+
+export interface LayerOptions {
+  id?: string;
+  name: string;
+  width: number;
+  height: number;
+  visible?: boolean;
+  locked?: boolean;
+  opacity?: number;
+  blendMode?: BlendMode;
+  x?: number;
+  y?: number;
+}
+
+export class Layer {
+  public readonly id: string;
+  public name: string;
+  public width: number;
+  public height: number;
+  public visible: boolean;
+  public locked: boolean;
+  public opacity: number;
+  public blendMode: BlendMode;
+  public x: number;
+  public y: number;
+  public canvas: HTMLCanvasElement;
+  public ctx: CanvasRenderingContext2D;
+
+  constructor(options: LayerOptions) {
+    this.id = options.id || 'layer_' + Math.random().toString(36).substring(2, 9);
+    this.name = options.name;
+    this.width = Math.max(1, options.width);
+    this.height = Math.max(1, options.height);
+    this.visible = options.visible ?? true;
+    this.locked = options.locked ?? false;
+    this.opacity = Math.max(0, Math.min(1, options.opacity ?? 1.0));
+    this.blendMode = options.blendMode ?? 'source-over';
+    this.x = options.x ?? 0;
+    this.y = options.y ?? 0;
+
+    this.canvas = createCanvas(this.width, this.height);
+    const ctx = this.canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Failed to acquire 2D context for layer: ' + this.name);
+    }
+    this.ctx = ctx;
+  }
+
+  public setVisible(visible: boolean): void {
+    this.visible = visible;
+  }
+
+  public setOpacity(opacity: number): void {
+    this.opacity = Math.max(0, Math.min(1, opacity));
+  }
+
+  public setBlendMode(blendMode: BlendMode): void {
+    this.blendMode = blendMode;
+  }
+
+  public setLocked(locked: boolean): void {
+    this.locked = locked;
+  }
+
+  public setPosition(x: number, y: number): void {
+    this.x = x;
+    this.y = y;
+  }
+
+  public resize(newWidth: number, newHeight: number): void {
+    if (newWidth === this.width && newHeight === this.height) return;
+
+    const oldCanvas = this.canvas;
+    const newCanvas = createCanvas(newWidth, newHeight);
+    const newCtx = newCanvas.getContext('2d');
+
+    if (newCtx) {
+      newCtx.drawImage(oldCanvas, 0, 0);
+      this.canvas = newCanvas;
+      this.ctx = newCtx;
+      this.width = newWidth;
+      this.height = newHeight;
+    }
+  }
+
+  public clear(): void {
+    this.ctx.clearRect(0, 0, this.width, this.height);
+  }
+
+  public clone(newName?: string): Layer {
+    const clone = new Layer({
+      name: newName || `${this.name} copy`,
+      width: this.width,
+      height: this.height,
+      visible: this.visible,
+      locked: this.locked,
+      opacity: this.opacity,
+      blendMode: this.blendMode,
+      x: this.x,
+      y: this.y,
+    });
+
+    clone.ctx.drawImage(this.canvas, 0, 0);
+    return clone;
+  }
+}
