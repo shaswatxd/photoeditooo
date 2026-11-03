@@ -1,7 +1,10 @@
 {
-  "name": "photopea-clone",
+  "name": "photoeditooo",
   "private": true,
   "version": "1.0.0",
+  "description": "Professional in-browser photo and layered raster editor with full PSD support.",
+  "homepage": "https://photoeditooo.vercel.app",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
