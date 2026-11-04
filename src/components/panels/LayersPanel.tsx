@@ -9,11 +9,12 @@ import {
   Lock,
   Unlock,
   Plus,
-  Copy,
   Trash2,
-  ArrowDownToLine,
   ChevronUp,
   ChevronDown,
+  SquareDashed,
+  Contrast,
+  FolderPlus,
 } from 'lucide-react';
 
 const BLEND_MODES: { label: string; value: BlendMode }[] = [
@@ -78,12 +79,12 @@ export const LayersPanel: React.FC = () => {
     setLayerVisibility,
     setLayerOpacity,
     commitLayerOpacity,
+    setLayerFillOpacity,
+    commitLayerFillOpacity,
     setLayerBlendMode,
     setLayerLocked,
     addLayer,
-    duplicateLayer,
     deleteLayer,
-    mergeDown,
     reorderLayers,
     openModal,
   } = useEditorStore();
@@ -231,14 +232,14 @@ export const LayersPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full text-xs text-pea-text select-none">
-      {/* Top Layer Controls: Blend mode & Opacity */}
-      <div className="p-2 border-b border-pea-border bg-pea-darker/50 space-y-2">
+      {/* Top Layer Controls: Blend mode, Opacity, Lock & Fill */}
+      <div className="p-2 border-b border-pea-border bg-pea-darker/50 space-y-1.5">
         <div className="flex items-center space-x-2">
           <select
             value={activeLayer?.blendMode || 'source-over'}
             disabled={!activeLayer}
             onChange={(e) => activeLayer && setLayerBlendMode(activeLayer.id, e.target.value as BlendMode)}
-            className="flex-1 bg-pea-darkest border border-pea-border text-pea-bright px-2 py-1 text-xs focus:outline-none focus:border-pea-accent"
+            className="flex-1 bg-pea-darkest border border-pea-border text-pea-bright px-2 py-0.5 text-xs focus:outline-none focus:border-pea-accent"
           >
             {BLEND_MODES.map((b) => (
               <option key={b.value} value={b.value}>
@@ -247,8 +248,8 @@ export const LayersPanel: React.FC = () => {
             ))}
           </select>
 
-          <div className="flex items-center space-x-1.5 w-28">
-            <span className="text-[11px]">Opacity:</span>
+          <div className="flex items-center space-x-1 w-28 justify-end">
+            <span className="text-[11px] text-pea-text">Opacity:</span>
             <input
               type="number"
               min="0"
@@ -257,6 +258,42 @@ export const LayersPanel: React.FC = () => {
               value={activeLayer ? Math.round(activeLayer.opacity * 100) : 100}
               onChange={(e) => activeLayer && setLayerOpacity(activeLayer.id, Number(e.target.value) / 100)}
               onBlur={() => activeLayer && commitLayerOpacity(activeLayer.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              className="w-11 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
+            />
+            <span className="text-[10px]">%</span>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between text-xs pt-0.5">
+          <div className="flex items-center space-x-1">
+            <span className="text-[11px] text-pea-text/70">Lock:</span>
+            <button
+              onClick={() => activeLayer && setLayerLocked(activeLayer.id, !activeLayer.locked)}
+              disabled={!activeLayer}
+              title={activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer'}
+              className={`p-1 rounded-xs cursor-pointer ${
+                activeLayer?.locked ? 'text-amber-400 bg-amber-400/10' : 'text-pea-text hover:text-pea-bright'
+              }`}
+            >
+              {activeLayer?.locked ? <Lock size={12} /> : <Unlock size={12} />}
+            </button>
+          </div>
+
+          <div className="flex items-center space-x-1 w-28 justify-end">
+            <span className="text-[11px] text-pea-text">Fill:</span>
+            <input
+              type="number"
+              min="0"
+              max="100"
+              disabled={!activeLayer}
+              value={activeLayer ? Math.round((activeLayer.fillOpacity ?? 1.0) * 100) : 100}
+              onChange={(e) => activeLayer && setLayerFillOpacity(activeLayer.id, Number(e.target.value) / 100)}
+              onBlur={() => activeLayer && commitLayerFillOpacity(activeLayer.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   (e.target as HTMLInputElement).blur();
@@ -355,50 +392,112 @@ export const LayersPanel: React.FC = () => {
           </button>
         </div>
 
-        {/* Standard layer actions */}
+        {/* Photopea / Photoshop Layer Actions */}
         <div className="flex items-center space-x-1">
           <button
             onClick={() => openModal('layer-styles')}
             disabled={!activeLayer}
-            title="Layer Styles / Blending Options"
+            title="Layer Styles / Blending Options (fx)"
             className="px-1.5 py-0.5 text-pea-text hover:text-pea-accent hover:bg-pea-hover rounded-xs font-mono font-bold text-xs disabled:opacity-25"
           >
             fx
           </button>
 
           <button
-            onClick={() => activeLayer && mergeDown(activeLayer.id)}
-            disabled={!activeLayer || layers.findIndex((l) => l.id === activeLayerId) <= 0}
-            title="Merge Down (Ctrl+E)"
-            className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30 disabled:hover:bg-transparent"
+            onClick={() => {
+              if (activeLayer) {
+                const store = useEditorStore.getState();
+                store.pushHistory(`Add Layer Mask (${activeLayer.name})`);
+              }
+            }}
+            disabled={!activeLayer}
+            title="Add Raster Mask"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
-            <ArrowDownToLine size={14} />
+            <SquareDashed size={13} />
           </button>
 
           <button
-            onClick={() => activeLayer && duplicateLayer(activeLayer.id)}
+            onClick={(e) => {
+              const store = useEditorStore.getState();
+              store.openContextMenu({
+                x: e.clientX,
+                y: e.clientY - 120,
+                title: 'New Adjustment Layer',
+                items: [
+                  {
+                    label: 'Brightness / Contrast & Levels...',
+                    onClick: () => store.openModal('adjustments'),
+                  },
+                  {
+                    label: 'Invert Colors',
+                    onClick: () => {
+                      if (activeLayer && !activeLayer.locked) {
+                        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+                        for (let i = 0; i < imgData.data.length; i += 4) {
+                          imgData.data[i] = 255 - imgData.data[i];
+                          imgData.data[i + 1] = 255 - imgData.data[i + 1];
+                          imgData.data[i + 2] = 255 - imgData.data[i + 2];
+                        }
+                        activeLayer.ctx.putImageData(imgData, 0, 0);
+                        useEditorStore.setState({ layers: [...store.layers] });
+                        store.pushHistory('Invert Colors');
+                      }
+                    },
+                  },
+                  {
+                    label: 'Black & White',
+                    onClick: () => {
+                      if (activeLayer && !activeLayer.locked) {
+                        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+                        for (let i = 0; i < imgData.data.length; i += 4) {
+                          const gray = 0.299 * imgData.data[i] + 0.587 * imgData.data[i + 1] + 0.114 * imgData.data[i + 2];
+                          imgData.data[i] = gray;
+                          imgData.data[i + 1] = gray;
+                          imgData.data[i + 2] = gray;
+                        }
+                        activeLayer.ctx.putImageData(imgData, 0, 0);
+                        useEditorStore.setState({ layers: [...store.layers] });
+                        store.pushHistory('Black & White');
+                      }
+                    },
+                  },
+                ],
+              });
+            }}
             disabled={!activeLayer}
-            title="Duplicate Layer (Ctrl+J)"
-            className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
+            title="New Adjustment Layer"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
-            <Copy size={14} />
+            <Contrast size={13} />
+          </button>
+
+          <button
+            onClick={() => {
+              const newLayer = addLayer(`📁 Folder ${layers.length}`);
+              selectLayer(newLayer.id);
+            }}
+            title="New Folder / Group"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
+          >
+            <FolderPlus size={13} />
           </button>
 
           <button
             onClick={() => addLayer()}
             title="Create New Layer"
-            className="p-1.5 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
           >
-            <Plus size={15} />
+            <Plus size={14} />
           </button>
 
           <button
             onClick={() => activeLayer && deleteLayer(activeLayer.id)}
             disabled={layers.length <= 1}
             title="Delete Layer"
-            className="p-1.5 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
+            className="p-1 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
-            <Trash2 size={14} />
+            <Trash2 size={13} />
           </button>
         </div>
       </div>

@@ -219,8 +219,21 @@ export function useKeyboardShortcuts() {
         case 'e':
           store.setActiveTool('eraser');
           break;
+        case 'r':
+          if (store.activeTool === 'blur') {
+            store.setActiveTool('sharpen');
+          } else if (store.activeTool === 'sharpen') {
+            store.setActiveTool('smudge');
+          } else {
+            store.setActiveTool('blur');
+          }
+          break;
         case 'g':
-          store.setActiveTool('paint-bucket');
+          if (store.activeTool === 'gradient') {
+            store.setActiveTool('paint-bucket');
+          } else {
+            store.setActiveTool('gradient');
+          }
           break;
         case 't':
           store.setActiveTool('text');

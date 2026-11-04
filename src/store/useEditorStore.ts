@@ -115,6 +115,8 @@ export interface EditorStore {
   setLayerVisibility: (id: string, visible: boolean) => void;
   setLayerOpacity: (id: string, opacity: number) => void;
   commitLayerOpacity: (id: string) => void;
+  setLayerFillOpacity: (id: string, fill: number) => void;
+  commitLayerFillOpacity: (id: string) => void;
   setLayerBlendMode: (id: string, blendMode: BlendMode) => void;
   setLayerLocked: (id: string, locked: boolean) => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
@@ -170,6 +172,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     shapeStrokeColor: '#1d4ed8',
     shapeStrokeWidth: 2,
     cropAspect: 'free',
+    gradientType: 'linear',
+    gradientOpacity: 1.0,
+    gradientReverse: false,
+    gradientBlendMode: 'source-over',
+    blurSharpenMode: 'blur',
+    blurSharpenSize: 30,
+    blurSharpenStrength: 0.5,
   };
 
   const defaultTransformState: TransformState = {
@@ -785,6 +794,32 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         const newLayers = [...state.layers];
         history.pushState(
           `Opacity: ${Math.round(layer.opacity * 100)}% (${layer.name})`,
+          newLayers,
+          state.activeLayerId
+        );
+        set({
+          historyEntries: history.getEntries(),
+          isDirty: true,
+        });
+      }
+    },
+
+    setLayerFillOpacity: (id, fill) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setFillOpacity(fill);
+        set({ layers: [...state.layers], isDirty: true });
+      }
+    },
+
+    commitLayerFillOpacity: (id) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        const newLayers = [...state.layers];
+        history.pushState(
+          `Fill: ${Math.round(layer.fillOpacity * 100)}% (${layer.name})`,
           newLayers,
           state.activeLayerId
         );

@@ -13,6 +13,7 @@ export interface LayerOptions {
   x?: number;
   y?: number;
   styles?: LayerStyles;
+  fillOpacity?: number;
 }
 
 export class Layer {
@@ -23,6 +24,7 @@ export class Layer {
   public visible: boolean;
   public locked: boolean;
   public opacity: number;
+  public fillOpacity: number;
   public blendMode: BlendMode;
   public x: number;
   public y: number;
@@ -39,6 +41,7 @@ export class Layer {
     this.visible = options.visible ?? true;
     this.locked = options.locked ?? false;
     this.opacity = Math.max(0, Math.min(1, options.opacity ?? 1.0));
+    this.fillOpacity = Math.max(0, Math.min(1, options.fillOpacity ?? 1.0));
     this.blendMode = options.blendMode ?? 'source-over';
     this.x = options.x ?? 0;
     this.y = options.y ?? 0;
@@ -58,6 +61,10 @@ export class Layer {
 
   public setOpacity(opacity: number): void {
     this.opacity = Math.max(0, Math.min(1, opacity));
+  }
+
+  public setFillOpacity(fill: number): void {
+    this.fillOpacity = Math.max(0, Math.min(1, fill));
   }
 
   public setBlendMode(blendMode: BlendMode): void {
@@ -103,6 +110,7 @@ export class Layer {
       visible: this.visible,
       locked: this.locked,
       opacity: this.opacity,
+      fillOpacity: this.fillOpacity,
       blendMode: this.blendMode,
       x: this.x,
       y: this.y,

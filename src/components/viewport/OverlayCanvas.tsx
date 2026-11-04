@@ -8,6 +8,7 @@ interface OverlayCanvasProps {
   dragSelectionRect: Rect | null;
   lassoPoints?: Point[];
   startPoint?: Point | null;
+  gradientLine?: { start: Point; end: Point } | null;
 }
 
 export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
@@ -16,6 +17,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   dragSelectionRect,
   lassoPoints = [],
   startPoint = null,
+  gradientLine = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides } = useEditorStore();
@@ -26,6 +28,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     dragSelectionRect,
     lassoPoints,
     startPoint,
+    gradientLine,
     activeTool,
     toolOptions,
     zoom,
@@ -42,6 +45,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       dragSelectionRect,
       lassoPoints,
       startPoint,
+      gradientLine,
       activeTool,
       toolOptions,
       zoom,
@@ -50,7 +54,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       transformState,
       guides,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -297,7 +301,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
-      // 4. Draw Brush / Eraser / Clone Stamp / Healing / Dodge / Burn Circle Cursor
+      // 4. Draw Brush / Eraser / Clone Stamp / Healing / Dodge / Burn / Blur / Sharpen / Smudge Circle Cursor
       if (
         state.cursorPos &&
         (state.activeTool === 'brush' ||
@@ -305,13 +309,18 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           state.activeTool === 'clone-stamp' ||
           state.activeTool === 'healing' ||
           state.activeTool === 'dodge' ||
-          state.activeTool === 'burn')
+          state.activeTool === 'burn' ||
+          state.activeTool === 'blur' ||
+          state.activeTool === 'sharpen' ||
+          state.activeTool === 'smudge')
       ) {
         const radius =
           state.activeTool === 'eraser'
             ? state.toolOptions.eraserSize / 2
             : state.activeTool === 'healing'
             ? (state.toolOptions.healingSize ?? 25) / 2
+            : state.activeTool === 'blur' || state.activeTool === 'sharpen' || state.activeTool === 'smudge'
+            ? (state.toolOptions.blurSharpenSize ?? 30) / 2
             : state.toolOptions.brushSize / 2;
 
         ctx.save();
@@ -449,6 +458,57 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
+      // 6. Draw Gradient Vector Line
+      if (state.gradientLine) {
+        const { start, end } = state.gradientLine;
+        ctx.save();
+
+        // High contrast dual-stroke vector line
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.lineWidth = 3 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(start.x, start.y);
+        ctx.lineTo(end.x, end.y);
+        ctx.stroke();
+
+        // Start handle (white circle with black border)
+        const handleR = 4 / state.zoom;
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5 / state.zoom;
+
+        ctx.beginPath();
+        ctx.arc(start.x, start.y, handleR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // End handle (white circle with black border)
+        ctx.beginPath();
+        ctx.arc(end.x, end.y, handleR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // If radial gradient, draw faint preview radius guideline
+        if (state.toolOptions.gradientType === 'radial') {
+          const radius = Math.hypot(end.x - start.x, end.y - start.y);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+          ctx.lineWidth = 1 / state.zoom;
+          ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
+          ctx.beginPath();
+          ctx.arc(start.x, start.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
       ctx.restore();
 
       // Only schedule next frame if animated marching ants selection is active
@@ -466,7 +526,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask, transformState]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState]);
 
   return (
     <canvas

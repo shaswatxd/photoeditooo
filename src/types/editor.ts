@@ -12,6 +12,10 @@ export type ToolType =
   | 'eraser'
   | 'dodge'
   | 'burn'
+  | 'blur'
+  | 'sharpen'
+  | 'smudge'
+  | 'gradient'
   | 'paint-bucket'
   | 'text'
   | 'shape-rect'
@@ -105,6 +109,13 @@ export interface ToolOptions {
   shapeStrokeColor: string;
   shapeStrokeWidth: number;
   cropAspect: 'free' | '1:1' | '16:9' | '4:3';
+  gradientType: 'linear' | 'radial';
+  gradientOpacity: number;
+  gradientReverse: boolean;
+  gradientBlendMode: BlendMode;
+  blurSharpenMode: 'blur' | 'sharpen' | 'smudge';
+  blurSharpenSize: number;
+  blurSharpenStrength: number;
 }
 
 export interface TransformState {

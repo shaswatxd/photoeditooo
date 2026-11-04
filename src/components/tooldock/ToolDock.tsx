@@ -15,6 +15,8 @@ import {
   Eraser,
   Sun,
   Flame,
+  Droplets,
+  Sparkles,
   PaintBucket,
   Type,
   Square,
@@ -29,6 +31,18 @@ interface ToolItem {
   icon: React.ReactNode;
   hasSubTools?: boolean;
 }
+
+const GradientIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+    <defs>
+      <linearGradient id="dockGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stopColor="currentColor" stopOpacity="1" />
+        <stop offset="100%" stopColor="currentColor" stopOpacity="0.15" />
+      </linearGradient>
+    </defs>
+    <rect x="3" y="3" width="18" height="18" rx="2" fill="url(#dockGrad)" stroke="currentColor" strokeWidth="2" />
+  </svg>
+);
 
 export const ToolDock: React.FC = () => {
   const { activeTool, setActiveTool } = useEditorStore();
@@ -51,7 +65,32 @@ export const ToolDock: React.FC = () => {
       icon: activeTool === 'burn' ? <Flame size={15} /> : <Sun size={15} />,
       hasSubTools: true,
     },
-    { id: 'paint-bucket', label: 'Paint Bucket Tool', hotkey: 'G', icon: <PaintBucket size={15} /> },
+    {
+      id: 'blur',
+      label:
+        activeTool === 'sharpen'
+          ? 'Sharpen Tool'
+          : activeTool === 'smudge'
+          ? 'Smudge Tool'
+          : 'Blur Tool',
+      hotkey: 'R',
+      icon:
+        activeTool === 'sharpen' ? (
+          <Sparkles size={15} />
+        ) : activeTool === 'smudge' ? (
+          <Hand size={15} />
+        ) : (
+          <Droplets size={15} />
+        ),
+      hasSubTools: true,
+    },
+    {
+      id: 'gradient',
+      label: activeTool === 'paint-bucket' ? 'Paint Bucket Tool' : 'Gradient Tool',
+      hotkey: 'G',
+      icon: activeTool === 'paint-bucket' ? <PaintBucket size={15} /> : <GradientIcon size={15} />,
+      hasSubTools: true,
+    },
     { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={15} /> },
     { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={15} />, hasSubTools: true },
     { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={15} />, hasSubTools: true },
@@ -142,6 +181,53 @@ export const ToolDock: React.FC = () => {
       return;
     }
 
+    if (toolId === 'blur' || toolId === 'sharpen' || toolId === 'smudge') {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Focus & Smudge Tools',
+        items: [
+          {
+            label: 'Blur Tool',
+            shortcut: 'R',
+            onClick: () => store.setActiveTool('blur'),
+          },
+          {
+            label: 'Sharpen Tool',
+            shortcut: 'R',
+            onClick: () => store.setActiveTool('sharpen'),
+          },
+          {
+            label: 'Smudge Tool',
+            shortcut: 'R',
+            onClick: () => store.setActiveTool('smudge'),
+          },
+        ],
+      });
+      return;
+    }
+
+    if (toolId === 'gradient' || toolId === 'paint-bucket') {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Gradient & Fill Tools',
+        items: [
+          {
+            label: 'Gradient Tool',
+            shortcut: 'G',
+            onClick: () => store.setActiveTool('gradient'),
+          },
+          {
+            label: 'Paint Bucket Tool',
+            shortcut: 'G',
+            onClick: () => store.setActiveTool('paint-bucket'),
+          },
+        ],
+      });
+      return;
+    }
+
     if (toolId === 'shape-rect' || toolId.startsWith('shape-')) {
       store.openContextMenu({
         x: e.clientX + 10,
@@ -200,12 +286,22 @@ export const ToolDock: React.FC = () => {
             activeTool === t.id ||
             (t.id === 'marquee-rect' && activeTool === 'marquee-ellipse') ||
             (t.id === 'shape-rect' && activeTool.startsWith('shape-')) ||
-            (t.id === 'dodge' && activeTool === 'burn');
+            (t.id === 'dodge' && activeTool === 'burn') ||
+            (t.id === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')) ||
+            (t.id === 'gradient' && activeTool === 'paint-bucket');
 
           return (
             <button
               key={t.id}
-              onClick={() => setActiveTool(t.id)}
+              onClick={() =>
+                setActiveTool(
+                  t.id === 'gradient' && activeTool === 'paint-bucket'
+                    ? 'paint-bucket'
+                    : t.id === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')
+                    ? activeTool
+                    : t.id
+                )
+              }
               onContextMenu={(e) => handleToolContextMenu(e, t.id)}
               title={`${t.label} (${t.hotkey}) — Right-click for options`}
               className={`w-7 h-7 relative flex items-center justify-center rounded-xs transition-colors cursor-pointer ${

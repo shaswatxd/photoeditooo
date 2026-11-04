@@ -17,6 +17,8 @@ import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
 import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
+import { GradientTool } from '../../core/tools/GradientTool';
+import { BlurSharpenTool } from '../../core/tools/BlurSharpenTool';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
 
@@ -41,6 +43,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const [cropRect, setCropRect] = useState<Rect | null>(null);
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [isToolActive, setIsToolActive] = useState(false);
+  const [gradientLine, setGradientLine] = useState<{ start: Point; end: Point } | null>(null);
 
   // Multi-touch gestures for mobile / tablet pinch-to-zoom & two-finger pan
   const activeTouchPointersRef = useRef<Map<number, Point>>(new Map());
@@ -54,6 +57,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     brush: new BrushTool(),
     eraser: new EraserTool(),
     bucket: new PaintBucketTool(),
+    gradient: new GradientTool(),
     eyedropper: new EyedropperTool(),
     shape: new ShapeTool(),
     text: new TextTool(),
@@ -63,6 +67,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     magicWand: new MagicWandTool(),
     healing: new HealingBrushTool(),
     dodgeBurn: new DodgeBurnTool(),
+    blurSharpen: new BlurSharpenTool(),
   });
 
   const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
@@ -383,6 +388,37 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Blur, Sharpen & Smudge tools
+    if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
+      toolsRef.current.blurSharpen.options = {
+        mode: store.activeTool,
+        size: store.toolOptions.blurSharpenSize ?? 30,
+        strength: store.toolOptions.blurSharpenStrength ?? 0.5,
+      };
+      toolsRef.current.blurSharpen.setSelectionMask(store.selectionMask);
+      toolsRef.current.blurSharpen.onPointerDown(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+      return;
+    }
+
+    // Gradient tool
+    if (store.activeTool === 'gradient') {
+      toolsRef.current.gradient.options = {
+        type: store.toolOptions.gradientType || 'linear',
+        opacity: store.toolOptions.gradientOpacity ?? 1.0,
+        reverse: store.toolOptions.gradientReverse ?? false,
+        blendMode: store.toolOptions.gradientBlendMode || 'source-over',
+        stops: [
+          { offset: 0, color: store.foregroundColor },
+          { offset: 1, color: store.backgroundColor },
+        ],
+      };
+      toolsRef.current.gradient.setSelectionMask(store.selectionMask);
+      toolsRef.current.gradient.onPointerDown(docPos.x, docPos.y, activeLayer);
+      setGradientLine({ start: docPos, end: docPos });
+      return;
+    }
+
     // Paint Bucket tool
     if (store.activeTool === 'paint-bucket') {
       toolsRef.current.bucket.options = {
@@ -621,12 +657,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
       toolsRef.current.dodgeBurn.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
+      toolsRef.current.blurSharpen.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'gradient') {
+      toolsRef.current.gradient.onPointerMove(docPos.x, docPos.y, activeLayer);
+      setGradientLine({ start: startPoint, end: docPos });
     } else if (store.activeTool === 'marquee-rect' || store.activeTool === 'marquee-ellipse') {
       setDragSelectionRect({
         x: Math.min(startPoint.x, docPos.x),
@@ -697,11 +739,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (isPanning) {
       setIsPanning(false);
+      setGradientLine(null);
       return;
     }
 
     if (!isToolActive || !activeLayer) {
       setIsToolActive(false);
+      setGradientLine(null);
       return;
     }
 
@@ -723,6 +767,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
       store.pushHistory(store.activeTool === 'dodge' ? 'Dodge Tool' : 'Burn Tool');
+    } else if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
+      toolsRef.current.blurSharpen.onPointerUp(activeLayer);
+      const label =
+        store.activeTool === 'blur'
+          ? 'Blur Tool'
+          : store.activeTool === 'sharpen'
+          ? 'Sharpen Tool'
+          : 'Smudge Tool';
+      store.pushHistory(label);
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
@@ -731,6 +784,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.transform.onPointerUp(activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Move Layer');
+    } else if (store.activeTool === 'gradient' && startPoint) {
+      toolsRef.current.gradient.render(startPoint, docPos, activeLayer, [
+        { offset: 0, color: store.foregroundColor },
+        { offset: 1, color: store.backgroundColor },
+      ]);
+      toolsRef.current.gradient.reset();
+      setGradientLine(null);
+      useEditorStore.setState({ layers: [...store.layers] });
+      store.pushHistory('Gradient Tool');
     } else if (store.activeTool === 'marquee-rect' && dragSelectionRect) {
       store.selectionMask.setRect(
         dragSelectionRect.x,
@@ -1172,6 +1234,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               dragSelectionRect={dragSelectionRect}
               lassoPoints={lassoPoints}
               startPoint={startPoint}
+              gradientLine={gradientLine}
             />
           </div>
         </>

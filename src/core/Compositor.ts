@@ -101,8 +101,14 @@ export class Compositor {
         targetCtx.restore();
       }
 
-      // 2. Base layer image
-      targetCtx.drawImage(layer.canvas, layer.x, layer.y);
+      // 2. Base layer image (affected by fillOpacity)
+      const fill = layer.fillOpacity !== undefined ? layer.fillOpacity : 1.0;
+      if (fill > 0) {
+        targetCtx.save();
+        targetCtx.globalAlpha = layer.opacity * fill;
+        targetCtx.drawImage(layer.canvas, layer.x, layer.y);
+        targetCtx.restore();
+      }
 
       // 3. Stroke Layer Style
       if (layer.styles?.stroke?.enabled && (layer.styles.stroke.size ?? 0) > 0) {

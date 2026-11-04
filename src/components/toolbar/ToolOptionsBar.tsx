@@ -4,7 +4,17 @@ import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 
 export const ToolOptionsBar: React.FC = () => {
-  const { activeTool, setActiveTool, toolOptions, setToolOptions, zoom, setZoom, setPan } = useEditorStore();
+  const {
+    activeTool,
+    setActiveTool,
+    toolOptions,
+    setToolOptions,
+    zoom,
+    setZoom,
+    setPan,
+    foregroundColor,
+    backgroundColor,
+  } = useEditorStore();
 
   return (
     <div className="h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-3 text-xs text-pea-text select-none overflow-x-auto">
@@ -177,6 +187,53 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
+        {/* Blur, Sharpen & Smudge Controls */}
+        {(activeTool === 'blur' || activeTool === 'sharpen' || activeTool === 'smudge') && (
+          <div className="flex items-center space-x-3">
+            <label className="flex items-center space-x-1.5">
+              <span>Tool:</span>
+              <select
+                value={activeTool}
+                onChange={(e) => setActiveTool(e.target.value as any)}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="blur">Blur Tool</option>
+                <option value="sharpen">Sharpen Tool</option>
+                <option value="smudge">Smudge Tool</option>
+              </select>
+            </label>
+
+            <label className="flex items-center space-x-1.5">
+              <span>Size:</span>
+              <input
+                type="range"
+                min="5"
+                max="200"
+                value={toolOptions.blurSharpenSize ?? 30}
+                onChange={(e) => setToolOptions({ blurSharpenSize: Number(e.target.value) })}
+                className="w-20 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-7 text-right">{toolOptions.blurSharpenSize ?? 30}px</span>
+            </label>
+
+            <label className="flex items-center space-x-1.5">
+              <span>Strength:</span>
+              <input
+                type="range"
+                min="0.05"
+                max="1.0"
+                step="0.05"
+                value={toolOptions.blurSharpenStrength ?? 0.5}
+                onChange={(e) => setToolOptions({ blurSharpenStrength: Number(e.target.value) })}
+                className="w-20 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-8 text-right">
+                {Math.round((toolOptions.blurSharpenStrength ?? 0.5) * 100)}%
+              </span>
+            </label>
+          </div>
+        )}
+
         {/* Paint Bucket Controls */}
         {activeTool === 'paint-bucket' && (
           <div className="flex items-center space-x-2">
@@ -271,6 +328,86 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => setToolOptions({ shapeStrokeWidth: Number(e.target.value) })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
               />
+            </label>
+          </div>
+        )}
+
+        {/* Gradient Controls */}
+        {activeTool === 'gradient' && (
+          <div className="flex items-center space-x-3">
+            {/* Gradient Swatch Preview */}
+            <div
+              className="w-16 h-5 border border-pea-border rounded-xs shadow-inner cursor-pointer"
+              title="Click to toggle reverse"
+              style={{
+                background: `linear-gradient(to right, ${
+                  toolOptions.gradientReverse ? backgroundColor : foregroundColor
+                }, ${toolOptions.gradientReverse ? foregroundColor : backgroundColor})`,
+              }}
+              onClick={() => setToolOptions({ gradientReverse: !toolOptions.gradientReverse })}
+            />
+
+            {/* Gradient Style / Type */}
+            <div className="flex items-center space-x-1.5">
+              <span>Style:</span>
+              <select
+                value={toolOptions.gradientType || 'linear'}
+                onChange={(e) => setToolOptions({ gradientType: e.target.value as 'linear' | 'radial' })}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="linear">Linear</option>
+                <option value="radial">Radial</option>
+              </select>
+            </div>
+
+            {/* Blend Mode */}
+            <div className="flex items-center space-x-1.5">
+              <span>Blend:</span>
+              <select
+                value={toolOptions.gradientBlendMode || 'source-over'}
+                onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as any })}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="source-over">Normal</option>
+                <option value="multiply">Multiply</option>
+                <option value="screen">Screen</option>
+                <option value="overlay">Overlay</option>
+                <option value="darken">Darken</option>
+                <option value="lighten">Lighten</option>
+                <option value="color-dodge">Color Dodge</option>
+                <option value="color-burn">Color Burn</option>
+                <option value="hard-light">Hard Light</option>
+                <option value="soft-light">Soft Light</option>
+                <option value="difference">Difference</option>
+              </select>
+            </div>
+
+            {/* Opacity */}
+            <label className="flex items-center space-x-1.5">
+              <span>Opacity:</span>
+              <input
+                type="range"
+                min="0.05"
+                max="1.0"
+                step="0.05"
+                value={toolOptions.gradientOpacity ?? 1.0}
+                onChange={(e) => setToolOptions({ gradientOpacity: Number(e.target.value) })}
+                className="w-16 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-8 text-right">
+                {Math.round((toolOptions.gradientOpacity ?? 1.0) * 100)}%
+              </span>
+            </label>
+
+            {/* Reverse Checkbox */}
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={!!toolOptions.gradientReverse}
+                onChange={(e) => setToolOptions({ gradientReverse: e.target.checked })}
+                className="accent-pea-accent cursor-pointer"
+              />
+              <span>Reverse</span>
             </label>
           </div>
         )}
