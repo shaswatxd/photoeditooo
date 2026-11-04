@@ -48,18 +48,24 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     };
   }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask]);
 
-  // Keep canvas buffer matching parent container size without stretching distortion
+  // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !canvas.parentElement) return;
 
     const updateSize = () => {
       const rect = canvas.parentElement!.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
       const w = Math.floor(rect.width);
       const h = Math.floor(rect.height);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = Math.max(1, w);
-        canvas.height = Math.max(1, h);
+      const targetW = Math.max(1, Math.floor(w * dpr));
+      const targetH = Math.max(1, Math.floor(h * dpr));
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
       }
     };
 
@@ -79,10 +85,14 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
+      const dpr = window.devicePixelRatio || 1;
       const state = stateRef.current;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       ctx.save();
+      // HiDPI crisp coordinate space scaling
+      ctx.scale(dpr, dpr);
+
       ctx.translate(state.pan.x, state.pan.y);
       ctx.scale(state.zoom, state.zoom);
 
@@ -115,15 +125,20 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           }
         };
 
-        // Solid under-stroke
+        // Subtle translucent selection fill for instant visual clarity
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.08)';
+        drawSelectionPath();
+        ctx.fill();
+
+        // High-contrast dual-stroke (Solid dark under-stroke + Animated bright marching ants)
         ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 1 / state.zoom;
+        ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([]);
         drawSelectionPath();
         ctx.stroke();
 
-        // Animated dashed top-stroke
         ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
         ctx.lineDashOffset = -offset / state.zoom;
         drawSelectionPath();
@@ -136,9 +151,18 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length > 1) {
         // Draw live lasso trail
         ctx.save();
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 2 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
+        for (let i = 1; i < state.lassoPoints.length; i++) {
+          ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        ctx.stroke();
+
         ctx.strokeStyle = '#3b82f6';
-        ctx.lineWidth = 1.2 / state.zoom;
-        ctx.setLineDash([3 / state.zoom, 3 / state.zoom]);
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
         ctx.beginPath();
         ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
         for (let i = 1; i < state.lassoPoints.length; i++) {
@@ -159,21 +183,85 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       } else if (state.dragSelectionRect) {
         const ds = state.dragSelectionRect;
         ctx.save();
-        ctx.strokeStyle = '#3b82f6';
-        ctx.lineWidth = 1 / state.zoom;
-        ctx.setLineDash([3 / state.zoom, 3 / state.zoom]);
 
-        if (state.activeTool === 'marquee-ellipse' || state.activeTool === 'shape-ellipse') {
-          const cx = ds.x + ds.width / 2;
-          const cy = ds.y + ds.height / 2;
-          const rx = Math.max(0, ds.width / 2);
-          const ry = Math.max(0, ds.height / 2);
+        const isEllipse = state.activeTool === 'marquee-ellipse' || state.activeTool === 'shape-ellipse';
+        const normX = ds.width < 0 ? ds.x + ds.width : ds.x;
+        const normY = ds.height < 0 ? ds.y + ds.height : ds.y;
+        const normW = Math.abs(ds.width);
+        const normH = Math.abs(ds.height);
+
+        // 1. Translucent fill for crystal clear visibility against any background
+        ctx.fillStyle = 'rgba(59, 130, 246, 0.15)';
+        if (isEllipse) {
+          const cx = normX + normW / 2;
+          const cy = normY + normH / 2;
+          const rx = normW / 2;
+          const ry = normH / 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.fillRect(normX, normY, normW, normH);
+        }
+
+        // 2. High-contrast solid dark outer outline
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([]);
+        if (isEllipse) {
+          const cx = normX + normW / 2;
+          const cy = normY + normH / 2;
+          const rx = normW / 2;
+          const ry = normH / 2;
           ctx.beginPath();
           ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
           ctx.stroke();
         } else {
-          ctx.strokeRect(ds.x, ds.y, ds.width, ds.height);
+          ctx.strokeRect(normX, normY, normW, normH);
         }
+
+        // 3. Crisp vivid blue dashed inner stroke
+        ctx.strokeStyle = '#38bdf8'; // crisp light sky blue
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
+        if (isEllipse) {
+          const cx = normX + normW / 2;
+          const cy = normY + normH / 2;
+          const rx = normW / 2;
+          const ry = normH / 2;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.strokeRect(normX, normY, normW, normH);
+        }
+
+        // 4. Precision corner brackets (sharp & unmistakable bounds)
+        if (!isEllipse && normW > 10 && normH > 10) {
+          const tick = Math.min(8, normW / 4, normH / 4);
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 2 / state.zoom;
+          ctx.setLineDash([]);
+          // Top-left
+          ctx.beginPath();
+          ctx.moveTo(normX, normY + tick);
+          ctx.lineTo(normX, normY);
+          ctx.lineTo(normX + tick, normY);
+          // Top-right
+          ctx.moveTo(normX + normW - tick, normY);
+          ctx.lineTo(normX + normW, normY);
+          ctx.lineTo(normX + normW, normY + tick);
+          // Bottom-left
+          ctx.moveTo(normX, normY + normH - tick);
+          ctx.lineTo(normX, normY + normH);
+          ctx.lineTo(normX + tick, normY + normH);
+          // Bottom-right
+          ctx.moveTo(normX + normW - tick, normY + normH);
+          ctx.lineTo(normX + normW, normY + normH);
+          ctx.lineTo(normX + normW, normY + normH - tick);
+          ctx.stroke();
+        }
+
         ctx.restore();
       }
 

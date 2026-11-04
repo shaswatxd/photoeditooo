@@ -43,18 +43,24 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   const { document: doc, layers, zoom, pan, gridVisible } = useEditorStore();
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
-  // Resize canvas resolution to match its container viewport exactly
+  // Resize canvas resolution to match its container viewport exactly with HiDPI support
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !canvas.parentElement) return;
 
     const updateSize = () => {
       const rect = canvas.parentElement!.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
       const w = Math.floor(rect.width);
       const h = Math.floor(rect.height);
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = Math.max(1, w);
-        canvas.height = Math.max(1, h);
+      const targetW = Math.max(1, Math.floor(w * dpr));
+      const targetH = Math.max(1, Math.floor(h * dpr));
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+        canvas.style.width = `${w}px`;
+        canvas.style.height = `${h}px`;
         setCanvasSize({ w, h });
       }
     };
@@ -72,13 +78,22 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const dpr = window.devicePixelRatio || 1;
+
     // Clear viewport
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     ctx.save();
+    // Scale by DPR for pin-sharp HiDPI screen rendering
+    ctx.scale(dpr, dpr);
+
     // Apply viewport transformation (pan + zoom)
     ctx.translate(pan.x, pan.y);
     ctx.scale(zoom, zoom);
+
+    // High quality interpolation unless zoomed in to pixel grid
+    ctx.imageSmoothingEnabled = zoom < 4;
+    ctx.imageSmoothingQuality = 'high';
 
     // 1. Draw Checkerboard background for transparency
     const pattern = getCheckerboardPattern(ctx);
