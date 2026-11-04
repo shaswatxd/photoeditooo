@@ -124,6 +124,7 @@ export interface EditorStore {
   // Viewport actions
   setZoom: (zoom: number) => void;
   setPan: (pan: Point) => void;
+  fitToScreen: (viewportWidth?: number, viewportHeight?: number) => void;
   toggleRuler: () => void;
   toggleGrid: () => void;
 
@@ -276,16 +277,28 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       history.pushState(`Open ${name}`, layers, targetActiveId, width, height);
 
+      // Auto-fit document on screen (Adobe Photoshop standard)
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      const padding = isMobile ? 16 : 40;
+      const w = typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 36 : 340) : 1000;
+      const h = typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 80 : 120) : 700;
+      const scale = Math.min(Math.max(60, w - padding * 2) / width, Math.max(60, h - padding * 2) / height);
+      const initialZoom = Math.min(1.0, Math.max(0.01, scale));
+      const initialPanX = Math.round((w - width * initialZoom) / 2);
+      const initialPanY = Math.round((h - height * initialZoom) / 2);
+
       set({
         document: {
           id: 'doc_' + Date.now(),
           name,
           width,
           height,
-          zoom: 1.0,
-          pan: { x: 40, y: 30 },
+          zoom: initialZoom,
+          pan: { x: initialPanX, y: initialPanY },
           activeLayerId: targetActiveId,
         },
+        zoom: initialZoom,
+        pan: { x: initialPanX, y: initialPanY },
         layers,
         activeLayerId: targetActiveId,
         historyEntries: history.getEntries(),
@@ -872,8 +885,48 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
     },
 
-    setZoom: (zoom) => set({ zoom: Math.max(0.1, Math.min(10, zoom)) }),
-    setPan: (pan) => set({ pan }),
+    setZoom: (zoom) => {
+      const z = Math.max(0.01, Math.min(25, zoom));
+      set((state) => ({
+        zoom: z,
+        document: { ...state.document, zoom: z },
+      }));
+    },
+    setPan: (pan) =>
+      set((state) => ({
+        pan,
+        document: { ...state.document, pan },
+      })),
+    fitToScreen: (vpW?: number, vpH?: number) => {
+      const state = get();
+      const doc = state.document;
+      if (!doc.width || !doc.height) return;
+
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+      const padding = isMobile ? 16 : 40;
+
+      const w = vpW || (typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 36 : 340) : 1000);
+      const h = vpH || (typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 80 : 120) : 700);
+
+      const availW = Math.max(60, w - padding * 2);
+      const availH = Math.max(60, h - padding * 2);
+
+      const scale = Math.min(availW / doc.width, availH / doc.height);
+      const targetZoom = Math.min(1.0, Math.max(0.01, scale));
+
+      const panX = Math.round((w - doc.width * targetZoom) / 2);
+      const panY = Math.round((h - doc.height * targetZoom) / 2);
+
+      set({
+        zoom: targetZoom,
+        pan: { x: panX, y: panY },
+        document: {
+          ...doc,
+          zoom: targetZoom,
+          pan: { x: panX, y: panY },
+        },
+      });
+    },
     toggleRuler: () => set((state) => ({ rulerVisible: !state.rulerVisible })),
     toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
 

@@ -132,8 +132,7 @@ export function useKeyboardShortcuts() {
       }
       if (isCtrl && e.key === '0') {
         e.preventDefault();
-        store.setZoom(1.0);
-        store.setPan({ x: 0, y: 0 });
+        store.fitToScreen();
         return;
       }
 

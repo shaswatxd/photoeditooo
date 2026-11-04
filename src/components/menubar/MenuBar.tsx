@@ -395,7 +395,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.setZoom(store.zoom / 1.25),
     },
     {
-      label: 'Fit to 100%',
+      label: 'Fit on Screen',
+      shortcut: 'Ctrl 0',
+      onClick: () => store.fitToScreen(),
+    },
+    {
+      label: 'Actual Pixels (100%)',
       shortcut: 'Ctrl 1',
       onClick: () => {
         store.setZoom(1.0);
@@ -501,7 +506,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     // 4. View & Navigation
     { label: 'Zoom In', shortcut: 'Ctrl +', onClick: () => store.setZoom(store.zoom * 1.25) },
     { label: 'Zoom Out', shortcut: 'Ctrl -', onClick: () => store.setZoom(store.zoom / 1.25) },
-    { label: 'Fit to 100%', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
+    { label: 'Fit on Screen', shortcut: 'Ctrl 0', onClick: () => store.fitToScreen() },
+    { label: 'Actual Pixels (100%)', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
     { label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers', onClick: () => store.toggleRuler() },
     { label: store.gridVisible ? 'Hide Grid' : 'Show Grid', onClick: () => store.toggleGrid() },
     { label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides', onClick: () => store.setSnapToGuides(!store.snapToGuides) },

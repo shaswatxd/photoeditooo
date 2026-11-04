@@ -67,6 +67,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
   const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
 
+  // Auto-fit document on screen when document changes or loads (Adobe Photoshop standard)
+  const lastFittedDocIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!store.hasDocument || !containerRef.current) return;
+    if (lastFittedDocIdRef.current === store.document.id) return;
+
+    const timer = setTimeout(() => {
+      if (containerRef.current) {
+        const rect = containerRef.current.getBoundingClientRect();
+        if (rect.width > 50 && rect.height > 50) {
+          store.fitToScreen(rect.width, rect.height);
+          lastFittedDocIdRef.current = store.document.id;
+        }
+      }
+    }, 40);
+
+    return () => clearTimeout(timer);
+  }, [store.document.id, store.hasDocument]);
+
   // Free Transform interactive drag state
   type TransformHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'move' | null;
   const [transformHandle, setTransformHandle] = useState<TransformHandle>(null);
@@ -299,6 +319,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (!activeLayer) return;
     if (activeLayer.locked) {
+      if (store.activeTool === 'move') {
+        // Photoshop standard: If background layer is locked, dragging with Move tool smoothly pans the viewport
+        setIsPanning(true);
+        setPanStart({ x: e.clientX - store.pan.x, y: e.clientY - store.pan.y });
+        return;
+      }
       showToast('Cannot modify locked layer');
       return;
     }

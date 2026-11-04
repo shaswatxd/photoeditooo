@@ -100,14 +100,32 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     ctx.imageSmoothingEnabled = zoom < 4;
     ctx.imageSmoothingQuality = 'high';
 
-    // 1. Draw Checkerboard background for transparency
+    // 1. Draw Canvas Outer Drop Shadow (Photoshop standard)
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = Math.max(8, 24 / Math.min(zoom, 1));
+    ctx.shadowOffsetY = Math.max(2, 6 / Math.min(zoom, 1));
+    ctx.fillStyle = '#1c1e24';
+    ctx.fillRect(0, 0, doc.width, doc.height);
+    ctx.restore();
+
+    // 2. Strict Canvas Clipping:
+    // In Photoshop, layer rendering is strictly clipped to the document canvas.
+    // This prevents moved layers from bleeding into the dark scratchpad void
+    // and leaving an empty wireframe frame behind.
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, doc.width, doc.height);
+    ctx.clip();
+
+    // 3. Draw Checkerboard background for transparency
     const pattern = getCheckerboardPattern(ctx);
     if (pattern) {
       ctx.fillStyle = pattern;
       ctx.fillRect(0, 0, doc.width, doc.height);
     }
 
-    // 2. Composite all active layers (supporting live Free Transform preview)
+    // 4. Composite all active layers (supporting live Free Transform preview)
     const isTransforming = transformState.active && Boolean(transformState.originalSnapshot);
     if (isTransforming) {
       const layersToDraw = layers.map((l) =>
@@ -144,7 +162,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       Compositor.compositeLayers(layers, ctx, doc.width, doc.height);
     }
 
-    // 3. Optional Grid Overlay
+    // 5. Optional Grid Overlay
     if (gridVisible) {
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
       ctx.lineWidth = 1 / zoom;
@@ -161,8 +179,10 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       ctx.stroke();
     }
 
-    // 4. Document Boundary Shadow/Border
-    ctx.strokeStyle = '#383838';
+    ctx.restore(); // Restore Canvas Clipping
+
+    // 6. Subtle Canvas Border (outer outline around the document edge)
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
     ctx.lineWidth = 1 / zoom;
     ctx.strokeRect(0, 0, doc.width, doc.height);
 

@@ -4,7 +4,7 @@
 
 [![Deploy with Vercel](https://vercel.com/button)](https://photoeditooo.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Build & Test](https://img.shields.io/badge/Tests-138%20passing-brightgreen.svg)]()
+[![Build & Test](https://img.shields.io/badge/Tests-140%20passing-brightgreen.svg)]()
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178c6.svg)]()
 
 **Live Application:** [https://photoeditooo.vercel.app](https://photoeditooo.vercel.app)
@@ -107,7 +107,7 @@
 - **Performance Roadmap**: Multi-threaded Web Workers and WebAssembly compute kernels for large convolution filters
 - **PSD Engine**: `ag-psd`
 - **Icons**: Lucide React
-- **Testing**: Vitest (138 unit tests across 26 test suites)
+- **Testing**: Vitest (140 unit tests across 27 test suites)
 
 ---
 
