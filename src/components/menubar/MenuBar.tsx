@@ -129,7 +129,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('new-doc'),
     },
     {
-      label: isMobile ? 'Open From Device...' : 'Open From Computer...',
+      label: 'Open...',
       shortcut: isMobile ? undefined : 'Ctrl+O',
       onClick: () => {
         onOpenFile?.();

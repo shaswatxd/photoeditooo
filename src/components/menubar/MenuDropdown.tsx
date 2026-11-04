@@ -86,7 +86,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
               >
                 <span className="whitespace-nowrap">{item.label}</span>
                 {item.shortcut && (
-                  <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
+                  <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">{item.shortcut}</span>
                 )}
               </button>
             );

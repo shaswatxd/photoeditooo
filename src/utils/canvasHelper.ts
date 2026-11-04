@@ -137,6 +137,7 @@ export function isMobileOrTouchDevice(): boolean {
     (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
     'ontouchstart' in window ||
     navigator.maxTouchPoints > 0;
-  return isMobileUA || isTouchScreen;
+  const isSmallScreen = typeof window.innerWidth === 'number' && window.innerWidth < 768;
+  return isMobileUA || isTouchScreen || isSmallScreen;
 }
 
