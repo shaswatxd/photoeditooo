@@ -1118,7 +1118,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ref={containerRef}
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
-            className={`flex-1 relative overflow-hidden bg-pea-darkest ${
+            className={`flex-1 relative overflow-hidden bg-[#24252a] ${
               store.transformState.active
                 ? (transformHandle || hoveredHandle) === 'rotate'
                   ? 'cursor-alias'

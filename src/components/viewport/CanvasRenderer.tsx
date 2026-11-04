@@ -21,9 +21,10 @@ function getCheckerboardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | 
   const pCtx = patternCanvas.getContext('2d');
   if (!pCtx) return null;
 
-  pCtx.fillStyle = '#1e2026';
+  // Classic Photoshop & Photopea white (#ffffff) and light gray (#cccccc) transparency checkerboard
+  pCtx.fillStyle = '#ffffff';
   pCtx.fillRect(0, 0, 16, 16);
-  pCtx.fillStyle = '#262930';
+  pCtx.fillStyle = '#cccccc';
   pCtx.fillRect(0, 0, 8, 8);
   pCtx.fillRect(8, 8, 8, 8);
 
@@ -100,12 +101,12 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     ctx.imageSmoothingEnabled = zoom < 4;
     ctx.imageSmoothingQuality = 'high';
 
-    // 1. Draw Canvas Outer Drop Shadow (Photoshop standard)
+    // 1. Draw Canvas Outer Drop Shadow (Photopea/Photoshop standard)
     ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = Math.max(8, 24 / Math.min(zoom, 1));
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = Math.max(8, 20 / Math.min(zoom, 1));
     ctx.shadowOffsetY = Math.max(2, 6 / Math.min(zoom, 1));
-    ctx.fillStyle = '#1c1e24';
+    ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, doc.width, doc.height);
     ctx.restore();
 
@@ -181,8 +182,8 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
 
     ctx.restore(); // Restore Canvas Clipping
 
-    // 6. Subtle Canvas Border (outer outline around the document edge)
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+    // 6. Subtle Canvas Border (outer outline around the document edge, Photopea standard)
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.lineWidth = 1 / zoom;
     ctx.strokeRect(0, 0, doc.width, doc.height);
 
