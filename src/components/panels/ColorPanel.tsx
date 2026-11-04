@@ -1,5 +1,6 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { safeHexColor } from '../../utils/canvasHelper';
 
 const DEFAULT_SWATCHES = [
   '#000000', '#ffffff', '#ef4444', '#f97316', '#f59e0b',
@@ -17,7 +18,7 @@ export const ColorPanel: React.FC = () => {
       <div className="flex items-center space-x-3">
         <input
           type="color"
-          value={foregroundColor}
+          value={safeHexColor(foregroundColor, '#000000')}
           onChange={(e) => setForegroundColor(e.target.value)}
           className="w-10 h-10 rounded-xs border border-pea-border cursor-pointer p-0 bg-transparent"
         />

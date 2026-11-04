@@ -48,6 +48,20 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Toggle Rulers (Ctrl+R) - prevent native browser page reload!
+      if (isCtrl && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        store.toggleRuler();
+        return;
+      }
+
+      // Toggle Panels (F7)
+      if (e.key === 'F7') {
+        e.preventDefault();
+        store.toggleSidebar();
+        return;
+      }
+
       // Zoom In / Out / Reset
       if (isCtrl && (e.key === '=' || e.key === '+')) {
         e.preventDefault();

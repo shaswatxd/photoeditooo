@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode } from '../../types/editor';
 import { Layer } from '../../core/Layer';
+import { sanitizeFilename } from '../../utils/canvasHelper';
 import {
   Eye,
   EyeOff,
@@ -208,7 +209,8 @@ export const LayersPanel: React.FC = () => {
           onClick: () => {
             const dataUrl = layer.canvas.toDataURL('image/png');
             const link = document.createElement('a');
-            link.download = `${layer.name.replace(/\s+/g, '_')}.png`;
+            const safeName = sanitizeFilename(layer.name.replace(/\s+/g, '_'), 'layer');
+            link.download = `${safeName}.png`;
             link.href = dataUrl;
             document.body.appendChild(link);
             link.click();

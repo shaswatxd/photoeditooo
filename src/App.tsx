@@ -34,8 +34,8 @@ export const App: React.FC = () => {
       }
       e.preventDefault();
     };
-    window.addEventListener('contextmenu', handleContextMenu);
-    return () => window.removeEventListener('contextmenu', handleContextMenu);
+    window.addEventListener('contextmenu', handleContextMenu, { capture: true });
+    return () => window.removeEventListener('contextmenu', handleContextMenu, { capture: true });
   }, []);
 
   // Initialize sample project with layered artwork on first load

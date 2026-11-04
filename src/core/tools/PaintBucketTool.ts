@@ -50,9 +50,9 @@ export class PaintBucketTool extends BaseTool {
       return;
     }
 
-    // Use flat Int32Array queue to prevent GC thrashing and allocation pauses
-    const maxQueue = width * height * 2;
-    const queue = new Int32Array(maxQueue);
+    // Use flat Int32Array queue to prevent GC thrashing, bounded to safe allocation limit
+    const initialQueue = Math.min(1000000, width * height * 2);
+    let queue = new Int32Array(initialQueue);
     let qHead = 0;
     let qTail = 0;
 
@@ -119,10 +119,17 @@ export class PaintBucketTool extends BaseTool {
             const na = data[nIdx + 3];
 
             if (this.colorMatch(nr, ng, nb, na, targetR, targetG, targetB, targetA, tol)) {
-              if (qTail < maxQueue - 1) {
-                queue[qTail++] = nx;
-                queue[qTail++] = ny;
+              if (qTail >= queue.length - 2) {
+                if (queue.length * 2 <= 8000000) {
+                  const nextQueue = new Int32Array(queue.length * 2);
+                  nextQueue.set(queue);
+                  queue = nextQueue;
+                } else {
+                  continue;
+                }
               }
+              queue[qTail++] = nx;
+              queue[qTail++] = ny;
             }
           }
         }

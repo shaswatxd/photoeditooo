@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
+import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 import { X } from 'lucide-react';
 
 interface Preset {
@@ -26,20 +27,35 @@ export const NewDocumentModal: React.FC = () => {
   const [height, setHeight] = useState(720);
   const [bgType, setBgType] = useState<'white' | 'transparent'>('white');
 
+  useEffect(() => {
+    if (modalOpen !== 'new-doc') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') openModal(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalOpen, openModal]);
+
   if (modalOpen !== 'new-doc') return null;
 
   const handleCreate = () => {
+    const clamped = clampDimensions(Number(width), Number(height));
     initDocument({
-      name: docName || 'photoeditooo-canvas',
-      width: Number(width),
-      height: Number(height),
+      name: sanitizeFilename(docName, 'photoeditooo-canvas'),
+      width: clamped.width,
+      height: clamped.height,
       fillWhite: bgType === 'white',
     });
     openModal(null);
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) openModal(null);
+      }}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+    >
       <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[460px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">

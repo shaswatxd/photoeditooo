@@ -1,4 +1,5 @@
 import { Layer } from '../Layer';
+import { clampDimensions } from '../../utils/canvasHelper';
 
 export class ImageLoader {
   /**
@@ -12,13 +13,14 @@ export class ImageLoader {
         const img = new Image();
         img.onload = () => {
           const layerName = name || (file instanceof File ? file.name.replace(/\.[^/.]+$/, '') : 'Imported Image');
+          const clamped = clampDimensions(img.width, img.height);
           const layer = new Layer({
             name: layerName,
-            width: img.width,
-            height: img.height,
+            width: clamped.width,
+            height: clamped.height,
           });
 
-          layer.ctx.drawImage(img, 0, 0);
+          layer.ctx.drawImage(img, 0, 0, clamped.width, clamped.height);
           resolve(layer);
         };
         img.onerror = () => reject(new Error('Failed to load image element'));
@@ -31,20 +33,25 @@ export class ImageLoader {
   }
 
   /**
-   * Loads an image from a URL or Base64 string.
+   * Loads an image from a safe URL or Base64 string.
    */
   public static async loadUrlToLayer(url: string, name: string = 'Sample Layer'): Promise<Layer> {
+    if (!/^(https?:|data:image\/|blob:)/i.test(url)) {
+      throw new Error('Untrusted image URL protocol');
+    }
+
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.crossOrigin = 'anonymous';
       img.onload = () => {
+        const clamped = clampDimensions(img.width, img.height);
         const layer = new Layer({
           name,
-          width: img.width,
-          height: img.height,
+          width: clamped.width,
+          height: clamped.height,
         });
 
-        layer.ctx.drawImage(img, 0, 0);
+        layer.ctx.drawImage(img, 0, 0, clamped.width, clamped.height);
         resolve(layer);
       };
       img.onerror = () => reject(new Error('Failed to load image from URL'));

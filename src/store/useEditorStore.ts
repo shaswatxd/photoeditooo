@@ -80,7 +80,7 @@ export interface EditorStore {
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
-  const history = new HistoryManager(50);
+  const history = new HistoryManager(25);
   const selectionMask = new SelectionMask();
 
   const defaultDoc: DocumentState = {
@@ -342,40 +342,61 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     pushHistory: (description) => {
       const state = get();
-      history.pushState(description, state.layers, state.activeLayerId);
+      history.pushState(
+        description,
+        state.layers,
+        state.activeLayerId,
+        state.document.width,
+        state.document.height
+      );
       set({ historyEntries: history.getEntries() });
     },
 
     undo: () => {
       const snapshot = history.undo();
       if (snapshot) {
-        set({
+        set((state) => ({
+          document: {
+            ...state.document,
+            width: snapshot.docWidth ?? state.document.width,
+            height: snapshot.docHeight ?? state.document.height,
+          },
           layers: snapshot.layers,
           activeLayerId: snapshot.activeLayerId,
           historyEntries: history.getEntries(),
-        });
+        }));
       }
     },
 
     redo: () => {
       const snapshot = history.redo();
       if (snapshot) {
-        set({
+        set((state) => ({
+          document: {
+            ...state.document,
+            width: snapshot.docWidth ?? state.document.width,
+            height: snapshot.docHeight ?? state.document.height,
+          },
           layers: snapshot.layers,
           activeLayerId: snapshot.activeLayerId,
           historyEntries: history.getEntries(),
-        });
+        }));
       }
     },
 
     jumpToHistory: (index) => {
       const snapshot = history.jumpTo(index);
       if (snapshot) {
-        set({
+        set((state) => ({
+          document: {
+            ...state.document,
+            width: snapshot.docWidth ?? state.document.width,
+            height: snapshot.docHeight ?? state.document.height,
+          },
           layers: snapshot.layers,
           activeLayerId: snapshot.activeLayerId,
           historyEntries: history.getEntries(),
-        });
+        }));
       }
     },
 

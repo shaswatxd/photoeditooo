@@ -6,6 +6,8 @@ export interface HistoryEntry {
   timestamp: number;
   layers: Layer[];
   activeLayerId: string;
+  docWidth?: number;
+  docHeight?: number;
 }
 
 export class HistoryManager {
@@ -17,9 +19,15 @@ export class HistoryManager {
     this.maxEntries = maxEntries;
   }
 
-  public pushState(description: string, layers: Layer[], activeLayerId: string): void {
-    // Clone layers to create an independent snapshot
-    const clonedLayers = layers.map((l) => l.clone(l.name));
+  public pushState(
+    description: string,
+    layers: Layer[],
+    activeLayerId: string,
+    docWidth?: number,
+    docHeight?: number
+  ): void {
+    // Clone layers while preserving IDs to create an independent snapshot
+    const clonedLayers = layers.map((l) => l.clone(l.name, l.id));
 
     // If we've undone steps, actively prune and free GPU canvases of future redo branch
     if (this.currentIndex < this.entries.length - 1) {
@@ -36,6 +44,8 @@ export class HistoryManager {
       timestamp: Date.now(),
       layers: clonedLayers,
       activeLayerId,
+      docWidth,
+      docHeight,
     };
 
     this.entries.push(entry);
@@ -97,6 +107,9 @@ export class HistoryManager {
   }
 
   public clear(): void {
+    for (const entry of this.entries) {
+      this.destroyEntry(entry);
+    }
     this.entries = [];
     this.currentIndex = -1;
   }
@@ -104,7 +117,7 @@ export class HistoryManager {
   private cloneEntry(entry: HistoryEntry): HistoryEntry {
     return {
       ...entry,
-      layers: entry.layers.map((l) => l.clone(l.name)),
+      layers: entry.layers.map((l) => l.clone(l.name, l.id)),
     };
   }
 }

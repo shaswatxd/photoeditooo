@@ -70,7 +70,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   }, []);
 
   useEffect(() => {
-    let animId: number;
+    let animId: number | null = null;
     let offset = 0;
 
     const render = () => {
@@ -86,10 +86,13 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       ctx.translate(state.pan.x, state.pan.y);
       ctx.scale(state.zoom, state.zoom);
 
-      offset = (offset + 0.35) % 8;
+      const hasSelection = state.selectionMask.hasSelection();
+      if (hasSelection) {
+        offset = (offset + 0.35) % 8;
+      }
 
       // 1. Draw Active Selection (Marching Ants) - supports Rect, Ellipse, Lasso
-      if (state.selectionMask.hasSelection()) {
+      if (hasSelection) {
         const mask = state.selectionMask;
         ctx.save();
 
@@ -225,12 +228,23 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       ctx.restore();
-      animId = requestAnimationFrame(render);
+
+      // Only schedule next frame if animated marching ants selection is active
+      if (hasSelection) {
+        animId = requestAnimationFrame(render);
+      } else {
+        animId = null;
+      }
     };
 
-    animId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(animId);
-  }, []);
+    render();
+
+    return () => {
+      if (animId !== null) {
+        cancelAnimationFrame(animId);
+      }
+    };
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask]);
 
   return (
     <canvas

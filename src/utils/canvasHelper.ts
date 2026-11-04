@@ -4,11 +4,56 @@ export interface CanvasBuffer {
   getContext(type: '2d'): CanvasRenderingContext2D | null;
 }
 
+export const MAX_CANVAS_DIMENSION = 16384;
+export const MAX_CANVAS_AREA = 67108864; // ~67 Megapixels (~268MB raw buffer)
+
+/**
+ * Validates and clamps canvas dimensions to prevent browser memory crashes (OOM DOS).
+ */
+export function clampDimensions(width: number, height: number): { width: number; height: number } {
+  const w = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.floor(Number(width) || 1)));
+  const h = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.floor(Number(height) || 1)));
+
+  if (w * h > MAX_CANVAS_AREA) {
+    const ratio = Math.sqrt(MAX_CANVAS_AREA / (w * h));
+    return {
+      width: Math.max(1, Math.floor(w * ratio)),
+      height: Math.max(1, Math.floor(h * ratio)),
+    };
+  }
+  return { width: w, height: h };
+}
+
+/**
+ * Sanitizes download filenames against directory traversal and illegal characters.
+ */
+export function sanitizeFilename(filename: string, defaultName: string = 'export'): string {
+  const sanitized = filename
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+    .replace(/^\.+/, '')
+    .trim();
+  return sanitized.slice(0, 100) || defaultName;
+}
+
+/**
+ * Validates and ensures a color string is a valid #RRGGBB hex code for HTML color inputs.
+ */
+export function safeHexColor(val: string | undefined | null, fallback = '#000000'): string {
+  if (!val) return fallback;
+  if (/^#[0-9a-fA-F]{6}$/.test(val)) return val;
+  if (/^#[0-9a-fA-F]{3}$/.test(val)) {
+    return `#${val[1]}${val[1]}${val[2]}${val[2]}${val[3]}${val[3]}`;
+  }
+  return fallback;
+}
+
 export function createCanvas(width: number, height: number): HTMLCanvasElement {
+  const clamped = clampDimensions(width, height);
+
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, width);
-    canvas.height = Math.max(1, height);
+    canvas.width = clamped.width;
+    canvas.height = clamped.height;
     return canvas;
   }
 
@@ -53,8 +98,8 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
   };
 
   const mockCanvas: any = {
-    width: Math.max(1, width),
-    height: Math.max(1, height),
+    width: clamped.width,
+    height: clamped.height,
     getContext: (type: string) => {
       if (type === '2d') {
         mockCtx.canvas = mockCanvas;

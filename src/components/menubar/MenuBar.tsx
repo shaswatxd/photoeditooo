@@ -16,7 +16,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const menuBarRef = useRef<HTMLDivElement>(null);
   const store = useEditorStore();
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Close menus when clicking outside or pressing Escape
   useEffect(() => {
@@ -116,8 +115,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Open...',
       shortcut: 'Ctrl+O',
       onClick: () => {
-        if (onOpenFile) onOpenFile();
-        else fileInputRef.current?.click();
+        onOpenFile?.();
       },
     },
     {
@@ -167,6 +165,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
   ];
 
+  const isLayerLocked = !activeLayer || activeLayer.locked;
+
   // 2. Edit Menu
   const editItems: MenuItem[] = [
     {
@@ -185,10 +185,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
+      disabled: !store.selectionMask.hasSelection(),
       onClick: () => store.selectionMask.clear(),
     },
     {
       label: 'Clear Layer',
+      disabled: isLayerLocked,
       onClick: () => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.clear();
@@ -200,6 +202,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Fill with Foreground',
       shortcut: 'Alt+Backspace',
+      disabled: isLayerLocked,
       onClick: () => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.ctx.fillStyle = store.foregroundColor;
@@ -212,6 +215,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Fill with Background',
       shortcut: 'Ctrl+Backspace',
+      disabled: isLayerLocked,
       onClick: () => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.ctx.fillStyle = store.backgroundColor;
@@ -227,6 +231,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const imageItems: MenuItem[] = [
     {
       label: 'Adjustments...',
+      disabled: isLayerLocked,
       onClick: () => store.openModal('adjustments'),
     },
     {
@@ -237,24 +242,29 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Invert Colors',
       shortcut: 'Ctrl+I',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Invert', (d) => Adjustments.applyInvert(d)),
     },
     {
       label: 'Desaturate (Grayscale)',
       shortcut: 'Ctrl+Shift+U',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Grayscale', (d) => Adjustments.applyGrayscale(d)),
     },
     { divider: true },
     {
       label: 'Flip Horizontal',
+      disabled: isLayerLocked,
       onClick: () => flipActiveLayer('horizontal'),
     },
     {
       label: 'Flip Vertical',
+      disabled: isLayerLocked,
       onClick: () => flipActiveLayer('vertical'),
     },
     {
       label: 'Rotate 90° CW',
+      disabled: isLayerLocked,
       onClick: () => rotateActiveLayer90(),
     },
   ];
@@ -310,26 +320,32 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const filterItems: MenuItem[] = [
     {
       label: 'Gaussian Blur',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Gaussian Blur', (d) => Convolution.applyGaussianBlur(d)),
     },
     {
       label: 'Sharpen',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
     },
     {
       label: 'High Pass',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
     },
     {
       label: 'Find Edges',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
     },
     {
       label: 'Emboss',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Emboss', (d) => Convolution.applyEmboss(d)),
     },
     {
       label: 'Add Noise',
+      disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
     },
   ];
@@ -393,7 +409,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'GitHub Repository',
       onClick: () => {
-        window.open('https://github.com/shaswatxd/photoeditooo', '_blank');
+        window.open('https://github.com/shaswatxd/photoeditooo', '_blank', 'noopener,noreferrer');
       },
     },
     {

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { clampDimensions } from '../../utils/canvasHelper';
 import { X } from 'lucide-react';
 
 export const CanvasSizeModal: React.FC = () => {
@@ -7,11 +8,21 @@ export const CanvasSizeModal: React.FC = () => {
   const [width, setWidth] = useState(doc.width);
   const [height, setHeight] = useState(doc.height);
 
+  useEffect(() => {
+    if (modalOpen !== 'canvas-size') return;
+    setWidth(doc.width);
+    setHeight(doc.height);
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') openModal(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalOpen, doc.width, doc.height, openModal]);
+
   if (modalOpen !== 'canvas-size') return null;
 
   const handleApply = () => {
-    const nw = Math.max(10, Number(width));
-    const nh = Math.max(10, Number(height));
+    const { width: nw, height: nh } = clampDimensions(Number(width), Number(height));
 
     for (const layer of layers) {
       layer.resize(nw, nh);
@@ -30,7 +41,12 @@ export const CanvasSizeModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) openModal(null);
+      }}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+    >
       <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">

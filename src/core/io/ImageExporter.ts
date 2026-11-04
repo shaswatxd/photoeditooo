@@ -1,6 +1,6 @@
 import { Layer } from '../Layer';
 import { Compositor } from '../Compositor';
-import { createCanvas } from '../../utils/canvasHelper';
+import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
 
 export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
@@ -54,8 +54,9 @@ export class ImageExporter {
     const dataUrl = this.exportToDataUrl(layers, width, height, format);
     if (!dataUrl) return;
 
+    const safeName = sanitizeFilename(filename, 'photoeditooo-export');
     const link = document.createElement('a');
-    link.download = `${filename}.${format === 'jpeg' ? 'jpg' : format}`;
+    link.download = `${safeName}.${format === 'jpeg' ? 'jpg' : format}`;
     link.href = dataUrl;
     document.body.appendChild(link);
     link.click();

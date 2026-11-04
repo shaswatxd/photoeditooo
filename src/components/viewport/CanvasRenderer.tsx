@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
 
@@ -41,6 +41,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { document: doc, layers, zoom, pan, gridVisible } = useEditorStore();
+  const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
   // Resize canvas resolution to match its container viewport exactly
   useEffect(() => {
@@ -54,6 +55,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = Math.max(1, w);
         canvas.height = Math.max(1, h);
+        setCanvasSize({ w, h });
       }
     };
 
@@ -111,7 +113,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     ctx.strokeRect(0, 0, doc.width, doc.height);
 
     ctx.restore();
-  }, [doc.width, doc.height, layers, zoom, pan, gridVisible]);
+  }, [doc.width, doc.height, layers, zoom, pan, gridVisible, canvasSize]);
 
   return (
     <canvas

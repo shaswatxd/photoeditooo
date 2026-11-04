@@ -25,6 +25,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   onClose,
   onMouseEnter,
 }) => {
+  const isRightAligned = ['View', 'Window', 'More'].includes(title);
+
   return (
     <div className="relative inline-block text-xs select-none">
       <button
@@ -40,7 +42,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
 
       {isOpen && (
         <div
-          className="absolute left-0 top-full mt-0.5 w-60 bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs"
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14.5rem' }}
         >
           {items.map((item, idx) => {

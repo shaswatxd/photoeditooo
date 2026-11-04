@@ -44,11 +44,18 @@ export class BrushTool extends BaseTool {
     }
 
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = this.options.opacity;
+    ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
     ctx.strokeStyle = this.options.color;
-    ctx.lineWidth = this.options.size;
+    ctx.lineWidth = Math.max(1, this.options.size);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+
+    const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
+    if (hardness < 0.95) {
+      const blurRadius = (1 - hardness) * (this.options.size / 2);
+      ctx.shadowColor = this.options.color;
+      ctx.shadowBlur = blurRadius;
+    }
 
     ctx.beginPath();
     ctx.moveTo(this.lastX - layer.x, this.lastY - layer.y);
@@ -73,11 +80,33 @@ export class BrushTool extends BaseTool {
     }
 
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = this.options.opacity;
-    ctx.fillStyle = this.options.color;
+    ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
+
+    const radius = Math.max(1, this.options.size / 2);
+    const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
+
+    if (hardness < 0.95 && typeof ctx.createRadialGradient === 'function') {
+      try {
+        const grad = ctx.createRadialGradient(
+          x - layer.x,
+          y - layer.y,
+          radius * hardness,
+          x - layer.x,
+          y - layer.y,
+          radius
+        );
+        grad.addColorStop(0, this.options.color);
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+      } catch {
+        ctx.fillStyle = this.options.color;
+      }
+    } else {
+      ctx.fillStyle = this.options.color;
+    }
 
     ctx.beginPath();
-    ctx.arc(x - layer.x, y - layer.y, this.options.size / 2, 0, Math.PI * 2);
+    ctx.arc(x - layer.x, y - layer.y, radius, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

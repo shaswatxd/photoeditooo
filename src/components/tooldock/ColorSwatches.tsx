@@ -1,6 +1,7 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ArrowLeftRight } from 'lucide-react';
+import { safeHexColor } from '../../utils/canvasHelper';
 
 export const ColorSwatches: React.FC = () => {
   const { foregroundColor, backgroundColor, setForegroundColor, setBackgroundColor, swapColors, resetColors } = useEditorStore();
@@ -21,7 +22,7 @@ export const ColorSwatches: React.FC = () => {
         {/* Background Swatch */}
         <input
           type="color"
-          value={backgroundColor}
+          value={safeHexColor(backgroundColor, '#ffffff')}
           onChange={(e) => setBackgroundColor(e.target.value)}
           title="Background Color"
           className="absolute right-0 bottom-0 w-5 h-5 rounded-xs border border-pea-border cursor-pointer p-0 bg-transparent shadow-xs"
@@ -30,7 +31,7 @@ export const ColorSwatches: React.FC = () => {
         {/* Foreground Swatch */}
         <input
           type="color"
-          value={foregroundColor}
+          value={safeHexColor(foregroundColor, '#000000')}
           onChange={(e) => setForegroundColor(e.target.value)}
           title="Foreground Color"
           className="absolute left-0 top-0 w-5 h-5 rounded-xs border border-pea-bright/60 cursor-pointer p-0 bg-transparent shadow-md z-10"

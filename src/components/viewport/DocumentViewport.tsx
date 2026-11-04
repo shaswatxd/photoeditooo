@@ -65,7 +65,7 @@ export const DocumentViewport: React.FC = () => {
       if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLInputElement)) {
         setIsSpacePressed(true);
       }
-      if (e.key === 'Enter' && store.activeTool === 'crop') {
+      if (e.key === 'Enter' && useEditorStore.getState().activeTool === 'crop') {
         const state = useEditorStore.getState();
         const r = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
         state.executeCrop(r);
@@ -208,6 +208,10 @@ export const DocumentViewport: React.FC = () => {
     }
 
     if (!activeLayer) return;
+    if (activeLayer.locked) {
+      showToast('Cannot modify locked layer');
+      return;
+    }
 
     // Paint Bucket tool
     if (store.activeTool === 'paint-bucket') {
@@ -799,6 +803,10 @@ export const DocumentViewport: React.FC = () => {
             ? 'cursor-grab active:cursor-grabbing'
             : store.activeTool === 'zoom'
             ? 'cursor-zoom-in'
+            : store.activeTool === 'move'
+            ? 'cursor-move'
+            : store.activeTool === 'text'
+            ? 'cursor-text'
             : 'cursor-crosshair'
         }`}
       >

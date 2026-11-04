@@ -1,5 +1,5 @@
 import { BlendMode } from '../types/editor';
-import { createCanvas } from '../utils/canvasHelper';
+import { createCanvas, clampDimensions } from '../utils/canvasHelper';
 
 export interface LayerOptions {
   id?: string;
@@ -31,8 +31,9 @@ export class Layer {
   constructor(options: LayerOptions) {
     this.id = options.id || 'layer_' + Math.random().toString(36).substring(2, 9);
     this.name = options.name;
-    this.width = Math.max(1, options.width);
-    this.height = Math.max(1, options.height);
+    const clamped = clampDimensions(options.width, options.height);
+    this.width = clamped.width;
+    this.height = clamped.height;
     this.visible = options.visible ?? true;
     this.locked = options.locked ?? false;
     this.opacity = Math.max(0, Math.min(1, options.opacity ?? 1.0));
@@ -70,18 +71,19 @@ export class Layer {
   }
 
   public resize(newWidth: number, newHeight: number): void {
-    if (newWidth === this.width && newHeight === this.height) return;
+    const clamped = clampDimensions(newWidth, newHeight);
+    if (clamped.width === this.width && clamped.height === this.height) return;
 
     const oldCanvas = this.canvas;
-    const newCanvas = createCanvas(newWidth, newHeight);
+    const newCanvas = createCanvas(clamped.width, clamped.height);
     const newCtx = newCanvas.getContext('2d');
 
     if (newCtx) {
       newCtx.drawImage(oldCanvas, 0, 0);
       this.canvas = newCanvas;
       this.ctx = newCtx;
-      this.width = newWidth;
-      this.height = newHeight;
+      this.width = clamped.width;
+      this.height = clamped.height;
     }
   }
 
@@ -89,8 +91,9 @@ export class Layer {
     this.ctx.clearRect(0, 0, this.width, this.height);
   }
 
-  public clone(newName?: string): Layer {
+  public clone(newName?: string, id?: string): Layer {
     const clone = new Layer({
+      id: id || undefined,
       name: newName || `${this.name} copy`,
       width: this.width,
       height: this.height,

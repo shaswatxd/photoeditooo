@@ -1,6 +1,7 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { safeHexColor } from '../../utils/canvasHelper';
 
 export const ToolOptionsBar: React.FC = () => {
   const { activeTool, setActiveTool, toolOptions, setToolOptions, zoom, setZoom, setPan } = useEditorStore();
@@ -131,7 +132,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Fill:</span>
               <input
                 type="color"
-                value={toolOptions.shapeFillColor}
+                value={safeHexColor(toolOptions.shapeFillColor, '#3b82f6')}
                 onChange={(e) => setToolOptions({ shapeFillColor: e.target.value })}
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />
@@ -141,7 +142,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Stroke:</span>
               <input
                 type="color"
-                value={toolOptions.shapeStrokeColor}
+                value={safeHexColor(toolOptions.shapeStrokeColor, '#ffffff')}
                 onChange={(e) => setToolOptions({ shapeStrokeColor: e.target.value })}
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />
@@ -181,7 +182,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Color:</span>
               <input
                 type="color"
-                value={toolOptions.textColor}
+                value={safeHexColor(toolOptions.textColor, '#ffffff')}
                 onChange={(e) => setToolOptions({ textColor: e.target.value })}
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />

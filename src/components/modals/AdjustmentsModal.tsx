@@ -58,6 +58,15 @@ export const AdjustmentsModal: React.FC = () => {
     useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
   }, [brightness, contrast, hue, saturation, preview, activeLayer, modalOpen]);
 
+  useEffect(() => {
+    if (modalOpen !== 'adjustments') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') handleCancel();
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalOpen, activeLayer, layers]);
+
   if (modalOpen !== 'adjustments') return null;
 
   const handleCancel = () => {
@@ -78,7 +87,12 @@ export const AdjustmentsModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCancel();
+      }}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+    >
       <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">

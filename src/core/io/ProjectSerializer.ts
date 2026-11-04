@@ -1,5 +1,6 @@
 import { Layer } from '../Layer';
 import { BlendMode } from '../../types/editor';
+import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 
 export interface SerializedLayer {
   name: string;
@@ -21,6 +22,9 @@ export interface SerializedProject {
   layers: SerializedLayer[];
   version: string;
 }
+
+const SAFE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const MAX_PROJECT_LAYERS = 100;
 
 export class ProjectSerializer {
   public static serialize(project: {
@@ -54,7 +58,7 @@ export class ProjectSerializer {
     });
 
     const data: SerializedProject = {
-      name: project.name,
+      name: sanitizeFilename(project.name, 'photoeditooo-canvas'),
       width: project.width,
       height: project.height,
       layers: serializedLayers,
@@ -67,42 +71,63 @@ export class ProjectSerializer {
   public static async deserialize(
     jsonString: string
   ): Promise<{ name: string; width: number; height: number; layers: Layer[] }> {
-    const data: SerializedProject = JSON.parse(jsonString);
+    let data: any;
+    try {
+      data = JSON.parse(jsonString);
+    } catch {
+      throw new Error('Invalid project file: malformed JSON syntax');
+    }
 
+    if (!data || typeof data !== 'object' || !Array.isArray(data.layers)) {
+      throw new Error('Invalid project file: missing required project layers schema');
+    }
+
+    const { width: docW, height: docH } = clampDimensions(data.width || 1280, data.height || 720);
+    const layersToLoad = data.layers.slice(0, MAX_PROJECT_LAYERS);
     const loadedLayers: Layer[] = [];
-    for (const sLayer of data.layers) {
+
+    for (const sLayer of layersToLoad) {
+      if (!sLayer || typeof sLayer !== 'object') continue;
+
+      const { width: layerW, height: layerH } = clampDimensions(sLayer.width || docW, sLayer.height || docH);
+
       const layer = new Layer({
-        name: sLayer.name,
-        width: sLayer.width,
-        height: sLayer.height,
-        visible: sLayer.visible,
-        locked: sLayer.locked,
-        opacity: sLayer.opacity,
-        blendMode: sLayer.blendMode,
-        x: sLayer.x,
-        y: sLayer.y,
+        name: String(sLayer.name || 'Layer').slice(0, 100),
+        width: layerW,
+        height: layerH,
+        visible: Boolean(sLayer.visible ?? true),
+        locked: Boolean(sLayer.locked ?? false),
+        opacity: Math.max(0, Math.min(1, Number(sLayer.opacity) || 1.0)),
+        blendMode: (sLayer.blendMode as BlendMode) || 'source-over',
+        x: Math.max(-16384, Math.min(16384, Number(sLayer.x) || 0)),
+        y: Math.max(-16384, Math.min(16384, Number(sLayer.y) || 0)),
       });
 
-      if (sLayer.dataUrl && typeof Image !== 'undefined') {
-        await new Promise<void>((resolve) => {
-          const img = new Image();
-          img.onload = () => {
-            layer.ctx.drawImage(img, 0, 0);
-            resolve();
-          };
-          img.onerror = () => resolve();
-          img.src = sLayer.dataUrl!;
-        });
+      // Strictly allow ONLY verified base64 raster data URIs to prevent SSRF and canvas tainting
+      if (typeof sLayer.dataUrl === 'string' && (SAFE_DATA_URL_REGEX.test(sLayer.dataUrl) || sLayer.dataUrl.startsWith('blob:'))) {
+        if (typeof Image !== 'undefined') {
+          await new Promise<void>((resolve) => {
+            const img = new Image();
+            img.onload = () => {
+              try {
+                layer.ctx.drawImage(img, 0, 0);
+              } catch {}
+              resolve();
+            };
+            img.onerror = () => resolve();
+            img.src = sLayer.dataUrl!;
+          });
+        }
       }
 
       loadedLayers.push(layer);
     }
 
     return {
-      name: data.name,
-      width: data.width,
-      height: data.height,
-      layers: loadedLayers,
+      name: sanitizeFilename(data.name || 'Untitled', 'Untitled'),
+      width: docW,
+      height: docH,
+      layers: loadedLayers.length > 0 ? loadedLayers : [new Layer({ name: 'Background', width: docW, height: docH })],
     };
   }
 
@@ -112,8 +137,9 @@ export class ProjectSerializer {
     const json = this.serialize(project);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
+    const safeName = sanitizeFilename(project.name, 'photoeditooo-canvas');
     const link = document.createElement('a');
-    link.download = `${project.name}.photoeditooo`;
+    link.download = `${safeName}.photoeditooo`;
     link.href = url;
     document.body.appendChild(link);
     link.click();

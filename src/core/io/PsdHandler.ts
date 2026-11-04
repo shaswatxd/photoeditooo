@@ -1,6 +1,7 @@
 import { readPsd, writePsd, Psd } from 'ag-psd';
 import { Layer } from '../Layer';
 import { BlendMode } from '../../types/editor';
+import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 
 export class PsdHandler {
   /**
@@ -10,28 +11,35 @@ export class PsdHandler {
     buffer: ArrayBuffer
   ): Promise<{ width: number; height: number; layers: Layer[] }> {
     const psd: Psd = readPsd(buffer);
-    const width = psd.width;
-    const height = psd.height;
+    const { width, height } = clampDimensions(psd.width || 1280, psd.height || 720);
     const layers: Layer[] = [];
+    const MAX_PSD_LAYERS = 100;
 
     if (psd.children && psd.children.length > 0) {
-      for (const child of psd.children) {
-        const layerWidth = child.right !== undefined && child.left !== undefined ? child.right - child.left : width;
-        const layerHeight = child.bottom !== undefined && child.top !== undefined ? child.bottom - child.top : height;
+      const childCount = Math.min(psd.children.length, MAX_PSD_LAYERS);
+      for (let i = 0; i < childCount; i++) {
+        const child = psd.children[i];
+        const rawW = child.right !== undefined && child.left !== undefined ? child.right - child.left : width;
+        const rawH = child.bottom !== undefined && child.top !== undefined ? child.bottom - child.top : height;
+        const { width: layerWidth, height: layerHeight } = clampDimensions(rawW, rawH);
 
         const layer = new Layer({
-          name: child.name || 'PSD Layer',
-          width: Math.max(1, layerWidth),
-          height: Math.max(1, layerHeight),
-          x: child.left || 0,
-          y: child.top || 0,
+          name: String(child.name || 'PSD Layer').slice(0, 100),
+          width: layerWidth,
+          height: layerHeight,
+          x: Math.max(-16384, Math.min(16384, child.left || 0)),
+          y: Math.max(-16384, Math.min(16384, child.top || 0)),
           visible: !child.hidden,
-          opacity: child.opacity !== undefined ? child.opacity : 1.0,
+          opacity: child.opacity !== undefined ? Math.max(0, Math.min(1, child.opacity)) : 1.0,
           blendMode: (child.blendMode as BlendMode) || 'source-over',
         });
 
         if (child.canvas) {
-          layer.ctx.drawImage(child.canvas as any, 0, 0);
+          try {
+            layer.ctx.drawImage(child.canvas as any, 0, 0);
+          } catch {
+            // Safe fallback
+          }
         }
 
         layers.push(layer);
@@ -43,7 +51,9 @@ export class PsdHandler {
         width,
         height,
       });
-      layer.ctx.drawImage(psd.canvas as any, 0, 0);
+      try {
+        layer.ctx.drawImage(psd.canvas as any, 0, 0);
+      } catch {}
       layers.push(layer);
     }
 
@@ -83,8 +93,9 @@ export class PsdHandler {
     const buffer = writePsd(psd);
     const blob = new Blob([buffer], { type: 'image/vnd.adobe.photoshop' });
     const url = URL.createObjectURL(blob);
+    const safeName = sanitizeFilename(name, 'photoeditooo-export');
     const link = document.createElement('a');
-    link.download = `${name}.psd`;
+    link.download = `${safeName}.psd`;
     link.href = url;
     document.body.appendChild(link);
     link.click();
