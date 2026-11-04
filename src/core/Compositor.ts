@@ -73,10 +73,13 @@ export class Compositor {
     layers: Layer[],
     targetCtx: CanvasRenderingContext2D,
     docWidth: number,
-    docHeight: number
+    docHeight: number,
+    clearFirst: boolean = true
   ): void {
     targetCtx.save();
-    targetCtx.clearRect(0, 0, docWidth, docHeight);
+    if (clearFirst) {
+      targetCtx.clearRect(0, 0, docWidth, docHeight);
+    }
 
     for (const layer of layers) {
       if (!layer.visible) continue;

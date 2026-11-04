@@ -132,7 +132,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       const layersToDraw = layers.map((l) =>
         l.id === transformState.layerId ? { ...l, visible: false } : l
       );
-      Compositor.compositeLayers(layersToDraw as any, ctx, doc.width, doc.height);
+      Compositor.compositeLayers(layersToDraw as any, ctx, doc.width, doc.height, false);
 
       const activeLayer = layers.find((l) => l.id === transformState.layerId);
       const opacity = activeLayer ? activeLayer.opacity : 1;
@@ -160,7 +160,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       );
       ctx.restore();
     } else {
-      Compositor.compositeLayers(layers, ctx, doc.width, doc.height);
+      Compositor.compositeLayers(layers, ctx, doc.width, doc.height, false);
     }
 
     // 5. Optional Grid Overlay
