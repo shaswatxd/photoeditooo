@@ -14,6 +14,7 @@ import { TextTool } from '../../core/tools/TextTool';
 import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
+import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 
 interface DocumentViewportProps {
@@ -56,7 +57,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     transform: new TransformTool(),
     crop: new CropTool(),
     clone: new CloneStampTool(),
+    magicWand: new MagicWandTool(),
   });
+
+  // Free Transform interactive drag state
+  type TransformHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'move' | null;
+  const [transformHandle, setTransformHandle] = useState<TransformHandle>(null);
+  const [hoveredHandle, setHoveredHandle] = useState<TransformHandle>(null);
+  const [transformDragStart, setTransformDragStart] = useState<{
+    startPos: Point;
+    startTransform: typeof store.transformState;
+  } | null>(null);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -128,6 +139,55 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     [store.pan, store.zoom]
   );
 
+  // Free Transform Handle Hit Testing
+  const getTransformHitHandle = useCallback(
+    (docPos: Point): TransformHandle => {
+      const ts = store.transformState;
+      if (!ts.active) return null;
+
+      const tw = ts.width * ts.scaleX;
+      const th = ts.height * ts.scaleY;
+      const cx = ts.x + tw / 2;
+      const cy = ts.y + th / 2;
+      const w2 = Math.abs(tw) / 2;
+      const h2 = Math.abs(th) / 2;
+
+      // Rotate docPos backwards to aligned box coordinates
+      const dx = docPos.x - cx;
+      const dy = docPos.y - cy;
+      const cos = Math.cos(-ts.rotation);
+      const sin = Math.sin(-ts.rotation);
+      const unrotX = dx * cos - dy * sin;
+      const unrotY = dx * sin + dy * cos;
+
+      const tol = 12 / store.zoom;
+      const rotDist = 24 / store.zoom;
+
+      // Check rotation pin
+      if (Math.hypot(unrotX, unrotY - (-h2 - rotDist)) <= 14 / store.zoom) {
+        return 'rotate';
+      }
+
+      // Check 8 handles
+      if (Math.hypot(unrotX - (-w2), unrotY - (-h2)) <= tol) return 'nw';
+      if (Math.hypot(unrotX - 0, unrotY - (-h2)) <= tol) return 'n';
+      if (Math.hypot(unrotX - w2, unrotY - (-h2)) <= tol) return 'ne';
+      if (Math.hypot(unrotX - w2, unrotY - 0) <= tol) return 'e';
+      if (Math.hypot(unrotX - w2, unrotY - h2) <= tol) return 'se';
+      if (Math.hypot(unrotX - 0, unrotY - h2) <= tol) return 's';
+      if (Math.hypot(unrotX - (-w2), unrotY - h2) <= tol) return 'sw';
+      if (Math.hypot(unrotX - (-w2), unrotY - 0) <= tol) return 'w';
+
+      // Check inside bounding box
+      if (Math.abs(unrotX) <= w2 && Math.abs(unrotY) <= h2) {
+        return 'move';
+      }
+
+      return null;
+    },
+    [store.transformState, store.zoom]
+  );
+
   // Mouse wheel zoom centered at cursor
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -190,6 +250,23 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     setStartPoint(docPos);
     setIsToolActive(true);
 
+    // Free Transform Handle Drag
+    if (store.transformState.active) {
+      const hit = getTransformHitHandle(docPos);
+      if (hit) {
+        setTransformHandle(hit);
+        setTransformDragStart({
+          startPos: docPos,
+          startTransform: { ...store.transformState },
+        });
+        return;
+      } else {
+        store.commitTransform();
+        showToast('Transform applied');
+        return;
+      }
+    }
+
     // Zoom tool click on canvas (Left Click zooms in, Alt+Click zooms out)
     if (store.activeTool === 'zoom') {
       const zoomFactor = e.altKey ? 0.8 : 1.25;
@@ -216,6 +293,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (!activeLayer) return;
     if (activeLayer.locked) {
       showToast('Cannot modify locked layer');
+      return;
+    }
+
+    // Magic Wand tool
+    if (store.activeTool === 'magic-wand') {
+      toolsRef.current.magicWand.options = {
+        tolerance: store.toolOptions.wandTolerance ?? 32,
+        contiguous: store.toolOptions.wandContiguous ?? true,
+      };
+      const selBox = toolsRef.current.magicWand.select(
+        docPos.x,
+        docPos.y,
+        activeLayer,
+        store.selectionMask
+      );
+      if (selBox) {
+        showToast(`Selected ${selBox.width}×${selBox.height}px region (Press Del to clear)`);
+      } else {
+        showToast('No matching color region found');
+      }
       return;
     }
 
@@ -352,6 +449,85 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Free Transform Live Handle Dragging
+    if (store.transformState.active) {
+      if (!transformHandle) {
+        setHoveredHandle(getTransformHitHandle(docPos));
+      }
+      if (transformHandle && transformDragStart) {
+        const { startPos, startTransform: st } = transformDragStart;
+        const dx = docPos.x - startPos.x;
+        const dy = docPos.y - startPos.y;
+
+        if (transformHandle === 'move') {
+          store.updateTransform({
+            x: Math.round(st.x + dx),
+            y: Math.round(st.y + dy),
+          });
+        } else if (transformHandle === 'rotate') {
+          const cx = st.x + (st.width * st.scaleX) / 2;
+          const cy = st.y + (st.height * st.scaleY) / 2;
+          const startAngle = Math.atan2(startPos.y - cy, startPos.x - cx);
+          const curAngle = Math.atan2(docPos.y - cy, docPos.x - cx);
+          let newRot = st.rotation + (curAngle - startAngle);
+          if (e.shiftKey) {
+            const deg = (newRot * 180) / Math.PI;
+            const snapped = Math.round(deg / 15) * 15;
+            newRot = (snapped * Math.PI) / 180;
+          }
+          store.updateTransform({ rotation: newRot });
+        } else {
+          const cos = Math.cos(-st.rotation);
+          const sin = Math.sin(-st.rotation);
+          const localDx = dx * cos - dy * sin;
+          const localDy = dx * sin + dy * cos;
+
+          let newScaleX = st.scaleX;
+          let newScaleY = st.scaleY;
+
+          if (transformHandle === 'se') {
+            newScaleX = Math.max(0.05, (st.width * st.scaleX + localDx) / st.width);
+            newScaleY = Math.max(0.05, (st.height * st.scaleY + localDy) / st.height);
+          } else if (transformHandle === 'e') {
+            newScaleX = Math.max(0.05, (st.width * st.scaleX + localDx) / st.width);
+          } else if (transformHandle === 's') {
+            newScaleY = Math.max(0.05, (st.height * st.scaleY + localDy) / st.height);
+          } else if (transformHandle === 'nw') {
+            newScaleX = Math.max(0.05, (st.width * st.scaleX - localDx) / st.width);
+            newScaleY = Math.max(0.05, (st.height * st.scaleY - localDy) / st.height);
+          } else if (transformHandle === 'ne') {
+            newScaleX = Math.max(0.05, (st.width * st.scaleX + localDx) / st.width);
+            newScaleY = Math.max(0.05, (st.height * st.scaleY - localDy) / st.height);
+          } else if (transformHandle === 'sw') {
+            newScaleX = Math.max(0.05, (st.width * st.scaleX - localDx) / st.width);
+            newScaleY = Math.max(0.05, (st.height * st.scaleY + localDy) / st.height);
+          } else if (transformHandle === 'n') {
+            newScaleY = Math.max(0.05, (st.height * st.scaleY - localDy) / st.height);
+          } else if (transformHandle === 'w') {
+            newScaleX = Math.max(0.05, (st.width * st.scaleX - localDx) / st.width);
+          }
+
+          if (
+            e.shiftKey &&
+            (transformHandle === 'se' ||
+              transformHandle === 'nw' ||
+              transformHandle === 'ne' ||
+              transformHandle === 'sw')
+          ) {
+            const avgScale = (newScaleX + newScaleY) / 2;
+            newScaleX = avgScale;
+            newScaleY = avgScale;
+          }
+
+          store.updateTransform({
+            scaleX: newScaleX,
+            scaleY: newScaleY,
+          });
+        }
+      }
+      return;
+    }
+
     if (!isToolActive || !startPoint || !activeLayer) return;
 
     if (store.activeTool === 'brush') {
@@ -420,6 +596,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       }
     } catch {
       // Ignore
+    }
+
+    if (transformHandle) {
+      setTransformHandle(null);
+      setTransformDragStart(null);
     }
 
     if (e.pointerType === 'touch') {
@@ -809,7 +990,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
             className={`flex-1 relative overflow-hidden bg-pea-darkest ${
-              isSpacePressed || store.activeTool === 'hand'
+              store.transformState.active
+                ? (transformHandle || hoveredHandle) === 'rotate'
+                  ? 'cursor-alias'
+                  : (transformHandle || hoveredHandle) === 'nw' || (transformHandle || hoveredHandle) === 'se'
+                  ? 'cursor-nwse-resize'
+                  : (transformHandle || hoveredHandle) === 'ne' || (transformHandle || hoveredHandle) === 'sw'
+                  ? 'cursor-nesw-resize'
+                  : (transformHandle || hoveredHandle) === 'n' || (transformHandle || hoveredHandle) === 's'
+                  ? 'cursor-ns-resize'
+                  : (transformHandle || hoveredHandle) === 'e' || (transformHandle || hoveredHandle) === 'w'
+                  ? 'cursor-ew-resize'
+                  : (transformHandle || hoveredHandle) === 'move'
+                  ? 'cursor-move'
+                  : 'cursor-default'
+                : isSpacePressed || store.activeTool === 'hand'
                 ? 'cursor-grab active:cursor-grabbing'
                 : store.activeTool === 'zoom'
                 ? 'cursor-zoom-in'

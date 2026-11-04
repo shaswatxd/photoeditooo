@@ -6,6 +6,7 @@ import {
   Move,
   SquareDashed,
   Lasso,
+  Wand2,
   Crop,
   Pipette,
   Paintbrush,
@@ -33,6 +34,7 @@ export const ToolDock: React.FC = () => {
     { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={15} /> },
     { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={15} />, hasSubTools: true },
     { id: 'lasso', label: 'Lasso Selection', hotkey: 'L', icon: <Lasso size={15} /> },
+    { id: 'magic-wand', label: 'Magic Wand Tool', hotkey: 'W', icon: <Wand2 size={15} /> },
     { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={15} /> },
     { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={15} /> },
     { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={15} />, hasSubTools: true },
@@ -51,7 +53,7 @@ export const ToolDock: React.FC = () => {
 
     const store = useEditorStore.getState();
 
-    if (toolId === 'marquee-rect' || toolId === 'marquee-ellipse' || toolId === 'lasso') {
+    if (toolId === 'marquee-rect' || toolId === 'marquee-ellipse' || toolId === 'lasso' || toolId === 'magic-wand') {
       store.openContextMenu({
         x: e.clientX + 10,
         y: e.clientY - 10,
@@ -71,6 +73,11 @@ export const ToolDock: React.FC = () => {
             label: 'Lasso Selection',
             shortcut: 'L',
             onClick: () => store.setActiveTool('lasso'),
+          },
+          {
+            label: 'Magic Wand Tool',
+            shortcut: 'W',
+            onClick: () => store.setActiveTool('magic-wand'),
           },
         ],
       });

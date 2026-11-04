@@ -40,7 +40,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   onContextMenu,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { document: doc, layers, zoom, pan, gridVisible } = useEditorStore();
+  const { document: doc, layers, zoom, pan, gridVisible, transformState } = useEditorStore();
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
   // Resize canvas resolution to match its container viewport exactly with HiDPI support
@@ -102,8 +102,42 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       ctx.fillRect(0, 0, doc.width, doc.height);
     }
 
-    // 2. Composite all active layers
-    Compositor.compositeLayers(layers, ctx, doc.width, doc.height);
+    // 2. Composite all active layers (supporting live Free Transform preview)
+    const isTransforming = transformState.active && Boolean(transformState.originalSnapshot);
+    if (isTransforming) {
+      const layersToDraw = layers.map((l) =>
+        l.id === transformState.layerId ? { ...l, visible: false } : l
+      );
+      Compositor.compositeLayers(layersToDraw as any, ctx, doc.width, doc.height);
+
+      const activeLayer = layers.find((l) => l.id === transformState.layerId);
+      const opacity = activeLayer ? activeLayer.opacity : 1;
+      const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
+
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.globalCompositeOperation = blendMode;
+
+      const tw = transformState.width * transformState.scaleX;
+      const th = transformState.height * transformState.scaleY;
+      const cx = transformState.x + tw / 2;
+      const cy = transformState.y + th / 2;
+
+      ctx.translate(cx, cy);
+      if (transformState.rotation) {
+        ctx.rotate(transformState.rotation);
+      }
+      ctx.drawImage(
+        transformState.originalSnapshot!,
+        -Math.abs(tw) / 2,
+        -Math.abs(th) / 2,
+        Math.abs(tw),
+        Math.abs(th)
+      );
+      ctx.restore();
+    } else {
+      Compositor.compositeLayers(layers, ctx, doc.width, doc.height);
+    }
 
     // 3. Optional Grid Overlay
     if (gridVisible) {
@@ -128,7 +162,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     ctx.strokeRect(0, 0, doc.width, doc.height);
 
     ctx.restore();
-  }, [doc.width, doc.height, layers, zoom, pan, gridVisible, canvasSize]);
+  }, [doc.width, doc.height, layers, zoom, pan, gridVisible, canvasSize, transformState]);
 
   return (
     <canvas

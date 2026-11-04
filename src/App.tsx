@@ -9,6 +9,7 @@ import { DocumentViewport } from './components/viewport/DocumentViewport';
 import { NewDocumentModal } from './components/modals/NewDocumentModal';
 import { AdjustmentsModal } from './components/modals/AdjustmentsModal';
 import { CanvasSizeModal } from './components/modals/CanvasSizeModal';
+import { ColorPickerModal } from './components/modals/ColorPickerModal';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
@@ -278,6 +279,7 @@ export const App: React.FC = () => {
       <NewDocumentModal />
       <AdjustmentsModal />
       <CanvasSizeModal />
+      <ColorPickerModal />
       <GlobalContextMenu />
     </div>
   );

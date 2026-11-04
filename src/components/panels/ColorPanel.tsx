@@ -10,17 +10,18 @@ const DEFAULT_SWATCHES = [
 ];
 
 export const ColorPanel: React.FC = () => {
-  const { foregroundColor, setForegroundColor } = useEditorStore();
+  const { foregroundColor, setForegroundColor, openColorPicker } = useEditorStore();
 
   return (
     <div className="flex flex-col h-full text-xs text-pea-text p-3 select-none space-y-4 bg-pea-panel">
       {/* Active Color Preview & Hex Input */}
       <div className="flex items-center space-x-3">
-        <input
-          type="color"
-          value={safeHexColor(foregroundColor, '#000000')}
-          onChange={(e) => setForegroundColor(e.target.value)}
-          className="w-10 h-10 rounded-xs border border-pea-border cursor-pointer p-0 bg-transparent"
+        <button
+          type="button"
+          onClick={() => openColorPicker('foreground')}
+          style={{ backgroundColor: safeHexColor(foregroundColor, '#000000') }}
+          title="Open Color Picker Dialog"
+          className="w-10 h-10 rounded-xs border border-pea-border cursor-pointer shadow-xs hover:border-pea-bright transition-colors"
         />
         <div className="flex-1">
           <label className="block text-[10px] text-pea-text/70 uppercase font-semibold">Hex Code</label>

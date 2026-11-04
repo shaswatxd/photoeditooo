@@ -18,7 +18,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   startPoint = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeTool, toolOptions, zoom, pan, selectionMask } = useEditorStore();
+  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState } = useEditorStore();
 
   const stateRef = useRef({
     cursorPos,
@@ -31,6 +31,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     zoom,
     pan,
     selectionMask,
+    transformState,
   });
 
   useEffect(() => {
@@ -45,8 +46,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       zoom,
       pan,
       selectionMask,
+      transformState,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask, transformState]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -315,6 +317,105 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
+      // 5. Draw Free Transform Bounding Box & 8 Handles
+      if (state.transformState && state.transformState.active) {
+        const ts = state.transformState;
+        const tw = ts.width * ts.scaleX;
+        const th = ts.height * ts.scaleY;
+        const cx = ts.x + tw / 2;
+        const cy = ts.y + th / 2;
+        const w2 = Math.abs(tw) / 2;
+        const h2 = Math.abs(th) / 2;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        if (ts.rotation) {
+          ctx.rotate(ts.rotation);
+        }
+
+        // Bounding box border
+        ctx.strokeStyle = '#000000';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([]);
+        ctx.strokeRect(-w2, -h2, w2 * 2, h2 * 2);
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
+        ctx.strokeRect(-w2, -h2, w2 * 2, h2 * 2);
+
+        // Center crosshair
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1 / state.zoom;
+        ctx.setLineDash([]);
+        const chSize = 6 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(-chSize, 0);
+        ctx.lineTo(chSize, 0);
+        ctx.moveTo(0, -chSize);
+        ctx.lineTo(0, chSize);
+        ctx.stroke();
+
+        // Rotation stem and handle
+        const rotDist = 24 / state.zoom;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(0, -h2);
+        ctx.lineTo(0, -h2 - rotDist);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.beginPath();
+        ctx.arc(0, -h2 - rotDist, 4.5 / state.zoom, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // 8 handles (Corners & Middle edges)
+        const handleHalf = 4.5 / state.zoom;
+        const handlePoints = [
+          { x: -w2, y: -h2 }, // NW
+          { x: 0, y: -h2 },   // N
+          { x: w2, y: -h2 },  // NE
+          { x: w2, y: 0 },    // E
+          { x: w2, y: h2 },   // SE
+          { x: 0, y: h2 },    // S
+          { x: -w2, y: h2 },  // SW
+          { x: -w2, y: 0 },   // W
+        ];
+
+        for (const pt of handlePoints) {
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.2 / state.zoom;
+          ctx.fillRect(pt.x - handleHalf, pt.y - handleHalf, handleHalf * 2, handleHalf * 2);
+          ctx.strokeRect(pt.x - handleHalf, pt.y - handleHalf, handleHalf * 2, handleHalf * 2);
+        }
+
+        // Live Dimension Tag
+        const badgeW = 120 / state.zoom;
+        const badgeH = 20 / state.zoom;
+        const badgeY = h2 + 12 / state.zoom;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(-badgeW / 2, badgeY, badgeW, badgeH);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+        ctx.strokeRect(-badgeW / 2, badgeY, badgeW, badgeH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `${Math.max(9, Math.round(10 / state.zoom))}px Inter, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const displayW = Math.round(Math.abs(tw));
+        const displayH = Math.round(Math.abs(th));
+        const rotDeg = Math.round((ts.rotation * 180) / Math.PI);
+        const label = rotDeg !== 0 ? `${displayW}×${displayH} (${rotDeg}°)` : `${displayW} × ${displayH} px`;
+        ctx.fillText(label, 0, badgeY + badgeH / 2);
+
+        ctx.restore();
+      }
+
       ctx.restore();
 
       // Only schedule next frame if animated marching ants selection is active
@@ -332,7 +433,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask, transformState]);
 
   return (
     <canvas

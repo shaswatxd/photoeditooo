@@ -1,5 +1,6 @@
 export type ToolType =
   | 'move'
+  | 'magic-wand'
   | 'marquee-rect'
   | 'marquee-ellipse'
   | 'lasso'
@@ -63,6 +64,8 @@ export interface ToolOptions {
   brushOpacity: number;
   eraserSize: number;
   tolerance: number; // For paint bucket
+  wandTolerance: number; // For magic wand
+  wandContiguous: boolean; // For magic wand
   fontSize: number;
   fontFamily: string;
   textColor: string;
@@ -70,6 +73,19 @@ export interface ToolOptions {
   shapeStrokeColor: string;
   shapeStrokeWidth: number;
   cropAspect: 'free' | '1:1' | '16:9' | '4:3';
+}
+
+export interface TransformState {
+  active: boolean;
+  layerId: string;
+  originalSnapshot: HTMLCanvasElement | null;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number; // In radians
+  scaleX: number;
+  scaleY: number;
 }
 
 export interface DocumentState {

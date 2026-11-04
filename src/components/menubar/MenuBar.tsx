@@ -185,6 +185,18 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
+      label: 'Free Transform',
+      shortcut: 'Ctrl+T',
+      disabled: isLayerLocked,
+      onClick: () => store.startTransform(),
+    },
+    {
+      label: 'Clear Selection Content',
+      shortcut: 'Del',
+      disabled: isLayerLocked,
+      onClick: () => store.clearSelectionContent(),
+    },
+    {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
       disabled: !store.selectionMask.hasSelection(),

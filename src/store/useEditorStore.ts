@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { createSampleProject } from '../assets/sampleImage';
+import { createCanvas } from '../utils/canvasHelper';
 
 export interface EditorStore {
   // Document state
@@ -19,6 +20,22 @@ export interface EditorStore {
   history: HistoryManager;
   historyEntries: HistoryEntry[];
   selectionMask: SelectionMask;
+
+  // Free Transform state
+  transformState: TransformState;
+  startTransform: () => void;
+  updateTransform: (updates: Partial<TransformState>) => void;
+  commitTransform: () => void;
+  cancelTransform: () => void;
+
+  // Selection Actions
+  clearSelectionContent: () => void;
+
+  // Color Picker state
+  colorPickerOpen: boolean;
+  colorPickerTarget: 'foreground' | 'background';
+  openColorPicker: (target?: 'foreground' | 'background') => void;
+  closeColorPicker: () => void;
 
   // Context Menu state
   contextMenu: ContextMenuState | null;
@@ -105,6 +122,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     brushOpacity: 1.0,
     eraserSize: 25,
     tolerance: 32,
+    wandTolerance: 32,
+    wandContiguous: true,
     fontSize: 28,
     fontFamily: 'Inter, sans-serif',
     textColor: '#ffffff',
@@ -112,6 +131,19 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     shapeStrokeColor: '#1d4ed8',
     shapeStrokeWidth: 2,
     cropAspect: 'free',
+  };
+
+  const defaultTransformState: TransformState = {
+    active: false,
+    layerId: '',
+    originalSnapshot: null,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    rotation: 0,
+    scaleX: 1,
+    scaleY: 1,
   };
 
   return {
@@ -172,6 +204,180 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     modalOpen: null,
     isSidebarOpen: false,
     contextMenu: null,
+
+    // Free Transform
+    transformState: defaultTransformState,
+
+    startTransform: () => {
+      const state = get();
+      if (!state.hasDocument) return;
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked) return;
+
+      const snapshot = createCanvas(activeLayer.width, activeLayer.height);
+      const sCtx = snapshot.getContext('2d');
+      if (sCtx) {
+        sCtx.drawImage(activeLayer.canvas, 0, 0);
+      }
+
+      set({
+        transformState: {
+          active: true,
+          layerId: activeLayer.id,
+          originalSnapshot: snapshot,
+          x: activeLayer.x,
+          y: activeLayer.y,
+          width: activeLayer.width,
+          height: activeLayer.height,
+          rotation: 0,
+          scaleX: 1,
+          scaleY: 1,
+        },
+      });
+    },
+
+    updateTransform: (updates) => {
+      set((state) => ({
+        transformState: {
+          ...state.transformState,
+          ...updates,
+        },
+      }));
+    },
+
+    commitTransform: () => {
+      const state = get();
+      const { transformState } = state;
+      if (!transformState.active || !transformState.originalSnapshot) {
+        set({ transformState: defaultTransformState });
+        return;
+      }
+
+      const layer = state.layers.find((l) => l.id === transformState.layerId);
+      if (!layer || layer.locked) {
+        set({ transformState: defaultTransformState });
+        return;
+      }
+
+      const rad = transformState.rotation;
+      const nw = Math.max(1, Math.round(Math.abs(transformState.width * transformState.scaleX)));
+      const nh = Math.max(1, Math.round(Math.abs(transformState.height * transformState.scaleY)));
+
+      if (Math.abs(rad) < 0.001) {
+        const newCanvas = createCanvas(nw, nh);
+        const nCtx = newCanvas.getContext('2d');
+        if (nCtx) {
+          nCtx.imageSmoothingEnabled = true;
+          nCtx.imageSmoothingQuality = 'high';
+          nCtx.drawImage(transformState.originalSnapshot, 0, 0, nw, nh);
+        }
+        layer.canvas = newCanvas;
+        layer.ctx = nCtx!;
+        layer.width = nw;
+        layer.height = nh;
+        layer.x = Math.round(transformState.x);
+        layer.y = Math.round(transformState.y);
+      } else {
+        const cos = Math.abs(Math.cos(rad));
+        const sin = Math.abs(Math.sin(rad));
+        const bbW = Math.max(1, Math.round(nw * cos + nh * sin));
+        const bbH = Math.max(1, Math.round(nw * sin + nh * cos));
+        const newCanvas = createCanvas(bbW, bbH);
+        const nCtx = newCanvas.getContext('2d');
+        if (nCtx) {
+          nCtx.imageSmoothingEnabled = true;
+          nCtx.imageSmoothingQuality = 'high';
+          nCtx.translate(bbW / 2, bbH / 2);
+          nCtx.rotate(rad);
+          nCtx.drawImage(transformState.originalSnapshot, -nw / 2, -nh / 2, nw, nh);
+        }
+        const centerX = transformState.x + nw / 2;
+        const centerY = transformState.y + nh / 2;
+        layer.canvas = newCanvas;
+        layer.ctx = nCtx!;
+        layer.width = bbW;
+        layer.height = bbH;
+        layer.x = Math.round(centerX - bbW / 2);
+        layer.y = Math.round(centerY - bbH / 2);
+      }
+
+      set({
+        transformState: defaultTransformState,
+        layers: [...state.layers],
+      });
+      state.pushHistory(`Transform ${layer.name}`);
+    },
+
+    cancelTransform: () => {
+      set({ transformState: defaultTransformState });
+    },
+
+    // Selection Clear Content (Delete / Backspace)
+    clearSelectionContent: () => {
+      const state = get();
+      if (!state.hasDocument) return;
+      const layer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!layer || layer.locked) return;
+
+      if (!selectionMask.hasSelection()) {
+        layer.clear();
+        set({ layers: [...state.layers] });
+        state.pushHistory('Clear Layer');
+        return;
+      }
+
+      if (selectionMask.type === 'mask') {
+        if (selectionMask.maskCanvas && selectionMask.rect) {
+          layer.ctx.save();
+          layer.ctx.globalCompositeOperation = 'destination-out';
+          layer.ctx.drawImage(
+            selectionMask.maskCanvas,
+            selectionMask.rect.x - layer.x,
+            selectionMask.rect.y - layer.y
+          );
+          layer.ctx.restore();
+        } else if (selectionMask.maskData && selectionMask.rect) {
+          const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+          const d = imgData.data;
+          const { x: rx, y: ry, width: rw, height: rh } = selectionMask.rect;
+          const mask = selectionMask.maskData;
+          for (let my = 0; my < rh; my++) {
+            const docY = ry + my;
+            const layerY = docY - layer.y;
+            if (layerY < 0 || layerY >= layer.height) continue;
+            for (let mx = 0; mx < rw; mx++) {
+              if (mask[my * rw + mx] === 1) {
+                const docX = rx + mx;
+                const layerX = docX - layer.x;
+                if (layerX >= 0 && layerX < layer.width) {
+                  const pIdx = (layerY * layer.width + layerX) * 4;
+                  d[pIdx + 3] = 0;
+                }
+              }
+            }
+          }
+          layer.ctx.putImageData(imgData, 0, 0);
+        }
+      } else {
+        layer.ctx.save();
+        layer.ctx.beginPath();
+        selectionMask.clipContext(layer.ctx, layer.x, layer.y);
+        layer.ctx.globalCompositeOperation = 'destination-out';
+        layer.ctx.fillStyle = 'rgba(0,0,0,1)';
+        layer.ctx.fillRect(0, 0, layer.width, layer.height);
+        layer.ctx.restore();
+      }
+
+      set({ layers: [...state.layers] });
+      state.pushHistory('Clear Selection');
+    },
+
+    // Color Picker Modal
+    colorPickerOpen: false,
+    colorPickerTarget: 'foreground',
+    openColorPicker: (target = 'foreground') =>
+      set({ colorPickerOpen: true, colorPickerTarget: target }),
+    closeColorPicker: () => set({ colorPickerOpen: false }),
 
     openContextMenu: (menu) => set({ contextMenu: menu }),
     closeContextMenu: () => set({ contextMenu: null }),

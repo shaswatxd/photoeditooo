@@ -103,8 +103,47 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Free Transform (Ctrl+T)
+      if (isCtrl && (e.key === 't' || e.key === 'T')) {
+        e.preventDefault();
+        store.startTransform();
+        return;
+      }
+
+      // Commit / Cancel Transform
+      if (e.key === 'Enter') {
+        if (store.transformState.active) {
+          e.preventDefault();
+          store.commitTransform();
+          return;
+        }
+      }
+
+      if (e.key === 'Escape') {
+        if (store.transformState.active) {
+          e.preventDefault();
+          store.cancelTransform();
+          return;
+        }
+        if (store.selectionMask.hasSelection()) {
+          e.preventDefault();
+          store.selectionMask.clear();
+          return;
+        }
+      }
+
+      // Delete / Backspace (Clear Selection Content or Layer)
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        e.preventDefault();
+        store.clearSelectionContent();
+        return;
+      }
+
       // Tool Hotkeys
       switch (e.key.toLowerCase()) {
+        case 'w':
+          store.setActiveTool('magic-wand');
+          break;
         case 'v':
           store.setActiveTool('move');
           break;

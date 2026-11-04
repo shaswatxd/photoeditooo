@@ -1,12 +1,14 @@
 import { Rect, Point } from '../types/editor';
 
-export type SelectionType = 'rect' | 'ellipse' | 'lasso';
+export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
 
 export class SelectionMask {
   public type: SelectionType | null = null;
   public rect: Rect | null = null;
   public points: Point[] = [];
   public active: boolean = false;
+  public maskData: Uint8Array | null = null;
+  public maskCanvas: HTMLCanvasElement | null = null;
 
   public setRect(x: number, y: number, width: number, height: number): void {
     const rx = width < 0 ? x + width : x;
@@ -59,11 +61,28 @@ export class SelectionMask {
     }
   }
 
+  public setMask(rect: Rect, maskData: Uint8Array, maskCanvas: HTMLCanvasElement): void {
+    this.type = 'mask';
+    this.rect = { ...rect };
+    this.maskData = maskData;
+    this.maskCanvas = maskCanvas;
+    this.points = [];
+    this.active = rect.width > 0 && rect.height > 0;
+  }
+
   public clear(): void {
     this.type = null;
     this.rect = null;
     this.points = [];
     this.active = false;
+    this.maskData = null;
+    if (this.maskCanvas) {
+      try {
+        this.maskCanvas.width = 0;
+        this.maskCanvas.height = 0;
+      } catch {}
+      this.maskCanvas = null;
+    }
   }
 
   public hasSelection(): boolean {
@@ -105,7 +124,31 @@ export class SelectionMask {
       return inside;
     }
 
+    if (this.type === 'mask') {
+      if (
+        x < this.rect.x ||
+        y < this.rect.y ||
+        x >= this.rect.x + this.rect.width ||
+        y >= this.rect.y + this.rect.height
+      ) {
+        return false;
+      }
+      if (!this.maskData) return true;
+      const ix = Math.floor(x - this.rect.x);
+      const iy = Math.floor(y - this.rect.y);
+      const idx = iy * this.rect.width + ix;
+      return this.maskData[idx] === 1;
+    }
+
     return true;
+  }
+
+  public isPointInside(x: number, y: number): boolean {
+    return this.isInside(x, y);
+  }
+
+  public clipContext(ctx: CanvasRenderingContext2D, offsetX: number = 0, offsetY: number = 0): void {
+    this.applyClip(ctx, offsetX, offsetY);
   }
 
   public applyClip(ctx: CanvasRenderingContext2D, offsetX: number = 0, offsetY: number = 0): void {
@@ -131,6 +174,13 @@ export class SelectionMask {
         ctx.lineTo(this.points[i].x - offsetX, this.points[i].y - offsetY);
       }
       ctx.closePath();
+    } else if (this.type === 'mask') {
+      ctx.rect(
+        this.rect.x - offsetX,
+        this.rect.y - offsetY,
+        this.rect.width,
+        this.rect.height
+      );
     }
     ctx.clip();
   }

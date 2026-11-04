@@ -112,6 +112,39 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
+        {/* Magic Wand Controls */}
+        {activeTool === 'magic-wand' && (
+          <div className="flex items-center space-x-4">
+            <label className="flex items-center space-x-1.5">
+              <span>Tolerance:</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={toolOptions.wandTolerance ?? 32}
+                onChange={(e) =>
+                  setToolOptions({ wandTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                }
+                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+              />
+            </label>
+
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.wandContiguous ?? true}
+                onChange={(e) => setToolOptions({ wandContiguous: e.target.checked })}
+                className="accent-pea-accent cursor-pointer rounded-xs"
+              />
+              <span className="text-pea-bright">Contiguous</span>
+            </label>
+
+            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
+              Click canvas to select matching colors. Press Delete to clear.
+            </span>
+          </div>
+        )}
+
         {/* Shape Controls */}
         {activeTool.startsWith('shape-') && (
           <div className="flex items-center space-x-3">
