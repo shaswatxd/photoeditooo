@@ -125,3 +125,18 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
 
   return mockCanvas as HTMLCanvasElement;
 }
+
+/**
+ * Detects if the current client is a mobile or touch device (Android, iOS, iPad, touchscreen).
+ */
+export function isMobileOrTouchDevice(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const isMobileUA = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua);
+  const isTouchScreen =
+    (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) ||
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0;
+  return isMobileUA || isTouchScreen;
+}
+

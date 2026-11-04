@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
+import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import {
   PlusCircle,
   FolderOpen,
@@ -77,6 +78,13 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
     document: doc,
   } = useEditorStore();
   const [isDragging, setIsDragging] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
+
+  useEffect(() => {
+    const handleResize = () => setIsMobile(isMobileOrTouchDevice());
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
 
   const handleOpenUrlPrompt = () => {
     openPromptModal({
@@ -150,7 +158,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
           >
             <PlusCircle size={16} />
             <span>New Project</span>
-            <span className="text-[10px] opacity-75 font-mono ml-1 hidden sm:inline">Ctrl+N</span>
+            {!isMobile && (
+              <span className="text-[10px] opacity-75 font-mono ml-1 hidden sm:inline">Ctrl+N</span>
+            )}
           </button>
 
           <button
@@ -158,8 +168,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
             className="flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
           >
             <FolderOpen size={16} />
-            <span>Open From Computer</span>
-            <span className="text-[10px] opacity-60 font-mono ml-1 hidden sm:inline">Ctrl+O</span>
+            <span>{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
+            {!isMobile && (
+              <span className="text-[10px] opacity-60 font-mono ml-1 hidden sm:inline">Ctrl+O</span>
+            )}
           </button>
 
           <button
@@ -199,7 +211,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
           <div className="flex flex-col items-center space-y-2 pointer-events-none">
             <UploadCloud size={32} className={isDragging ? 'text-blue-400 animate-bounce' : 'text-pea-text/50'} />
             <div className="text-xs sm:text-sm font-medium text-pea-bright">
-              Drop any files here or paste from clipboard (Ctrl+V)
+              {isMobile ? 'Tap to choose image / photo from device' : 'Drop any files here or paste from clipboard (Ctrl+V)'}
             </div>
             <div className="text-[11px] text-pea-text/60">
               Supports opening PSD, images, or previous photoeditooo project files

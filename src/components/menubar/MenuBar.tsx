@@ -4,6 +4,7 @@ import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
+import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { Layers } from 'lucide-react';
 
 interface MenuBarProps {
@@ -114,21 +115,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   };
 
   // 1. File Menu
+  const isMobile = isMobileOrTouchDevice();
   const fileItems: MenuItem[] = [
     {
       label: 'Home / Start Screen',
-      shortcut: 'Alt+H',
+      shortcut: isMobile ? undefined : 'Alt+H',
       onClick: () => store.setWelcomeScreen(true),
     },
     { divider: true },
     {
       label: 'New Project...',
-      shortcut: 'Ctrl+N',
+      shortcut: isMobile ? undefined : 'Ctrl+N',
       onClick: () => store.openModal('new-doc'),
     },
     {
-      label: 'Open From Computer...',
-      shortcut: 'Ctrl+O',
+      label: isMobile ? 'Open From Device...' : 'Open From Computer...',
+      shortcut: isMobile ? undefined : 'Ctrl+O',
       onClick: () => {
         onOpenFile?.();
       },
