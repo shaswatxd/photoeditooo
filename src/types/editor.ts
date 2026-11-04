@@ -137,10 +137,14 @@ export interface ToolOptions {
   penMode?: 'path' | 'shape';
 }
 
+export type TransformTarget = 'layer' | 'selection-content' | 'selection-bounds';
+
 export interface TransformState {
   active: boolean;
+  target?: TransformTarget;
   layerId: string;
   originalSnapshot: HTMLCanvasElement | null;
+  originalLayerRest?: HTMLCanvasElement | null;
   x: number;
   y: number;
   width: number;

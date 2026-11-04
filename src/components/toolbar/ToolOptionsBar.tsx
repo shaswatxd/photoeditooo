@@ -10,6 +10,8 @@ import {
   AlignStartHorizontal,
   AlignCenterHorizontal,
   AlignEndHorizontal,
+  Check,
+  X,
 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 
@@ -29,7 +31,134 @@ export const ToolOptionsBar: React.FC = () => {
     fillPath,
     strokePath,
     createGradientFillLayer,
+    transformState,
+    commitTransform,
+    cancelTransform,
+    updateTransform,
   } = useEditorStore();
+
+  if (transformState.active) {
+    return (
+      <div className="h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-3 text-xs text-pea-text select-none overflow-x-auto">
+        <div className="flex items-center space-x-4 shrink-0">
+          <span className="font-semibold text-amber-400 uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
+            <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
+          </span>
+
+          <div className="flex items-center space-x-3 text-xs">
+            {/* Position X & Y */}
+            <label className="flex items-center space-x-1">
+              <span className="text-pea-text/70">X:</span>
+              <input
+                type="number"
+                value={Math.round(transformState.x)}
+                onChange={(e) => updateTransform({ x: Number(e.target.value) })}
+                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">px</span>
+            </label>
+
+            <label className="flex items-center space-x-1">
+              <span className="text-pea-text/70">Y:</span>
+              <input
+                type="number"
+                value={Math.round(transformState.y)}
+                onChange={(e) => updateTransform({ y: Number(e.target.value) })}
+                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">px</span>
+            </label>
+
+            {/* Width & Height % */}
+            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+              <span className="text-pea-text/70">W:</span>
+              <input
+                type="number"
+                value={Math.round(transformState.scaleX * 100)}
+                onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
+                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">%</span>
+            </label>
+
+            <label className="flex items-center space-x-1">
+              <span className="text-pea-text/70">H:</span>
+              <input
+                type="number"
+                value={Math.round(transformState.scaleY * 100)}
+                onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
+                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">%</span>
+            </label>
+
+            {/* Angle */}
+            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+              <span className="text-pea-text/70">∠:</span>
+              <input
+                type="number"
+                value={Math.round((transformState.rotation * 180) / Math.PI)}
+                onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
+                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">°</span>
+            </label>
+
+            {/* Commit and Cancel Buttons */}
+            <div className="flex items-center space-x-1.5 border-l border-pea-border pl-3">
+              <button
+                onClick={() => commitTransform()}
+                className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+                title="Commit Transform (Enter)"
+              >
+                <Check size={12} />
+                <span>Commit</span>
+              </button>
+              <button
+                onClick={() => cancelTransform()}
+                className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+                title="Cancel Transform (Esc)"
+              >
+                <X size={12} />
+                <span>Cancel</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right zoom controls */}
+        <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60">
+          <button
+            onClick={() => setZoom(zoom / 1.2)}
+            title="Zoom Out (Ctrl -)"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+          >
+            <ZoomOut size={13} />
+          </button>
+          <span className="font-mono text-pea-bright text-[11px] w-10 text-center">
+            {Math.round(zoom * 100)}%
+          </span>
+          <button
+            onClick={() => setZoom(zoom * 1.2)}
+            title="Zoom In (Ctrl +)"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+          >
+            <ZoomIn size={13} />
+          </button>
+          <button
+            onClick={() => {
+              setZoom(1.0);
+              setPan({ x: 40, y: 30 });
+            }}
+            title="Reset View 100% (Ctrl 0)"
+            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
+          >
+            <Maximize2 size={13} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-3 text-xs text-pea-text select-none overflow-x-auto">

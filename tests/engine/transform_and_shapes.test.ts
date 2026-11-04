@@ -6,6 +6,7 @@ import { TransformTool } from '../../src/core/tools/TransformTool';
 import { CropTool } from '../../src/core/tools/CropTool';
 import { CloneStampTool } from '../../src/core/tools/CloneStampTool';
 import { SelectionMask } from '../../src/core/SelectionMask';
+import { useEditorStore } from '../../src/store/useEditorStore';
 
 describe('Shapes, Typography, Transform & Crop Tools', () => {
   it('should render shapes (rect, ellipse, line) onto layer', () => {
@@ -104,5 +105,68 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
     expect(cloneStamp.hasSource()).toBe(true);
     expect(cloneStamp.sourceX).toBe(10);
     expect(cloneStamp.sourceY).toBe(10);
+  });
+
+  it('should support selection-content free transform (floating selection & commit)', () => {
+    const store = useEditorStore.getState();
+
+    // Create a 200x200 document
+    store.initDocument({ name: 'Test', width: 200, height: 200 });
+    const activeLayer = useEditorStore.getState().layers[0];
+    expect(activeLayer).toBeDefined();
+
+    // Set a rectangular marquee selection (50, 50, 60, 60)
+    store.selectionMask.setRect(50, 50, 60, 60);
+    expect(store.selectionMask.hasSelection()).toBe(true);
+
+    // Trigger Free Transform
+    store.startTransform();
+    const ts = useEditorStore.getState().transformState;
+    expect(ts.active).toBe(true);
+    expect(ts.target).toBe('selection-content');
+    expect(ts.x).toBe(50);
+    expect(ts.y).toBe(50);
+    expect(ts.width).toBe(60);
+    expect(ts.height).toBe(60);
+    expect(ts.originalSnapshot).toBeDefined();
+    expect(ts.originalLayerRest).toBeDefined();
+
+    // Move and scale
+    store.updateTransform({ x: 80, y: 90, scaleX: 1.5, scaleY: 1.5 });
+    expect(useEditorStore.getState().transformState.x).toBe(80);
+
+    // Commit transform
+    store.commitTransform();
+    expect(useEditorStore.getState().transformState.active).toBe(false);
+
+    // Selection marquee should follow the transformed bounds
+    const bounds = store.selectionMask.getBounds();
+    expect(bounds).toBeDefined();
+    expect(bounds?.x).toBe(80);
+    expect(bounds?.y).toBe(90);
+    expect(bounds?.width).toBe(90); // 60 * 1.5
+    expect(bounds?.height).toBe(90);
+  });
+
+  it('should support transform selection (transforms bounds only, leaves pixels intact)', () => {
+    const store = useEditorStore.getState();
+
+    store.initDocument({ name: 'Marquee Only', width: 300, height: 300 });
+    store.selectionMask.setRect(20, 20, 40, 40);
+
+    store.startTransformSelection();
+    const ts = useEditorStore.getState().transformState;
+    expect(ts.active).toBe(true);
+    expect(ts.target).toBe('selection-bounds');
+    expect(ts.originalSnapshot).toBeNull();
+
+    // Scale bounds by 2x
+    store.updateTransform({ scaleX: 2.0, scaleY: 2.0 });
+    store.commitTransform();
+
+    expect(useEditorStore.getState().transformState.active).toBe(false);
+    const newBounds = store.selectionMask.getBounds();
+    expect(newBounds?.width).toBe(80);
+    expect(newBounds?.height).toBe(80);
   });
 });

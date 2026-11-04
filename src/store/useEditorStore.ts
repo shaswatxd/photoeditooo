@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -47,7 +47,8 @@ export interface EditorStore {
 
   // Free Transform state
   transformState: TransformState;
-  startTransform: () => void;
+  startTransform: (targetOverride?: TransformTarget) => void;
+  startTransformSelection: () => void;
   updateTransform: (updates: Partial<TransformState>) => void;
   commitTransform: () => void;
   cancelTransform: () => void;
@@ -216,8 +217,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
   const defaultTransformState: TransformState = {
     active: false,
+    target: 'layer',
     layerId: '',
     originalSnapshot: null,
+    originalLayerRest: null,
     x: 0,
     y: 0,
     width: 0,
@@ -536,12 +539,97 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     // Free Transform
     transformState: defaultTransformState,
 
-    startTransform: () => {
+    startTransform: (targetOverride?: TransformTarget) => {
       const state = get();
       if (!state.hasDocument) return;
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || activeLayer.locked) return;
 
+      const hasSelection = state.selectionMask && state.selectionMask.hasSelection();
+      const target: TransformTarget = targetOverride || (hasSelection ? 'selection-content' : 'layer');
+
+      if (target === 'selection-content' && hasSelection) {
+        const bounds = state.selectionMask.getBounds();
+        if (!bounds) return;
+
+        // Clip selection bounds to layer dimensions
+        const selLeft = Math.max(activeLayer.x, bounds.x);
+        const selTop = Math.max(activeLayer.y, bounds.y);
+        const selRight = Math.min(activeLayer.x + activeLayer.width, bounds.x + bounds.width);
+        const selBottom = Math.min(activeLayer.y + activeLayer.height, bounds.y + bounds.height);
+
+        const selW = Math.max(1, selRight - selLeft);
+        const selH = Math.max(1, selBottom - selTop);
+
+        // 1. Extract floating content snapshot
+        const floatingCanvas = createCanvas(selW, selH);
+        const fCtx = floatingCanvas.getContext('2d');
+        if (fCtx) {
+          fCtx.drawImage(
+            activeLayer.canvas,
+            selLeft - activeLayer.x,
+            selTop - activeLayer.y,
+            selW,
+            selH,
+            0,
+            0,
+            selW,
+            selH
+          );
+          fCtx.globalCompositeOperation = 'destination-in';
+          state.selectionMask.applyClip(fCtx, selLeft, selTop);
+        }
+
+        // 2. Prepare original layer rest (cut out selected pixels)
+        const restCanvas = createCanvas(activeLayer.width, activeLayer.height);
+        const rCtx = restCanvas.getContext('2d');
+        if (rCtx) {
+          rCtx.drawImage(activeLayer.canvas, 0, 0);
+          rCtx.globalCompositeOperation = 'destination-out';
+          state.selectionMask.applyClip(rCtx, activeLayer.x, activeLayer.y);
+        }
+
+        set({
+          transformState: {
+            active: true,
+            target: 'selection-content',
+            layerId: activeLayer.id,
+            originalSnapshot: floatingCanvas,
+            originalLayerRest: restCanvas,
+            x: selLeft,
+            y: selTop,
+            width: selW,
+            height: selH,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+          },
+        });
+        return;
+      }
+
+      if (target === 'selection-bounds' && hasSelection) {
+        const bounds = state.selectionMask.getBounds();
+        if (!bounds) return;
+        set({
+          transformState: {
+            active: true,
+            target: 'selection-bounds',
+            layerId: activeLayer.id,
+            originalSnapshot: null,
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+            rotation: 0,
+            scaleX: 1,
+            scaleY: 1,
+          },
+        });
+        return;
+      }
+
+      // Default: Whole layer transform
       const snapshot = createCanvas(activeLayer.width, activeLayer.height);
       const sCtx = snapshot.getContext('2d');
       if (sCtx) {
@@ -551,6 +639,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         transformState: {
           active: true,
+          target: 'layer',
           layerId: activeLayer.id,
           originalSnapshot: snapshot,
           x: activeLayer.x,
@@ -562,6 +651,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           scaleY: 1,
         },
       });
+    },
+
+    startTransformSelection: () => {
+      get().startTransform('selection-bounds');
     },
 
     updateTransform: (updates) => {
@@ -576,13 +669,77 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     commitTransform: () => {
       const state = get();
       const { transformState } = state;
-      if (!transformState.active || !transformState.originalSnapshot) {
+      if (!transformState.active) {
         set({ transformState: defaultTransformState });
         return;
       }
 
       const layer = state.layers.find((l) => l.id === transformState.layerId);
       if (!layer || layer.locked) {
+        set({ transformState: defaultTransformState });
+        return;
+      }
+
+      // Case 1: Transform Selection Bounds only (marching ants outline)
+      if (transformState.target === 'selection-bounds') {
+        const nw = Math.max(1, Math.round(Math.abs(transformState.width * transformState.scaleX)));
+        const nh = Math.max(1, Math.round(Math.abs(transformState.height * transformState.scaleY)));
+        state.selectionMask.setRect(transformState.x, transformState.y, nw, nh);
+        set({
+          transformState: defaultTransformState,
+          selectionMask: state.selectionMask,
+        });
+        state.pushHistory('Transform Selection');
+        return;
+      }
+
+      // Case 2: Transform Selection Content (float & stamp onto layer)
+      if (transformState.target === 'selection-content') {
+        if (!transformState.originalSnapshot || !transformState.originalLayerRest) {
+          set({ transformState: defaultTransformState });
+          return;
+        }
+
+        const nw = Math.max(1, Math.round(Math.abs(transformState.width * transformState.scaleX)));
+        const nh = Math.max(1, Math.round(Math.abs(transformState.height * transformState.scaleY)));
+        const rad = transformState.rotation;
+
+        layer.clear();
+        layer.ctx.drawImage(transformState.originalLayerRest, 0, 0);
+
+        layer.ctx.save();
+        const localX = transformState.x - layer.x;
+        const localY = transformState.y - layer.y;
+        const cx = localX + nw / 2;
+        const cy = localY + nh / 2;
+        layer.ctx.translate(cx, cy);
+        if (rad) {
+          layer.ctx.rotate(rad);
+        }
+        layer.ctx.imageSmoothingEnabled = true;
+        layer.ctx.imageSmoothingQuality = 'high';
+        layer.ctx.drawImage(transformState.originalSnapshot, -nw / 2, -nh / 2, nw, nh);
+        layer.ctx.restore();
+
+        // Update selection mask to follow the new transformed bounds
+        state.selectionMask.setRect(
+          Math.round(transformState.x),
+          Math.round(transformState.y),
+          nw,
+          nh
+        );
+
+        set({
+          transformState: defaultTransformState,
+          layers: [...state.layers],
+          selectionMask: state.selectionMask,
+        });
+        state.pushHistory(`Transform Selection (${layer.name})`);
+        return;
+      }
+
+      // Case 3: Transform Whole Layer
+      if (!transformState.originalSnapshot) {
         set({ transformState: defaultTransformState });
         return;
       }
@@ -1406,3 +1563,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     openModal: (modal) => set({ modalOpen: modal }),
   };
 });
+
+if (typeof window !== 'undefined') {
+  (window as any).__editorStore = useEditorStore;
+}
+

@@ -127,38 +127,85 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     }
 
     // 4. Composite all active layers (supporting live Free Transform preview)
-    const isTransforming = transformState.active && Boolean(transformState.originalSnapshot);
+    const isTransforming = transformState.active;
     if (isTransforming) {
-      const layersToDraw = layers.map((l) =>
-        l.id === transformState.layerId ? { ...l, visible: false } : l
-      );
-      Compositor.compositeLayers(layersToDraw as any, ctx, doc.width, doc.height, false);
+      if (transformState.target === 'selection-content') {
+        const activeLayer = layers.find((l) => l.id === transformState.layerId);
+        // Draw layers: for transforming layer, draw originalLayerRest (layer with cut-out hole)
+        for (const l of layers) {
+          if (!l.visible) continue;
+          ctx.save();
+          ctx.globalAlpha = l.opacity;
+          ctx.globalCompositeOperation = l.blendMode;
+          if (l.id === transformState.layerId && transformState.originalLayerRest) {
+            ctx.drawImage(transformState.originalLayerRest, l.x, l.y);
+          } else {
+            ctx.drawImage(l.canvas, l.x, l.y);
+          }
+          ctx.restore();
+        }
 
-      const activeLayer = layers.find((l) => l.id === transformState.layerId);
-      const opacity = activeLayer ? activeLayer.opacity : 1;
-      const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
+        // Draw floating transformed selection content
+        if (transformState.originalSnapshot && activeLayer) {
+          ctx.save();
+          ctx.globalAlpha = activeLayer.opacity;
+          ctx.globalCompositeOperation = activeLayer.blendMode;
+          const tw = transformState.width * transformState.scaleX;
+          const th = transformState.height * transformState.scaleY;
+          const cx = transformState.x + tw / 2;
+          const cy = transformState.y + th / 2;
 
-      ctx.save();
-      ctx.globalAlpha = opacity;
-      ctx.globalCompositeOperation = blendMode;
+          ctx.translate(cx, cy);
+          if (transformState.rotation) {
+            ctx.rotate(transformState.rotation);
+          }
+          ctx.drawImage(
+            transformState.originalSnapshot,
+            -Math.abs(tw) / 2,
+            -Math.abs(th) / 2,
+            Math.abs(tw),
+            Math.abs(th)
+          );
+          ctx.restore();
+        }
+      } else if (transformState.target === 'selection-bounds') {
+        // Selection bounds transform only touches the outline, draw normal composite
+        Compositor.compositeLayers(layers, ctx, doc.width, doc.height, false);
+      } else {
+        // Whole layer transform
+        const layersToDraw = layers.map((l) =>
+          l.id === transformState.layerId ? { ...l, visible: false } : l
+        );
+        Compositor.compositeLayers(layersToDraw as any, ctx, doc.width, doc.height, false);
 
-      const tw = transformState.width * transformState.scaleX;
-      const th = transformState.height * transformState.scaleY;
-      const cx = transformState.x + tw / 2;
-      const cy = transformState.y + th / 2;
+        const activeLayer = layers.find((l) => l.id === transformState.layerId);
+        const opacity = activeLayer ? activeLayer.opacity : 1;
+        const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
 
-      ctx.translate(cx, cy);
-      if (transformState.rotation) {
-        ctx.rotate(transformState.rotation);
+        ctx.save();
+        ctx.globalAlpha = opacity;
+        ctx.globalCompositeOperation = blendMode;
+
+        const tw = transformState.width * transformState.scaleX;
+        const th = transformState.height * transformState.scaleY;
+        const cx = transformState.x + tw / 2;
+        const cy = transformState.y + th / 2;
+
+        ctx.translate(cx, cy);
+        if (transformState.rotation) {
+          ctx.rotate(transformState.rotation);
+        }
+        if (transformState.originalSnapshot) {
+          ctx.drawImage(
+            transformState.originalSnapshot,
+            -Math.abs(tw) / 2,
+            -Math.abs(th) / 2,
+            Math.abs(tw),
+            Math.abs(th)
+          );
+        }
+        ctx.restore();
       }
-      ctx.drawImage(
-        transformState.originalSnapshot!,
-        -Math.abs(tw) / 2,
-        -Math.abs(th) / 2,
-        Math.abs(tw),
-        Math.abs(th)
-      );
-      ctx.restore();
     } else {
       Compositor.compositeLayers(layers, ctx, doc.width, doc.height, false);
     }

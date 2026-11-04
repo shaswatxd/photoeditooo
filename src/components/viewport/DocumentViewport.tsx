@@ -294,11 +294,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           startTransform: { ...store.transformState },
         });
         return;
-      } else {
-        store.commitTransform();
-        showToast('Transform applied');
-        return;
       }
+      return;
     }
 
     // Zoom tool click on canvas (Left Click zooms in, Alt+Click zooms out)
@@ -622,34 +619,45 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           }
           store.updateTransform({ rotation: newRot });
         } else {
+          // Unrotate delta into box-aligned coordinates
           const cos = Math.cos(-st.rotation);
           const sin = Math.sin(-st.rotation);
-          const localDx = dx * cos - dy * sin;
-          const localDy = dx * sin + dy * cos;
+          const ldx = dx * cos - dy * sin;
+          const ldy = dx * sin + dy * cos;
 
-          let newScaleX = st.scaleX;
-          let newScaleY = st.scaleY;
+          const w0 = st.width * st.scaleX;
+          const h0 = st.height * st.scaleY;
+          let newW = w0;
+          let newH = h0;
+          let newX = st.x;
+          let newY = st.y;
 
           if (transformHandle === 'se') {
-            newScaleX = Math.max(0.05, (st.width * st.scaleX + localDx) / st.width);
-            newScaleY = Math.max(0.05, (st.height * st.scaleY + localDy) / st.height);
+            newW = Math.max(8, w0 + ldx);
+            newH = Math.max(8, h0 + ldy);
           } else if (transformHandle === 'e') {
-            newScaleX = Math.max(0.05, (st.width * st.scaleX + localDx) / st.width);
+            newW = Math.max(8, w0 + ldx);
           } else if (transformHandle === 's') {
-            newScaleY = Math.max(0.05, (st.height * st.scaleY + localDy) / st.height);
+            newH = Math.max(8, h0 + ldy);
           } else if (transformHandle === 'nw') {
-            newScaleX = Math.max(0.05, (st.width * st.scaleX - localDx) / st.width);
-            newScaleY = Math.max(0.05, (st.height * st.scaleY - localDy) / st.height);
-          } else if (transformHandle === 'ne') {
-            newScaleX = Math.max(0.05, (st.width * st.scaleX + localDx) / st.width);
-            newScaleY = Math.max(0.05, (st.height * st.scaleY - localDy) / st.height);
-          } else if (transformHandle === 'sw') {
-            newScaleX = Math.max(0.05, (st.width * st.scaleX - localDx) / st.width);
-            newScaleY = Math.max(0.05, (st.height * st.scaleY + localDy) / st.height);
-          } else if (transformHandle === 'n') {
-            newScaleY = Math.max(0.05, (st.height * st.scaleY - localDy) / st.height);
+            newW = Math.max(8, w0 - ldx);
+            newH = Math.max(8, h0 - ldy);
+            newX = st.x + (w0 - newW);
+            newY = st.y + (h0 - newH);
           } else if (transformHandle === 'w') {
-            newScaleX = Math.max(0.05, (st.width * st.scaleX - localDx) / st.width);
+            newW = Math.max(8, w0 - ldx);
+            newX = st.x + (w0 - newW);
+          } else if (transformHandle === 'n') {
+            newH = Math.max(8, h0 - ldy);
+            newY = st.y + (h0 - newH);
+          } else if (transformHandle === 'ne') {
+            newW = Math.max(8, w0 + ldx);
+            newH = Math.max(8, h0 - ldy);
+            newY = st.y + (h0 - newH);
+          } else if (transformHandle === 'sw') {
+            newW = Math.max(8, w0 - ldx);
+            newH = Math.max(8, h0 + ldy);
+            newX = st.x + (w0 - newW);
           }
 
           if (
@@ -659,14 +667,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               transformHandle === 'ne' ||
               transformHandle === 'sw')
           ) {
-            const avgScale = (newScaleX + newScaleY) / 2;
-            newScaleX = avgScale;
-            newScaleY = avgScale;
+            const aspect = st.width / st.height;
+            newH = newW / aspect;
+            if (transformHandle === 'nw' || transformHandle === 'ne') {
+              newY = st.y + (h0 - newH);
+            }
           }
 
           store.updateTransform({
-            scaleX: newScaleX,
-            scaleY: newScaleY,
+            x: Math.round(newX),
+            y: Math.round(newY),
+            scaleX: newW / st.width,
+            scaleY: newH / st.height,
           });
         }
       }
@@ -1113,7 +1125,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             label: 'Transform Selection',
             disabled: !hasSel,
             onClick: () => {
-              showToast('Transform Selection: Drag bounds to scale marquee.');
+              state.startTransformSelection();
             },
           },
           { divider: true },
