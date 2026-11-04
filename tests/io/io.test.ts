@@ -29,4 +29,37 @@ describe('File I/O and Project Serialization', () => {
     expect(ImageExporter.getMimeType('jpeg')).toBe('image/jpeg');
     expect(ImageExporter.getMimeType('webp')).toBe('image/webp');
   });
+
+  it('safely rejects corrupted or malformed project JSON', async () => {
+    await expect(ProjectSerializer.deserialize('invalid-json{{{')).rejects.toThrow('malformed JSON syntax');
+    await expect(ProjectSerializer.deserialize('{"width": 800}')).rejects.toThrow('missing required project layers');
+  });
+
+  it('deserializes project JSON and restores layer metadata correctly', async () => {
+    const json = JSON.stringify({
+      name: 'Restored-Doc',
+      width: 500,
+      height: 400,
+      layers: [
+        {
+          name: 'Layer 1',
+          width: 500,
+          height: 400,
+          opacity: 0.75,
+          blendMode: 'multiply',
+          visible: true,
+          locked: false,
+        },
+      ],
+    });
+
+    const project = await ProjectSerializer.deserialize(json);
+    expect(project.name).toBe('Restored-Doc');
+    expect(project.width).toBe(500);
+    expect(project.height).toBe(400);
+    expect(project.layers.length).toBe(1);
+    expect(project.layers[0].name).toBe('Layer 1');
+    expect(project.layers[0].opacity).toBe(0.75);
+    expect(project.layers[0].blendMode).toBe('multiply');
+  });
 });

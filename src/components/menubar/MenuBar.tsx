@@ -218,12 +218,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       shortcut: 'Alt+Backspace',
       disabled: isLayerLocked,
       onClick: () => {
-        if (activeLayer && !activeLayer.locked) {
-          activeLayer.ctx.fillStyle = store.foregroundColor;
-          activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
-          useEditorStore.setState({ layers: [...store.layers] });
-          store.pushHistory('Fill Foreground');
-        }
+        store.fillSelectionContent(store.foregroundColor);
       },
     },
     {
@@ -231,12 +226,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       shortcut: 'Ctrl+Backspace',
       disabled: isLayerLocked,
       onClick: () => {
-        if (activeLayer && !activeLayer.locked) {
-          activeLayer.ctx.fillStyle = store.backgroundColor;
-          activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
-          useEditorStore.setState({ layers: [...store.layers] });
-          store.pushHistory('Fill Background');
-        }
+        store.fillSelectionContent(store.backgroundColor);
       },
     },
   ];

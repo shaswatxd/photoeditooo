@@ -132,6 +132,18 @@ export function useKeyboardShortcuts() {
         }
       }
 
+      // Fill Foreground (Alt+Backspace / Alt+Delete) & Fill Background (Ctrl+Backspace / Ctrl+Delete)
+      if (e.altKey && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault();
+        store.fillSelectionContent(store.foregroundColor);
+        return;
+      }
+      if (isCtrl && (e.key === 'Delete' || e.key === 'Backspace')) {
+        e.preventDefault();
+        store.fillSelectionContent(store.backgroundColor);
+        return;
+      }
+
       // Delete / Backspace (Clear Selection Content or Layer)
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();

@@ -5,7 +5,7 @@ import { SelectionMask } from '../core/SelectionMask';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { createSampleProject } from '../assets/sampleImage';
-import { createCanvas } from '../utils/canvasHelper';
+import { createCanvas, safeHexColor } from '../utils/canvasHelper';
 
 export interface EditorStore {
   // Document state
@@ -30,6 +30,7 @@ export interface EditorStore {
 
   // Selection Actions
   clearSelectionContent: () => void;
+  fillSelectionContent: (color: string) => void;
 
   // Color Picker state
   colorPickerOpen: boolean;
@@ -373,6 +374,82 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       set({ layers: [...state.layers] });
       state.pushHistory('Clear Selection');
+    },
+
+    // Fill Selection or Layer Content (Alt+Backspace / Ctrl+Backspace)
+    fillSelectionContent: (color: string) => {
+      const state = get();
+      if (!state.hasDocument) return;
+      const layer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!layer || layer.locked) return;
+
+      if (!selectionMask.hasSelection()) {
+        layer.ctx.fillStyle = color;
+        layer.ctx.fillRect(0, 0, layer.width, layer.height);
+        set({ layers: [...state.layers] });
+        state.pushHistory(`Fill ${color}`);
+        return;
+      }
+
+      if (selectionMask.type === 'mask') {
+        if (selectionMask.maskCanvas && selectionMask.rect) {
+          layer.ctx.save();
+          const tempCanvas = createCanvas(selectionMask.rect.width, selectionMask.rect.height);
+          const tempCtx = tempCanvas.getContext('2d');
+          if (tempCtx) {
+            tempCtx.fillStyle = color;
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            tempCtx.globalCompositeOperation = 'destination-in';
+            tempCtx.drawImage(selectionMask.maskCanvas, 0, 0);
+
+            layer.ctx.drawImage(
+              tempCanvas,
+              selectionMask.rect.x - layer.x,
+              selectionMask.rect.y - layer.y
+            );
+          }
+          layer.ctx.restore();
+        } else if (selectionMask.maskData && selectionMask.rect) {
+          const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+          const d = imgData.data;
+          const { x: rx, y: ry, width: rw, height: rh } = selectionMask.rect;
+          const mask = selectionMask.maskData;
+          const hex = safeHexColor(color, '#000000');
+          const r = parseInt(hex.slice(1, 3), 16) || 0;
+          const g = parseInt(hex.slice(3, 5), 16) || 0;
+          const b = parseInt(hex.slice(5, 7), 16) || 0;
+
+          for (let my = 0; my < rh; my++) {
+            const docY = ry + my;
+            const layerY = docY - layer.y;
+            if (layerY < 0 || layerY >= layer.height) continue;
+            for (let mx = 0; mx < rw; mx++) {
+              if (mask[my * rw + mx] === 1) {
+                const docX = rx + mx;
+                const layerX = docX - layer.x;
+                if (layerX >= 0 && layerX < layer.width) {
+                  const pIdx = (layerY * layer.width + layerX) * 4;
+                  d[pIdx] = r;
+                  d[pIdx + 1] = g;
+                  d[pIdx + 2] = b;
+                  d[pIdx + 3] = 255;
+                }
+              }
+            }
+          }
+          layer.ctx.putImageData(imgData, 0, 0);
+        }
+      } else {
+        layer.ctx.save();
+        layer.ctx.beginPath();
+        selectionMask.clipContext(layer.ctx, layer.x, layer.y);
+        layer.ctx.fillStyle = color;
+        layer.ctx.fillRect(0, 0, layer.width, layer.height);
+        layer.ctx.restore();
+      }
+
+      set({ layers: [...state.layers] });
+      state.pushHistory(`Fill with ${color}`);
     },
 
     // Color Picker Modal

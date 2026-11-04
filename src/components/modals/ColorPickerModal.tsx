@@ -304,7 +304,7 @@ export const ColorPickerModal: React.FC = () => {
   };
 
   // Commit selected color to store
-  const handleCommit = () => {
+  const handleCommit = useCallback(() => {
     const finalHex = safeHexColor(hexInput, '#ffffff');
     if (colorPickerTarget === 'background') {
       setBackgroundColor(finalHex);
@@ -312,14 +312,33 @@ export const ColorPickerModal: React.FC = () => {
       setForegroundColor(finalHex);
     }
     closeColorPicker();
-  };
+  }, [hexInput, colorPickerTarget, setBackgroundColor, setForegroundColor, closeColorPicker]);
+
+  // Keyboard accessibility: Escape to cancel, Enter to commit
+  useEffect(() => {
+    if (!colorPickerOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeColorPicker();
+      } else if (e.key === 'Enter') {
+        handleCommit();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [colorPickerOpen, closeColorPicker, handleCommit]);
 
   if (!colorPickerOpen) return null;
 
   const currentHex = safeHexColor(hexInput, '#ffffff');
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 select-none">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closeColorPicker();
+      }}
+      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+    >
       <div className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-[540px] text-xs text-pea-text animate-fade-in">
         {/* Header */}
         <div className="h-9 bg-pea-darker border-b border-pea-border px-3.5 flex items-center justify-between">
