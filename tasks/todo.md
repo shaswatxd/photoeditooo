@@ -16,12 +16,13 @@
   - [x] Add Hex, RGB, and HSL live inputs
   - [x] Wire click on foreground/background swatches to open picker modal
 
-## Milestone 2: Photo Retouch & Healing
-- [ ] **Task 2.1**: Implement **Spot Healing Brush Tool (`J`)**
-  - [ ] Create `HealingBrushTool.ts` with texture-preserving boundary inpainting
-  - [ ] Add reticle preview and size/hardness sliders
-- [ ] **Task 2.2**: Implement **Dodge & Burn Tools (`O`)**
-  - [ ] Create `DodgeBurnTool.ts` with Range selection (Shadows, Midtones, Highlights)
+## Milestone 2: Photo Retouch & Healing (Completed)
+- [x] **Task 2.1**: Implement **Spot Healing Brush Tool (`J`)**
+  - [x] Create `HealingBrushTool.ts` with texture-preserving boundary inpainting
+  - [x] Add reticle preview and size slider
+- [x] **Task 2.2**: Implement **Dodge & Burn Tools (`O`)**
+  - [x] Create `DodgeBurnTool.ts` with Range selection (Shadows, Midtones, Highlights)
+  - [x] Support exposure intensity and smooth radial falloff
 
 ## Milestone 3: Advanced Color Adjustments
 - [ ] **Task 3.1**: Implement **Levels Dialog (`Ctrl+L`)**

@@ -295,11 +295,21 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
-      // 4. Draw Brush / Eraser / Clone Stamp Circle Cursor
-      if (state.cursorPos && (state.activeTool === 'brush' || state.activeTool === 'eraser' || state.activeTool === 'clone-stamp')) {
+      // 4. Draw Brush / Eraser / Clone Stamp / Healing / Dodge / Burn Circle Cursor
+      if (
+        state.cursorPos &&
+        (state.activeTool === 'brush' ||
+          state.activeTool === 'eraser' ||
+          state.activeTool === 'clone-stamp' ||
+          state.activeTool === 'healing' ||
+          state.activeTool === 'dodge' ||
+          state.activeTool === 'burn')
+      ) {
         const radius =
           state.activeTool === 'eraser'
             ? state.toolOptions.eraserSize / 2
+            : state.activeTool === 'healing'
+            ? (state.toolOptions.healingSize ?? 25) / 2
             : state.toolOptions.brushSize / 2;
 
         ctx.save();

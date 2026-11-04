@@ -9,9 +9,12 @@ import {
   Wand2,
   Crop,
   Pipette,
+  Bandage,
   Paintbrush,
   Stamp,
   Eraser,
+  Sun,
+  Flame,
   PaintBucket,
   Type,
   Square,
@@ -37,9 +40,17 @@ export const ToolDock: React.FC = () => {
     { id: 'magic-wand', label: 'Magic Wand Tool', hotkey: 'W', icon: <Wand2 size={15} /> },
     { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={15} /> },
     { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={15} /> },
+    { id: 'healing', label: 'Spot Healing Brush', hotkey: 'J', icon: <Bandage size={15} /> },
     { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={15} />, hasSubTools: true },
     { id: 'clone-stamp', label: 'Clone Stamp', hotkey: 'S', icon: <Stamp size={15} /> },
     { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={15} /> },
+    {
+      id: 'dodge',
+      label: activeTool === 'burn' ? 'Burn Tool' : 'Dodge Tool',
+      hotkey: 'O',
+      icon: activeTool === 'burn' ? <Flame size={15} /> : <Sun size={15} />,
+      hasSubTools: true,
+    },
     { id: 'paint-bucket', label: 'Paint Bucket Tool', hotkey: 'G', icon: <PaintBucket size={15} /> },
     { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={15} /> },
     { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={15} />, hasSubTools: true },
@@ -110,6 +121,27 @@ export const ToolDock: React.FC = () => {
       return;
     }
 
+    if (toolId === 'dodge' || toolId === 'burn') {
+      store.openContextMenu({
+        x: e.clientX + 10,
+        y: e.clientY - 10,
+        title: 'Toning Tools',
+        items: [
+          {
+            label: 'Dodge Tool (Lighten)',
+            shortcut: 'O',
+            onClick: () => store.setActiveTool('dodge'),
+          },
+          {
+            label: 'Burn Tool (Darken)',
+            shortcut: 'O',
+            onClick: () => store.setActiveTool('burn'),
+          },
+        ],
+      });
+      return;
+    }
+
     if (toolId === 'shape-rect' || toolId.startsWith('shape-')) {
       store.openContextMenu({
         x: e.clientX + 10,
@@ -167,7 +199,8 @@ export const ToolDock: React.FC = () => {
           const isActive =
             activeTool === t.id ||
             (t.id === 'marquee-rect' && activeTool === 'marquee-ellipse') ||
-            (t.id === 'shape-rect' && activeTool.startsWith('shape-'));
+            (t.id === 'shape-rect' && activeTool.startsWith('shape-')) ||
+            (t.id === 'dodge' && activeTool === 'burn');
 
           return (
             <button

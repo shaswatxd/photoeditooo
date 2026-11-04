@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { Layer } from '../../src/core/Layer';
 import { SelectionMask } from '../../src/core/SelectionMask';
 import { MagicWandTool } from '../../src/core/tools/MagicWandTool';
+import { HealingBrushTool } from '../../src/core/tools/HealingBrushTool';
+import { DodgeBurnTool } from '../../src/core/tools/DodgeBurnTool';
 import { useEditorStore } from '../../src/store/useEditorStore';
 
 describe('Pro Features Engine Audit: Magic Wand, Free Transform & Color Picker', () => {
@@ -218,6 +220,151 @@ describe('Pro Features Engine Audit: Magic Wand, Free Transform & Color Picker',
 
       store.closeColorPicker();
       expect(useEditorStore.getState().colorPickerOpen).toBe(false);
+    });
+  });
+
+  describe('Spot Healing Brush Tool', () => {
+    it('seamlessly inpaints a spot using surrounding boundary pixels', () => {
+      const layer = new Layer({ name: 'HealLayer', width: 30, height: 30 });
+      const tool = new HealingBrushTool({ size: 10 });
+
+      // Create white canvas with a black spot in center (15, 15)
+      const buffer = new Uint8ClampedArray(30 * 30 * 4);
+      buffer.fill(255); // all white
+
+      // black spot at center
+      for (let y = 14; y <= 16; y++) {
+        for (let x = 14; x <= 16; x++) {
+          const idx = (y * 30 + x) * 4;
+          buffer[idx] = 0;
+          buffer[idx + 1] = 0;
+          buffer[idx + 2] = 0;
+          buffer[idx + 3] = 255;
+        }
+      }
+
+      layer.ctx.getImageData = ((sx: number, sy: number, sw: number, sh: number) => {
+        const subData = new Uint8ClampedArray(sw * sh * 4);
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const srcIdx = ((sy + y) * 30 + (sx + x)) * 4;
+            const dstIdx = (y * sw + x) * 4;
+            subData[dstIdx] = buffer[srcIdx];
+            subData[dstIdx + 1] = buffer[srcIdx + 1];
+            subData[dstIdx + 2] = buffer[srcIdx + 2];
+            subData[dstIdx + 3] = buffer[srcIdx + 3];
+          }
+        }
+        return { data: subData, width: sw, height: sh };
+      }) as any;
+
+      let putCalled = false;
+      layer.ctx.putImageData = ((imgData: any, dx: number, dy: number) => {
+        putCalled = true;
+        // Verify center pixel was healed towards surrounding white
+        const localX = 15 - dx;
+        const localY = 15 - dy;
+        const centerIdx = (localY * imgData.width + localX) * 4;
+        expect(imgData.data[centerIdx]).toBeGreaterThan(150);
+      }) as any;
+
+      tool.onPointerDown(15, 15, layer);
+      tool.onPointerUp(layer);
+
+      expect(putCalled).toBe(true);
+    });
+
+    it('safely handles empty stroke points', () => {
+      const layer = new Layer({ name: 'EmptyHeal', width: 20, height: 20 });
+      const tool = new HealingBrushTool();
+      expect(() => tool.onPointerUp(layer)).not.toThrow();
+    });
+  });
+
+  describe('Dodge & Burn Tools', () => {
+    it('Dodge tool increases RGB luminance (lightens)', () => {
+      const layer = new Layer({ name: 'DodgeLayer', width: 20, height: 20 });
+      const tool = new DodgeBurnTool({ mode: 'dodge', range: 'midtones', exposure: 0.8, size: 10 });
+
+      const buffer = new Uint8ClampedArray(20 * 20 * 4);
+      // Fill with midtone gray (128)
+      for (let i = 0; i < buffer.length; i += 4) {
+        buffer[i] = 128;
+        buffer[i + 1] = 128;
+        buffer[i + 2] = 128;
+        buffer[i + 3] = 255;
+      }
+
+      layer.ctx.getImageData = ((sx: number, sy: number, sw: number, sh: number) => {
+        const subData = new Uint8ClampedArray(sw * sh * 4);
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const srcIdx = ((sy + y) * 20 + (sx + x)) * 4;
+            const dstIdx = (y * sw + x) * 4;
+            subData[dstIdx] = buffer[srcIdx];
+            subData[dstIdx + 1] = buffer[srcIdx + 1];
+            subData[dstIdx + 2] = buffer[srcIdx + 2];
+            subData[dstIdx + 3] = buffer[srcIdx + 3];
+          }
+        }
+        return { data: subData, width: sw, height: sh };
+      }) as any;
+
+      let putCalled = false;
+      layer.ctx.putImageData = ((imgData: any, dx: number, dy: number) => {
+        putCalled = true;
+        const localX = 10 - dx;
+        const localY = 10 - dy;
+        const centerIdx = (localY * imgData.width + localX) * 4;
+        expect(imgData.data[centerIdx]).toBeGreaterThan(128);
+      }) as any;
+
+      tool.onPointerDown(10, 10, layer);
+      tool.onPointerUp(layer);
+
+      expect(putCalled).toBe(true);
+    });
+
+    it('Burn tool decreases RGB luminance (darkens)', () => {
+      const layer = new Layer({ name: 'BurnLayer', width: 20, height: 20 });
+      const tool = new DodgeBurnTool({ mode: 'burn', range: 'midtones', exposure: 0.8, size: 10 });
+
+      const buffer = new Uint8ClampedArray(20 * 20 * 4);
+      for (let i = 0; i < buffer.length; i += 4) {
+        buffer[i] = 128;
+        buffer[i + 1] = 128;
+        buffer[i + 2] = 128;
+        buffer[i + 3] = 255;
+      }
+
+      layer.ctx.getImageData = ((sx: number, sy: number, sw: number, sh: number) => {
+        const subData = new Uint8ClampedArray(sw * sh * 4);
+        for (let y = 0; y < sh; y++) {
+          for (let x = 0; x < sw; x++) {
+            const srcIdx = ((sy + y) * 20 + (sx + x)) * 4;
+            const dstIdx = (y * sw + x) * 4;
+            subData[dstIdx] = buffer[srcIdx];
+            subData[dstIdx + 1] = buffer[srcIdx + 1];
+            subData[dstIdx + 2] = buffer[srcIdx + 2];
+            subData[dstIdx + 3] = buffer[srcIdx + 3];
+          }
+        }
+        return { data: subData, width: sw, height: sh };
+      }) as any;
+
+      let putCalled = false;
+      layer.ctx.putImageData = ((imgData: any, dx: number, dy: number) => {
+        putCalled = true;
+        const localX = 10 - dx;
+        const localY = 10 - dy;
+        const centerIdx = (localY * imgData.width + localX) * 4;
+        expect(imgData.data[centerIdx]).toBeLessThan(128);
+      }) as any;
+
+      tool.onPointerDown(10, 10, layer);
+      tool.onPointerUp(layer);
+
+      expect(putCalled).toBe(true);
     });
   });
 });

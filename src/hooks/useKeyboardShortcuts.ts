@@ -159,8 +159,14 @@ export function useKeyboardShortcuts() {
         case 'i':
           store.setActiveTool('eyedropper');
           break;
+        case 'j':
+          store.setActiveTool('healing');
+          break;
         case 'b':
           store.setActiveTool('brush');
+          break;
+        case 'o':
+          store.setActiveTool('dodge');
           break;
         case 's':
           store.setActiveTool('clone-stamp');

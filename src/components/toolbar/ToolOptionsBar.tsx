@@ -97,6 +97,86 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
+        {/* Spot Healing Brush Controls */}
+        {activeTool === 'healing' && (
+          <div className="flex items-center space-x-3">
+            <label className="flex items-center space-x-1.5">
+              <span>Size:</span>
+              <input
+                type="range"
+                min="5"
+                max="150"
+                value={toolOptions.healingSize ?? 25}
+                onChange={(e) => setToolOptions({ healingSize: Number(e.target.value) })}
+                className="w-24 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-7 text-right">{toolOptions.healingSize ?? 25}px</span>
+            </label>
+            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
+              Paint over spots, blemishes, or dust to seamlessly remove them
+            </span>
+          </div>
+        )}
+
+        {/* Dodge & Burn Controls */}
+        {(activeTool === 'dodge' || activeTool === 'burn') && (
+          <div className="flex items-center space-x-3">
+            <label className="flex items-center space-x-1.5">
+              <span>Tool:</span>
+              <select
+                value={activeTool}
+                onChange={(e) => setActiveTool(e.target.value as any)}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="dodge">Dodge (Lighten)</option>
+                <option value="burn">Burn (Darken)</option>
+              </select>
+            </label>
+
+            <label className="flex items-center space-x-1.5">
+              <span>Range:</span>
+              <select
+                value={toolOptions.dodgeBurnRange ?? 'midtones'}
+                onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as any })}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="shadows">Shadows</option>
+                <option value="midtones">Midtones</option>
+                <option value="highlights">Highlights</option>
+              </select>
+            </label>
+
+            <label className="flex items-center space-x-1.5">
+              <span>Exposure:</span>
+              <input
+                type="range"
+                min="0.05"
+                max="1.0"
+                step="0.05"
+                value={toolOptions.dodgeBurnExposure ?? 0.5}
+                onChange={(e) => setToolOptions({ dodgeBurnExposure: Number(e.target.value) })}
+                className="w-20 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-8 text-right">
+                {Math.round((toolOptions.dodgeBurnExposure ?? 0.5) * 100)}%
+              </span>
+            </label>
+
+            <label className="flex items-center space-x-1.5">
+              <span>Size:</span>
+              <input
+                type="range"
+                min="5"
+                max="200"
+                value={toolOptions.brushSize}
+                onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
+                className="w-20 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-7 text-right">{toolOptions.brushSize}px</span>
+            </label>
+          </div>
+        )}
+
         {/* Paint Bucket Controls */}
         {activeTool === 'paint-bucket' && (
           <div className="flex items-center space-x-2">

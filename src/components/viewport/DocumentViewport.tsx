@@ -15,6 +15,8 @@ import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
+import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
+import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 
 interface DocumentViewportProps {
@@ -58,6 +60,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     crop: new CropTool(),
     clone: new CloneStampTool(),
     magicWand: new MagicWandTool(),
+    healing: new HealingBrushTool(),
+    dodgeBurn: new DodgeBurnTool(),
   });
 
   // Free Transform interactive drag state
@@ -316,6 +320,27 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Spot Healing Brush
+    if (store.activeTool === 'healing') {
+      toolsRef.current.healing.options = { size: store.toolOptions.healingSize ?? 25 };
+      toolsRef.current.healing.onPointerDown(docPos.x, docPos.y, activeLayer);
+      return;
+    }
+
+    // Dodge & Burn Tools
+    if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
+      toolsRef.current.dodgeBurn.options = {
+        mode: store.activeTool,
+        range: store.toolOptions.dodgeBurnRange ?? 'midtones',
+        exposure: store.toolOptions.dodgeBurnExposure ?? 0.5,
+        size: store.toolOptions.brushSize,
+      };
+      toolsRef.current.dodgeBurn.setSelectionMask(store.selectionMask);
+      toolsRef.current.dodgeBurn.onPointerDown(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+      return;
+    }
+
     // Paint Bucket tool
     if (store.activeTool === 'paint-bucket') {
       toolsRef.current.bucket.options = {
@@ -536,6 +561,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'healing') {
+      toolsRef.current.healing.onPointerMove(docPos.x, docPos.y, activeLayer);
+    } else if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
+      toolsRef.current.dodgeBurn.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
@@ -631,6 +661,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.eraser.onPointerUp(activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Eraser Tool');
+    } else if (store.activeTool === 'healing') {
+      toolsRef.current.healing.onPointerUp(activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
+      store.pushHistory('Spot Healing Brush');
+    } else if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
+      toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
+      store.pushHistory(store.activeTool === 'dodge' ? 'Dodge Tool' : 'Burn Tool');
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });

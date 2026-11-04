@@ -6,9 +6,12 @@ export type ToolType =
   | 'lasso'
   | 'crop'
   | 'eyedropper'
+  | 'healing'
   | 'brush'
   | 'clone-stamp'
   | 'eraser'
+  | 'dodge'
+  | 'burn'
   | 'paint-bucket'
   | 'gradient'
   | 'text'
@@ -66,6 +69,9 @@ export interface ToolOptions {
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand
   wandContiguous: boolean; // For magic wand
+  healingSize: number; // For Spot Healing Brush
+  dodgeBurnRange: 'shadows' | 'midtones' | 'highlights';
+  dodgeBurnExposure: number; // 0.05 to 1.0 (5% to 100%)
   fontSize: number;
   fontFamily: string;
   textColor: string;
