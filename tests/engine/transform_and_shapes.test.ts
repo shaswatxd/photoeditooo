@@ -80,7 +80,7 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
     expect(layer.y).toBe(30);
   });
 
-  it('should crop layers and document dimensions', () => {
+  it('should crop layers and document dimensions destructively', () => {
     const layer = new Layer({ name: 'Croppable', width: 200, height: 200 });
     const cropTool = new CropTool();
 
@@ -91,8 +91,10 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
 
     expect(result.newWidth).toBe(100);
     expect(result.newHeight).toBe(80);
-    expect(layer.x).toBe(-20);
-    expect(layer.y).toBe(-30);
+    expect(layer.width).toBe(100);
+    expect(layer.height).toBe(80);
+    expect(layer.x).toBe(0);
+    expect(layer.y).toBe(0);
   });
 
   it('should clone stamp pixels from anchor point', () => {

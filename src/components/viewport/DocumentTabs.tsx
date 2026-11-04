@@ -4,11 +4,26 @@ import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { X, Plus, Home } from 'lucide-react';
 
 export const DocumentTabs: React.FC = () => {
-  const { document: doc, hasDocument, isWelcomeScreen, setWelcomeScreen, closeDocument, openModal } = useEditorStore();
+  const {
+    document: doc,
+    hasDocument,
+    isWelcomeScreen,
+    setWelcomeScreen,
+    closeDocument,
+    openModal,
+    isDirty,
+    requestDiscardConfirmation,
+  } = useEditorStore();
 
   const handleClose = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (window.confirm(`Close "${doc.name}"? Unsaved changes will be discarded.`)) {
+    if (isDirty) {
+      requestDiscardConfirmation(
+        () => closeDocument(),
+        `Document "${doc.name}" has unsaved changes. Discarding will permanently lose your recent edits.`,
+        'Close Document'
+      );
+    } else {
       closeDocument();
     }
   };

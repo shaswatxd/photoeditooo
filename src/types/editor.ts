@@ -13,7 +13,6 @@ export type ToolType =
   | 'dodge'
   | 'burn'
   | 'paint-bucket'
-  | 'gradient'
   | 'text'
   | 'shape-rect'
   | 'shape-ellipse'
@@ -146,4 +145,21 @@ export interface ContextMenuState {
   title?: string;
   items: ContextMenuItem[];
   isBrushPicker?: boolean;
+}
+
+export interface DiscardConfirmationState {
+  isOpen: boolean;
+  title?: string;
+  message?: string;
+  onConfirm: () => void;
+}
+
+export interface PromptModalState {
+  isOpen: boolean;
+  title: string;
+  label?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  confirmText?: string;
+  onConfirm: (value: string) => void;
 }

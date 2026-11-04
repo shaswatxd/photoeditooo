@@ -66,13 +66,60 @@ const PRESETS = [
 ];
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpenUrl }) => {
-  const { openModal, initDocument, loadSampleProject } = useEditorStore();
+  const {
+    openModal,
+    initDocument,
+    loadSampleProject,
+    openPromptModal,
+    isDirty,
+    requestDiscardConfirmation,
+    hasDocument,
+    document: doc,
+  } = useEditorStore();
   const [isDragging, setIsDragging] = useState(false);
 
   const handleOpenUrlPrompt = () => {
-    const url = window.prompt('Enter image URL to open:');
-    if (url && onOpenUrl) {
-      onOpenUrl(url);
+    openPromptModal({
+      title: 'Open Image from URL',
+      label: 'Direct image link (JPEG, PNG, WebP, SVG):',
+      placeholder: 'https://images.unsplash.com/...',
+      confirmText: 'Load Image',
+      onConfirm: (url) => {
+        if (onOpenUrl) onOpenUrl(url);
+      },
+    });
+  };
+
+  const handleSafeSampleLoad = () => {
+    if (hasDocument && isDirty) {
+      requestDiscardConfirmation(
+        () => loadSampleProject(),
+        `Document "${doc.name}" has unsaved changes. Loading sample artwork will replace your workspace.`,
+        'Load Sample Artwork'
+      );
+    } else {
+      loadSampleProject();
+    }
+  };
+
+  const handleSafePresetSelect = (preset: { name: string; width: number; height: number }) => {
+    const doInit = () => {
+      initDocument({
+        name: preset.name.toLowerCase().replace(/[\s/]+/g, '-'),
+        width: preset.width,
+        height: preset.height,
+        fillWhite: true,
+      });
+    };
+
+    if (hasDocument && isDirty) {
+      requestDiscardConfirmation(
+        doInit,
+        `Document "${doc.name}" has unsaved changes. Starting a new preset will replace your workspace.`,
+        'New Preset'
+      );
+    } else {
+      doInit();
     }
   };
 
@@ -116,7 +163,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
           </button>
 
           <button
-            onClick={loadSampleProject}
+            onClick={handleSafeSampleLoad}
             className="flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-purple-900/60 to-indigo-900/60 hover:from-purple-800/80 hover:to-indigo-800/80 border border-purple-500/30 text-purple-200 font-medium rounded-xs text-xs sm:text-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
           >
             <Sparkles size={16} className="text-purple-300" />
@@ -191,14 +238,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
                   {group.items.map((preset) => (
                     <button
                       key={preset.name}
-                      onClick={() =>
-                        initDocument({
-                          name: preset.name.toLowerCase().replace(/[\s/]+/g, '-'),
-                          width: preset.width,
-                          height: preset.height,
-                          fillWhite: true,
-                        })
-                      }
+                      onClick={() => handleSafePresetSelect(preset)}
                       className="w-full flex items-center justify-between px-2 py-1.5 rounded-xs hover:bg-blue-600/20 hover:text-blue-300 text-left text-xs transition-colors cursor-pointer group"
                     >
                       <span className="font-medium text-pea-bright group-hover:text-white truncate">

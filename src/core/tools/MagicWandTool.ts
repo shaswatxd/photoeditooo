@@ -91,31 +91,52 @@ export class MagicWandTool extends BaseTool {
         if (cx > maxX) maxX = cx;
         if (cy > maxY) maxY = cy;
 
-        // Check 4 adjacent cardinal neighbors (North, South, East, West)
-        const neighbors = [
-          cy > 0 ? (cy - 1) * width + cx : -1,
-          cy < height - 1 ? (cy + 1) * width + cx : -1,
-          cx > 0 ? cy * width + (cx - 1) : -1,
-          cx < width - 1 ? cy * width + (cx + 1) : -1,
-        ];
-
-        for (let i = 0; i < 4; i++) {
-          const n = neighbors[i];
-          if (n >= 0 && visited[n] === 0) {
+        // Check 4 adjacent cardinal neighbors without temporary array allocations
+        // North
+        if (cy > 0) {
+          const n = (cy - 1) * width + cx;
+          if (visited[n] === 0) {
             if (isMatch(n)) {
               visited[n] = 1;
-              if (tail >= queue.length) {
-                if (queue.length * 2 <= Math.max(8000000, width * height * 2)) {
-                  const nextQueue = new Int32Array(queue.length * 2);
-                  nextQueue.set(queue);
-                  queue = nextQueue;
-                } else {
-                  continue;
-                }
-              }
-              queue[tail++] = n;
+              if (tail < queue.length) queue[tail++] = n;
             } else {
-              visited[n] = 2; // Marked non-matching
+              visited[n] = 2;
+            }
+          }
+        }
+        // South
+        if (cy < height - 1) {
+          const n = (cy + 1) * width + cx;
+          if (visited[n] === 0) {
+            if (isMatch(n)) {
+              visited[n] = 1;
+              if (tail < queue.length) queue[tail++] = n;
+            } else {
+              visited[n] = 2;
+            }
+          }
+        }
+        // West
+        if (cx > 0) {
+          const n = cy * width + (cx - 1);
+          if (visited[n] === 0) {
+            if (isMatch(n)) {
+              visited[n] = 1;
+              if (tail < queue.length) queue[tail++] = n;
+            } else {
+              visited[n] = 2;
+            }
+          }
+        }
+        // East
+        if (cx < width - 1) {
+          const n = cy * width + (cx + 1);
+          if (visited[n] === 0) {
+            if (isMatch(n)) {
+              visited[n] = 1;
+              if (tail < queue.length) queue[tail++] = n;
+            } else {
+              visited[n] = 2;
             }
           }
         }

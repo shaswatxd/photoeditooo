@@ -40,17 +40,37 @@ export class HealingBrushTool extends BaseTool {
     this.strokePoints = [];
   }
 
+  public reset(): void {
+    this.strokePoints = [];
+  }
+
   /**
-   * Seamless texture-preserving boundary inpainting
+   * Seamless texture-preserving boundary inpainting.
+   * Resamples points, eliminates unused buffers, and uses flat anchor arrays to minimize allocations.
    */
   public applyHealingStroke(points: Point[], radius: number, layer: Layer): void {
-    // 1. Compute overall bounding box of the stroke with safety padding
+    if (points.length === 0) return;
+
+    // 1. Resample stroke points to reduce quadratic distance check overhead
+    const resampledPoints: Point[] = [];
+    const minStep = Math.max(3, radius * 0.4);
+    for (const p of points) {
+      const last = resampledPoints[resampledPoints.length - 1];
+      if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= minStep) {
+        resampledPoints.push(p);
+      }
+    }
+    if (resampledPoints.length === 0 && points.length > 0) {
+      resampledPoints.push(points[0]);
+    }
+
+    // 2. Compute overall bounding box of the stroke with safety padding
     let minX = Infinity;
     let minY = Infinity;
     let maxX = -Infinity;
     let maxY = -Infinity;
 
-    for (const p of points) {
+    for (const p of resampledPoints) {
       const lx = p.x - layer.x;
       const ly = p.y - layer.y;
       if (lx < minX) minX = lx;
@@ -70,22 +90,27 @@ export class HealingBrushTool extends BaseTool {
     const imgData = layer.ctx.getImageData(bbX, bbY, bbW, bbH);
     const data = imgData.data;
 
-    // 2. Identify target mask pixels and surrounding boundary pixels
+    // 3. Identify target mask pixels and sample up to 36 boundary anchors
     const rSq = radius * radius;
     const outerSq = (radius + 4) * (radius + 4);
 
     const isTarget = new Uint8Array(bbW * bbH);
-    const isBoundary = new Uint8Array(bbW * bbH);
-    const boundaryPoints: { x: number; y: number; r: number; g: number; b: number; a: number }[] = [];
+    const MAX_ANCHORS = 36;
+    const anchorX = new Float32Array(MAX_ANCHORS);
+    const anchorY = new Float32Array(MAX_ANCHORS);
+    const anchorR = new Uint8Array(MAX_ANCHORS);
+    const anchorG = new Uint8Array(MAX_ANCHORS);
+    const anchorB = new Uint8Array(MAX_ANCHORS);
+    const anchorA = new Uint8Array(MAX_ANCHORS);
+    let anchorCount = 0;
 
-    // Map each pixel to whether it falls within distance of any stroke point
     for (let py = 0; py < bbH; py++) {
       const docY = bbY + py;
       for (let px = 0; px < bbW; px++) {
         const docX = bbX + px;
         let minDistSq = Infinity;
 
-        for (const pt of points) {
+        for (const pt of resampledPoints) {
           const dx = docX - (pt.x - layer.x);
           const dy = docY - (pt.y - layer.y);
           const distSq = dx * dx + dy * dy;
@@ -99,31 +124,32 @@ export class HealingBrushTool extends BaseTool {
         if (minDistSq <= rSq) {
           isTarget[pIdx] = 1;
         } else if (minDistSq <= outerSq) {
-          isBoundary[pIdx] = 1;
           const dIdx = pIdx * 4;
-          boundaryPoints.push({
-            x: px,
-            y: py,
-            r: data[dIdx],
-            g: data[dIdx + 1],
-            b: data[dIdx + 2],
-            a: data[dIdx + 3],
-          });
+          if (anchorCount < MAX_ANCHORS) {
+            anchorX[anchorCount] = px;
+            anchorY[anchorCount] = py;
+            anchorR[anchorCount] = data[dIdx];
+            anchorG[anchorCount] = data[dIdx + 1];
+            anchorB[anchorCount] = data[dIdx + 2];
+            anchorA[anchorCount] = data[dIdx + 3];
+            anchorCount++;
+          } else {
+            // Deterministic spatial distribution replacement
+            const replaceIdx = (px * 73 + py * 37) % MAX_ANCHORS;
+            anchorX[replaceIdx] = px;
+            anchorY[replaceIdx] = py;
+            anchorR[replaceIdx] = data[dIdx];
+            anchorG[replaceIdx] = data[dIdx + 1];
+            anchorB[replaceIdx] = data[dIdx + 2];
+            anchorA[replaceIdx] = data[dIdx + 3];
+          }
         }
       }
     }
 
-    // Fallback if no boundary sampled
-    if (boundaryPoints.length === 0) return;
+    if (anchorCount === 0) return;
 
-    // 3. Interpolate target pixels using inverse-distance weighting from boundary
-    // Sample a maximum of 32 equidistant boundary anchors for high performance
-    const step = Math.max(1, Math.floor(boundaryPoints.length / 32));
-    const anchors: typeof boundaryPoints = [];
-    for (let i = 0; i < boundaryPoints.length; i += step) {
-      anchors.push(boundaryPoints[i]);
-    }
-
+    // 4. Interpolate target pixels using inverse-distance weighting from boundary anchors
     for (let py = 0; py < bbH; py++) {
       for (let px = 0; px < bbW; px++) {
         const pIdx = py * bbW + px;
@@ -135,30 +161,28 @@ export class HealingBrushTool extends BaseTool {
         let accB = 0;
         let accA = 0;
 
-        for (let i = 0; i < anchors.length; i++) {
-          const a = anchors[i];
-          const dx = px - a.x;
-          const dy = py - a.y;
-          const distSq = dx * dx + dy * dy + 1;
-          const weight = 1 / distSq;
+        for (let i = 0; i < anchorCount; i++) {
+          const dx = px - anchorX[i];
+          const dy = py - anchorY[i];
+          const dSq = dx * dx + dy * dy;
+          const weight = 1 / Math.max(1, dSq);
 
           totalWeight += weight;
-          accR += a.r * weight;
-          accG += a.g * weight;
-          accB += a.b * weight;
-          accA += a.a * weight;
+          accR += anchorR[i] * weight;
+          accG += anchorG[i] * weight;
+          accB += anchorB[i] * weight;
+          accA += anchorA[i] * weight;
         }
 
-        if (totalWeight > 0) {
-          const dIdx = pIdx * 4;
-          data[dIdx] = Math.round(accR / totalWeight);
-          data[dIdx + 1] = Math.round(accG / totalWeight);
-          data[dIdx + 2] = Math.round(accB / totalWeight);
-          data[dIdx + 3] = Math.round(accA / totalWeight);
-        }
+        const dIdx = pIdx * 4;
+        data[dIdx] = Math.round(accR / totalWeight);
+        data[dIdx + 1] = Math.round(accG / totalWeight);
+        data[dIdx + 2] = Math.round(accB / totalWeight);
+        data[dIdx + 3] = Math.round(accA / totalWeight);
       }
     }
 
+    // 5. Apply blended image buffer back to layer
     layer.ctx.putImageData(imgData, bbX, bbY);
   }
 }

@@ -67,6 +67,10 @@ export class CloneStampTool extends BaseTool {
     this.isCloning = false;
   }
 
+  public reset(): void {
+    this.isCloning = false;
+  }
+
   private clonePixels(targetX: number, targetY: number, layer: Layer): void {
     if (this.sourceX === null || this.sourceY === null) return;
 

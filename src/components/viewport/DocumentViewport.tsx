@@ -18,6 +18,7 @@ import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
 import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
+import { createCanvas } from '../../utils/canvasHelper';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
@@ -63,6 +64,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     healing: new HealingBrushTool(),
     dodgeBurn: new DodgeBurnTool(),
   });
+
+  const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
 
   // Free Transform interactive drag state
   type TransformHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'move' | null;
@@ -300,6 +303,19 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    if (
+      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
+        store.activeTool
+      )
+    ) {
+      const backup = createCanvas(activeLayer.width, activeLayer.height);
+      const bCtx = backup.getContext('2d');
+      if (bCtx) {
+        bCtx.drawImage(activeLayer.canvas, 0, 0);
+      }
+      preStrokeSnapshotRef.current = backup;
+    }
+
     // Magic Wand tool
     if (store.activeTool === 'magic-wand') {
       toolsRef.current.magicWand.options = {
@@ -356,21 +372,28 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Text tool
     if (store.activeTool === 'text') {
-      const text = window.prompt('Enter text to add to layer:', 'photoeditooo');
-      if (text && text.trim().length > 0) {
-        toolsRef.current.text.options = {
-          fontSize: store.toolOptions.fontSize || 32,
-          fontFamily: store.toolOptions.fontFamily || 'Arial, sans-serif',
-          color: store.toolOptions.textColor || store.foregroundColor,
-          bold: false,
-          italic: false,
-          align: 'left',
-        };
-        toolsRef.current.text.setSelectionMask(store.selectionMask);
-        toolsRef.current.text.renderText(text, docPos.x, docPos.y, activeLayer);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory(`Text: "${text.slice(0, 15)}"`);
-      }
+      store.openPromptModal({
+        title: 'Add Text',
+        label: 'Enter text to rasterize onto active layer:',
+        defaultValue: 'photoeditooo',
+        confirmText: 'Add Text',
+        onConfirm: (text) => {
+          if (text && text.trim().length > 0) {
+            toolsRef.current.text.options = {
+              fontSize: store.toolOptions.fontSize || 32,
+              fontFamily: store.toolOptions.fontFamily || 'Arial, sans-serif',
+              color: store.toolOptions.textColor || store.foregroundColor,
+              bold: false,
+              italic: false,
+              align: 'left',
+            };
+            toolsRef.current.text.setSelectionMask(store.selectionMask);
+            toolsRef.current.text.renderText(text, docPos.x, docPos.y, activeLayer);
+            useEditorStore.setState({ layers: [...store.layers] });
+            store.pushHistory(`Text: "${text.slice(0, 15)}"`);
+          }
+        },
+      });
       return;
     }
 
@@ -739,6 +762,14 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       useEditorStore.setState({ layers: [...store.layers] });
     }
 
+    if (preStrokeSnapshotRef.current) {
+      try {
+        preStrokeSnapshotRef.current.width = 0;
+        preStrokeSnapshotRef.current.height = 0;
+      } catch {}
+      preStrokeSnapshotRef.current = null;
+    }
+
     setStartPoint(null);
   };
 
@@ -753,11 +784,40 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch {}
+
+    // 1. If active layer was partially drawn on during this stroke, restore clean pre-stroke state
+    const currentActiveLayer = store.layers.find((l) => l.id === store.activeLayerId);
+    if (preStrokeSnapshotRef.current && currentActiveLayer) {
+      currentActiveLayer.ctx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
+      currentActiveLayer.ctx.drawImage(preStrokeSnapshotRef.current, 0, 0);
+      try {
+        preStrokeSnapshotRef.current.width = 0;
+        preStrokeSnapshotRef.current.height = 0;
+      } catch {}
+      preStrokeSnapshotRef.current = null;
+      useEditorStore.setState({ layers: [...store.layers] });
+    }
+
+    // 2. Reset tool internal stroke states
+    Object.values(toolsRef.current).forEach((tool: any) => {
+      if (typeof tool.reset === 'function') {
+        tool.reset();
+      }
+    });
+
+    // 3. Reset in-progress interaction states
     activeTouchPointersRef.current.clear();
     touchStartDistRef.current = null;
     setIsPanning(false);
     setIsToolActive(false);
     setCursorPos(null);
+    setStartPoint(null);
+    setDragSelectionRect(null);
+    setLassoPoints([]);
+    setCropRect(null);
+    store.setCropRect(null);
+    setTransformHandle(null);
+    setTransformDragStart(null);
   };
 
   const handleCanvasContextMenu = (e: React.MouseEvent) => {

@@ -25,14 +25,15 @@ export const ColorSwatches: React.FC = () => {
       </button>
 
       {/* Overlapping swatches */}
-      <div className="relative w-8 h-8 select-none">
+      <div className="relative w-7 h-7 select-none">
         {/* Background Swatch */}
         <button
           type="button"
           onClick={() => openColorPicker('background')}
           style={{ backgroundColor: safeHexColor(backgroundColor, '#ffffff') }}
           title={`Background Color: ${backgroundColor} (Click to change)`}
-          className="absolute right-0 bottom-0 w-5 h-5 rounded-xs border border-pea-border cursor-pointer shadow-xs hover:border-pea-bright transition-colors"
+          aria-label={`Background Color: ${backgroundColor} (Click to change)`}
+          className="absolute right-0 bottom-0 w-4.5 h-4.5 rounded-xs border border-pea-border cursor-pointer shadow-xs hover:border-pea-bright transition-colors"
         />
 
         {/* Foreground Swatch */}
@@ -41,7 +42,8 @@ export const ColorSwatches: React.FC = () => {
           onClick={() => openColorPicker('foreground')}
           style={{ backgroundColor: safeHexColor(foregroundColor, '#000000') }}
           title={`Foreground Color: ${foregroundColor} (Click to change)`}
-          className="absolute left-0 top-0 w-5 h-5 rounded-xs border border-pea-bright/70 cursor-pointer shadow-md z-10 hover:border-white transition-colors"
+          aria-label={`Foreground Color: ${foregroundColor} (Click to change)`}
+          className="absolute left-0 top-0 w-4.5 h-4.5 rounded-xs border border-pea-bright/70 cursor-pointer shadow-md z-10 hover:border-white transition-colors"
         />
       </div>
 

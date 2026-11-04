@@ -193,7 +193,7 @@ export const ToolDock: React.FC = () => {
   };
 
   return (
-    <div className="w-9 sm:w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0">
+    <div className="w-9 sm:w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex flex-col space-y-0.5">
         {tools.map((t) => {
           const isActive =

@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { Layer } from '../core/Layer';
+import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, Guide, LayerStyles } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, Guide, LayerStyles, DiscardConfirmationState, PromptModalState } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, safeHexColor } from '../utils/canvasHelper';
@@ -12,14 +13,35 @@ export interface EditorStore {
   document: DocumentState;
   hasDocument: boolean;
   isWelcomeScreen: boolean;
+  isDirty: boolean;
+  lastSavedAt: number | null;
+  setDirty: (dirty: boolean) => void;
   setWelcomeScreen: (show: boolean) => void;
   closeDocument: () => void;
   loadSampleProject: () => void;
+  openDocumentSafe: (params: {
+    name: string;
+    width: number;
+    height: number;
+    layers: Layer[];
+    activeLayerId?: string;
+  }) => void;
+  resetDocumentState: () => void;
   layers: Layer[];
   activeLayerId: string;
   history: HistoryManager;
   historyEntries: HistoryEntry[];
   selectionMask: SelectionMask;
+
+  // Discard Confirmation state
+  discardConfirmation: DiscardConfirmationState | null;
+  requestDiscardConfirmation: (onConfirm: () => void, message?: string, title?: string) => void;
+  cancelDiscardConfirmation: () => void;
+
+  // In-App Prompt Modal state
+  promptModal: PromptModalState | null;
+  openPromptModal: (params: Omit<PromptModalState, 'isOpen'>) => void;
+  closePromptModal: () => void;
 
   // Free Transform state
   transformState: TransformState;
@@ -68,7 +90,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | null;
 
   // Mobile & Sidebar state
   isSidebarOpen: boolean;
@@ -92,6 +114,7 @@ export interface EditorStore {
   selectLayer: (id: string) => void;
   setLayerVisibility: (id: string, visible: boolean) => void;
   setLayerOpacity: (id: string, opacity: number) => void;
+  commitLayerOpacity: (id: string) => void;
   setLayerBlendMode: (id: string, blendMode: BlendMode) => void;
   setLayerLocked: (id: string, locked: boolean) => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
@@ -111,7 +134,7 @@ export interface EditorStore {
   jumpToHistory: (index: number) => void;
 
   // Modal actions
-  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | null) => void;
+  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | null) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
@@ -165,9 +188,72 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     document: defaultDoc,
     hasDocument: false,
     isWelcomeScreen: true,
-    setWelcomeScreen: (show: boolean) => set({ isWelcomeScreen: show }),
-    closeDocument: () => {
+    isDirty: false,
+    lastSavedAt: null,
+    setDirty: (dirty: boolean) => set({ isDirty: dirty }),
+
+    discardConfirmation: null,
+    requestDiscardConfirmation: (onConfirm: () => void, message?: string, title?: string) => {
+      const state = get();
+      if (!state.hasDocument || !state.isDirty) {
+        onConfirm();
+        return;
+      }
+      set({
+        discardConfirmation: {
+          isOpen: true,
+          title: title || 'Discard Unsaved Changes?',
+          message:
+            message ||
+            `Document "${state.document.name}" has unsaved changes. Discarding will permanently lose your edits.`,
+          onConfirm: () => {
+            set({ discardConfirmation: null });
+            onConfirm();
+          },
+        },
+      });
+    },
+    cancelDiscardConfirmation: () => set({ discardConfirmation: null }),
+
+    promptModal: null,
+    openPromptModal: (params) =>
+      set({
+        promptModal: {
+          ...params,
+          isOpen: true,
+        },
+      }),
+    closePromptModal: () => set({ promptModal: null }),
+
+    resetDocumentState: () => {
+      const state = get();
+      // 1. Release previous selection mask and mask canvas
+      selectionMask.clear();
+
+      // 2. Release transform snapshot canvas memory
+      if (state.transformState.originalSnapshot) {
+        try {
+          state.transformState.originalSnapshot.width = 0;
+          state.transformState.originalSnapshot.height = 0;
+        } catch {}
+      }
+
+      // 3. Clear previous history snapshots to reclaim layer canvases
       history.clear();
+
+      set({
+        transformState: defaultTransformState,
+        cropRect: null,
+        guides: [],
+        activeTool: 'move',
+        isDirty: false,
+      });
+    },
+
+    setWelcomeScreen: (show: boolean) => set({ isWelcomeScreen: show }),
+
+    closeDocument: () => {
+      get().resetDocumentState();
       set({
         layers: [],
         activeLayerId: '',
@@ -176,11 +262,45 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         isWelcomeScreen: true,
         activeTool: 'move',
         guides: [],
+        isDirty: false,
+        discardConfirmation: null,
       });
     },
+
+    openDocumentSafe: ({ name, width, height, layers, activeLayerId }) => {
+      get().resetDocumentState();
+      const targetActiveId =
+        activeLayerId && layers.some((l) => l.id === activeLayerId)
+          ? activeLayerId
+          : layers[0]?.id || '';
+
+      history.pushState(`Open ${name}`, layers, targetActiveId, width, height);
+
+      set({
+        document: {
+          id: 'doc_' + Date.now(),
+          name,
+          width,
+          height,
+          zoom: 1.0,
+          pan: { x: 40, y: 30 },
+          activeLayerId: targetActiveId,
+        },
+        layers,
+        activeLayerId: targetActiveId,
+        historyEntries: history.getEntries(),
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
+        isDirty: false,
+        lastSavedAt: Date.now(),
+        discardConfirmation: null,
+      });
+    },
+
     loadSampleProject: () => {
+      get().resetDocumentState();
       const sampleLayers = createSampleProject();
-      history.clear();
       history.pushState('Initial Document', sampleLayers, sampleLayers[1].id, 1200, 800);
 
       set({
@@ -199,6 +319,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         hasDocument: true,
         isWelcomeScreen: false,
         activeTool: 'move',
+        isDirty: false,
+        lastSavedAt: Date.now(),
+        discardConfirmation: null,
       });
     },
     layers: [],
@@ -502,6 +625,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     setSidebarOpen: (open) => set({ isSidebarOpen: open }),
 
     initDocument: ({ name = 'photoeditooo-canvas-1', width, height, fillWhite = true }) => {
+      get().resetDocumentState();
       const bgLayer = new Layer({
         name: 'Background',
         width,
@@ -514,7 +638,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
 
       const layers = [bgLayer];
-      history.clear();
       history.pushState('New Document', layers, bgLayer.id, width, height);
 
       set({
@@ -533,6 +656,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         hasDocument: true,
         isWelcomeScreen: false,
         activeTool: 'move',
+        isDirty: false,
+        lastSavedAt: Date.now(),
+        discardConfirmation: null,
       });
     },
 
@@ -616,7 +742,17 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === id);
       if (layer) {
         layer.setVisible(visible);
-        set({ layers: [...state.layers] });
+        const newLayers = [...state.layers];
+        history.pushState(
+          `${visible ? 'Show' : 'Hide'} Layer (${layer.name})`,
+          newLayers,
+          state.activeLayerId
+        );
+        set({
+          layers: newLayers,
+          historyEntries: history.getEntries(),
+          isDirty: true,
+        });
       }
     },
 
@@ -625,7 +761,24 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === id);
       if (layer) {
         layer.setOpacity(opacity);
-        set({ layers: [...state.layers] });
+        set({ layers: [...state.layers], isDirty: true });
+      }
+    },
+
+    commitLayerOpacity: (id) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        const newLayers = [...state.layers];
+        history.pushState(
+          `Opacity: ${Math.round(layer.opacity * 100)}% (${layer.name})`,
+          newLayers,
+          state.activeLayerId
+        );
+        set({
+          historyEntries: history.getEntries(),
+          isDirty: true,
+        });
       }
     },
 
@@ -634,7 +787,17 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === id);
       if (layer) {
         layer.setBlendMode(blendMode);
-        set({ layers: [...state.layers] });
+        const newLayers = [...state.layers];
+        history.pushState(
+          `Blend Mode: ${blendMode} (${layer.name})`,
+          newLayers,
+          state.activeLayerId
+        );
+        set({
+          layers: newLayers,
+          historyEntries: history.getEntries(),
+          isDirty: true,
+        });
       }
     },
 
@@ -643,7 +806,17 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === id);
       if (layer) {
         layer.setLocked(locked);
-        set({ layers: [...state.layers] });
+        const newLayers = [...state.layers];
+        history.pushState(
+          `${locked ? 'Lock' : 'Unlock'} Layer (${layer.name})`,
+          newLayers,
+          state.activeLayerId
+        );
+        set({
+          layers: newLayers,
+          historyEntries: history.getEntries(),
+          isDirty: true,
+        });
       }
     },
 
@@ -669,12 +842,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const top = state.layers[index];
       const bottom = state.layers[index - 1];
 
-      // Draw top layer onto bottom
-      bottom.ctx.save();
-      bottom.ctx.globalAlpha = top.opacity;
-      bottom.ctx.globalCompositeOperation = top.blendMode;
-      bottom.ctx.drawImage(top.canvas, top.x - bottom.x, top.y - bottom.y);
-      bottom.ctx.restore();
+      Compositor.mergeLayers(bottom, top);
 
       const newLayers = state.layers.filter((l) => l.id !== top.id);
       history.pushState(`Merge ${top.name}`, newLayers, bottom.id);
@@ -683,6 +851,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layers: newLayers,
         activeLayerId: bottom.id,
         historyEntries: history.getEntries(),
+        isDirty: true,
       });
     },
 
@@ -717,7 +886,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         state.document.width,
         state.document.height
       );
-      set({ historyEntries: history.getEntries() });
+      set({
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
     },
 
     undo: () => {

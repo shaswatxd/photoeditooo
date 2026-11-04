@@ -13,6 +13,9 @@ import { ColorPickerModal } from './components/modals/ColorPickerModal';
 import { LevelsModal } from './components/modals/LevelsModal';
 import { CurvesModal } from './components/modals/CurvesModal';
 import { LayerStylesModal } from './components/modals/LayerStylesModal';
+import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
+import { PromptModal } from './components/modals/PromptModal';
+import { AboutModal } from './components/modals/AboutModal';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
 import { ImageLoader } from './core/io/ImageLoader';
@@ -77,129 +80,106 @@ export const App: React.FC = () => {
   };
 
   const processIncomingFile = async (file: File) => {
-    try {
-      const fileName = file.name.toLowerCase();
+    const executeLoad = async () => {
+      try {
+        const fileName = file.name.toLowerCase();
 
-      // 1. PSD format
-      if (fileName.endsWith('.psd')) {
-        const buffer = await file.arrayBuffer();
-        const parsed = await PsdHandler.parsePsd(buffer);
+        // 1. PSD format
+        if (fileName.endsWith('.psd')) {
+          const buffer = await file.arrayBuffer();
+          const parsed = await PsdHandler.parsePsd(buffer);
 
-        store.history.clear();
-        store.history.pushState(`Open ${file.name}`, parsed.layers, parsed.layers[0].id);
-
-        useEditorStore.setState({
-          document: {
-            id: 'doc_' + Date.now(),
+          store.openDocumentSafe({
             name: file.name,
             width: parsed.width,
             height: parsed.height,
-            zoom: 1.0,
-            pan: { x: 40, y: 30 },
-            activeLayerId: parsed.layers[0].id,
-          },
-          layers: parsed.layers,
-          activeLayerId: parsed.layers[0].id,
-          historyEntries: store.history.getEntries(),
-          hasDocument: true,
-          isWelcomeScreen: false,
-          activeTool: 'move',
-        });
-        notify(`Loaded PSD: ${file.name}`, 'success');
-        return;
-      }
+            layers: parsed.layers,
+            activeLayerId: parsed.layers[0]?.id,
+          });
+          notify(`Loaded PSD: ${file.name}`, 'success');
+          return;
+        }
 
-      // 2. Project JSON format
-      if (fileName.endsWith('.json') || fileName.endsWith('.photoeditooo')) {
-        const text = await file.text();
-        const project = await ProjectSerializer.deserialize(text);
+        // 2. Project JSON format
+        if (fileName.endsWith('.json') || fileName.endsWith('.photoeditooo')) {
+          const text = await file.text();
+          const project = await ProjectSerializer.deserialize(text);
 
-        store.history.clear();
-        store.history.pushState(`Open ${project.name}`, project.layers, project.layers[0].id);
-
-        useEditorStore.setState({
-          document: {
-            id: 'doc_' + Date.now(),
+          store.openDocumentSafe({
             name: project.name,
             width: project.width,
             height: project.height,
-            zoom: 1.0,
-            pan: { x: 40, y: 30 },
-            activeLayerId: project.layers[0].id,
-          },
-          layers: project.layers,
-          activeLayerId: project.layers[0].id,
-          historyEntries: store.history.getEntries(),
-          hasDocument: true,
-          isWelcomeScreen: false,
-          activeTool: 'move',
-        });
-        notify(`Loaded Project: ${project.name}`, 'success');
-        return;
-      }
+            layers: project.layers,
+            activeLayerId: project.layers[0]?.id,
+          });
+          notify(`Loaded Project: ${project.name}`, 'success');
+          return;
+        }
 
-      // 3. Standard Raster Image (PNG, JPG, WEBP, SVG)
-      const layer = await ImageLoader.loadFileToLayer(file);
-      store.history.clear();
-      store.history.pushState(`Open ${file.name}`, [layer], layer.id);
-
-      useEditorStore.setState({
-        document: {
-          id: 'doc_' + Date.now(),
+        // 3. Standard Raster Image (PNG, JPG, WEBP, SVG)
+        const layer = await ImageLoader.loadFileToLayer(file);
+        store.openDocumentSafe({
           name: file.name,
           width: layer.width,
           height: layer.height,
-          zoom: 1.0,
-          pan: { x: 40, y: 30 },
+          layers: [layer],
           activeLayerId: layer.id,
+        });
+        notify(`Loaded Image: ${file.name}`, 'success');
+      } catch (err: any) {
+        console.error('Failed to load file:', err);
+        notify('Could not open file: ' + (err?.message || 'Unsupported format'), 'error');
+      }
+    };
+
+    if (store.hasDocument && store.isDirty) {
+      store.requestDiscardConfirmation(
+        () => {
+          executeLoad();
         },
-        layers: [layer],
-        activeLayerId: layer.id,
-        historyEntries: store.history.getEntries(),
-        hasDocument: true,
-        isWelcomeScreen: false,
-        activeTool: 'move',
-      });
-      notify(`Loaded Image: ${file.name}`, 'success');
-    } catch (err: any) {
-      console.error('Failed to load file:', err);
-      notify('Could not open file: ' + (err?.message || 'Unsupported format'), 'error');
+        `Document "${store.document.name}" has unsaved changes. Opening "${file.name}" will replace your current workspace.`,
+        'Open File'
+      );
+    } else {
+      await executeLoad();
     }
   };
 
   const handleOpenUrl = async (url: string) => {
-    try {
-      const parsedName = url.split('/').pop()?.split('?')[0] || 'url-image';
-      const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
+    const executeOpenUrl = async () => {
+      try {
+        const parsedName = url.split('/').pop()?.split('?')[0] || 'url-image';
+        const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
 
-      store.history.clear();
-      store.history.pushState('Open URL Image', [layer], layer.id, layer.width, layer.height);
-
-      useEditorStore.setState({
-        document: {
-          id: 'doc_' + Date.now(),
+        store.openDocumentSafe({
           name: parsedName,
           width: layer.width,
           height: layer.height,
-          zoom: 1.0,
-          pan: { x: 40, y: 30 },
+          layers: [layer],
           activeLayerId: layer.id,
+        });
+        notify(`Loaded image from URL: ${parsedName}`, 'success');
+      } catch (err: any) {
+        console.error('Failed to load URL image:', err);
+        notify('Could not load image from URL: ' + (err.message || 'CORS or network error'), 'error');
+      }
+    };
+
+    if (store.hasDocument && store.isDirty) {
+      store.requestDiscardConfirmation(
+        () => {
+          executeOpenUrl();
         },
-        layers: [layer],
-        activeLayerId: layer.id,
-        historyEntries: store.history.getEntries(),
-        hasDocument: true,
-        isWelcomeScreen: false,
-        activeTool: 'move',
-      });
-    } catch (err: any) {
-      console.error('Failed to load URL image:', err);
-      alert('Could not load image from URL: ' + (err.message || 'CORS or network error'));
+        `Document "${store.document.name}" has unsaved changes. Opening from URL will replace your current workspace.`,
+        'Open Image from URL'
+      );
+    } else {
+      await executeOpenUrl();
     }
   };
 
   // Handle Export / Save
-  const handleSaveFile = (format: 'png' | 'jpeg' | 'webp' | 'psd' | 'json') => {
+  const handleSaveFile = async (format: 'png' | 'jpeg' | 'webp' | 'psd' | 'json') => {
     const { document: doc, layers } = store;
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
 
@@ -214,8 +194,9 @@ export const App: React.FC = () => {
           layers,
         });
       } else {
-        ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
+        await ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
       }
+      store.setDirty(false);
       notify(`Exported successfully as ${format.toUpperCase()}`, 'success');
     } catch (err: any) {
       console.error('Export error:', err);
@@ -296,6 +277,9 @@ export const App: React.FC = () => {
       <CanvasSizeModal />
       <ColorPickerModal />
       <LayerStylesModal />
+      <ConfirmDiscardModal />
+      <PromptModal />
+      <AboutModal />
       <GlobalContextMenu />
       <ToastContainer />
     </div>

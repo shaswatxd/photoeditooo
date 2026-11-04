@@ -80,6 +80,12 @@ export class BrushTool extends BaseTool {
     this.isDrawing = false;
   }
 
+  public reset(): void {
+    this.isDrawing = false;
+    this.lastX = 0;
+    this.lastY = 0;
+  }
+
   private drawPoint(x: number, y: number, layer: Layer): void {
     const ctx = layer.ctx;
     ctx.save();

@@ -12,4 +12,5 @@ export abstract class BaseTool {
   public abstract onPointerDown(x: number, y: number, layer: Layer): void;
   public abstract onPointerMove(x: number, y: number, layer: Layer): void;
   public abstract onPointerUp(layer: Layer): void;
+  public reset?(): void;
 }

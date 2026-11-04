@@ -77,6 +77,7 @@ export const LayersPanel: React.FC = () => {
     selectLayer,
     setLayerVisibility,
     setLayerOpacity,
+    commitLayerOpacity,
     setLayerBlendMode,
     setLayerLocked,
     addLayer,
@@ -255,6 +256,12 @@ export const LayersPanel: React.FC = () => {
               disabled={!activeLayer}
               value={activeLayer ? Math.round(activeLayer.opacity * 100) : 100}
               onChange={(e) => activeLayer && setLayerOpacity(activeLayer.id, Number(e.target.value) / 100)}
+              onBlur={() => activeLayer && commitLayerOpacity(activeLayer.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
               className="w-11 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
             />
             <span className="text-[10px]">%</span>

@@ -52,6 +52,11 @@ export class DodgeBurnTool extends BaseTool {
     this.lastY = null;
   }
 
+  public reset(): void {
+    this.lastX = null;
+    this.lastY = null;
+  }
+
   public applyAt(docX: number, docY: number, layer: Layer): void {
     if (!layer.visible) return;
 

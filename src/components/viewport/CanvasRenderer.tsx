@@ -40,7 +40,12 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   onContextMenu,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { document: doc, layers, zoom, pan, gridVisible, transformState } = useEditorStore();
+  const doc = useEditorStore((state) => state.document);
+  const layers = useEditorStore((state) => state.layers);
+  const zoom = useEditorStore((state) => state.zoom);
+  const pan = useEditorStore((state) => state.pan);
+  const gridVisible = useEditorStore((state) => state.gridVisible);
+  const transformState = useEditorStore((state) => state.transformState);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
   // Resize canvas resolution to match its container viewport exactly with HiDPI support

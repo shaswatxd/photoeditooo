@@ -40,13 +40,26 @@ export const NewDocumentModal: React.FC = () => {
 
   const handleCreate = () => {
     const clamped = clampDimensions(Number(width), Number(height));
-    initDocument({
-      name: sanitizeFilename(docName, 'photoeditooo-canvas'),
-      width: clamped.width,
-      height: clamped.height,
-      fillWhite: bgType === 'white',
-    });
-    openModal(null);
+    const createAction = () => {
+      initDocument({
+        name: sanitizeFilename(docName, 'photoeditooo-canvas'),
+        width: clamped.width,
+        height: clamped.height,
+        fillWhite: bgType === 'white',
+      });
+      openModal(null);
+    };
+
+    const store = useEditorStore.getState();
+    if (store.hasDocument && store.isDirty) {
+      store.requestDiscardConfirmation(
+        createAction,
+        `Document "${store.document.name}" has unsaved changes. Creating a new document will discard your edits.`,
+        'New Document'
+      );
+    } else {
+      createAction();
+    }
   };
 
   return (

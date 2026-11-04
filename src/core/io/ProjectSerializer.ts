@@ -23,10 +23,47 @@ export interface SerializedProject {
   version: string;
 }
 
+export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
+  'source-over',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+];
+
 const SAFE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PROJECT_LAYERS = 100;
+const MAX_AGGREGATE_PIXELS = 64_000_000;
+const SUPPORTED_MAJOR_VERSION = 1;
 
 export class ProjectSerializer {
+  public static parseOpacity(val: unknown): number {
+    if (typeof val === 'number' && Number.isFinite(val)) {
+      return Math.max(0, Math.min(1, val));
+    }
+    if (typeof val === 'string') {
+      const parsed = parseFloat(val);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    }
+    return 1.0;
+  }
+
+  public static validateBlendMode(mode: unknown): BlendMode {
+    if (typeof mode === 'string' && (SUPPORTED_BLEND_MODES as readonly string[]).includes(mode)) {
+      return mode as BlendMode;
+    }
+    return 'source-over';
+  }
+
   public static serialize(project: {
     name: string;
     width: number;
@@ -49,8 +86,8 @@ export class ProjectSerializer {
         height: layer.height,
         visible: layer.visible,
         locked: layer.locked,
-        opacity: layer.opacity,
-        blendMode: layer.blendMode,
+        opacity: Math.max(0, Math.min(1, layer.opacity)),
+        blendMode: this.validateBlendMode(layer.blendMode),
         x: layer.x,
         y: layer.y,
         dataUrl,
@@ -82,39 +119,91 @@ export class ProjectSerializer {
       throw new Error('Invalid project file: missing required project layers schema');
     }
 
-    const { width: docW, height: docH } = clampDimensions(data.width || 1280, data.height || 720);
-    const layersToLoad = data.layers.slice(0, MAX_PROJECT_LAYERS);
-    const loadedLayers: Layer[] = [];
+    // Supported version validation
+    if (data.version && typeof data.version === 'string') {
+      const major = parseInt(data.version.split('.')[0], 10);
+      if (Number.isFinite(major) && major > SUPPORTED_MAJOR_VERSION) {
+        throw new Error(
+          `Unsupported project version: ${data.version} (maximum supported version: ${SUPPORTED_MAJOR_VERSION}.x)`
+        );
+      }
+    }
 
-    for (const sLayer of layersToLoad) {
+    const { width: docW, height: docH } = clampDimensions(
+      typeof data.width === 'number' && Number.isFinite(data.width) ? data.width : 1280,
+      typeof data.height === 'number' && Number.isFinite(data.height) ? data.height : 720
+    );
+
+    if (data.layers.length > MAX_PROJECT_LAYERS) {
+      throw new Error(
+        `Project exceeds maximum layer limit of ${MAX_PROJECT_LAYERS} layers (found ${data.layers.length})`
+      );
+    }
+
+    const loadedLayers: Layer[] = [];
+    let totalPixelAllocation = 0;
+
+    for (let i = 0; i < data.layers.length; i++) {
+      const sLayer = data.layers[i];
       if (!sLayer || typeof sLayer !== 'object') continue;
 
-      const { width: layerW, height: layerH } = clampDimensions(sLayer.width || docW, sLayer.height || docH);
+      const layerRawW =
+        typeof sLayer.width === 'number' && Number.isFinite(sLayer.width) ? sLayer.width : docW;
+      const layerRawH =
+        typeof sLayer.height === 'number' && Number.isFinite(sLayer.height) ? sLayer.height : docH;
+      const { width: layerW, height: layerH } = clampDimensions(layerRawW, layerRawH);
+
+      totalPixelAllocation += layerW * layerH;
+      if (totalPixelAllocation > MAX_AGGREGATE_PIXELS) {
+        throw new Error(
+          `Project pixel allocation exceeds memory budget (${totalPixelAllocation.toLocaleString()} > ${MAX_AGGREGATE_PIXELS.toLocaleString()} pixels)`
+        );
+      }
 
       const layer = new Layer({
-        name: String(sLayer.name || 'Layer').slice(0, 100),
+        name: String(sLayer.name || `Layer ${i + 1}`).slice(0, 100),
         width: layerW,
         height: layerH,
         visible: Boolean(sLayer.visible ?? true),
         locked: Boolean(sLayer.locked ?? false),
-        opacity: Math.max(0, Math.min(1, Number(sLayer.opacity) || 1.0)),
-        blendMode: (sLayer.blendMode as BlendMode) || 'source-over',
+        opacity: this.parseOpacity(sLayer.opacity),
+        blendMode: this.validateBlendMode(sLayer.blendMode),
         x: Math.max(-16384, Math.min(16384, Number(sLayer.x) || 0)),
         y: Math.max(-16384, Math.min(16384, Number(sLayer.y) || 0)),
       });
 
-      // Strictly allow ONLY verified base64 raster data URIs to prevent SSRF and canvas tainting
-      if (typeof sLayer.dataUrl === 'string' && (SAFE_DATA_URL_REGEX.test(sLayer.dataUrl) || sLayer.dataUrl.startsWith('blob:'))) {
+      // Strictly allow ONLY verified base64 raster data URIs; reject session blob: URLs
+      if (typeof sLayer.dataUrl === 'string') {
+        if (sLayer.dataUrl.startsWith('blob:')) {
+          throw new Error(
+            `Invalid project payload in layer "${layer.name}": session-scoped blob URLs cannot be restored`
+          );
+        }
+
+        if (!SAFE_DATA_URL_REGEX.test(sLayer.dataUrl)) {
+          throw new Error(
+            `Invalid project payload in layer "${layer.name}": malformed or unsupported base64 data URL`
+          );
+        }
+
         if (typeof Image !== 'undefined') {
-          await new Promise<void>((resolve) => {
+          await new Promise<void>((resolve, reject) => {
             const img = new Image();
             img.onload = () => {
               try {
                 layer.ctx.drawImage(img, 0, 0);
-              } catch {}
-              resolve();
+                resolve();
+              } catch (drawErr: any) {
+                reject(
+                  new Error(
+                    `Failed to render image on layer "${layer.name}": ${drawErr?.message || 'Draw error'}`
+                  )
+                );
+              }
             };
-            img.onerror = () => resolve();
+            img.onerror = () => {
+              reject(new Error(`Failed to decode embedded image data on layer "${layer.name}"`));
+            };
             img.src = sLayer.dataUrl!;
           });
         }
@@ -127,7 +216,10 @@ export class ProjectSerializer {
       name: sanitizeFilename(data.name || 'Untitled', 'Untitled'),
       width: docW,
       height: docH,
-      layers: loadedLayers.length > 0 ? loadedLayers : [new Layer({ name: 'Background', width: docW, height: docH })],
+      layers:
+        loadedLayers.length > 0
+          ? loadedLayers
+          : [new Layer({ name: 'Background', width: docW, height: docH })],
     };
   }
 

@@ -62,6 +62,12 @@ export class EraserTool extends BaseTool {
     this.isErasing = false;
   }
 
+  public reset(): void {
+    this.isErasing = false;
+    this.lastX = 0;
+    this.lastY = 0;
+  }
+
   private erasePoint(x: number, y: number, layer: Layer): void {
     const ctx = layer.ctx;
     ctx.save();

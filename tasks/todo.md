@@ -1,52 +1,60 @@
-# Photoeditooo Feature Implementation Task List
+# Photoeditooo Hardening & Complete Engine Fix — Task Checklist
 
-## Milestone 1: Essential Selection & Transform Upgrades (Completed)
-- [x] **Task 1.1**: Implement **Magic Wand Tool (`W`)**
-  - [x] Add `MagicWandTool` core engine class in `src/core/tools/MagicWandTool.ts`
-  - [x] Add tolerance slider (0-100) and contiguous toggle in `ToolOptionsBar.tsx`
-  - [x] Wire magic wand flood selection into `SelectionMask`
-  - [x] Unit tests for color tolerance matching and contiguous flood boundaries
-- [x] **Task 1.2**: Implement **Free Transform (`Ctrl+T`)**
-  - [x] Add interactive 8-handle bounding box in `OverlayCanvas.tsx`
-  - [x] Support live scaling, rotation, and translation with Shift aspect lock
-  - [x] Add Enter to commit and Escape to cancel
-  - [x] Unit tests for transform matrix calculation
-- [x] **Task 1.3**: Implement **Photoshop-Style 2D Spectrum Color Picker Modal**
-  - [x] Create `ColorPickerModal.tsx` with 2D Saturation/Value plane and Hue slider
-  - [x] Add Hex, RGB, and HSL live inputs
-  - [x] Wire click on foreground/background swatches to open picker modal
+## Phase 1: Document Lifecycle & Data-Loss Protection
+- [x] Task 1.1: Add `isDirty`, `lastSavedAt`, and `setDirty` to `useEditorStore.ts`
+- [x] Task 1.2: Implement safe document replacement / initialization API that releases previous selection masks, canvases, and transform state
+- [x] Task 1.3: Create custom in-app `ConfirmDiscardModal.tsx` for dirty document closing / replacing (no `window.confirm`)
+- [x] Task 1.4: Update file loading in `App.tsx` and `DocumentTabs.tsx` to guard against losing dirty work without confirmation, and ensure failed loads preserve existing document
+- [x] Task 1.5: Unit tests for document lifecycle, selection mask release, transform reset, and dirty state
 
-## Milestone 2: Photo Retouch & Healing (Completed)
-- [x] **Task 2.1**: Implement **Spot Healing Brush Tool (`J`)**
-  - [x] Create `HealingBrushTool.ts` with texture-preserving boundary inpainting
-  - [x] Add reticle preview and size slider
-- [x] **Task 2.2**: Implement **Dodge & Burn Tools (`O`)**
-  - [x] Create `DodgeBurnTool.ts` with Range selection (Shadows, Midtones, Highlights)
-  - [x] Support exposure intensity and smooth radial falloff
+## Phase 2: Project Serializer Validation & Opacity Fix
+- [x] Task 2.1: Fix opacity zero parsing bug in `ProjectSerializer.ts` (`0` opacity preserved, finite number validation)
+- [x] Task 2.2: Add strict BlendMode allowlist validation in `ProjectSerializer.ts`
+- [x] Task 2.3: Reject `blob:` URLs in project files and handle image decode failures without silently producing blank layers
+- [x] Task 2.4: Validate schema, dimensions, layer count, and bounds
+- [x] Task 2.5: Unit tests for project serialization/deserialization with opacity 0, fractional opacity, blend modes, invalid data URLs, and error conditions
 
-## Milestone 3: Advanced Color Adjustments (Completed)
-- [x] **Task 3.1**: Implement **Levels Dialog (`Ctrl+L`)**
-  - [x] Real-time 256-bin histogram calculation (`computeHistogram`, R/G/B/Luminance)
-  - [x] Black, Gamma, and White point sliders with 60 FPS live active layer preview
-  - [x] Auto levels contrast detection & output level clipping
-- [x] **Task 3.2**: Implement **Curves Dialog (`Ctrl+M`)**
-  - [x] Interactive 256x256 spline curve editor for composite RGB and individual R, G, B channels
-  - [x] Monotonic cubic spline LUT interpolation with 60 FPS live layer preview
-  - [x] Reset, cancel rollback, and Enter/Escape keyboard navigation
+## Phase 3: Pointer Cancellation, Drawing & History Correctness
+- [x] Task 3.1: Implement pre-stroke state preservation and rollback on `handlePointerCancel` across drawing tools
+- [x] Task 3.2: Make layer property changes (visibility, opacity, blendMode, locked) undoable with debounced single history entry for sliders
+- [x] Task 3.3: Implement adaptive memory budget in `HistoryManager.ts` to prevent unbounded memory allocation
+- [x] Task 3.4: Unit tests for pointer cancellation, layer property undo/redo, and history memory budget
 
-## Milestone 4: Guides, Snapping & Layer Styles (Completed)
-- [x] **Task 4.1**: Implement **Ruler Guides & Smart Snapping**
-  - [x] Drag guides directly out of horizontal and vertical rulers
-  - [x] HiDPI dashed cyan overlay rendering in `OverlayCanvas.tsx`
-  - [x] Magnetic layer snapping to canvas edges (0, W, H), center axes, and custom guides in `TransformTool.ts`
-  - [x] Clear Guides and Snap to Guides toggle in View menu
-- [x] **Task 4.2**: Implement **Layer Styles / Blending Options**
-  - [x] Drop Shadow (color, blur, offset X/Y, opacity) and Outline Stroke (color, size, opacity) in `LayerStylesModal.tsx`
-  - [x] Real-time hardware-accelerated canvas compositing in `Compositor.ts`
-  - [x] Double-click layer item, layer context menu, and `fx` toolbar trigger
-- [x] **Task 4.3**: Production Hardening & Polish
-  - [x] React ErrorBoundary with recovery options
-  - [x] Toast notification container for file I/O operations
-  - [x] Brush size hotkeys `[` / `]` and Redo `Ctrl+Shift+Z`
-  - [x] Brush dab distance interpolation & Clone Stamp canvas edge clamping
-  - [x] 17 Vitest test suites (97 tests passed, 100% green)
+## Phase 4: Merge Down & Crop Correctness
+- [x] Task 4.1: Implement appearance-preserving `mergeDown` with layer styles (drop shadow, stroke), offsets, opacity, and blend modes
+- [x] Task 4.2: Implement destructive `executeCrop` that trims each layer's canvas to its intersection with the crop rect and updates offsets
+- [x] Task 4.3: Handle edge cases: negative crop rects, out-of-bounds crops, zero dimensions
+- [x] Task 4.4: Unit tests for merge down appearance preservation and crop trimming
+
+## Phase 5: PSD Import/Export Interoperability
+- [x] Task 5.1: Create bidirectional blend mode mapping between Canvas 2D and `ag-psd`
+- [x] Task 5.2: Include blendMode in `PsdHandler.exportPsd`
+- [x] Task 5.3: Support recursive group traversal and predictable layer flattening in `PsdHandler.parsePsd`
+- [x] Task 5.4: Handle corrupted / truncated PSD buffers gracefully with descriptive errors
+- [x] Task 5.5: Unit tests for PSD import/export blend modes, groups, and corrupted data
+
+## Phase 6: Import Safety & Memory Budgets
+- [x] Task 6.1: Add document-wide pixel and file size memory limits in `canvasHelper.ts` and `ImageLoader.ts`
+- [x] Task 6.2: Optimize `MagicWandTool.ts` by removing inner-loop temporary array allocations and bounding queue size
+- [x] Task 6.3: Optimize `HealingBrushTool.ts` by removing unused `isBoundary` buffer and resampling stroke points
+- [x] Task 6.4: Unit tests for memory limits, magic wand performance, and healing brush optimizations
+
+## Phase 7: Canvas Rendering & Export Performance
+- [x] Task 7.1: Add stroke layer style caching in `Compositor.ts` to eliminate per-frame convolve canvas re-allocations
+- [x] Task 7.2: Update `ImageExporter.ts` to use `canvas.toBlob` and object URLs instead of massive base64 strings
+- [x] Task 7.3: Optimize selectors in `CanvasRenderer.tsx` and `App.tsx`
+- [x] Task 7.4: Unit tests for blob export and layer style caching
+
+## Phase 8: UI/UX & Accessibility Polish
+- [x] Task 8.1: Remove duplicate `RGB / 8-bit` text in `App.tsx`
+- [x] Task 8.2: Replace `alert()`, `prompt()` with custom in-app dialogs (`PromptModal.tsx`, `AboutModal.tsx`)
+- [x] Task 8.3: Remove unused `gradient` from `ToolType` in `src/types/editor.ts`
+- [x] Task 8.4: Verify all buttons have valid actions and accessible labels
+
+## Phase 9: Security, Deployment & Documentation
+- [x] Task 9.1: Harden `vercel.json` CSP by removing `'unsafe-inline'` and `'wasm-unsafe-eval'` from `script-src`
+- [x] Task 9.2: Clarify PWA status (future roadmap) and update `README.md` and `SECURITY.md` with accurate capability matrix and test counts
+
+## Phase 10: Validation & Build
+- [x] Task 10.1: Run full Vitest test suite (`npm test`) — 138/138 tests passing across 26 test files
+- [x] Task 10.2: Run production build (`npm run build`) — TypeScript check and Vite build successful

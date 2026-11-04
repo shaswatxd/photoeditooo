@@ -6,6 +6,8 @@ export interface CanvasBuffer {
 
 export const MAX_CANVAS_DIMENSION = 16384;
 export const MAX_CANVAS_AREA = 67108864; // ~67 Megapixels (~268MB raw buffer)
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB raster / project limit
+export const MAX_PSD_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB PSD limit
 
 /**
  * Validates and clamps canvas dimensions to prevent browser memory crashes (OOM DOS).
@@ -91,6 +93,11 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
       addColorStop: () => {},
     }),
     drawImage: () => {},
+    createImageData: (w: number, h: number) => ({
+      width: w,
+      height: h,
+      data: new Uint8ClampedArray(w * h * 4),
+    }),
     getImageData: (_x: number, _y: number, w: number, h: number) => ({
       width: w,
       height: h,
