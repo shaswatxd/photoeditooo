@@ -76,6 +76,8 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     closePath: () => {},
     moveTo: () => {},
     lineTo: () => {},
+    bezierCurveTo: () => {},
+    quadraticCurveTo: () => {},
     stroke: () => {},
     fill: () => {},
     rect: () => {},

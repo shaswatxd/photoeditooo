@@ -8,6 +8,9 @@ export interface LayerOptions {
   height: number;
   visible?: boolean;
   locked?: boolean;
+  lockTransparent?: boolean;
+  lockPixels?: boolean;
+  lockPosition?: boolean;
   opacity?: number;
   blendMode?: BlendMode;
   x?: number;
@@ -23,6 +26,9 @@ export class Layer {
   public height: number;
   public visible: boolean;
   public locked: boolean;
+  public lockTransparent: boolean;
+  public lockPixels: boolean;
+  public lockPosition: boolean;
   public opacity: number;
   public fillOpacity: number;
   public blendMode: BlendMode;
@@ -40,6 +46,9 @@ export class Layer {
     this.height = clamped.height;
     this.visible = options.visible ?? true;
     this.locked = options.locked ?? false;
+    this.lockTransparent = options.lockTransparent ?? false;
+    this.lockPixels = options.lockPixels ?? false;
+    this.lockPosition = options.lockPosition ?? false;
     this.opacity = Math.max(0, Math.min(1, options.opacity ?? 1.0));
     this.fillOpacity = Math.max(0, Math.min(1, options.fillOpacity ?? 1.0));
     this.blendMode = options.blendMode ?? 'source-over';
@@ -73,6 +82,18 @@ export class Layer {
 
   public setLocked(locked: boolean): void {
     this.locked = locked;
+  }
+
+  public setLockTransparent(lock: boolean): void {
+    this.lockTransparent = lock;
+  }
+
+  public setLockPixels(lock: boolean): void {
+    this.lockPixels = lock;
+  }
+
+  public setLockPosition(lock: boolean): void {
+    this.lockPosition = lock;
   }
 
   public setPosition(x: number, y: number): void {
@@ -109,6 +130,9 @@ export class Layer {
       height: this.height,
       visible: this.visible,
       locked: this.locked,
+      lockTransparent: this.lockTransparent,
+      lockPixels: this.lockPixels,
+      lockPosition: this.lockPosition,
       opacity: this.opacity,
       fillOpacity: this.fillOpacity,
       blendMode: this.blendMode,

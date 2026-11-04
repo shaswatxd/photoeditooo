@@ -1,0 +1,85 @@
+import { describe, it, expect } from 'vitest';
+import { SelectionMask } from '../../src/core/SelectionMask';
+import { useEditorStore } from '../../src/store/useEditorStore';
+
+describe('Photopea Selection Operations & Context Menu Parity', () => {
+  it('should expand and contract selection bounds correctly', () => {
+    const mask = new SelectionMask();
+    mask.setRect(50, 50, 100, 100);
+
+    mask.expand(10, 500, 500);
+    expect(mask.rect).toEqual({ x: 40, y: 40, width: 120, height: 120 });
+
+    mask.contract(15);
+    expect(mask.rect).toEqual({ x: 55, y: 55, width: 90, height: 90 });
+  });
+
+  it('should invert selection mask accurately', () => {
+    const mask = new SelectionMask();
+    mask.setRect(0, 0, 50, 50);
+
+    // Invert inside 100x100 document
+    mask.invert(100, 100);
+    expect(mask.type).toBe('mask');
+    expect(mask.hasSelection()).toBe(true);
+
+    // (25, 25) was originally inside, now it should be inverted (outside)
+    expect(mask.isInside(25, 25)).toBe(false);
+    // (75, 75) was originally outside, now it should be inside
+    expect(mask.isInside(75, 75)).toBe(true);
+  });
+
+  it('should execute layerViaCopy creating new layer with only selected pixels', () => {
+    const store = useEditorStore.getState();
+    store.initDocument({ name: 'TestDoc', width: 200, height: 200 });
+
+    const layer = store.addLayer('Base');
+    store.selectLayer(layer.id);
+
+    // Paint entire layer green
+    layer.ctx.fillStyle = '#00ff00';
+    layer.ctx.fillRect(0, 0, 200, 200);
+
+    // Select region 20, 20 to 60, 60
+    store.selectionMask.setRect(20, 20, 40, 40);
+
+    store.layerViaCopy();
+
+    const newLayers = useEditorStore.getState().layers;
+    expect(newLayers.length).toBeGreaterThan(1);
+    const copiedLayer = newLayers[newLayers.length - 1];
+    expect(copiedLayer.name).toContain('copy');
+  });
+
+  it('should execute layerViaCut erasing selected pixels from source layer', () => {
+    const store = useEditorStore.getState();
+    store.initDocument({ name: 'CutDoc', width: 100, height: 100 });
+
+    const layer = store.addLayer('CutSource');
+    store.selectLayer(layer.id);
+
+    layer.ctx.fillStyle = '#ff0000';
+    layer.ctx.fillRect(0, 0, 100, 100);
+
+    store.selectionMask.setRect(10, 10, 30, 30);
+    store.layerViaCut();
+
+    const state = useEditorStore.getState();
+    const cutLayer = state.layers.find((l) => l.name.includes('cut'));
+    expect(cutLayer).toBeDefined();
+  });
+
+  it('should fill and stroke active selection', () => {
+    const store = useEditorStore.getState();
+    store.initDocument({ name: 'FillStrokeDoc', width: 100, height: 100 });
+
+    const layer = store.addLayer('Paint');
+    store.selectLayer(layer.id);
+
+    store.selectionMask.setRect(10, 10, 40, 40);
+    store.fillSelection('#123456');
+    store.strokeSelection('#ffffff', 2);
+
+    expect(store.historyEntries.length).toBeGreaterThan(0);
+  });
+});

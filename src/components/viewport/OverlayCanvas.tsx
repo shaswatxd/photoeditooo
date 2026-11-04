@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Point, Rect } from '../../types/editor';
+import { PenTool } from '../../core/tools/PenTool';
 
 interface OverlayCanvasProps {
   cursorPos: Point | null;
@@ -20,7 +21,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   gradientLine = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides } = useEditorStore();
+  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, paths, activePathId } = useEditorStore();
 
   const stateRef = useRef({
     cursorPos,
@@ -36,6 +37,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     selectionMask,
     transformState,
     guides,
+    paths,
+    activePathId,
   });
 
   useEffect(() => {
@@ -53,8 +56,10 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       selectionMask,
       transformState,
       guides,
+      paths,
+      activePathId,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, paths, activePathId]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -506,6 +511,59 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           ctx.stroke();
         }
 
+        ctx.restore();
+      }
+
+      // 7. Draw Vector Paths (Pen Tool & Active Path)
+      const activePath = state.paths?.find((p) => p.id === state.activePathId);
+      if (activePath && activePath.anchors.length > 0) {
+        ctx.save();
+        // High contrast vector path curve
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 1.8 / state.zoom;
+        PenTool.tracePath(ctx, activePath.anchors, activePath.closed);
+        ctx.stroke();
+
+        // Draw anchors and tangent handles
+        const anchorHalf = 3.5 / state.zoom;
+        for (let i = 0; i < activePath.anchors.length; i++) {
+          const a = activePath.anchors[i];
+
+          // Tangent handles
+          if (a.cp1 && (a.cp1.x !== a.x || a.cp1.y !== a.y)) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1 / state.zoom;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(a.cp1.x, a.cp1.y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(a.cp1.x, a.cp1.y, 2.5 / state.zoom, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          if (a.cp2 && (a.cp2.x !== a.x || a.cp2.y !== a.y)) {
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1 / state.zoom;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(a.cp2.x, a.cp2.y);
+            ctx.stroke();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(a.cp2.x, a.cp2.y, 2.5 / state.zoom, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Anchor vertex square
+          ctx.fillStyle = '#ffffff';
+          ctx.strokeStyle = '#0284c7';
+          ctx.lineWidth = 1.5 / state.zoom;
+          ctx.fillRect(a.x - anchorHalf, a.y - anchorHalf, anchorHalf * 2, anchorHalf * 2);
+          ctx.strokeRect(a.x - anchorHalf, a.y - anchorHalf, anchorHalf * 2, anchorHalf * 2);
+        }
         ctx.restore();
       }
 

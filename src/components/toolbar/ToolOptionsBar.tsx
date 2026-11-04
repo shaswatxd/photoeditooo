@@ -1,6 +1,16 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import {
+  ZoomIn,
+  ZoomOut,
+  Maximize2,
+  AlignStartVertical,
+  AlignCenterVertical,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignCenterHorizontal,
+  AlignEndHorizontal,
+} from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 
 export const ToolOptionsBar: React.FC = () => {
@@ -14,6 +24,11 @@ export const ToolOptionsBar: React.FC = () => {
     setPan,
     foregroundColor,
     backgroundColor,
+    alignLayer,
+    convertPathToSelection,
+    fillPath,
+    strokePath,
+    createGradientFillLayer,
   } = useEditorStore();
 
   return (
@@ -23,6 +38,90 @@ export const ToolOptionsBar: React.FC = () => {
         <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none">
           {activeTool.replace('-', ' ')}
         </span>
+
+        {/* Move Tool Controls (Photopea 1:1 Parity) */}
+        {activeTool === 'move' && (
+          <div className="flex items-center space-x-3">
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.autoSelect ?? true}
+                onChange={(e) => setToolOptions({ autoSelect: e.target.checked })}
+                className="accent-pea-accent cursor-pointer"
+              />
+              <span>Auto-Select</span>
+            </label>
+            <select className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none">
+              <option value="layer">Layer</option>
+              <option value="group">Group</option>
+            </select>
+
+            <label className="flex items-center space-x-1.5 cursor-pointer border-l border-pea-border pl-2.5">
+              <input
+                type="checkbox"
+                checked={!!toolOptions.transformControls}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setToolOptions({ transformControls: checked });
+                  const store = useEditorStore.getState();
+                  if (checked) {
+                    store.startTransform();
+                  } else {
+                    store.commitTransform();
+                  }
+                }}
+                className="accent-pea-accent cursor-pointer"
+              />
+              <span>Transform controls</span>
+            </label>
+
+            {/* Alignment Buttons */}
+            <div className="flex items-center space-x-0.5 border-l border-pea-border pl-2.5">
+              <button
+                onClick={() => alignLayer('top')}
+                title="Align Top Edges"
+                className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              >
+                <AlignStartVertical size={13} />
+              </button>
+              <button
+                onClick={() => alignLayer('center-v')}
+                title="Align Vertical Centers"
+                className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              >
+                <AlignCenterVertical size={13} />
+              </button>
+              <button
+                onClick={() => alignLayer('bottom')}
+                title="Align Bottom Edges"
+                className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              >
+                <AlignEndVertical size={13} />
+              </button>
+              <button
+                onClick={() => alignLayer('left')}
+                title="Align Left Edges"
+                className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              >
+                <AlignStartHorizontal size={13} />
+              </button>
+              <button
+                onClick={() => alignLayer('center-h')}
+                title="Align Horizontal Centers"
+                className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              >
+                <AlignCenterHorizontal size={13} />
+              </button>
+              <button
+                onClick={() => alignLayer('right')}
+                title="Align Right Edges"
+                className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              >
+                <AlignEndHorizontal size={13} />
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Marquee Options */}
         {(activeTool === 'marquee-rect' || activeTool === 'marquee-ellipse') && (
@@ -332,7 +431,7 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
-        {/* Gradient Controls */}
+        {/* Gradient Controls (Photopea 1:1 Parity) */}
         {activeTool === 'gradient' && (
           <div className="flex items-center space-x-3">
             {/* Gradient Swatch Preview */}
@@ -349,14 +448,17 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Gradient Style / Type */}
             <div className="flex items-center space-x-1.5">
-              <span>Style:</span>
+              <span>Type:</span>
               <select
                 value={toolOptions.gradientType || 'linear'}
-                onChange={(e) => setToolOptions({ gradientType: e.target.value as 'linear' | 'radial' })}
+                onChange={(e) => setToolOptions({ gradientType: e.target.value as any })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="linear">Linear</option>
                 <option value="radial">Radial</option>
+                <option value="angle">Angle</option>
+                <option value="reflected">Reflected</option>
+                <option value="diamond">Diamond</option>
               </select>
             </div>
 
@@ -409,6 +511,75 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span>Reverse</span>
             </label>
+
+            {/* Dither Checkbox */}
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.gradientDither ?? true}
+                onChange={(e) => setToolOptions({ gradientDither: e.target.checked })}
+                className="accent-pea-accent cursor-pointer"
+              />
+              <span>Dither</span>
+            </label>
+
+            {/* New Fill Layer button */}
+            <button
+              onClick={() => createGradientFillLayer()}
+              className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer flex items-center space-x-1"
+            >
+              <span>New Fill Layer</span>
+            </button>
+          </div>
+        )}
+
+        {/* Pen Tool Controls (Photopea 1:1 Parity) */}
+        {activeTool === 'pen' && (
+          <div className="flex items-center space-x-3">
+            <div className="flex items-center space-x-1.5">
+              <span>Mode:</span>
+              <select
+                value={toolOptions.penMode ?? 'path'}
+                onChange={(e) => setToolOptions({ penMode: e.target.value as any })}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="path">Path</option>
+                <option value="shape">Shape</option>
+              </select>
+            </div>
+
+            <button
+              onClick={() => convertPathToSelection()}
+              className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+            >
+              <span>Selection...</span>
+            </button>
+
+            <button
+              onClick={() => fillPath()}
+              className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+            >
+              <span>Fill</span>
+            </button>
+
+            <button
+              onClick={() => strokePath()}
+              className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+            >
+              <span>Stroke</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const store = useEditorStore.getState();
+                if (store.activePathId) {
+                  store.deletePath(store.activePathId);
+                }
+              }}
+              className="px-2 py-0.5 bg-pea-hover hover:bg-red-500/20 hover:text-red-300 text-pea-text rounded-xs text-xs cursor-pointer"
+            >
+              <span>Clear</span>
+            </button>
           </div>
         )}
 

@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LayersPanel } from './LayersPanel';
+import { ChannelsPanel } from './ChannelsPanel';
+import { PathsPanel } from './PathsPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
-import { Layers, History, Palette, Sliders, X } from 'lucide-react';
+import { Layers, History, Palette, Sliders, X, Eye, Spline } from 'lucide-react';
 
 export const RightSidebar: React.FC = () => {
-  const [topTab, setTopTab] = useState<'layers' | 'history'>('layers');
-  const [bottomTab, setBottomTab] = useState<'color' | 'properties'>('color');
-  const { isSidebarOpen, setSidebarOpen } = useEditorStore();
+  const { rightSidebarTab, setRightSidebarTab, isSidebarOpen, setSidebarOpen } = useEditorStore();
+  const [secondaryTab, setSecondaryTab] = useState<'history' | 'color' | 'properties'>('history');
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-pea-panel select-none">
@@ -28,14 +29,65 @@ export const RightSidebar: React.FC = () => {
         </button>
       </div>
 
-      {/* Top Half: Layers & History */}
-      <div className="flex-1 flex flex-col min-h-0 border-b border-pea-border">
+      {/* Top Half: History, Color, Properties */}
+      <div className="h-56 flex flex-col min-h-0 border-b border-pea-border">
         {/* Tabs header */}
         <div className="flex bg-pea-darker border-b border-pea-border text-xs">
           <button
-            onClick={() => setTopTab('layers')}
+            onClick={() => setSecondaryTab('history')}
+            className={`flex-1 py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+              secondaryTab === 'history'
+                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
+                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            <History size={12} />
+            <span>History</span>
+          </button>
+          <button
+            onClick={() => setSecondaryTab('color')}
+            className={`flex-1 py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+              secondaryTab === 'color'
+                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
+                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            <Palette size={12} />
+            <span>Color</span>
+          </button>
+          <button
+            onClick={() => setSecondaryTab('properties')}
+            className={`flex-1 py-1.5 flex items-center justify-center space-x-1 font-medium transition-colors ${
+              secondaryTab === 'properties'
+                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
+                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            <Sliders size={12} />
+            <span>Info</span>
+          </button>
+        </div>
+
+        {/* Tab content */}
+        <div className="flex-1 overflow-hidden">
+          {secondaryTab === 'history' ? (
+            <HistoryPanel />
+          ) : secondaryTab === 'color' ? (
+            <ColorPanel />
+          ) : (
+            <PropertiesPanel />
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Half: Photopea 1:1 Layers | Channels | Paths */}
+      <div className="flex-1 flex flex-col min-h-0">
+        {/* Tabs header */}
+        <div className="flex bg-pea-darker border-b border-pea-border text-xs">
+          <button
+            onClick={() => setRightSidebarTab('layers')}
             className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
-              topTab === 'layers'
+              rightSidebarTab === 'layers'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
@@ -44,55 +96,38 @@ export const RightSidebar: React.FC = () => {
             <span>Layers</span>
           </button>
           <button
-            onClick={() => setTopTab('history')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 font-medium transition-colors ${
-              topTab === 'history'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <History size={13} />
-            <span>History</span>
-          </button>
-        </div>
-
-        {/* Tab content */}
-        <div className="flex-1 overflow-hidden">
-          {topTab === 'layers' ? <LayersPanel /> : <HistoryPanel />}
-        </div>
-      </div>
-
-      {/* Bottom Half: Color & Properties */}
-      <div className="h-64 flex flex-col min-h-0">
-        {/* Tabs header */}
-        <div className="flex bg-pea-darker border-b border-pea-border text-xs">
-          <button
-            onClick={() => setBottomTab('color')}
+            onClick={() => setRightSidebarTab('channels')}
             className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
-              bottomTab === 'color'
+              rightSidebarTab === 'channels'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            <Palette size={13} />
-            <span>Color</span>
+            <Eye size={13} />
+            <span>Channels</span>
           </button>
           <button
-            onClick={() => setBottomTab('properties')}
+            onClick={() => setRightSidebarTab('paths')}
             className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 font-medium transition-colors ${
-              bottomTab === 'properties'
+              rightSidebarTab === 'paths'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            <Sliders size={13} />
-            <span>Properties</span>
+            <Spline size={13} />
+            <span>Paths</span>
           </button>
         </div>
 
         {/* Tab content */}
         <div className="flex-1 overflow-hidden">
-          {bottomTab === 'color' ? <ColorPanel /> : <PropertiesPanel />}
+          {rightSidebarTab === 'layers' ? (
+            <LayersPanel />
+          ) : rightSidebarTab === 'channels' ? (
+            <ChannelsPanel />
+          ) : (
+            <PathsPanel />
+          )}
         </div>
       </div>
     </div>

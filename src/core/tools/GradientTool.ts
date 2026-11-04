@@ -8,11 +8,12 @@ export interface GradientStop {
 }
 
 export interface GradientOptions {
-  type: 'linear' | 'radial';
+  type: 'linear' | 'radial' | 'angle' | 'reflected' | 'diamond';
   opacity: number;
   reverse: boolean;
   blendMode: BlendMode;
   stops?: GradientStop[];
+  dither?: boolean;
 }
 
 export class GradientTool extends BaseTool {
@@ -79,20 +80,33 @@ export class GradientTool extends BaseTool {
     ctx.globalCompositeOperation = this.options.blendMode;
 
     let grad: CanvasGradient;
-    if (this.options.type === 'radial') {
-      const radius = Math.max(1, Math.hypot(localEndX - localStartX, localEndY - localStartY));
+    const dx = localEndX - localStartX;
+    const dy = localEndY - localStartY;
+    const dist = Math.max(1, Math.hypot(dx, dy));
+
+    if (this.options.type === 'radial' || this.options.type === 'diamond') {
       grad = ctx.createRadialGradient(
         localStartX,
         localStartY,
         0,
         localStartX,
         localStartY,
-        radius
+        dist
+      );
+    } else if (this.options.type === 'angle' && typeof (ctx as any).createConicGradient === 'function') {
+      const angle = Math.atan2(dy, dx);
+      grad = (ctx as any).createConicGradient(angle, localStartX, localStartY);
+    } else if (this.options.type === 'reflected') {
+      // Mirrored reflection on both sides of the start point
+      grad = ctx.createLinearGradient(
+        localStartX - dx,
+        localStartY - dy,
+        localEndX,
+        localEndY
       );
     } else {
       // Linear gradient
-      // If start and end are identical, nudge end slightly to avoid degenerate gradient
-      const ex = localEndX === localStartX && localEndY === localStartY ? localEndX + 1 : localEndX;
+      const ex = dx === 0 && dy === 0 ? localEndX + 1 : localEndX;
       grad = ctx.createLinearGradient(localStartX, localStartY, ex, localEndY);
     }
 
@@ -105,14 +119,43 @@ export class GradientTool extends BaseTool {
               { offset: 1, color: '#ffffff' },
             ]);
 
-    for (const stop of stops) {
-      const offset = this.options.reverse ? 1 - stop.offset : stop.offset;
-      const clampedOffset = Math.max(0, Math.min(1, offset));
-      grad.addColorStop(clampedOffset, stop.color);
+    if (this.options.type === 'reflected') {
+      // For reflected, stop 0 is at center (0.5), and stop 1 is at outer boundaries (0 and 1)
+      for (const stop of stops) {
+        const off = this.options.reverse ? 1 - stop.offset : stop.offset;
+        const c1 = Math.max(0, Math.min(1, 0.5 - off * 0.5));
+        const c2 = Math.max(0, Math.min(1, 0.5 + off * 0.5));
+        grad.addColorStop(c1, stop.color);
+        grad.addColorStop(c2, stop.color);
+      }
+    } else {
+      for (const stop of stops) {
+        const offset = this.options.reverse ? 1 - stop.offset : stop.offset;
+        const clampedOffset = Math.max(0, Math.min(1, offset));
+        grad.addColorStop(clampedOffset, stop.color);
+      }
     }
 
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, layer.width, layer.height);
+
+    // Apply subtle dithering if requested to eliminate 8-bit banding
+    if (this.options.dither) {
+      try {
+        const imgData = ctx.getImageData(0, 0, layer.width, layer.height);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
+          const noise = (Math.random() - 0.5) * 3;
+          data[i] = Math.max(0, Math.min(255, data[i] + noise));
+          data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
+          data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
+        }
+        ctx.putImageData(imgData, 0, 0);
+      } catch {
+        // Safe fallback in test or cross-origin canvas
+      }
+    }
+
     ctx.restore();
   }
 }

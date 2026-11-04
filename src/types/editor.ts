@@ -17,6 +17,7 @@ export type ToolType =
   | 'smudge'
   | 'gradient'
   | 'paint-bucket'
+  | 'pen'
   | 'text'
   | 'shape-rect'
   | 'shape-ellipse'
@@ -91,6 +92,20 @@ export interface LayerData {
   imageData?: ImageData;
 }
 
+export interface PathAnchor {
+  x: number;
+  y: number;
+  cp1?: Point; // In-handle control point
+  cp2?: Point; // Out-handle control point
+}
+
+export interface VectorPath {
+  id: string;
+  name: string;
+  anchors: PathAnchor[];
+  closed: boolean;
+}
+
 export interface ToolOptions {
   brushSize: number;
   brushHardness: number;
@@ -109,13 +124,17 @@ export interface ToolOptions {
   shapeStrokeColor: string;
   shapeStrokeWidth: number;
   cropAspect: 'free' | '1:1' | '16:9' | '4:3';
-  gradientType: 'linear' | 'radial';
+  gradientType: 'linear' | 'radial' | 'angle' | 'reflected' | 'diamond';
   gradientOpacity: number;
   gradientReverse: boolean;
   gradientBlendMode: BlendMode;
+  gradientDither?: boolean;
   blurSharpenMode: 'blur' | 'sharpen' | 'smudge';
   blurSharpenSize: number;
   blurSharpenStrength: number;
+  transformControls?: boolean;
+  autoSelect?: boolean;
+  penMode?: 'path' | 'shape';
 }
 
 export interface TransformState {
@@ -148,6 +167,7 @@ export interface ContextMenuItem {
   divider?: boolean;
   header?: boolean;
   onClick?: () => void;
+  submenu?: ContextMenuItem[];
 }
 
 export interface ContextMenuState {

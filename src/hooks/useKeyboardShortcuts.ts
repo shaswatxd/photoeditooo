@@ -55,11 +55,24 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Duplicate layer (Ctrl+J)
+      // Layer Via Copy (Ctrl+J) & Layer Via Cut (Ctrl+Shift+J)
       if (isCtrl && (e.key === 'j' || e.key === 'J')) {
         e.preventDefault();
-        if (store.activeLayerId) {
-          store.duplicateLayer(store.activeLayerId);
+        if (e.shiftKey) {
+          store.layerViaCut();
+        } else {
+          store.layerViaCopy();
+        }
+        return;
+      }
+
+      // Inverse Selection (Ctrl+Shift+I)
+      if (isCtrl && e.shiftKey && (e.key === 'i' || e.key === 'I')) {
+        e.preventDefault();
+        if (store.hasDocument) {
+          store.selectionMask.invert(store.document.width, store.document.height);
+          useEditorStore.setState({ selectionMask: store.selectionMask });
+          store.pushHistory('Inverse Selection');
         }
         return;
       }
@@ -237,6 +250,9 @@ export function useKeyboardShortcuts() {
           break;
         case 't':
           store.setActiveTool('text');
+          break;
+        case 'p':
+          store.setActiveTool('pen');
           break;
         case 'u':
           store.setActiveTool('shape-rect');

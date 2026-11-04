@@ -15,6 +15,9 @@ import {
   SquareDashed,
   Contrast,
   FolderPlus,
+  Paintbrush,
+  Move,
+  Grid,
 } from 'lucide-react';
 
 const BLEND_MODES: { label: string; value: BlendMode }[] = [
@@ -83,6 +86,9 @@ export const LayersPanel: React.FC = () => {
     commitLayerFillOpacity,
     setLayerBlendMode,
     setLayerLocked,
+    setLayerLockTransparent,
+    setLayerLockPixels,
+    setLayerLockPosition,
     addLayer,
     deleteLayer,
     reorderLayers,
@@ -271,16 +277,50 @@ export const LayersPanel: React.FC = () => {
 
         <div className="flex items-center justify-between text-xs pt-0.5">
           <div className="flex items-center space-x-1">
-            <span className="text-[11px] text-pea-text/70">Lock:</span>
+            <span className="text-[11px] text-pea-text/70 mr-0.5">Lock:</span>
+            {/* Lock Transparent Pixels */}
+            <button
+              onClick={() => activeLayer && setLayerLockTransparent(activeLayer.id, !activeLayer.lockTransparent)}
+              disabled={!activeLayer}
+              title="Lock transparent pixels"
+              className={`p-0.5 rounded-2xs cursor-pointer ${
+                activeLayer?.lockTransparent ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
+              }`}
+            >
+              <Grid size={11} />
+            </button>
+            {/* Lock Image Pixels */}
+            <button
+              onClick={() => activeLayer && setLayerLockPixels(activeLayer.id, !activeLayer.lockPixels)}
+              disabled={!activeLayer}
+              title="Lock image pixels (brush/drawing)"
+              className={`p-0.5 rounded-2xs cursor-pointer ${
+                activeLayer?.lockPixels ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
+              }`}
+            >
+              <Paintbrush size={11} />
+            </button>
+            {/* Lock Position */}
+            <button
+              onClick={() => activeLayer && setLayerLockPosition(activeLayer.id, !activeLayer.lockPosition)}
+              disabled={!activeLayer}
+              title="Lock position (movement)"
+              className={`p-0.5 rounded-2xs cursor-pointer ${
+                activeLayer?.lockPosition ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
+              }`}
+            >
+              <Move size={11} />
+            </button>
+            {/* Lock All */}
             <button
               onClick={() => activeLayer && setLayerLocked(activeLayer.id, !activeLayer.locked)}
               disabled={!activeLayer}
-              title={activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer'}
-              className={`p-1 rounded-xs cursor-pointer ${
-                activeLayer?.locked ? 'text-amber-400 bg-amber-400/10' : 'text-pea-text hover:text-pea-bright'
+              title={activeLayer?.locked ? 'Unlock Layer' : 'Lock All'}
+              className={`p-0.5 rounded-2xs cursor-pointer ${
+                activeLayer?.locked ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
               }`}
             >
-              {activeLayer?.locked ? <Lock size={12} /> : <Unlock size={12} />}
+              {activeLayer?.locked ? <Lock size={11} /> : <Unlock size={11} />}
             </button>
           </div>
 

@@ -31,6 +31,54 @@ export class SelectionMask {
     this.setRect(0, 0, width, height);
   }
 
+  public expand(amount: number, docWidth: number, docHeight: number): void {
+    if (!this.rect || !this.hasSelection()) return;
+    const nx = Math.max(0, this.rect.x - amount);
+    const ny = Math.max(0, this.rect.y - amount);
+    const nw = Math.min(docWidth - nx, this.rect.width + amount * 2);
+    const nh = Math.min(docHeight - ny, this.rect.height + amount * 2);
+
+    if (this.type === 'ellipse') {
+      this.setEllipse(nx, ny, nw, nh);
+    } else {
+      this.setRect(nx, ny, nw, nh);
+    }
+  }
+
+  public contract(amount: number): void {
+    if (!this.rect || !this.hasSelection()) return;
+    const nx = this.rect.x + amount;
+    const ny = this.rect.y + amount;
+    const nw = Math.max(1, this.rect.width - amount * 2);
+    const nh = Math.max(1, this.rect.height - amount * 2);
+
+    if (this.type === 'ellipse') {
+      this.setEllipse(nx, ny, nw, nh);
+    } else {
+      this.setRect(nx, ny, nw, nh);
+    }
+  }
+
+  public invert(docWidth: number, docHeight: number): void {
+    if (!this.hasSelection()) {
+      this.selectAll(docWidth, docHeight);
+      return;
+    }
+
+    const maskData = new Uint8Array(docWidth * docHeight);
+    for (let y = 0; y < docHeight; y++) {
+      for (let x = 0; x < docWidth; x++) {
+        maskData[y * docWidth + x] = this.isInside(x, y) ? 0 : 1;
+      }
+    }
+
+    this.type = 'mask';
+    this.rect = { x: 0, y: 0, width: docWidth, height: docHeight };
+    this.maskData = maskData;
+    this.points = [];
+    this.active = true;
+  }
+
   public setEllipse(x: number, y: number, width: number, height: number): void {
     const rx = width < 0 ? x + width : x;
     const ry = height < 0 ? y + height : y;
@@ -68,6 +116,21 @@ export class SelectionMask {
     this.maskCanvas = maskCanvas;
     this.points = [];
     this.active = rect.width > 0 && rect.height > 0;
+  }
+
+  public getBounds(): Rect | null {
+    if (this.rect) return { ...this.rect };
+    if (this.points.length > 0) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const p of this.points) {
+        if (p.x < minX) minX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y > maxY) maxY = p.y;
+      }
+      return { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    }
+    return null;
   }
 
   public clear(): void {

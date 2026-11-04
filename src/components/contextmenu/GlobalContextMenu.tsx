@@ -1,10 +1,12 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { ChevronRight } from 'lucide-react';
 
 export const GlobalContextMenu: React.FC = () => {
   const { contextMenu, closeContextMenu, toolOptions, setToolOptions } = useEditorStore();
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [activeSubmenu, setActiveSubmenu] = useState<number | null>(null);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -193,28 +195,79 @@ export const GlobalContextMenu: React.FC = () => {
               );
             }
 
+            const hasSubmenu = !!(item.submenu && item.submenu.length > 0);
+            const isSubmenuOpen = activeSubmenu === idx;
+
             return (
-              <button
+              <div
                 key={idx}
-                type="button"
-                disabled={item.disabled}
-                onClick={() => {
-                  if (!item.disabled && item.onClick) {
-                    item.onClick();
-                    closeContextMenu();
-                  }
-                }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
-                  item.disabled
-                    ? 'opacity-35 cursor-not-allowed text-pea-text/50'
-                    : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
-                }`}
+                className="relative"
+                onMouseEnter={() => hasSubmenu && setActiveSubmenu(idx)}
+                onMouseLeave={() => hasSubmenu && setActiveSubmenu(null)}
               >
-                <span className="truncate">{item.label}</span>
-                {item.shortcut && (
-                  <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
+                <button
+                  type="button"
+                  disabled={item.disabled}
+                  onClick={() => {
+                    if (hasSubmenu) {
+                      setActiveSubmenu(isSubmenuOpen ? null : idx);
+                    } else if (!item.disabled && item.onClick) {
+                      item.onClick();
+                      closeContextMenu();
+                    }
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                    item.disabled
+                      ? 'opacity-35 cursor-not-allowed text-pea-text/50'
+                      : isSubmenuOpen
+                      ? 'bg-blue-600 text-white'
+                      : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                  }`}
+                >
+                  <span className="truncate">{item.label}</span>
+                  {hasSubmenu ? (
+                    <ChevronRight size={13} className="ml-3 shrink-0 opacity-80" />
+                  ) : item.shortcut ? (
+                    <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
+                  ) : null}
+                </button>
+
+                {/* Flyout Submenu */}
+                {hasSubmenu && isSubmenuOpen && (
+                  <div className="absolute left-[98%] top-0 w-48 bg-pea-panel border border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in">
+                    {item.submenu!.map((subItem, sIdx) => {
+                      if (subItem.divider) {
+                        return <div key={sIdx} className="my-1 border-t border-pea-border/70" />;
+                      }
+                      return (
+                        <button
+                          key={sIdx}
+                          type="button"
+                          disabled={subItem.disabled}
+                          onClick={() => {
+                            if (!subItem.disabled && subItem.onClick) {
+                              subItem.onClick();
+                              closeContextMenu();
+                            }
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                            subItem.disabled
+                              ? 'opacity-35 cursor-not-allowed text-pea-text/50'
+                              : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                          }`}
+                        >
+                          <span className="truncate">{subItem.label}</span>
+                          {subItem.shortcut && (
+                            <span className="text-[10px] opacity-60 ml-3 font-mono shrink-0">
+                              {subItem.shortcut}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>

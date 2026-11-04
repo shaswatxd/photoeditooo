@@ -3,8 +3,10 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, Guide, LayerStyles, DiscardConfirmationState, PromptModalState } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
+import { PenTool } from '../core/tools/PenTool';
+import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, safeHexColor } from '../utils/canvasHelper';
 
@@ -96,6 +98,24 @@ export interface EditorStore {
   isSidebarOpen: boolean;
   toggleSidebar: () => void;
   setSidebarOpen: (open: boolean) => void;
+  rightSidebarTab: 'layers' | 'channels' | 'paths';
+  setRightSidebarTab: (tab: 'layers' | 'channels' | 'paths') => void;
+
+  // Channels state
+  activeChannel: 'rgb' | 'red' | 'green' | 'blue';
+  setActiveChannel: (channel: 'rgb' | 'red' | 'green' | 'blue') => void;
+
+  // Vector Paths state
+  paths: VectorPath[];
+  activePathId: string | null;
+  addPath: (path: VectorPath) => void;
+  deletePath: (id: string) => void;
+  setActivePath: (id: string | null) => void;
+  updateActivePathAnchors: (anchors: PathAnchor[], closed?: boolean) => void;
+  convertPathToSelection: (pathId?: string) => void;
+  makeWorkPathFromSelection: () => void;
+  fillPath: (pathId?: string, color?: string) => void;
+  strokePath: (pathId?: string, color?: string, lineWidth?: number) => void;
 
   // Actions
   initDocument: (params: { name?: string; width: number; height: number; fillWhite?: boolean }) => void;
@@ -119,8 +139,17 @@ export interface EditorStore {
   commitLayerFillOpacity: (id: string) => void;
   setLayerBlendMode: (id: string, blendMode: BlendMode) => void;
   setLayerLocked: (id: string, locked: boolean) => void;
+  setLayerLockTransparent: (id: string, lock: boolean) => void;
+  setLayerLockPixels: (id: string, lock: boolean) => void;
+  setLayerLockPosition: (id: string, lock: boolean) => void;
+  alignLayer: (type: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => void;
+  createGradientFillLayer: () => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
   mergeDown: (id: string) => void;
+  layerViaCopy: () => void;
+  layerViaCut: () => void;
+  fillSelection: (color?: string) => void;
+  strokeSelection: (color?: string, width?: number) => void;
   executeCrop: (rect: Rect) => void;
 
   // Viewport actions
@@ -176,9 +205,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     gradientOpacity: 1.0,
     gradientReverse: false,
     gradientBlendMode: 'source-over',
+    gradientDither: true,
     blurSharpenMode: 'blur',
     blurSharpenSize: 30,
     blurSharpenStrength: 0.5,
+    transformControls: false,
+    autoSelect: true,
+    penMode: 'path',
   };
 
   const defaultTransformState: TransformState = {
@@ -388,6 +421,116 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     modalOpen: null,
     isSidebarOpen: false,
+    rightSidebarTab: 'layers',
+    setRightSidebarTab: (tab) => set({ rightSidebarTab: tab }),
+
+    activeChannel: 'rgb',
+    setActiveChannel: (channel) => set({ activeChannel: channel }),
+
+    paths: [],
+    activePathId: null,
+    addPath: (path) => {
+      set((s) => ({ paths: [path, ...s.paths], activePathId: path.id }));
+      get().pushHistory(`Add Path (${path.name})`);
+    },
+    deletePath: (id) => {
+      set((s) => ({
+        paths: s.paths.filter((p) => p.id !== id),
+        activePathId: s.activePathId === id ? null : s.activePathId,
+      }));
+      get().pushHistory('Delete Path');
+    },
+    setActivePath: (id) => set({ activePathId: id }),
+    updateActivePathAnchors: (anchors, closed = false) => {
+      const { paths, activePathId } = get();
+      if (!activePathId) {
+        const newPath: VectorPath = {
+          id: 'path_work',
+          name: 'Work Path',
+          anchors,
+          closed,
+        };
+        set({ paths: [newPath, ...paths], activePathId: 'path_work' });
+      } else {
+        const updated = paths.map((p) =>
+          p.id === activePathId ? { ...p, anchors, closed } : p
+        );
+        set({ paths: updated });
+      }
+    },
+    convertPathToSelection: (pathId) => {
+      const { paths, activePathId, document } = get();
+      const id = pathId || activePathId;
+      const targetPath = paths.find((p) => p.id === id);
+      if (!targetPath || targetPath.anchors.length < 2) return;
+
+      const mask = PenTool.pathToSelection(
+        targetPath.anchors,
+        targetPath.closed,
+        document.width,
+        document.height
+      );
+      if (mask) {
+        set({ selectionMask: mask });
+        get().pushHistory('Path to Selection');
+      }
+    },
+    makeWorkPathFromSelection: () => {
+      const { selectionMask } = get();
+      if (!selectionMask || !selectionMask.hasSelection()) return;
+
+      const bounds = selectionMask.getBounds();
+      if (!bounds) return;
+
+      const x = bounds.x;
+      const y = bounds.y;
+      const w = bounds.width;
+      const h = bounds.height;
+
+      const anchors: PathAnchor[] = [
+        { x: x, y: y, cp1: { x: x, y: y }, cp2: { x: x + w / 3, y: y } },
+        { x: x + w, y: y, cp1: { x: x + (w * 2) / 3, y: y }, cp2: { x: x + w, y: y + h / 3 } },
+        { x: x + w, y: y + h, cp1: { x: x + w, y: y + (h * 2) / 3 }, cp2: { x: x + (w * 2) / 3, y: y + h } },
+        { x: x, y: y + h, cp1: { x: x + w / 3, y: y + h }, cp2: { x: x, y: y + (h * 2) / 3 } },
+      ];
+
+      const workPath: VectorPath = {
+        id: 'path_work',
+        name: 'Work Path',
+        anchors,
+        closed: true,
+      };
+
+      const existing = get().paths.filter((p) => p.id !== 'path_work');
+      set({
+        paths: [workPath, ...existing],
+        activePathId: 'path_work',
+        rightSidebarTab: 'paths',
+      });
+      get().pushHistory('Make Work Path');
+    },
+    fillPath: (pathId, color) => {
+      const { paths, activePathId, layers, activeLayerId, foregroundColor } = get();
+      const id = pathId || activePathId;
+      const targetPath = paths.find((p) => p.id === id);
+      const layer = layers.find((l) => l.id === activeLayerId);
+      if (!targetPath || !layer || layer.locked) return;
+
+      PenTool.fillPath(targetPath.anchors, targetPath.closed, layer, color || foregroundColor);
+      set({ layers: [...layers] });
+      get().pushHistory('Fill Path');
+    },
+    strokePath: (pathId, color, lineWidth = 2) => {
+      const { paths, activePathId, layers, activeLayerId, foregroundColor } = get();
+      const id = pathId || activePathId;
+      const targetPath = paths.find((p) => p.id === id);
+      const layer = layers.find((l) => l.id === activeLayerId);
+      if (!targetPath || !layer || layer.locked) return;
+
+      PenTool.strokePath(targetPath.anchors, targetPath.closed, layer, color || foregroundColor, lineWidth);
+      set({ layers: [...layers] });
+      get().pushHistory('Stroke Path');
+    },
     contextMenu: null,
 
     // Free Transform
@@ -868,6 +1011,76 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
     },
 
+    setLayerLockTransparent: (id, lock) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setLockTransparent(lock);
+        set({ layers: [...state.layers], isDirty: true });
+      }
+    },
+
+    setLayerLockPixels: (id, lock) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setLockPixels(lock);
+        set({ layers: [...state.layers], isDirty: true });
+      }
+    },
+
+    setLayerLockPosition: (id, lock) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (layer) {
+        layer.setLockPosition(lock);
+        set({ layers: [...state.layers], isDirty: true });
+      }
+    },
+
+    alignLayer: (type) => {
+      const { activeLayerId, layers, document } = get();
+      const layer = layers.find((l) => l.id === activeLayerId);
+      if (!layer || layer.locked || layer.lockPosition) return;
+
+      let newX = layer.x;
+      let newY = layer.y;
+
+      if (type === 'left') newX = 0;
+      else if (type === 'center-h') newX = Math.round((document.width - layer.width) / 2);
+      else if (type === 'right') newX = document.width - layer.width;
+      else if (type === 'top') newY = 0;
+      else if (type === 'center-v') newY = Math.round((document.height - layer.height) / 2);
+      else if (type === 'bottom') newY = document.height - layer.height;
+
+      layer.setPosition(newX, newY);
+      set({ layers: [...layers], isDirty: true });
+      get().pushHistory(`Align Layer (${type})`);
+    },
+
+    createGradientFillLayer: () => {
+      const { addLayer, toolOptions, document, foregroundColor, backgroundColor } = get();
+      const newLayer = addLayer('Gradient Fill 1');
+      const gradTool = new GradientTool({
+        type: toolOptions.gradientType,
+        opacity: toolOptions.gradientOpacity,
+        reverse: toolOptions.gradientReverse,
+        blendMode: toolOptions.gradientBlendMode,
+        dither: toolOptions.gradientDither,
+      });
+      gradTool.render(
+        { x: 0, y: 0 },
+        { x: document.width, y: document.height },
+        newLayer,
+        [
+          { offset: 0, color: foregroundColor },
+          { offset: 1, color: backgroundColor },
+        ]
+      );
+      set({ layers: [...get().layers], isDirty: true });
+      get().pushHistory('New Gradient Fill Layer');
+    },
+
     reorderLayers: (startIndex, endIndex) => {
       const state = get();
       const newLayers = [...state.layers];
@@ -898,6 +1111,168 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: bottom.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    layerViaCopy: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer) return;
+
+      if (!state.selectionMask.hasSelection()) {
+        state.duplicateLayer(activeLayer.id);
+        return;
+      }
+
+      const newLayer = new Layer({
+        name: `${activeLayer.name} copy`,
+        width: activeLayer.width,
+        height: activeLayer.height,
+        x: activeLayer.x,
+        y: activeLayer.y,
+        opacity: activeLayer.opacity,
+        blendMode: activeLayer.blendMode,
+      });
+
+      newLayer.ctx.save();
+      state.selectionMask.applyClip(newLayer.ctx, activeLayer.x, activeLayer.y);
+      newLayer.ctx.drawImage(activeLayer.canvas, 0, 0);
+      newLayer.ctx.restore();
+
+      const activeIdx = state.layers.findIndex((l) => l.id === activeLayer.id);
+      const newLayers = [...state.layers];
+      newLayers.splice(activeIdx + 1, 0, newLayer);
+
+      history.pushState(
+        `Layer Via Copy (${newLayer.name})`,
+        newLayers,
+        newLayer.id
+      );
+
+      set({
+        layers: newLayers,
+        activeLayerId: newLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    layerViaCut: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked) return;
+
+      if (!state.selectionMask.hasSelection()) {
+        return;
+      }
+
+      const newLayer = new Layer({
+        name: `${activeLayer.name} cut`,
+        width: activeLayer.width,
+        height: activeLayer.height,
+        x: activeLayer.x,
+        y: activeLayer.y,
+        opacity: activeLayer.opacity,
+        blendMode: activeLayer.blendMode,
+      });
+
+      // 1. Copy selected pixels
+      newLayer.ctx.save();
+      state.selectionMask.applyClip(newLayer.ctx, activeLayer.x, activeLayer.y);
+      newLayer.ctx.drawImage(activeLayer.canvas, 0, 0);
+      newLayer.ctx.restore();
+
+      // 2. Erase from source layer
+      activeLayer.ctx.save();
+      activeLayer.ctx.globalCompositeOperation = 'destination-out';
+      state.selectionMask.applyClip(activeLayer.ctx, activeLayer.x, activeLayer.y);
+      activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+      activeLayer.ctx.restore();
+
+      const activeIdx = state.layers.findIndex((l) => l.id === activeLayer.id);
+      const newLayers = [...state.layers];
+      newLayers.splice(activeIdx + 1, 0, newLayer);
+
+      history.pushState(
+        `Layer Via Cut (${newLayer.name})`,
+        newLayers,
+        newLayer.id
+      );
+
+      set({
+        layers: newLayers,
+        activeLayerId: newLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    fillSelection: (color?: string) => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked) return;
+
+      const fillColor = color || state.foregroundColor;
+      activeLayer.ctx.save();
+      if (state.selectionMask.hasSelection()) {
+        state.selectionMask.applyClip(activeLayer.ctx, activeLayer.x, activeLayer.y);
+      }
+      activeLayer.ctx.fillStyle = fillColor;
+      activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+      activeLayer.ctx.restore();
+
+      const newLayers = [...state.layers];
+      history.pushState(`Fill Selection (${fillColor})`, newLayers, state.activeLayerId);
+      set({
+        layers: newLayers,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    strokeSelection: (color?: string, strokeWidth: number = 2) => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.selectionMask.hasSelection() || !state.selectionMask.rect) return;
+
+      const strokeColor = color || state.foregroundColor;
+      const mask = state.selectionMask;
+      const ctx = activeLayer.ctx;
+
+      ctx.save();
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = strokeWidth;
+
+      const ox = activeLayer.x;
+      const oy = activeLayer.y;
+
+      if (mask.type === 'rect' && mask.rect) {
+        ctx.strokeRect(mask.rect.x - ox, mask.rect.y - oy, mask.rect.width, mask.rect.height);
+      } else if (mask.type === 'ellipse' && mask.rect) {
+        const cx = mask.rect.x - ox + mask.rect.width / 2;
+        const cy = mask.rect.y - oy + mask.rect.height / 2;
+        const rx = mask.rect.width / 2;
+        const ry = mask.rect.height / 2;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mask.type === 'lasso' && mask.points.length > 2) {
+        ctx.beginPath();
+        ctx.moveTo(mask.points[0].x - ox, mask.points[0].y - oy);
+        for (let i = 1; i < mask.points.length; i++) {
+          ctx.lineTo(mask.points[i].x - ox, mask.points[i].y - oy);
+        }
+        ctx.closePath();
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      const newLayers = [...state.layers];
+      history.pushState(`Stroke Selection (${strokeWidth}px)`, newLayers, state.activeLayerId);
+      set({
+        layers: newLayers,
         historyEntries: history.getEntries(),
         isDirty: true,
       });
