@@ -134,13 +134,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
 
         {/* 3. Drag & Drop Zone */}
         <div
+          onClick={onOpenFile}
           onDragOver={(e) => {
             e.preventDefault();
             setIsDragging(true);
           }}
           onDragLeave={() => setIsDragging(false)}
-          onDrop={() => setIsDragging(false)}
-          className={`border-2 border-dashed rounded-xs p-6 text-center transition-all ${
+          onDrop={(e) => {
+            setIsDragging(false);
+          }}
+          className={`border-2 border-dashed rounded-xs p-6 text-center transition-all cursor-pointer ${
             isDragging
               ? 'border-blue-500 bg-blue-500/10 scale-[1.01]'
               : 'border-pea-border/80 bg-pea-darkest/50 hover:border-pea-accent/50'
