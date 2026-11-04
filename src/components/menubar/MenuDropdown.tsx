@@ -25,7 +25,22 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   onClose,
   onMouseEnter,
 }) => {
-  const isRightAligned = ['View', 'Window', 'More'].includes(title);
+  const isRightAligned = ['Select', 'Filter', 'View', 'Window', 'More'].includes(title);
+  const dropdownRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (isOpen && dropdownRef.current) {
+      const rect = dropdownRef.current.getBoundingClientRect();
+      const viewportW = window.innerWidth;
+      if (rect.right > viewportW - 8) {
+        const diff = rect.right - (viewportW - 8);
+        dropdownRef.current.style.transform = `translateX(-${diff}px)`;
+      } else if (rect.left < 8) {
+        const diff = 8 - rect.left;
+        dropdownRef.current.style.transform = `translateX(${diff}px)`;
+      }
+    }
+  }, [isOpen]);
 
   return (
     <div className="relative inline-block text-xs select-none">
@@ -33,7 +48,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
         type="button"
         onClick={onToggle}
         onMouseEnter={onMouseEnter}
-        className={`px-2.5 py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
+        className={`px-1.5 sm:px-2.5 py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
           isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
       >
@@ -42,8 +57,9 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
 
       {isOpen && (
         <div
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
-          style={{ minWidth: '14.5rem' }}
+          ref={dropdownRef}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-2.5rem)] overflow-y-auto bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
+          style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
             if (item.divider) {

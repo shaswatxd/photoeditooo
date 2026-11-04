@@ -13,8 +13,16 @@ interface MenuBarProps {
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
   const menuBarRef = useRef<HTMLDivElement>(null);
   const store = useEditorStore();
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
 
   // Close menus when clicking outside or pressing Escape
   useEffect(() => {
@@ -457,17 +465,52 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
   ];
 
-  const menus = [
-    { title: 'File', items: fileItems },
-    { title: 'Edit', items: editItems },
-    { title: 'Image', items: imageItems },
-    { title: 'Layer', items: layerItems },
-    { title: 'Select', items: selectItems },
-    { title: 'Filter', items: filterItems },
-    { title: 'View', items: viewItems },
-    { title: 'Window', items: windowItems },
-    { title: 'More', items: moreItems },
+  // On mobile screens (<768px), combine secondary menus into More so top bar never overflows or collides with Panels button
+  const mobileMoreItems: MenuItem[] = [
+    // 1. Selection
+    { label: 'Select All', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
+    { label: 'Deselect', shortcut: 'Ctrl+D', onClick: () => selectItems[1]?.onClick?.() },
+    { label: 'Inverse Selection', shortcut: 'Ctrl+Shift+I', onClick: () => selectItems[2]?.onClick?.() },
+    { divider: true },
+
+    // 2. View & Navigation
+    { label: 'Zoom In', shortcut: 'Ctrl +', onClick: () => store.setZoom(store.zoom * 1.25) },
+    { label: 'Zoom Out', shortcut: 'Ctrl -', onClick: () => store.setZoom(store.zoom / 1.25) },
+    { label: 'Fit to 100%', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
+    { label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers', onClick: () => store.toggleRuler() },
+    { label: store.gridVisible ? 'Hide Grid' : 'Show Grid', onClick: () => store.toggleGrid() },
+    { label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides', onClick: () => store.setSnapToGuides(!store.snapToGuides) },
+    { label: 'Clear Guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
+    { divider: true },
+
+    // 3. Workspace
+    { label: 'Reset Workspace', onClick: () => { store.setZoom(1.0); store.setPan({ x: 40, y: 30 }); } },
+    { divider: true },
+
+    // 4. System / App
+    ...moreItems,
   ];
+
+  const menus = isMobile
+    ? [
+        { title: 'File', items: fileItems },
+        { title: 'Edit', items: editItems },
+        { title: 'Image', items: imageItems },
+        { title: 'Layer', items: layerItems },
+        { title: 'Filter', items: filterItems },
+        { title: 'More', items: mobileMoreItems },
+      ]
+    : [
+        { title: 'File', items: fileItems },
+        { title: 'Edit', items: editItems },
+        { title: 'Image', items: imageItems },
+        { title: 'Layer', items: layerItems },
+        { title: 'Select', items: selectItems },
+        { title: 'Filter', items: filterItems },
+        { title: 'View', items: viewItems },
+        { title: 'Window', items: windowItems },
+        { title: 'More', items: moreItems },
+      ];
 
   return (
     <div
@@ -475,7 +518,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
       {/* 1. Permanently Fixed Brand Logo */}
-      <div className="flex items-center space-x-1.5 mr-2 sm:mr-3 pr-2 sm:pr-3 border-r border-pea-border shrink-0 select-none">
+      <div className="flex items-center space-x-1 mr-1.5 sm:mr-3 pr-1.5 sm:pr-3 border-r border-pea-border shrink-0 select-none">
         <PhotoeditoooLogo />
       </div>
 
@@ -499,11 +542,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       </div>
 
       {/* 3. Mobile Right Sidebar Toggle Button */}
-      <div className="flex items-center md:hidden pl-2 shrink-0">
+      <div className="flex items-center md:hidden pl-1.5 shrink-0 z-10 bg-pea-darkest">
         <button
           onClick={store.toggleSidebar}
           title="Toggle Layers & Panels"
-          className="flex items-center space-x-1 px-2 py-0.5 bg-pea-darker hover:bg-pea-hover text-pea-bright border border-pea-border rounded-xs text-[11px] cursor-pointer"
+          className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-[11px] cursor-pointer transition-colors ${
+            store.isSidebarOpen
+              ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-xs'
+              : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
+          }`}
         >
           <Layers size={12} />
           <span>Panels</span>

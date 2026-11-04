@@ -38,7 +38,7 @@ export const PhotoeditoooLogo: React.FC<{ className?: string; showText?: boolean
     <div className={`flex items-center space-x-2 select-none shrink-0 ${className}`}>
       <PhotoeditoooIcon size={18} />
       {showText && (
-        <span className="font-semibold text-pea-bright text-xs tracking-tight whitespace-nowrap">
+        <span className="font-semibold text-pea-bright text-xs tracking-tight whitespace-nowrap hidden sm:inline">
           photoeditooo
         </span>
       )}
