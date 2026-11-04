@@ -83,6 +83,12 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     strokeRect: () => {},
     fillText: () => {},
     measureText: (text: string) => ({ width: text.length * 10 }),
+    createLinearGradient: () => ({
+      addColorStop: () => {},
+    }),
+    createRadialGradient: () => ({
+      addColorStop: () => {},
+    }),
     drawImage: () => {},
     getImageData: (_x: number, _y: number, w: number, h: number) => ({
       width: w,

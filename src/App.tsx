@@ -14,7 +14,6 @@ import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
-import { createSampleProject } from './assets/sampleImage';
 
 export const App: React.FC = () => {
   const store = useEditorStore();
@@ -38,26 +37,29 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('contextmenu', handleContextMenu, { capture: true });
   }, []);
 
-  // Initialize sample project with layered artwork on first load
+  // Global clipboard paste support (Ctrl+V) - Photopea standard
   useEffect(() => {
-    const sampleLayers = createSampleProject();
-    store.history.clear();
-    store.history.pushState('Initial Document', sampleLayers, sampleLayers[1].id);
+    const handlePaste = async (e: ClipboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+      const items = e.clipboardData?.items;
+      if (!items) return;
 
-    useEditorStore.setState({
-      document: {
-        id: 'doc_sample',
-        name: 'photoeditooo-canvas-1',
-        width: 1200,
-        height: 800,
-        zoom: 0.85,
-        pan: { x: 40, y: 30 },
-        activeLayerId: sampleLayers[1].id,
-      },
-      layers: sampleLayers,
-      activeLayerId: sampleLayers[1].id,
-      historyEntries: store.history.getEntries(),
-    });
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].type.startsWith('image/')) {
+          const file = items[i].getAsFile();
+          if (file) {
+            e.preventDefault();
+            await processIncomingFile(file);
+            break;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('paste', handlePaste);
+    return () => window.removeEventListener('paste', handlePaste);
   }, []);
 
   // Handle opening file (Image, PSD, JSON)
@@ -94,6 +96,9 @@ export const App: React.FC = () => {
           layers: parsed.layers,
           activeLayerId: parsed.layers[0].id,
           historyEntries: store.history.getEntries(),
+          hasDocument: true,
+          isWelcomeScreen: false,
+          activeTool: 'move',
         });
         return;
       }
@@ -119,6 +124,9 @@ export const App: React.FC = () => {
           layers: project.layers,
           activeLayerId: project.layers[0].id,
           historyEntries: store.history.getEntries(),
+          hasDocument: true,
+          isWelcomeScreen: false,
+          activeTool: 'move',
         });
         return;
       }
@@ -141,10 +149,44 @@ export const App: React.FC = () => {
         layers: [layer],
         activeLayerId: layer.id,
         historyEntries: store.history.getEntries(),
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
       });
     } catch (err) {
       console.error('Failed to load file:', err);
       alert('Could not open file. Unsupported or corrupted file format.');
+    }
+  };
+
+  const handleOpenUrl = async (url: string) => {
+    try {
+      const parsedName = url.split('/').pop()?.split('?')[0] || 'url-image';
+      const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
+
+      store.history.clear();
+      store.history.pushState('Open URL Image', [layer], layer.id, layer.width, layer.height);
+
+      useEditorStore.setState({
+        document: {
+          id: 'doc_' + Date.now(),
+          name: parsedName,
+          width: layer.width,
+          height: layer.height,
+          zoom: 1.0,
+          pan: { x: 40, y: 30 },
+          activeLayerId: layer.id,
+        },
+        layers: [layer],
+        activeLayerId: layer.id,
+        historyEntries: store.history.getEntries(),
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
+      });
+    } catch (err: any) {
+      console.error('Failed to load URL image:', err);
+      alert('Could not load image from URL: ' + (err.message || 'CORS or network error'));
     }
   };
 
@@ -207,16 +249,19 @@ export const App: React.FC = () => {
       {/* Main Workspace: Left Tool Dock, Central Canvas, Right Panels */}
       <div className="flex-1 flex overflow-hidden relative">
         <ToolDock />
-        <DocumentViewport />
+        <DocumentViewport
+          onOpenFile={() => fileInputRef.current?.click()}
+          onOpenUrl={handleOpenUrl}
+        />
         <RightSidebar />
       </div>
 
       {/* Bottom Status Bar */}
       <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
         <div className="flex items-center space-x-3 font-mono">
-          <span>{store.document.width} × {store.document.height} px</span>
+          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'photoeditooo'}</span>
           <span className="text-pea-border">|</span>
-          <span>{Math.round(store.zoom * 100)}%</span>
+          <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
           <span className="text-pea-border">|</span>
           <span>RGB / 8-bit</span>
         </div>

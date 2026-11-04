@@ -4,10 +4,16 @@ import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
+import { createSampleProject } from '../assets/sampleImage';
 
 export interface EditorStore {
   // Document state
   document: DocumentState;
+  hasDocument: boolean;
+  isWelcomeScreen: boolean;
+  setWelcomeScreen: (show: boolean) => void;
+  closeDocument: () => void;
+  loadSampleProject: () => void;
   layers: Layer[];
   activeLayerId: string;
   history: HistoryManager;
@@ -110,13 +116,50 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
   return {
     document: defaultDoc,
+    hasDocument: false,
+    isWelcomeScreen: true,
+    setWelcomeScreen: (show: boolean) => set({ isWelcomeScreen: show }),
+    closeDocument: () => {
+      history.clear();
+      set({
+        layers: [],
+        activeLayerId: '',
+        historyEntries: [],
+        hasDocument: false,
+        isWelcomeScreen: true,
+        activeTool: 'move',
+      });
+    },
+    loadSampleProject: () => {
+      const sampleLayers = createSampleProject();
+      history.clear();
+      history.pushState('Initial Document', sampleLayers, sampleLayers[1].id, 1200, 800);
+
+      set({
+        document: {
+          id: 'doc_sample',
+          name: 'photoeditooo-sample-art',
+          width: 1200,
+          height: 800,
+          zoom: 0.85,
+          pan: { x: 40, y: 30 },
+          activeLayerId: sampleLayers[1].id,
+        },
+        layers: sampleLayers,
+        activeLayerId: sampleLayers[1].id,
+        historyEntries: history.getEntries(),
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
+      });
+    },
     layers: [],
     activeLayerId: '',
     history,
     historyEntries: [],
     selectionMask,
 
-    activeTool: 'brush',
+    activeTool: 'move',
     toolOptions: defaultToolOptions,
     foregroundColor: '#ffffff',
     backgroundColor: '#000000',
@@ -150,7 +193,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       const layers = [bgLayer];
       history.clear();
-      history.pushState('New Document', layers, bgLayer.id);
+      history.pushState('New Document', layers, bgLayer.id, width, height);
 
       set({
         document: {
@@ -159,12 +202,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           width,
           height,
           zoom: 1.0,
-          pan: { x: 0, y: 0 },
+          pan: { x: 40, y: 30 },
           activeLayerId: bgLayer.id,
         },
         layers,
         activeLayerId: bgLayer.id,
         historyEntries: history.getEntries(),
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
       });
     },
 

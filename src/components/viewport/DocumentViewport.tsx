@@ -14,8 +14,14 @@ import { TextTool } from '../../core/tools/TextTool';
 import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
+import { WelcomeScreen } from '../welcome/WelcomeScreen';
 
-export const DocumentViewport: React.FC = () => {
+interface DocumentViewportProps {
+  onOpenFile?: () => void;
+  onOpenUrl?: (url: string) => void;
+}
+
+export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, onOpenUrl }) => {
   const store = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -786,60 +792,66 @@ export const DocumentViewport: React.FC = () => {
     <div className="flex-1 flex flex-col bg-pea-darkest relative overflow-hidden select-none">
       <DocumentTabs />
 
-      {/* Floating toast notification banner */}
-      {toastMessage && (
-        <div className="absolute top-8 left-1/2 transform -translate-x-1/2 z-50 bg-pea-darker border border-pea-border text-pea-bright text-xs px-3.5 py-1.5 rounded-xs shadow-lg flex items-center space-x-2 animate-fade-in pointer-events-none">
-          <div className="w-1.5 h-1.5 rounded-full bg-pea-accent" />
-          <span>{toastMessage}</span>
-        </div>
+      {!store.hasDocument || store.isWelcomeScreen ? (
+        <WelcomeScreen onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} />
+      ) : (
+        <>
+          {/* Floating toast notification banner */}
+          {toastMessage && (
+            <div className="absolute top-8 left-1/2 transform -translate-x-1/2 z-50 bg-pea-darker border border-pea-border text-pea-bright text-xs px-3.5 py-1.5 rounded-xs shadow-lg flex items-center space-x-2 animate-fade-in pointer-events-none">
+              <div className="w-1.5 h-1.5 rounded-full bg-pea-accent" />
+              <span>{toastMessage}</span>
+            </div>
+          )}
+
+          <div
+            ref={containerRef}
+            onWheel={handleWheel}
+            onContextMenu={handleCanvasContextMenu}
+            className={`flex-1 relative overflow-hidden bg-pea-darkest ${
+              isSpacePressed || store.activeTool === 'hand'
+                ? 'cursor-grab active:cursor-grabbing'
+                : store.activeTool === 'zoom'
+                ? 'cursor-zoom-in'
+                : store.activeTool === 'move'
+                ? 'cursor-move'
+                : store.activeTool === 'text'
+                ? 'cursor-text'
+                : 'cursor-crosshair'
+            }`}
+          >
+            {/* Rulers */}
+            {store.rulerVisible && (
+              <Rulers
+                width={store.document.width}
+                height={store.document.height}
+                zoom={store.zoom}
+                panX={store.pan.x}
+                panY={store.pan.y}
+              />
+            )}
+
+            {/* Viewport Canvas Layer */}
+            <CanvasRenderer
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={handlePointerLeave}
+              onPointerCancel={handlePointerCancel}
+              onContextMenu={handleCanvasContextMenu}
+            />
+
+            {/* Scratch Overlay Layer */}
+            <OverlayCanvas
+              cursorPos={cursorPos}
+              cropRect={cropRect}
+              dragSelectionRect={dragSelectionRect}
+              lassoPoints={lassoPoints}
+              startPoint={startPoint}
+            />
+          </div>
+        </>
       )}
-
-      <div
-        ref={containerRef}
-        onWheel={handleWheel}
-        onContextMenu={handleCanvasContextMenu}
-        className={`flex-1 relative overflow-hidden bg-pea-darkest ${
-          isSpacePressed || store.activeTool === 'hand'
-            ? 'cursor-grab active:cursor-grabbing'
-            : store.activeTool === 'zoom'
-            ? 'cursor-zoom-in'
-            : store.activeTool === 'move'
-            ? 'cursor-move'
-            : store.activeTool === 'text'
-            ? 'cursor-text'
-            : 'cursor-crosshair'
-        }`}
-      >
-        {/* Rulers */}
-        {store.rulerVisible && (
-          <Rulers
-            width={store.document.width}
-            height={store.document.height}
-            zoom={store.zoom}
-            panX={store.pan.x}
-            panY={store.pan.y}
-          />
-        )}
-
-        {/* Viewport Canvas Layer */}
-        <CanvasRenderer
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={handlePointerLeave}
-          onPointerCancel={handlePointerCancel}
-          onContextMenu={handleCanvasContextMenu}
-        />
-
-        {/* Scratch Overlay Layer */}
-        <OverlayCanvas
-          cursorPos={cursorPos}
-          cropRect={cropRect}
-          dragSelectionRect={dragSelectionRect}
-          lassoPoints={lassoPoints}
-          startPoint={startPoint}
-        />
-      </div>
     </div>
   );
 };

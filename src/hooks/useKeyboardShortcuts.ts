@@ -26,6 +26,29 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // New Project (Ctrl+N)
+      if (isCtrl && (e.key === 'n' || e.key === 'N')) {
+        e.preventDefault();
+        store.openModal('new-doc');
+        return;
+      }
+
+      // Close Document (Ctrl+W)
+      if (isCtrl && (e.key === 'w' || e.key === 'W')) {
+        if (store.hasDocument) {
+          e.preventDefault();
+          store.closeDocument();
+        }
+        return;
+      }
+
+      // Home / Start Screen (Alt+H)
+      if (e.altKey && (e.key === 'h' || e.key === 'H')) {
+        e.preventDefault();
+        store.setWelcomeScreen(!store.isWelcomeScreen);
+        return;
+      }
+
       if (isCtrl && (e.key === 'y' || e.key === 'Y')) {
         e.preventDefault();
         store.redo();

@@ -19,6 +19,11 @@ export const HistoryPanel: React.FC = () => {
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/40">
+        {historyEntries.length === 0 && (
+          <div className="p-4 text-center text-pea-text/50 text-[11px]">
+            No history states yet
+          </div>
+        )}
         {historyEntries.map((entry, idx) => {
           const isActive = idx === currentIndex;
           const isFuture = idx > currentIndex;

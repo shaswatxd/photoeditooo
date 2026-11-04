@@ -90,4 +90,28 @@ describe('useEditorStore', () => {
     store.redo();
     expect(useEditorStore.getState().layers.length).toBe(3);
   });
+
+  it('should manage document lifecycle (welcome screen, sample project, and closing)', () => {
+    const store = useEditorStore.getState();
+
+    // Close document
+    store.closeDocument();
+    expect(useEditorStore.getState().hasDocument).toBe(false);
+    expect(useEditorStore.getState().isWelcomeScreen).toBe(true);
+    expect(useEditorStore.getState().layers.length).toBe(0);
+    expect(useEditorStore.getState().activeTool).toBe('move');
+
+    // Load sample project
+    store.loadSampleProject();
+    expect(useEditorStore.getState().hasDocument).toBe(true);
+    expect(useEditorStore.getState().isWelcomeScreen).toBe(false);
+    expect(useEditorStore.getState().layers.length).toBeGreaterThanOrEqual(1);
+    expect(useEditorStore.getState().activeTool).toBe('move');
+
+    // Toggle welcome screen
+    store.setWelcomeScreen(true);
+    expect(useEditorStore.getState().isWelcomeScreen).toBe(true);
+    store.setWelcomeScreen(false);
+    expect(useEditorStore.getState().isWelcomeScreen).toBe(false);
+  });
 });

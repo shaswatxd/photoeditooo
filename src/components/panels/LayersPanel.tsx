@@ -257,6 +257,12 @@ export const LayersPanel: React.FC = () => {
 
       {/* Layer List Items with drag-and-drop reordering & live thumbnails */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/50 bg-pea-panel">
+        {displayLayers.length === 0 && (
+          <div className="p-4 text-center text-pea-text/50 text-[11px] space-y-1">
+            <div>No open document</div>
+            <div className="text-[10px]">Create a new project or open a file</div>
+          </div>
+        )}
         {displayLayers.map((layer) => {
           const isSelected = layer.id === activeLayerId;
 

@@ -5,7 +5,6 @@ import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { Layers } from 'lucide-react';
-import { createSampleProject } from '../../assets/sampleImage';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -107,60 +106,63 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 1. File Menu
   const fileItems: MenuItem[] = [
     {
+      label: 'Home / Start Screen',
+      shortcut: 'Alt+H',
+      onClick: () => store.setWelcomeScreen(true),
+    },
+    { divider: true },
+    {
       label: 'New Project...',
-      shortcut: 'Alt+N',
+      shortcut: 'Ctrl+N',
       onClick: () => store.openModal('new-doc'),
     },
     {
-      label: 'Open...',
+      label: 'Open From Computer...',
       shortcut: 'Ctrl+O',
       onClick: () => {
         onOpenFile?.();
       },
     },
     {
-      label: 'Reset to Sample Artwork',
+      label: 'Sample Artwork Template',
       onClick: () => {
-        const sampleLayers = createSampleProject();
-        store.history.clear();
-        store.history.pushState('Reset Sample', sampleLayers, sampleLayers[1].id);
-        useEditorStore.setState({
-          document: {
-            id: 'doc_sample_' + Date.now(),
-            name: 'photoeditooo-canvas-1',
-            width: 1200,
-            height: 800,
-            zoom: 0.85,
-            pan: { x: 40, y: 30 },
-            activeLayerId: sampleLayers[1].id,
-          },
-          layers: sampleLayers,
-          activeLayerId: sampleLayers[1].id,
-          historyEntries: store.history.getEntries(),
-        });
+        store.loadSampleProject();
+      },
+    },
+    {
+      label: 'Close Document',
+      shortcut: 'Ctrl+W',
+      disabled: !store.hasDocument,
+      onClick: () => {
+        store.closeDocument();
       },
     },
     { divider: true },
     {
       label: 'Export as PNG',
+      disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('png'),
     },
     {
       label: 'Export as JPEG',
+      disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('jpeg'),
     },
     {
       label: 'Export as WEBP',
+      disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('webp'),
     },
     {
       label: 'Export as PSD',
+      disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('psd'),
     },
     { divider: true },
     {
       label: 'Save Project (.photoeditooo)',
       shortcut: 'Ctrl+S',
+      disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('json'),
     },
   ];
