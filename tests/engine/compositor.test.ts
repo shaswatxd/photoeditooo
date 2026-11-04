@@ -68,4 +68,27 @@ describe('Layer and Compositor Engine', () => {
     expect(drawCalls[0].img).toBe(layer1.canvas);
     expect(drawCalls[1].img).toBe(layer3.canvas);
   });
+
+  it('should support all 12 Photoshop blend modes', () => {
+    const layer = new Layer({ name: 'BlendTest', width: 50, height: 50 });
+    const modes = [
+      'source-over',
+      'multiply',
+      'screen',
+      'overlay',
+      'darken',
+      'lighten',
+      'color-dodge',
+      'color-burn',
+      'hard-light',
+      'soft-light',
+      'difference',
+      'exclusion',
+    ] as const;
+
+    for (const mode of modes) {
+      layer.setBlendMode(mode);
+      expect(layer.blendMode).toBe(mode);
+    }
+  });
 });

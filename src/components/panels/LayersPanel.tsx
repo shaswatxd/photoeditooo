@@ -25,6 +25,8 @@ const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Lighten', value: 'lighten' },
   { label: 'Color Dodge', value: 'color-dodge' },
   { label: 'Color Burn', value: 'color-burn' },
+  { label: 'Hard Light', value: 'hard-light' },
+  { label: 'Soft Light', value: 'soft-light' },
   { label: 'Difference', value: 'difference' },
   { label: 'Exclusion', value: 'exclusion' },
 ];
