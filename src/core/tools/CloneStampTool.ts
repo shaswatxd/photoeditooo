@@ -14,6 +14,8 @@ export class CloneStampTool extends BaseTool {
   private isCloning: boolean = false;
   private anchorX: number = 0;
   private anchorY: number = 0;
+  private lastTargetX: number = 0;
+  private lastTargetY: number = 0;
 
   constructor(options?: Partial<CloneStampOptions>) {
     super();
@@ -37,13 +39,28 @@ export class CloneStampTool extends BaseTool {
     this.isCloning = true;
     this.anchorX = x;
     this.anchorY = y;
+    this.lastTargetX = x;
+    this.lastTargetY = y;
 
     this.clonePixels(x, y, layer);
   }
 
   public onPointerMove(x: number, y: number, layer: Layer): void {
     if (!this.isCloning || layer.locked || !this.hasSource()) return;
-    this.clonePixels(x, y, layer);
+
+    const dist = Math.hypot(x - this.lastTargetX, y - this.lastTargetY);
+    const step = Math.max(2, (this.options.size / 2) * 0.3);
+    const numSteps = Math.ceil(dist / step);
+
+    for (let s = 1; s <= numSteps; s++) {
+      const t = s / numSteps;
+      const curX = this.lastTargetX + (x - this.lastTargetX) * t;
+      const curY = this.lastTargetY + (y - this.lastTargetY) * t;
+      this.clonePixels(curX, curY, layer);
+    }
+
+    this.lastTargetX = x;
+    this.lastTargetY = y;
   }
 
   public onPointerUp(_layer: Layer): void {
@@ -76,20 +93,57 @@ export class CloneStampTool extends BaseTool {
 
     ctx.globalAlpha = this.options.opacity;
 
-    try {
-      ctx.drawImage(
-        layer.canvas,
-        srcLayerX - r,
-        srcLayerY - r,
-        this.options.size,
-        this.options.size,
-        dstLayerX - r,
-        dstLayerY - r,
-        this.options.size,
-        this.options.size
-      );
-    } catch {
-      // Ignore boundary errors
+    let sx = srcLayerX - r;
+    let sy = srcLayerY - r;
+    let sw = this.options.size;
+    let sh = this.options.size;
+    let dxPos = dstLayerX - r;
+    let dyPos = dstLayerY - r;
+    let dw = sw;
+    let dh = sh;
+
+    // Clamping to canvas bounds to prevent IndexSizeError
+    if (sx < 0) {
+      const trim = -sx;
+      sx = 0;
+      sw -= trim;
+      dxPos += trim;
+      dw -= trim;
+    }
+    if (sy < 0) {
+      const trim = -sy;
+      sy = 0;
+      sh -= trim;
+      dyPos += trim;
+      dh -= trim;
+    }
+    if (sx + sw > layer.canvas.width) {
+      const excess = sx + sw - layer.canvas.width;
+      sw -= excess;
+      dw -= excess;
+    }
+    if (sy + sh > layer.canvas.height) {
+      const excess = sy + sh - layer.canvas.height;
+      sh -= excess;
+      dh -= excess;
+    }
+
+    if (sw > 0 && sh > 0 && dw > 0 && dh > 0) {
+      try {
+        ctx.drawImage(
+          layer.canvas,
+          sx,
+          sy,
+          sw,
+          sh,
+          dxPos,
+          dyPos,
+          dw,
+          dh
+        );
+      } catch {
+        // Ignore boundary errors
+      }
     }
 
     ctx.restore();

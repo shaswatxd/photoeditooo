@@ -239,6 +239,18 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('adjustments'),
     },
     {
+      label: 'Levels...',
+      shortcut: 'Ctrl+L',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('levels'),
+    },
+    {
+      label: 'Curves...',
+      shortcut: 'Ctrl+M',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('curves'),
+    },
+    {
       label: 'Canvas Size...',
       onClick: () => store.openModal('canvas-size'),
     },
@@ -303,6 +315,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
       disabled: !activeLayer,
       onClick: () => activeLayer && store.setLayerLocked(activeLayer.id, !activeLayer.locked),
+    },
+    { divider: true },
+    {
+      label: 'Layer Styles (Drop Shadow, Stroke)...',
+      disabled: !activeLayer,
+      onClick: () => store.openModal('layer-styles'),
     },
   ];
 
@@ -383,6 +401,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: store.gridVisible ? 'Hide Grid' : 'Show Grid',
       onClick: () => store.toggleGrid(),
+    },
+    { divider: true },
+    {
+      label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides',
+      onClick: () => store.setSnapToGuides(!store.snapToGuides),
+    },
+    {
+      label: 'Clear Guides',
+      disabled: store.guides.length === 0,
+      onClick: () => store.clearGuides(),
     },
   ];
 

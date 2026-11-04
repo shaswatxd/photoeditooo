@@ -10,7 +10,11 @@ import { NewDocumentModal } from './components/modals/NewDocumentModal';
 import { AdjustmentsModal } from './components/modals/AdjustmentsModal';
 import { CanvasSizeModal } from './components/modals/CanvasSizeModal';
 import { ColorPickerModal } from './components/modals/ColorPickerModal';
+import { LevelsModal } from './components/modals/LevelsModal';
+import { CurvesModal } from './components/modals/CurvesModal';
+import { LayerStylesModal } from './components/modals/LayerStylesModal';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
+import { ToastContainer, notify } from './components/common/ToastContainer';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
@@ -101,6 +105,7 @@ export const App: React.FC = () => {
           isWelcomeScreen: false,
           activeTool: 'move',
         });
+        notify(`Loaded PSD: ${file.name}`, 'success');
         return;
       }
 
@@ -129,6 +134,7 @@ export const App: React.FC = () => {
           isWelcomeScreen: false,
           activeTool: 'move',
         });
+        notify(`Loaded Project: ${project.name}`, 'success');
         return;
       }
 
@@ -154,9 +160,10 @@ export const App: React.FC = () => {
         isWelcomeScreen: false,
         activeTool: 'move',
       });
-    } catch (err) {
+      notify(`Loaded Image: ${file.name}`, 'success');
+    } catch (err: any) {
       console.error('Failed to load file:', err);
-      alert('Could not open file. Unsupported or corrupted file format.');
+      notify('Could not open file: ' + (err?.message || 'Unsupported format'), 'error');
     }
   };
 
@@ -196,17 +203,23 @@ export const App: React.FC = () => {
     const { document: doc, layers } = store;
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
 
-    if (format === 'psd') {
-      PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
-    } else if (format === 'json') {
-      ProjectSerializer.downloadProject({
-        name: baseName,
-        width: doc.width,
-        height: doc.height,
-        layers,
-      });
-    } else {
-      ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
+    try {
+      if (format === 'psd') {
+        PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
+      } else if (format === 'json') {
+        ProjectSerializer.downloadProject({
+          name: baseName,
+          width: doc.width,
+          height: doc.height,
+          layers,
+        });
+      } else {
+        ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
+      }
+      notify(`Exported successfully as ${format.toUpperCase()}`, 'success');
+    } catch (err: any) {
+      console.error('Export error:', err);
+      notify(`Export failed: ${err?.message || 'Unknown error'}`, 'error');
     }
   };
 
@@ -278,9 +291,13 @@ export const App: React.FC = () => {
       {/* Floating Dialog Modals */}
       <NewDocumentModal />
       <AdjustmentsModal />
+      <LevelsModal />
+      <CurvesModal />
       <CanvasSizeModal />
       <ColorPickerModal />
+      <LayerStylesModal />
       <GlobalContextMenu />
+      <ToastContainer />
     </div>
   );
 };

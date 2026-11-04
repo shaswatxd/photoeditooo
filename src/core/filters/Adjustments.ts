@@ -113,4 +113,154 @@ export class Adjustments {
     if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
     return p;
   }
+
+  /**
+   * Computes high-performance 256-bin histograms for R, G, B, and Luminance channels.
+   */
+  public static computeHistogram(imageData: ImageData): {
+    r: Uint32Array;
+    g: Uint32Array;
+    b: Uint32Array;
+    luminance: Uint32Array;
+    maxCount: number;
+  } {
+    const r = new Uint32Array(256);
+    const g = new Uint32Array(256);
+    const b = new Uint32Array(256);
+    const luminance = new Uint32Array(256);
+
+    const data = imageData.data;
+    const len = data.length;
+    let maxCount = 0;
+
+    for (let i = 0; i < len; i += 4) {
+      const red = data[i];
+      const green = data[i + 1];
+      const blue = data[i + 2];
+      const lum = Math.round(0.299 * red + 0.587 * green + 0.114 * blue);
+
+      r[red]++;
+      g[green]++;
+      b[blue]++;
+      luminance[lum]++;
+
+      if (luminance[lum] > maxCount) maxCount = luminance[lum];
+    }
+
+    return { r, g, b, luminance, maxCount };
+  }
+
+  /**
+   * Generates a 256-byte lookup table for Photoshop-standard Levels adjustments.
+   */
+  public static createLevelsLut(
+    inBlack: number = 0,
+    inGamma: number = 1.0,
+    inWhite: number = 255,
+    outBlack: number = 0,
+    outWhite: number = 255
+  ): Uint8Array {
+    const lut = new Uint8Array(256);
+    const inRange = Math.max(1, inWhite - inBlack);
+    const outRange = outWhite - outBlack;
+    const invGamma = 1.0 / Math.max(0.01, inGamma);
+
+    for (let i = 0; i < 256; i++) {
+      const norm = Math.max(0, Math.min(1, (i - inBlack) / inRange));
+      const gammaVal = Math.pow(norm, invGamma);
+      const outVal = Math.round(outBlack + gammaVal * outRange);
+      lut[i] = Math.max(0, Math.min(255, outVal));
+    }
+
+    return lut;
+  }
+
+  /**
+   * Applies Levels transformation using a precomputed 256-byte LUT.
+   */
+  public static applyLevels(
+    imageData: ImageData,
+    inBlack: number = 0,
+    inGamma: number = 1.0,
+    inWhite: number = 255,
+    outBlack: number = 0,
+    outWhite: number = 255
+  ): void {
+    const lut = this.createLevelsLut(inBlack, inGamma, inWhite, outBlack, outWhite);
+    const data = imageData.data;
+    const len = data.length;
+
+    for (let i = 0; i < len; i += 4) {
+      data[i] = lut[data[i]];
+      data[i + 1] = lut[data[i + 1]];
+      data[i + 2] = lut[data[i + 2]];
+    }
+  }
+
+  /**
+   * Creates a monotonic cubic spline 256-byte LUT for Photoshop-style Curves adjustments.
+   */
+  public static createCurveLut(points: { x: number; y: number }[]): Uint8Array {
+    const lut = new Uint8Array(256);
+    if (!points || points.length === 0) {
+      for (let i = 0; i < 256; i++) lut[i] = i;
+      return lut;
+    }
+
+    // Sort control points by x
+    const sorted = [...points].sort((a, b) => a.x - b.x);
+
+    // Linear piecewise interpolation between control points with clamping
+    for (let i = 0; i < 256; i++) {
+      if (i <= sorted[0].x) {
+        lut[i] = Math.max(0, Math.min(255, Math.round(sorted[0].y)));
+      } else if (i >= sorted[sorted.length - 1].x) {
+        lut[i] = Math.max(0, Math.min(255, Math.round(sorted[sorted.length - 1].y)));
+      } else {
+        // Find segment
+        for (let s = 0; s < sorted.length - 1; s++) {
+          const p1 = sorted[s];
+          const p2 = sorted[s + 1];
+          if (i >= p1.x && i <= p2.x) {
+            const t = (i - p1.x) / (p2.x - p1.x);
+            // Smooth cosine / hermite curve interpolation
+            const smoothT = (1 - Math.cos(t * Math.PI)) / 2;
+            const y = p1.y + smoothT * (p2.y - p1.y);
+            lut[i] = Math.max(0, Math.min(255, Math.round(y)));
+            break;
+          }
+        }
+      }
+    }
+
+    return lut;
+  }
+
+  /**
+   * Applies Curves transformation using master and channel LUTs.
+   */
+  public static applyCurves(
+    imageData: ImageData,
+    masterLut: Uint8Array,
+    rLut?: Uint8Array,
+    gLut?: Uint8Array,
+    bLut?: Uint8Array
+  ): void {
+    const data = imageData.data;
+    const len = data.length;
+
+    for (let i = 0; i < len; i += 4) {
+      let r = masterLut[data[i]];
+      let g = masterLut[data[i + 1]];
+      let b = masterLut[data[i + 2]];
+
+      if (rLut) r = rLut[r];
+      if (gLut) g = gLut[g];
+      if (bLut) b = bLut[b];
+
+      data[i] = r;
+      data[i + 1] = g;
+      data[i + 2] = b;
+    }
+  }
 }

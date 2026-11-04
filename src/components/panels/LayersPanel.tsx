@@ -84,6 +84,7 @@ export const LayersPanel: React.FC = () => {
     deleteLayer,
     mergeDown,
     reorderLayers,
+    openModal,
   } = useEditorStore();
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
@@ -150,6 +151,10 @@ export const LayersPanel: React.FC = () => {
           shortcut: 'Ctrl+E',
           disabled: store.layers.findIndex((l) => l.id === layer.id) <= 0,
           onClick: () => store.mergeDown(layer.id),
+        },
+        {
+          label: 'Layer Styles (Drop Shadow, Stroke)...',
+          onClick: () => store.openModal('layer-styles'),
         },
         {
           label: layer.locked ? 'Unlock Layer' : 'Lock Layer',
@@ -276,6 +281,7 @@ export const LayersPanel: React.FC = () => {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, layer.id)}
               onClick={() => selectLayer(layer.id)}
+              onDoubleClick={() => openModal('layer-styles')}
               onContextMenu={(e) => handleLayerContextMenu(e, layer)}
               className={`flex items-center px-2 py-1.5 cursor-pointer transition-colors ${
                 isSelected ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent' : 'hover:bg-pea-darker/60 text-pea-text'
@@ -310,6 +316,11 @@ export const LayersPanel: React.FC = () => {
 
               {/* Title & Stats */}
               <span className="flex-1 truncate text-xs">{layer.name}</span>
+              {(layer.styles?.dropShadow?.enabled || layer.styles?.stroke?.enabled) && (
+                <span className="text-[10px] font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1" title="Active Layer Styles">
+                  fx
+                </span>
+              )}
             </div>
           );
         })}
@@ -339,6 +350,15 @@ export const LayersPanel: React.FC = () => {
 
         {/* Standard layer actions */}
         <div className="flex items-center space-x-1">
+          <button
+            onClick={() => openModal('layer-styles')}
+            disabled={!activeLayer}
+            title="Layer Styles / Blending Options"
+            className="px-1.5 py-0.5 text-pea-text hover:text-pea-accent hover:bg-pea-hover rounded-xs font-mono font-bold text-xs disabled:opacity-25"
+          >
+            fx
+          </button>
+
           <button
             onClick={() => activeLayer && mergeDown(activeLayer.id)}
             disabled={!activeLayer || layers.findIndex((l) => l.id === activeLayerId) <= 0}

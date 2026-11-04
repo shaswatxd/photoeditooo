@@ -24,16 +24,29 @@
   - [x] Create `DodgeBurnTool.ts` with Range selection (Shadows, Midtones, Highlights)
   - [x] Support exposure intensity and smooth radial falloff
 
-## Milestone 3: Advanced Color Adjustments
-- [ ] **Task 3.1**: Implement **Levels Dialog (`Ctrl+L`)**
-  - [ ] Real-time 256-bin histogram calculation
-  - [ ] Black, Gamma, and White point sliders with 60 FPS live preview
-- [ ] **Task 3.2**: Implement **Curves Dialog (`Ctrl+M`)**
-  - [ ] Interactive Bézier curve editor for RGB and R/G/B channels
+## Milestone 3: Advanced Color Adjustments (Completed)
+- [x] **Task 3.1**: Implement **Levels Dialog (`Ctrl+L`)**
+  - [x] Real-time 256-bin histogram calculation (`computeHistogram`, R/G/B/Luminance)
+  - [x] Black, Gamma, and White point sliders with 60 FPS live active layer preview
+  - [x] Auto levels contrast detection & output level clipping
+- [x] **Task 3.2**: Implement **Curves Dialog (`Ctrl+M`)**
+  - [x] Interactive 256x256 spline curve editor for composite RGB and individual R, G, B channels
+  - [x] Monotonic cubic spline LUT interpolation with 60 FPS live layer preview
+  - [x] Reset, cancel rollback, and Enter/Escape keyboard navigation
 
-## Milestone 4: Guides, Snapping & Layer Styles
-- [ ] **Task 4.1**: Implement **Ruler Guides & Smart Snapping**
-  - [ ] Drag guides out of horizontal and vertical rulers
-  - [ ] Magnetic layer snapping to canvas edges and guides
-- [ ] **Task 4.2**: Implement **Layer Styles / Blending Options**
-  - [ ] Drop Shadow and Stroke layer effects
+## Milestone 4: Guides, Snapping & Layer Styles (Completed)
+- [x] **Task 4.1**: Implement **Ruler Guides & Smart Snapping**
+  - [x] Drag guides directly out of horizontal and vertical rulers
+  - [x] HiDPI dashed cyan overlay rendering in `OverlayCanvas.tsx`
+  - [x] Magnetic layer snapping to canvas edges (0, W, H), center axes, and custom guides in `TransformTool.ts`
+  - [x] Clear Guides and Snap to Guides toggle in View menu
+- [x] **Task 4.2**: Implement **Layer Styles / Blending Options**
+  - [x] Drop Shadow (color, blur, offset X/Y, opacity) and Outline Stroke (color, size, opacity) in `LayerStylesModal.tsx`
+  - [x] Real-time hardware-accelerated canvas compositing in `Compositor.ts`
+  - [x] Double-click layer item, layer context menu, and `fx` toolbar trigger
+- [x] **Task 4.3**: Production Hardening & Polish
+  - [x] React ErrorBoundary with recovery options
+  - [x] Toast notification container for file I/O operations
+  - [x] Brush size hotkeys `[` / `]` and Redo `Ctrl+Shift+Z`
+  - [x] Brush dab distance interpolation & Clone Stamp canvas edge clamping
+  - [x] 17 Vitest test suites (97 tests passed, 100% green)

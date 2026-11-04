@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, Guide, LayerStyles } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, safeHexColor } from '../utils/canvasHelper';
@@ -56,8 +56,19 @@ export interface EditorStore {
   rulerVisible: boolean;
   gridVisible: boolean;
 
+  // Guides & Snapping
+  guides: Guide[];
+  snapToGuides: boolean;
+  addGuide: (guide: Omit<Guide, 'id'>) => void;
+  removeGuide: (id: string) => void;
+  clearGuides: () => void;
+  setSnapToGuides: (snap: boolean) => void;
+
+  // Layer Styles
+  setLayerStyles: (id: string, styles: LayerStyles) => void;
+
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | null;
 
   // Mobile & Sidebar state
   isSidebarOpen: boolean;
@@ -100,7 +111,7 @@ export interface EditorStore {
   jumpToHistory: (index: number) => void;
 
   // Modal actions
-  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | null) => void;
+  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | null) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
@@ -164,6 +175,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         hasDocument: false,
         isWelcomeScreen: true,
         activeTool: 'move',
+        guides: [],
       });
     },
     loadSampleProject: () => {
@@ -205,6 +217,30 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     pan: { x: 0, y: 0 },
     rulerVisible: true,
     gridVisible: false,
+    guides: [],
+    snapToGuides: true,
+    addGuide: (guide) => {
+      const id = 'guide_' + Math.random().toString(36).substring(2, 9);
+      set((s) => ({ guides: [...s.guides, { ...guide, id }] }));
+    },
+    removeGuide: (id) => {
+      set((s) => ({ guides: s.guides.filter((g) => g.id !== id) }));
+    },
+    clearGuides: () => set({ guides: [] }),
+    setSnapToGuides: (snap) => set({ snapToGuides: snap }),
+
+    setLayerStyles: (id, styles) => {
+      const state = get();
+      const target = state.layers.find((l) => l.id === id);
+      if (!target) return;
+      target.styles = JSON.parse(JSON.stringify(styles));
+      history.pushState(`Layer Styles (${target.name})`, state.layers, state.activeLayerId);
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+      });
+    },
+
     modalOpen: null,
     isSidebarOpen: false,
     contextMenu: null,

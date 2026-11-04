@@ -18,7 +18,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   startPoint = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState } = useEditorStore();
+  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides } = useEditorStore();
 
   const stateRef = useRef({
     cursorPos,
@@ -32,6 +32,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     pan,
     selectionMask,
     transformState,
+    guides,
   });
 
   useEffect(() => {
@@ -47,8 +48,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       pan,
       selectionMask,
       transformState,
+      guides,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask, transformState]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -324,6 +326,27 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 0.6 / state.zoom;
         ctx.stroke();
+        ctx.restore();
+      }
+
+      // 4b. Draw Ruler Guides (Dashed Cyan Lines)
+      if (state.guides && state.guides.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#00d2ff';
+        ctx.lineWidth = 1 / state.zoom;
+        ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
+
+        for (const guide of state.guides) {
+          ctx.beginPath();
+          if (guide.type === 'h') {
+            ctx.moveTo(-10000, guide.pos);
+            ctx.lineTo(20000, guide.pos);
+          } else {
+            ctx.moveTo(guide.pos, -10000);
+            ctx.lineTo(guide.pos, 20000);
+          }
+          ctx.stroke();
+        }
         ctx.restore();
       }
 

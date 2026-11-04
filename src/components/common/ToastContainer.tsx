@@ -1,0 +1,81 @@
+import React, { useState, useEffect } from 'react';
+import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
+
+export interface ToastItem {
+  id: string;
+  message: string;
+  type: 'info' | 'success' | 'error';
+}
+
+type ToastListener = (toasts: ToastItem[]) => void;
+
+let toastsList: ToastItem[] = [];
+const listeners: Set<ToastListener> = new Set();
+
+export const notify = (
+  message: string,
+  type: 'info' | 'success' | 'error' = 'info',
+  duration = 3200
+) => {
+  const id = 'toast_' + Math.random().toString(36).substring(2, 9);
+  const newToast: ToastItem = { id, message, type };
+  toastsList = [...toastsList, newToast];
+  listeners.forEach((fn) => fn(toastsList));
+
+  setTimeout(() => {
+    toastsList = toastsList.filter((t) => t.id !== id);
+    listeners.forEach((fn) => fn(toastsList));
+  }, duration);
+};
+
+export const ToastContainer: React.FC = () => {
+  const [toasts, setToasts] = useState<ToastItem[]>(toastsList);
+
+  useEffect(() => {
+    const handleChange = (list: ToastItem[]) => setToasts([...list]);
+    listeners.add(handleChange);
+    return () => {
+      listeners.delete(handleChange);
+    };
+  }, []);
+
+  if (toasts.length === 0) return null;
+
+  return (
+    <div className="fixed bottom-8 right-6 z-50 flex flex-col space-y-2 pointer-events-none select-none">
+      {toasts.map((toast) => {
+        const isSuccess = toast.type === 'success';
+        const isError = toast.type === 'error';
+
+        return (
+          <div
+            key={toast.id}
+            className={`pointer-events-auto flex items-center space-x-2.5 px-3.5 py-2.5 rounded shadow-lg border text-xs max-w-sm transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 ${
+              isSuccess
+                ? 'bg-pea-panel border-emerald-500/50 text-emerald-200'
+                : isError
+                ? 'bg-pea-panel border-red-500/50 text-red-200'
+                : 'bg-pea-panel border-pea-accent/50 text-pea-bright'
+            }`}
+          >
+            {isSuccess && <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />}
+            {isError && <AlertCircle size={15} className="text-red-400 shrink-0" />}
+            {!isSuccess && !isError && <Info size={15} className="text-pea-accent shrink-0" />}
+
+            <span className="flex-1 font-sans">{toast.message}</span>
+
+            <button
+              onClick={() => {
+                toastsList = toastsList.filter((t) => t.id !== toast.id);
+                listeners.forEach((fn) => fn(toastsList));
+              }}
+              className="text-pea-text/50 hover:text-pea-bright p-0.5"
+            >
+              <X size={12} />
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+};

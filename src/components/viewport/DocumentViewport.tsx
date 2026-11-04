@@ -424,6 +424,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Transform / Move Tool
     if (store.activeTool === 'move') {
+      toolsRef.current.transform.snapOptions = {
+        enabled: store.snapToGuides,
+        docWidth: store.document.width,
+        docHeight: store.document.height,
+        guides: store.guides,
+      };
       toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, activeLayer);
       return;
     }

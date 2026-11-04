@@ -1,4 +1,4 @@
-import { BlendMode } from '../types/editor';
+import { BlendMode, LayerStyles } from '../types/editor';
 import { createCanvas, clampDimensions } from '../utils/canvasHelper';
 
 export interface LayerOptions {
@@ -12,6 +12,7 @@ export interface LayerOptions {
   blendMode?: BlendMode;
   x?: number;
   y?: number;
+  styles?: LayerStyles;
 }
 
 export class Layer {
@@ -25,6 +26,7 @@ export class Layer {
   public blendMode: BlendMode;
   public x: number;
   public y: number;
+  public styles: LayerStyles;
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
 
@@ -40,6 +42,7 @@ export class Layer {
     this.blendMode = options.blendMode ?? 'source-over';
     this.x = options.x ?? 0;
     this.y = options.y ?? 0;
+    this.styles = options.styles ? JSON.parse(JSON.stringify(options.styles)) : {};
 
     this.canvas = createCanvas(this.width, this.height);
     const ctx = this.canvas.getContext('2d');
@@ -103,6 +106,7 @@ export class Layer {
       blendMode: this.blendMode,
       x: this.x,
       y: this.y,
+      styles: this.styles,
     });
 
     clone.ctx.drawImage(this.canvas, 0, 0);

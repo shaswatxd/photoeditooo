@@ -1,4 +1,5 @@
 import React from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
 
 interface RulersProps {
   width: number;
@@ -9,6 +10,8 @@ interface RulersProps {
 }
 
 export const Rulers: React.FC<RulersProps> = ({ width, height, zoom, panX, panY }) => {
+  const store = useEditorStore();
+
   // Ensure at least 65 screen pixels between labels so numbers NEVER overlap
   const minScreenLabelDistance = 65;
   const targetDocStep = minScreenLabelDistance / Math.max(0.005, zoom);
@@ -39,6 +42,44 @@ export const Rulers: React.FC<RulersProps> = ({ width, height, zoom, panX, panY 
     }
   }
 
+  const handleHorizontalPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const rulerEl = e.currentTarget;
+    const rulerRect = rulerEl.getBoundingClientRect();
+
+    const handlePointerUp = (upEvent: PointerEvent) => {
+      window.removeEventListener('pointerup', handlePointerUp);
+
+      const clientY = upEvent.clientY;
+      if (clientY > rulerRect.bottom) {
+        const relY = clientY - rulerRect.bottom;
+        const docY = (relY - panY) / zoom;
+        store.addGuide({ type: 'h', pos: Math.round(docY) });
+      }
+    };
+
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
+  const handleVerticalPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const rulerEl = e.currentTarget;
+    const rulerRect = rulerEl.getBoundingClientRect();
+
+    const handlePointerUp = (upEvent: PointerEvent) => {
+      window.removeEventListener('pointerup', handlePointerUp);
+
+      const clientX = upEvent.clientX;
+      if (clientX > rulerRect.right) {
+        const relX = clientX - rulerRect.right;
+        const docX = (relX - panX) / zoom;
+        store.addGuide({ type: 'v', pos: Math.round(docX) });
+      }
+    };
+
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
   return (
     <>
       {/* Corner box */}
@@ -46,9 +87,13 @@ export const Rulers: React.FC<RulersProps> = ({ width, height, zoom, panX, panY 
         px
       </div>
 
-      {/* Horizontal Ruler */}
-      <div className="absolute top-0 left-4 right-0 h-4 bg-pea-darker border-b border-pea-border overflow-hidden z-10 pointer-events-none select-none">
-        <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono">
+      {/* Horizontal Ruler (Draggable for Guides) */}
+      <div
+        onPointerDown={handleHorizontalPointerDown}
+        className="absolute top-0 left-4 right-0 h-4 bg-pea-darker border-b border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ns-resize select-none"
+        title="Drag down to create a Horizontal Guide"
+      >
+        <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono pointer-events-none">
           {hTicks.map((t, idx) => (
             <g key={idx}>
               <line
@@ -69,9 +114,13 @@ export const Rulers: React.FC<RulersProps> = ({ width, height, zoom, panX, panY 
         </svg>
       </div>
 
-      {/* Vertical Ruler */}
-      <div className="absolute top-4 left-0 bottom-0 w-4 bg-pea-darker border-r border-pea-border overflow-hidden z-10 pointer-events-none select-none">
-        <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono">
+      {/* Vertical Ruler (Draggable for Guides) */}
+      <div
+        onPointerDown={handleVerticalPointerDown}
+        className="absolute top-4 left-0 bottom-0 w-4 bg-pea-darker border-r border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ew-resize select-none"
+        title="Drag right to create a Vertical Guide"
+      >
+        <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono pointer-events-none">
           {vTicks.map((t, idx) => (
             <g key={idx}>
               <line

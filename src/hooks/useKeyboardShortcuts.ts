@@ -71,6 +71,40 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Levels Adjustment (Ctrl+L)
+      if (isCtrl && (e.key === 'l' || e.key === 'L')) {
+        e.preventDefault();
+        if (store.hasDocument && store.activeLayerId) {
+          store.openModal('levels');
+        }
+        return;
+      }
+
+      // Curves Adjustment (Ctrl+M)
+      if (isCtrl && (e.key === 'm' || e.key === 'M')) {
+        e.preventDefault();
+        if (store.hasDocument && store.activeLayerId) {
+          store.openModal('curves');
+        }
+        return;
+      }
+
+      // Brush Size '[' and ']'
+      if (e.key === '[') {
+        e.preventDefault();
+        const cur = store.toolOptions.brushSize || 20;
+        const next = Math.max(1, cur <= 10 ? cur - 1 : cur <= 30 ? cur - 2 : cur - 5);
+        store.setToolOptions({ brushSize: next, eraserSize: next, healingSize: next });
+        return;
+      }
+      if (e.key === ']') {
+        e.preventDefault();
+        const cur = store.toolOptions.brushSize || 20;
+        const next = Math.min(500, cur < 10 ? cur + 1 : cur < 30 ? cur + 2 : cur + 5);
+        store.setToolOptions({ brushSize: next, eraserSize: next, healingSize: next });
+        return;
+      }
+
       // Toggle Rulers (Ctrl+R) - prevent native browser page reload!
       if (isCtrl && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault();

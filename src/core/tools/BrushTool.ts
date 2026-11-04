@@ -37,32 +37,40 @@ export class BrushTool extends BaseTool {
   public onPointerMove(x: number, y: number, layer: Layer): void {
     if (!this.isDrawing || layer.locked) return;
 
-    const ctx = layer.ctx;
-    ctx.save();
-    if (this.selectionMask?.hasSelection()) {
-      this.selectionMask.applyClip(ctx, layer.x, layer.y);
-    }
-
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
-    ctx.strokeStyle = this.options.color;
-    ctx.lineWidth = Math.max(1, this.options.size);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
-    if (hardness < 0.95) {
-      const blurRadius = (1 - hardness) * (this.options.size / 2);
-      ctx.shadowColor = this.options.color;
-      ctx.shadowBlur = blurRadius;
+    const dist = Math.hypot(x - this.lastX, y - this.lastY);
+
+    if (hardness < 0.95 && dist > 1) {
+      const radius = Math.max(1, this.options.size / 2);
+      const step = Math.max(1, radius * 0.25);
+      const numSteps = Math.ceil(dist / step);
+      for (let s = 1; s <= numSteps; s++) {
+        const t = s / numSteps;
+        const curX = this.lastX + (x - this.lastX) * t;
+        const curY = this.lastY + (y - this.lastY) * t;
+        this.drawPoint(curX, curY, layer);
+      }
+    } else {
+      const ctx = layer.ctx;
+      ctx.save();
+      if (this.selectionMask?.hasSelection()) {
+        this.selectionMask.applyClip(ctx, layer.x, layer.y);
+      }
+
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
+      ctx.strokeStyle = this.options.color;
+      ctx.lineWidth = Math.max(1, this.options.size);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      ctx.beginPath();
+      ctx.moveTo(this.lastX - layer.x, this.lastY - layer.y);
+      ctx.lineTo(x - layer.x, y - layer.y);
+      ctx.stroke();
+
+      ctx.restore();
     }
-
-    ctx.beginPath();
-    ctx.moveTo(this.lastX - layer.x, this.lastY - layer.y);
-    ctx.lineTo(x - layer.x, y - layer.y);
-    ctx.stroke();
-
-    ctx.restore();
 
     this.lastX = x;
     this.lastY = y;

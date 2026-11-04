@@ -73,7 +73,7 @@ export class MagicWandTool extends BaseTool {
 
     if (this.options.contiguous) {
       // Breadth-First-Search (BFS) flood fill
-      const queue = new Int32Array(Math.min(1000000, width * height));
+      let queue = new Int32Array(Math.min(1000000, width * height));
       let head = 0;
       let tail = 0;
 
@@ -104,9 +104,16 @@ export class MagicWandTool extends BaseTool {
           if (n >= 0 && visited[n] === 0) {
             if (isMatch(n)) {
               visited[n] = 1;
-              if (tail < queue.length) {
-                queue[tail++] = n;
+              if (tail >= queue.length) {
+                if (queue.length * 2 <= Math.max(8000000, width * height * 2)) {
+                  const nextQueue = new Int32Array(queue.length * 2);
+                  nextQueue.set(queue);
+                  queue = nextQueue;
+                } else {
+                  continue;
+                }
               }
+              queue[tail++] = n;
             } else {
               visited[n] = 2; // Marked non-matching
             }

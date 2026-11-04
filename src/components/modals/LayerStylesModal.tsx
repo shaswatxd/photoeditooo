@@ -1,0 +1,369 @@
+import React, { useState, useEffect } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+import { LayerStyles } from '../../types/editor';
+import { X, Check, RotateCcw } from 'lucide-react';
+
+export const LayerStylesModal: React.FC = () => {
+  const { modalOpen, openModal, layers, activeLayerId, setLayerStyles } = useEditorStore();
+  const activeLayer = layers.find((l) => l.id === activeLayerId);
+
+  const [activeTab, setActiveTab] = useState<'dropShadow' | 'stroke'>('dropShadow');
+
+  // Drop Shadow options
+  const [dsEnabled, setDsEnabled] = useState(false);
+  const [dsColor, setDsColor] = useState('#000000');
+  const [dsOpacity, setDsOpacity] = useState(0.75);
+  const [dsOffsetX, setDsOffsetX] = useState(4);
+  const [dsOffsetY, setDsOffsetY] = useState(4);
+  const [dsBlur, setDsBlur] = useState(8);
+
+  // Stroke options
+  const [strokeEnabled, setStrokeEnabled] = useState(false);
+  const [strokeColor, setStrokeColor] = useState('#ff0000');
+  const [strokeSize, setStrokeSize] = useState(3);
+  const [strokeOpacity, setStrokeOpacity] = useState(1.0);
+
+  // Save initial backup
+  const [initialStyles, setInitialStyles] = useState<LayerStyles | null>(null);
+
+  useEffect(() => {
+    if (modalOpen === 'layer-styles' && activeLayer) {
+      const s = activeLayer.styles || {};
+      setInitialStyles(JSON.parse(JSON.stringify(s)));
+
+      setDsEnabled(s.dropShadow?.enabled ?? false);
+      setDsColor(s.dropShadow?.color ?? '#000000');
+      setDsOpacity(s.dropShadow?.opacity ?? 0.75);
+      setDsOffsetX(s.dropShadow?.offsetX ?? 4);
+      setDsOffsetY(s.dropShadow?.offsetY ?? 4);
+      setDsBlur(s.dropShadow?.blur ?? 8);
+
+      setStrokeEnabled(s.stroke?.enabled ?? false);
+      setStrokeColor(s.stroke?.color ?? '#ff0000');
+      setStrokeSize(s.stroke?.size ?? 3);
+      setStrokeOpacity(s.stroke?.opacity ?? 1.0);
+    }
+  }, [modalOpen, activeLayerId]);
+
+  if (modalOpen !== 'layer-styles' || !activeLayer) return null;
+
+  const currentStyles: LayerStyles = {
+    dropShadow: {
+      enabled: dsEnabled,
+      color: dsColor,
+      opacity: dsOpacity,
+      offsetX: dsOffsetX,
+      offsetY: dsOffsetY,
+      blur: dsBlur,
+    },
+    stroke: {
+      enabled: strokeEnabled,
+      color: strokeColor,
+      size: strokeSize,
+      opacity: strokeOpacity,
+    },
+  };
+
+  const handleApply = () => {
+    setLayerStyles(activeLayer.id, currentStyles);
+    openModal(null);
+  };
+
+  const handleCancel = () => {
+    if (initialStyles) {
+      setLayerStyles(activeLayer.id, initialStyles);
+    }
+    openModal(null);
+  };
+
+  const handleReset = () => {
+    setDsEnabled(false);
+    setDsColor('#000000');
+    setDsOpacity(0.75);
+    setDsOffsetX(4);
+    setDsOffsetY(4);
+    setDsBlur(8);
+
+    setStrokeEnabled(false);
+    setStrokeColor('#ff0000');
+    setStrokeSize(3);
+    setStrokeOpacity(1.0);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none"
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') handleCancel();
+        if (e.key === 'Enter') handleApply();
+      }}
+    >
+      <div className="bg-pea-panel border border-pea-border rounded shadow-2xl w-[520px] flex flex-col overflow-hidden text-pea-text animate-in fade-in zoom-in-95 duration-100">
+        {/* Header */}
+        <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
+          <span className="text-xs font-semibold text-pea-bright">
+            Layer Style — {activeLayer.name}
+          </span>
+          <button
+            onClick={handleCancel}
+            className="text-pea-text hover:text-pea-bright p-0.5 rounded hover:bg-pea-hover cursor-pointer"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="flex h-72">
+          {/* Left: Styles Checklist */}
+          <div className="w-44 bg-pea-darkest border-r border-pea-border p-2 space-y-1">
+            <div className="text-[10px] uppercase font-semibold text-pea-text/50 px-2 py-1">
+              Styles
+            </div>
+
+            {/* Drop Shadow Tab */}
+            <div
+              onClick={() => setActiveTab('dropShadow')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'dropShadow'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={dsEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setDsEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Drop Shadow</span>
+            </div>
+
+            {/* Stroke Tab */}
+            <div
+              onClick={() => setActiveTab('stroke')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'stroke'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={strokeEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setStrokeEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Stroke</span>
+            </div>
+          </div>
+
+          {/* Right: Style Parameters */}
+          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-pea-panel text-xs">
+            {activeTab === 'dropShadow' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Drop Shadow Settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={dsEnabled}
+                      onChange={(e) => setDsEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                {/* Color & Opacity */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] text-pea-text/75 block mb-1">Shadow Color</label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={dsColor}
+                        onChange={(e) => setDsColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={dsColor}
+                        onChange={(e) => setDsColor(e.target.value)}
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Opacity</span>
+                      <span>{Math.round(dsOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={dsOpacity}
+                      onChange={(e) => setDsOpacity(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Offsets */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Offset X</span>
+                      <span>{dsOffsetX} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-50"
+                      max="50"
+                      value={dsOffsetX}
+                      onChange={(e) => setDsOffsetX(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Offset Y</span>
+                      <span>{dsOffsetY} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-50"
+                      max="50"
+                      value={dsOffsetY}
+                      onChange={(e) => setDsOffsetY(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Blur */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <span>Size / Blur</span>
+                    <span>{dsBlur} px</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="60"
+                    value={dsBlur}
+                    onChange={(e) => setDsBlur(Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Stroke Settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={strokeEnabled}
+                      onChange={(e) => setStrokeEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                {/* Color & Size */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] text-pea-text/75 block mb-1">Stroke Color</label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={strokeColor}
+                        onChange={(e) => setStrokeColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={strokeColor}
+                        onChange={(e) => setStrokeColor(e.target.value)}
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Size</span>
+                      <span>{strokeSize} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="30"
+                      value={strokeSize}
+                      onChange={(e) => setStrokeSize(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Opacity */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <span>Opacity</span>
+                    <span>{Math.round(strokeOpacity * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={strokeOpacity}
+                    onChange={(e) => setStrokeOpacity(Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
+          <button
+            onClick={handleReset}
+            className="flex items-center space-x-1 text-xs text-pea-text/75 hover:text-pea-bright cursor-pointer"
+          >
+            <RotateCcw size={12} />
+            <span>Reset</span>
+          </button>
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={handleCancel}
+              className="px-3.5 py-1.5 text-xs text-pea-text hover:bg-pea-hover cursor-pointer rounded-xs"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleApply}
+              className="px-4 py-1.5 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer rounded-xs flex items-center space-x-1"
+            >
+              <Check size={13} />
+              <span>OK</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

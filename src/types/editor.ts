@@ -47,6 +47,33 @@ export interface Rect {
   height: number;
 }
 
+export interface DropShadowStyle {
+  enabled: boolean;
+  color: string;
+  blur: number;
+  offsetX: number;
+  offsetY: number;
+  opacity: number;
+}
+
+export interface StrokeStyle {
+  enabled: boolean;
+  color: string;
+  size: number;
+  opacity: number;
+}
+
+export interface LayerStyles {
+  dropShadow?: DropShadowStyle;
+  stroke?: StrokeStyle;
+}
+
+export interface Guide {
+  id: string;
+  type: 'h' | 'v';
+  pos: number;
+}
+
 export interface LayerData {
   id: string;
   name: string;
