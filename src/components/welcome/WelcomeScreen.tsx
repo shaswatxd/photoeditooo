@@ -140,7 +140,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
             setIsDragging(true);
           }}
           onDragLeave={() => setIsDragging(false)}
-          onDrop={(e) => {
+          onDrop={() => {
             setIsDragging(false);
           }}
           className={`border-2 border-dashed rounded-xs p-6 text-center transition-all cursor-pointer ${
