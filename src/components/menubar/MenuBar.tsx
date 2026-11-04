@@ -569,7 +569,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           <MenuDropdown
             key={menu.title}
             title={menu.title}
-            items={menu.items}
+            items={isMobile ? menu.items.map((item) => ({ ...item, shortcut: undefined })) : menu.items}
             isOpen={activeMenu === menu.title}
             onToggle={() => setActiveMenu(activeMenu === menu.title ? null : menu.title)}
             onClose={() => setActiveMenu(null)}
