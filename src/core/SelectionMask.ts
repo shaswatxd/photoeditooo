@@ -1,4 +1,5 @@
 import { Rect, Point } from '../types/editor';
+import { createCanvas } from '../utils/canvasHelper';
 
 export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
 
@@ -77,6 +78,214 @@ export class SelectionMask {
     this.maskData = maskData;
     this.points = [];
     this.active = true;
+  }
+
+  /**
+   * Generates a full document mask buffer (values 0 or 255) from the current selection.
+   */
+  public getMaskData(docWidth: number, docHeight: number): Uint8Array {
+    const data = new Uint8Array(docWidth * docHeight);
+    if (!this.hasSelection()) return data;
+
+    for (let y = 0; y < docHeight; y++) {
+      for (let x = 0; x < docWidth; x++) {
+        if (this.isInside(x, y)) {
+          data[y * docWidth + x] = 255;
+        }
+      }
+    }
+    return data;
+  }
+
+  /**
+   * Recreates this.maskCanvas and updates this.rect from this.maskData.
+   */
+  public syncFromMaskData(maskData: Uint8Array, docWidth: number, docHeight: number): void {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    let anyActive = false;
+
+    for (let y = 0; y < docHeight; y++) {
+      for (let x = 0; x < docWidth; x++) {
+        if (maskData[y * docWidth + x] > 0) {
+          anyActive = true;
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (!anyActive) {
+      this.clear();
+      return;
+    }
+
+    const canvas = createCanvas(docWidth, docHeight);
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const imgData = ctx.createImageData(docWidth, docHeight);
+      const d = imgData.data;
+      for (let i = 0; i < maskData.length; i++) {
+        const val = maskData[i];
+        const idx = i * 4;
+        d[idx] = 255;
+        d[idx + 1] = 255;
+        d[idx + 2] = 255;
+        d[idx + 3] = val;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    this.type = 'mask';
+    this.rect = { x: 0, y: 0, width: docWidth, height: docHeight };
+    this.maskData = maskData;
+    this.maskCanvas = canvas;
+    this.points = [];
+    this.active = true;
+  }
+
+  /**
+   * Modifies selection into a border band of specified pixel width.
+   * Uses morphological gradient (dilation minus erosion).
+   */
+  public border(width: number, docWidth: number, docHeight: number): void {
+    if (!this.hasSelection()) return;
+    const currentMask = this.getMaskData(docWidth, docHeight);
+    const borderData = new Uint8Array(docWidth * docHeight);
+    const r = Math.max(1, Math.round(width / 2));
+
+    for (let y = 0; y < docHeight; y++) {
+      for (let x = 0; x < docWidth; x++) {
+        let hasInside = false;
+        let hasOutside = false;
+
+        const yMin = Math.max(0, y - r);
+        const yMax = Math.min(docHeight - 1, y + r);
+        const xMin = Math.max(0, x - r);
+        const xMax = Math.min(docWidth - 1, x + r);
+
+        for (let ny = yMin; ny <= yMax; ny++) {
+          for (let nx = xMin; nx <= xMax; nx++) {
+            if ((nx - x) * (nx - x) + (ny - y) * (ny - y) <= r * r) {
+              const val = currentMask[ny * docWidth + nx];
+              if (val > 128) hasInside = true;
+              else hasOutside = true;
+              if (hasInside && hasOutside) break;
+            }
+          }
+          if (hasInside && hasOutside) break;
+        }
+
+        if (hasInside && hasOutside) {
+          borderData[y * docWidth + x] = 255;
+        }
+      }
+    }
+
+    this.syncFromMaskData(borderData, docWidth, docHeight);
+  }
+
+  /**
+   * Feathers the selection edge with a separable Gaussian / box blur.
+   */
+  public feather(radius: number, docWidth: number, docHeight: number): void {
+    if (!this.hasSelection() || radius <= 0) return;
+    const currentMask = this.getMaskData(docWidth, docHeight);
+    const r = Math.max(1, Math.min(50, Math.round(radius)));
+    const temp = new Float32Array(docWidth * docHeight);
+    const output = new Uint8Array(docWidth * docHeight);
+
+    // Horizontal box pass
+    for (let y = 0; y < docHeight; y++) {
+      let sum = 0;
+      let count = 0;
+      const yOffset = y * docWidth;
+
+      for (let x = -r; x <= r; x++) {
+        if (x >= 0 && x < docWidth) {
+          sum += currentMask[yOffset + x];
+          count++;
+        }
+      }
+
+      for (let x = 0; x < docWidth; x++) {
+        temp[yOffset + x] = sum / count;
+        const removeX = x - r;
+        const addX = x + r + 1;
+        if (removeX >= 0) {
+          sum -= currentMask[yOffset + removeX];
+          count--;
+        }
+        if (addX < docWidth) {
+          sum += currentMask[yOffset + addX];
+          count++;
+        }
+      }
+    }
+
+    // Vertical box pass
+    for (let x = 0; x < docWidth; x++) {
+      let sum = 0;
+      let count = 0;
+
+      for (let y = -r; y <= r; y++) {
+        if (y >= 0 && y < docHeight) {
+          sum += temp[y * docWidth + x];
+          count++;
+        }
+      }
+
+      for (let y = 0; y < docHeight; y++) {
+        output[y * docWidth + x] = Math.round(sum / count);
+        const removeY = y - r;
+        const addY = y + r + 1;
+        if (removeY >= 0) {
+          sum -= temp[removeY * docWidth + x];
+          count--;
+        }
+        if (addY < docHeight) {
+          sum += temp[addY * docWidth + x];
+          count++;
+        }
+      }
+    }
+
+    this.syncFromMaskData(output, docWidth, docHeight);
+  }
+
+  /**
+   * Smooths the selection by removing single-pixel spikes and jagged edges.
+   */
+  public smooth(radius: number, docWidth: number, docHeight: number): void {
+    if (!this.hasSelection()) return;
+    const currentMask = this.getMaskData(docWidth, docHeight);
+    const r = Math.max(1, Math.min(5, Math.round(radius)));
+    const smoothed = new Uint8Array(docWidth * docHeight);
+
+    for (let y = 0; y < docHeight; y++) {
+      for (let x = 0; x < docWidth; x++) {
+        let insideCount = 0;
+        let totalCount = 0;
+        const yMin = Math.max(0, y - r);
+        const yMax = Math.min(docHeight - 1, y + r);
+        const xMin = Math.max(0, x - r);
+        const xMax = Math.min(docWidth - 1, x + r);
+
+        for (let ny = yMin; ny <= yMax; ny++) {
+          for (let nx = xMin; nx <= xMax; nx++) {
+            totalCount++;
+            if (currentMask[ny * docWidth + nx] > 128) {
+              insideCount++;
+            }
+          }
+        }
+
+        smoothed[y * docWidth + x] = insideCount >= totalCount / 2 ? 255 : 0;
+      }
+    }
+
+    this.syncFromMaskData(smoothed, docWidth, docHeight);
   }
 
   public setEllipse(x: number, y: number, width: number, height: number): void {
@@ -200,7 +409,8 @@ export class SelectionMask {
       const ix = Math.floor(x - this.rect.x);
       const iy = Math.floor(y - this.rect.y);
       const idx = iy * this.rect.width + ix;
-      return this.maskData[idx] === 1;
+      const val = this.maskData[idx] ?? 0;
+      return val > 128 || val === 1;
     }
 
     return true;

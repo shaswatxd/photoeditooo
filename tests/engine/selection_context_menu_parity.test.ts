@@ -82,4 +82,42 @@ describe('Photopea Selection Operations & Context Menu Parity', () => {
 
     expect(store.historyEntries.length).toBeGreaterThan(0);
   });
+
+  it('should generate a border selection band around selection boundaries', () => {
+    const mask = new SelectionMask();
+    mask.setRect(20, 20, 40, 40);
+
+    mask.border(4, 100, 100);
+    expect(mask.type).toBe('mask');
+    expect(mask.hasSelection()).toBe(true);
+
+    // Points deep inside (e.g. 40, 40) should be outside the border band
+    expect(mask.isInside(40, 40)).toBe(false);
+    // Points far outside (e.g. 5, 5) should be outside the border band
+    expect(mask.isInside(5, 5)).toBe(false);
+    // Boundary pixels (e.g. near 20, 30 or 60, 30) should be inside the border band
+    expect(mask.isInside(20, 30)).toBe(true);
+  });
+
+  it('should feather selection mask values smoothly', () => {
+    const mask = new SelectionMask();
+    mask.setRect(20, 20, 40, 40);
+
+    mask.feather(3, 100, 100);
+    expect(mask.type).toBe('mask');
+    expect(mask.hasSelection()).toBe(true);
+    expect(mask.maskData).toBeDefined();
+    // Center point (40, 40) should remain inside
+    expect(mask.isInside(40, 40)).toBe(true);
+  });
+
+  it('should smooth selection mask removing jagged spikes', () => {
+    const mask = new SelectionMask();
+    mask.setRect(20, 20, 40, 40);
+
+    mask.smooth(2, 100, 100);
+    expect(mask.type).toBe('mask');
+    expect(mask.hasSelection()).toBe(true);
+    expect(mask.isInside(40, 40)).toBe(true);
+  });
 });

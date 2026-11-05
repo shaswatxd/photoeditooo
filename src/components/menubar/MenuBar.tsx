@@ -114,6 +114,89 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     store.pushHistory('Rotate 90° CW');
   };
 
+  const flipCanvas = (direction: 'horizontal' | 'vertical') => {
+    const docW = store.document.width;
+    const docH = store.document.height;
+
+    for (const l of store.layers) {
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = l.width;
+      tempCanvas.height = l.height;
+      const tCtx = tempCanvas.getContext('2d');
+      if (!tCtx) continue;
+      tCtx.drawImage(l.canvas, 0, 0);
+
+      l.ctx.save();
+      l.ctx.clearRect(0, 0, l.width, l.height);
+      if (direction === 'horizontal') {
+        l.ctx.translate(l.width, 0);
+        l.ctx.scale(-1, 1);
+        l.x = docW - (l.x + l.width);
+      } else {
+        l.ctx.translate(0, l.height);
+        l.ctx.scale(1, -1);
+        l.y = docH - (l.y + l.height);
+      }
+      l.ctx.drawImage(tempCanvas, 0, 0);
+      l.ctx.restore();
+    }
+
+    useEditorStore.setState({ layers: [...store.layers] });
+    store.pushHistory(`Flip Canvas ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+  };
+
+  const rotateCanvas90 = (clockwise = true) => {
+    const oldW = store.document.width;
+    const oldH = store.document.height;
+    const newW = oldH;
+    const newH = oldW;
+
+    for (const l of store.layers) {
+      const origW = l.width;
+      const origH = l.height;
+      const tempCanvas = document.createElement('canvas');
+      tempCanvas.width = origW;
+      tempCanvas.height = origH;
+      const tCtx = tempCanvas.getContext('2d');
+      if (!tCtx) continue;
+      tCtx.drawImage(l.canvas, 0, 0);
+
+      l.canvas.width = origH;
+      l.canvas.height = origW;
+      l.width = origH;
+      l.height = origW;
+
+      l.ctx.save();
+      if (clockwise) {
+        l.ctx.translate(origH, 0);
+        l.ctx.rotate(Math.PI / 2);
+        const oldX = l.x;
+        const oldY = l.y;
+        l.x = oldH - (oldY + origH);
+        l.y = oldX;
+      } else {
+        l.ctx.translate(0, origW);
+        l.ctx.rotate(-Math.PI / 2);
+        const oldX = l.x;
+        const oldY = l.y;
+        l.x = oldY;
+        l.y = oldW - (oldX + origW);
+      }
+      l.ctx.drawImage(tempCanvas, 0, 0);
+      l.ctx.restore();
+    }
+
+    useEditorStore.setState({
+      document: {
+        ...store.document,
+        width: newW,
+        height: newH,
+      },
+      layers: [...store.layers],
+    });
+    store.pushHistory(clockwise ? 'Rotate 90° CW' : 'Rotate 90° CCW');
+  };
+
   // 1. File Menu
   const isMobile = isMobileOrTouchDevice();
   const fileItems: MenuItem[] = [
@@ -201,6 +284,49 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       shortcut: 'Ctrl+T',
       disabled: isLayerLocked,
       onClick: () => store.startTransform(),
+    },
+    {
+      label: 'Transform',
+      disabled: isLayerLocked,
+      submenu: [
+        {
+          label: 'Scale',
+          onClick: () => store.startTransform(),
+        },
+        {
+          label: 'Rotate',
+          onClick: () => store.startTransform(),
+        },
+        { divider: true },
+        {
+          label: 'Rotate 180°',
+          onClick: () => {
+            rotateActiveLayer90();
+            rotateActiveLayer90();
+          },
+        },
+        {
+          label: 'Rotate 90° Clockwise',
+          onClick: () => rotateActiveLayer90(),
+        },
+        {
+          label: 'Rotate 90° Counter-Clockwise',
+          onClick: () => {
+            rotateActiveLayer90();
+            rotateActiveLayer90();
+            rotateActiveLayer90();
+          },
+        },
+        { divider: true },
+        {
+          label: 'Flip Horizontal',
+          onClick: () => flipActiveLayer('horizontal'),
+        },
+        {
+          label: 'Flip Vertical',
+          onClick: () => flipActiveLayer('vertical'),
+        },
+      ],
     },
     {
       label: 'Clear Selection Content',
@@ -301,19 +427,33 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Flip Horizontal',
-      disabled: isLayerLocked,
-      onClick: () => flipActiveLayer('horizontal'),
-    },
-    {
-      label: 'Flip Vertical',
-      disabled: isLayerLocked,
-      onClick: () => flipActiveLayer('vertical'),
-    },
-    {
-      label: 'Rotate 90° CW',
-      disabled: isLayerLocked,
-      onClick: () => rotateActiveLayer90(),
+      label: 'Image Rotation',
+      submenu: [
+        {
+          label: '180°',
+          onClick: () => {
+            rotateCanvas90(true);
+            rotateCanvas90(true);
+          },
+        },
+        {
+          label: '90° Clockwise',
+          onClick: () => rotateCanvas90(true),
+        },
+        {
+          label: '90° Counter-Clockwise',
+          onClick: () => rotateCanvas90(false),
+        },
+        { divider: true },
+        {
+          label: 'Flip Canvas Horizontal',
+          onClick: () => flipCanvas('horizontal'),
+        },
+        {
+          label: 'Flip Canvas Vertical',
+          onClick: () => flipCanvas('vertical'),
+        },
+      ],
     },
   ];
 
@@ -361,17 +501,147 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Select All',
       shortcut: 'Ctrl+A',
-      onClick: () => store.selectionMask.selectAll(store.document.width, store.document.height),
+      onClick: () => {
+        store.selectionMask.selectAll(store.document.width, store.document.height);
+        useEditorStore.setState({ selectionMask: store.selectionMask });
+        store.pushHistory('Select All');
+      },
     },
     {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
-      onClick: () => store.selectionMask.clear(),
+      disabled: !store.selectionMask.hasSelection(),
+      onClick: () => {
+        store.selectionMask.clear();
+        useEditorStore.setState({ selectionMask: store.selectionMask });
+      },
+    },
+    {
+      label: 'Inverse',
+      shortcut: 'Shift+Ctrl+I',
+      disabled: !store.selectionMask.hasSelection(),
+      onClick: () => {
+        store.selectionMask.invert(store.document.width, store.document.height);
+        useEditorStore.setState({ selectionMask: store.selectionMask });
+        store.pushHistory('Inverse Selection');
+      },
+    },
+    { divider: true },
+    {
+      label: 'Modify',
+      disabled: !store.selectionMask.hasSelection(),
+      submenu: [
+        {
+          label: 'Border...',
+          onClick: () => {
+            store.openPromptModal({
+              title: 'Border Selection',
+              label: 'Border width in pixels (1 - 50):',
+              defaultValue: '4',
+              confirmText: 'Apply',
+              onConfirm: (val) => {
+                const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
+                store.selectionMask.border(px, store.document.width, store.document.height);
+                useEditorStore.setState({ selectionMask: store.selectionMask });
+                store.pushHistory(`Border Selection (${px}px)`);
+              },
+            });
+          },
+        },
+        {
+          label: 'Smooth...',
+          onClick: () => {
+            store.openPromptModal({
+              title: 'Smooth Selection',
+              label: 'Sample radius in pixels (1 - 5):',
+              defaultValue: '2',
+              confirmText: 'Smooth',
+              onConfirm: (val) => {
+                const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
+                store.selectionMask.smooth(px, store.document.width, store.document.height);
+                useEditorStore.setState({ selectionMask: store.selectionMask });
+                store.pushHistory(`Smooth Selection (${px}px)`);
+              },
+            });
+          },
+        },
+        {
+          label: 'Expand...',
+          onClick: () => {
+            store.openPromptModal({
+              title: 'Expand Selection',
+              label: 'Expand by (pixels):',
+              defaultValue: '5',
+              confirmText: 'Expand',
+              onConfirm: (val) => {
+                const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
+                store.selectionMask.expand(px, store.document.width, store.document.height);
+                useEditorStore.setState({ selectionMask: store.selectionMask });
+                store.pushHistory(`Expand Selection (${px}px)`);
+              },
+            });
+          },
+        },
+        {
+          label: 'Contract...',
+          onClick: () => {
+            store.openPromptModal({
+              title: 'Contract Selection',
+              label: 'Contract by (pixels):',
+              defaultValue: '5',
+              confirmText: 'Contract',
+              onConfirm: (val) => {
+                const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
+                store.selectionMask.contract(px);
+                useEditorStore.setState({ selectionMask: store.selectionMask });
+                store.pushHistory(`Contract Selection (${px}px)`);
+              },
+            });
+          },
+        },
+        {
+          label: 'Feather...',
+          shortcut: 'Shift+F6',
+          onClick: () => {
+            store.openPromptModal({
+              title: 'Feather Selection',
+              label: 'Feather radius in pixels (1 - 50):',
+              defaultValue: '5',
+              confirmText: 'Feather',
+              onConfirm: (val) => {
+                const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
+                store.selectionMask.feather(px, store.document.width, store.document.height);
+                useEditorStore.setState({ selectionMask: store.selectionMask });
+                store.pushHistory(`Feather Selection (${px}px)`);
+              },
+            });
+          },
+        },
+      ],
+    },
+    {
+      label: 'Transform Selection',
+      disabled: !store.selectionMask.hasSelection(),
+      onClick: () => store.startTransformSelection(),
+    },
+    {
+      label: 'Make Work Path',
+      disabled: !store.selectionMask.hasSelection(),
+      onClick: () => {
+        store.makeWorkPathFromSelection();
+      },
     },
   ];
 
   // 6. Filter Menu
   const filterItems: MenuItem[] = [
+    {
+      label: 'Filter Gallery...',
+      shortcut: 'Alt+Ctrl+F',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('filter-gallery'),
+    },
+    { divider: true },
     {
       label: 'Gaussian Blur',
       disabled: isLayerLocked,

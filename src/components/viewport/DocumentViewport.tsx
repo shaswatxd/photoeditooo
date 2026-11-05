@@ -1008,9 +1008,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Apply',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
-                      state.selectionMask.expand(px, state.document.width, state.document.height);
+                      state.selectionMask.border(px, state.document.width, state.document.height);
                       useEditorStore.setState({ selectionMask: state.selectionMask });
-                      state.pushHistory(`Border (${px}px)`);
+                      state.pushHistory(`Border Selection (${px}px)`);
                     },
                   });
                 },
@@ -1018,7 +1018,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               {
                 label: 'Smooth...',
                 onClick: () => {
-                  showToast('Selection smoothed.');
+                  state.openPromptModal({
+                    title: 'Smooth Selection',
+                    label: 'Sample radius in pixels (1 - 5):',
+                    defaultValue: '2',
+                    confirmText: 'Smooth',
+                    onConfirm: (val) => {
+                      const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
+                      state.selectionMask.smooth(px, state.document.width, state.document.height);
+                      useEditorStore.setState({ selectionMask: state.selectionMask });
+                      state.pushHistory(`Smooth Selection (${px}px)`);
+                    },
+                  });
                 },
               },
               {
@@ -1065,7 +1076,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Feather',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
-                      showToast(`Feather set to ${px}px`);
+                      state.selectionMask.feather(px, state.document.width, state.document.height);
+                      useEditorStore.setState({ selectionMask: state.selectionMask });
                       state.pushHistory(`Feather Selection (${px}px)`);
                     },
                   });

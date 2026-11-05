@@ -1,10 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
+import { ChevronRight } from 'lucide-react';
 
 export interface MenuItem {
   label?: string;
   shortcut?: string;
   disabled?: boolean;
   divider?: boolean;
+  submenu?: MenuItem[];
   onClick?: () => void;
 }
 
@@ -27,6 +29,13 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
 }) => {
   const isRightAligned = ['Select', 'Filter', 'View', 'Window', 'More'].includes(title);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
+  const [hoveredSubmenuIdx, setHoveredSubmenuIdx] = useState<number | null>(null);
+
+  React.useEffect(() => {
+    if (!isOpen) {
+      setHoveredSubmenuIdx(null);
+    }
+  }, [isOpen]);
 
   React.useEffect(() => {
     if (isOpen && dropdownRef.current) {
@@ -58,7 +67,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-2.5rem)] overflow-y-auto bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-2.5rem)] overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
@@ -66,29 +75,89 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
               return <div key={idx} className="my-1 border-t border-pea-border/80" />;
             }
 
+            const hasSub = !!item.submenu && item.submenu.length > 0;
+            const isSubOpen = hoveredSubmenuIdx === idx;
+
             return (
-              <button
+              <div
                 key={idx}
-                type="button"
-                disabled={item.disabled}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (!item.disabled && item.onClick) {
-                    item.onClick();
-                    onClose();
-                  }
-                }}
-                className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
-                  item.disabled
-                    ? 'opacity-35 cursor-not-allowed text-pea-text/50'
-                    : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
-                }`}
+                className="relative"
+                onMouseEnter={() => hasSub && setHoveredSubmenuIdx(idx)}
+                onMouseLeave={() => hasSub && setHoveredSubmenuIdx(null)}
               >
-                <span className="whitespace-nowrap">{item.label}</span>
-                {item.shortcut && (
-                  <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">{item.shortcut}</span>
+                <button
+                  type="button"
+                  disabled={item.disabled}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (!item.disabled) {
+                      if (hasSub) {
+                        setHoveredSubmenuIdx(isSubOpen ? null : idx);
+                      } else if (item.onClick) {
+                        item.onClick();
+                        onClose();
+                      }
+                    }
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                    item.disabled
+                      ? 'opacity-35 cursor-not-allowed text-pea-text/50'
+                      : isSubOpen
+                      ? 'bg-blue-600 text-white cursor-pointer'
+                      : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                  }`}
+                >
+                  <span className="whitespace-nowrap">{item.label}</span>
+                  <div className="flex items-center space-x-1">
+                    {item.shortcut && (
+                      <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">
+                        {item.shortcut}
+                      </span>
+                    )}
+                    {hasSub && <ChevronRight size={12} className="opacity-70 ml-1.5" />}
+                  </div>
+                </button>
+
+                {/* Nested Submenu Flyout */}
+                {hasSub && isSubOpen && (
+                  <div
+                    className="absolute left-full top-0 ml-0.5 w-56 bg-pea-panel border border-pea-border shadow-2xl z-[110] py-1 text-pea-text rounded-xs"
+                    style={{ minWidth: '13rem' }}
+                  >
+                    {item.submenu!.map((sub, sIdx) => {
+                      if (sub.divider) {
+                        return <div key={sIdx} className="my-1 border-t border-pea-border/80" />;
+                      }
+                      return (
+                        <button
+                          key={sIdx}
+                          type="button"
+                          disabled={sub.disabled}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!sub.disabled && sub.onClick) {
+                              sub.onClick();
+                              onClose();
+                            }
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                            sub.disabled
+                              ? 'opacity-35 cursor-not-allowed text-pea-text/50'
+                              : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer'
+                          }`}
+                        >
+                          <span className="whitespace-nowrap">{sub.label}</span>
+                          {sub.shortcut && (
+                            <span className="text-[10px] opacity-60 ml-3 font-mono shrink-0 hidden sm:inline">
+                              {sub.shortcut}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-              </button>
+              </div>
             );
           })}
         </div>

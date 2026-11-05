@@ -13,9 +13,11 @@ import { ColorPickerModal } from './components/modals/ColorPickerModal';
 import { LevelsModal } from './components/modals/LevelsModal';
 import { CurvesModal } from './components/modals/CurvesModal';
 import { LayerStylesModal } from './components/modals/LayerStylesModal';
+import { FilterGalleryModal } from './components/modals/FilterGalleryModal';
 import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
 import { PromptModal } from './components/modals/PromptModal';
 import { AboutModal } from './components/modals/AboutModal';
+import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
 import { ImageLoader } from './core/io/ImageLoader';
@@ -277,10 +279,12 @@ export const App: React.FC = () => {
       <CanvasSizeModal />
       <ColorPickerModal />
       <LayerStylesModal />
+      <FilterGalleryModal />
       <ConfirmDiscardModal />
       <PromptModal />
       <AboutModal />
       <GlobalContextMenu />
+      <CommandPalette />
       <ToastContainer />
     </div>
   );

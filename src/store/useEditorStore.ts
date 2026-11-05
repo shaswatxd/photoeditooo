@@ -93,7 +93,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | null;
 
   // Mobile & Sidebar state
   isSidebarOpen: boolean;
@@ -177,7 +177,7 @@ export interface EditorStore {
   jumpToHistory: (index: number) => void;
 
   // Modal actions
-  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | null) => void;
+  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | null) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {

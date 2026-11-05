@@ -152,4 +152,123 @@ export class Convolution {
       }
     }
   }
+
+  /**
+   * Fast separable box blur with variable radius.
+   */
+  public static applyBoxBlur(imageData: ImageData, radius: number = 3): void {
+    const r = Math.max(1, Math.min(30, Math.round(radius)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const d = imageData.data;
+    const temp = new Uint8ClampedArray(d.length);
+
+    for (let y = 0; y < h; y++) {
+      let rSum = 0, gSum = 0, bSum = 0, aSum = 0, count = 0;
+      const yOffset = y * w * 4;
+
+      for (let x = -r; x <= r; x++) {
+        if (x >= 0 && x < w) {
+          const idx = yOffset + x * 4;
+          rSum += d[idx];
+          gSum += d[idx + 1];
+          bSum += d[idx + 2];
+          aSum += d[idx + 3];
+          count++;
+        }
+      }
+
+      for (let x = 0; x < w; x++) {
+        const outIdx = yOffset + x * 4;
+        temp[outIdx] = rSum / count;
+        temp[outIdx + 1] = gSum / count;
+        temp[outIdx + 2] = bSum / count;
+        temp[outIdx + 3] = aSum / count;
+
+        const removeX = x - r;
+        const addX = x + r + 1;
+        if (removeX >= 0) {
+          const rIdx = yOffset + removeX * 4;
+          rSum -= d[rIdx];
+          gSum -= d[rIdx + 1];
+          bSum -= d[rIdx + 2];
+          aSum -= d[rIdx + 3];
+          count--;
+        }
+        if (addX < w) {
+          const aIdx = yOffset + addX * 4;
+          rSum += d[aIdx];
+          gSum += d[aIdx + 1];
+          bSum += d[aIdx + 2];
+          aSum += d[aIdx + 3];
+          count++;
+        }
+      }
+    }
+
+    for (let x = 0; x < w; x++) {
+      let rSum = 0, gSum = 0, bSum = 0, aSum = 0, count = 0;
+
+      for (let y = -r; y <= r; y++) {
+        if (y >= 0 && y < h) {
+          const idx = (y * w + x) * 4;
+          rSum += temp[idx];
+          gSum += temp[idx + 1];
+          bSum += temp[idx + 2];
+          aSum += temp[idx + 3];
+          count++;
+        }
+      }
+
+      for (let y = 0; y < h; y++) {
+        const outIdx = (y * w + x) * 4;
+        d[outIdx] = rSum / count;
+        d[outIdx + 1] = gSum / count;
+        d[outIdx + 2] = bSum / count;
+        d[outIdx + 3] = aSum / count;
+
+        const removeY = y - r;
+        const addY = y + r + 1;
+        if (removeY >= 0) {
+          const rIdx = (removeY * w + x) * 4;
+          rSum -= temp[rIdx];
+          gSum -= temp[rIdx + 1];
+          bSum -= temp[rIdx + 2];
+          aSum -= temp[rIdx + 3];
+          count--;
+        }
+        if (addY < h) {
+          const aIdx = (addY * w + x) * 4;
+          rSum += temp[aIdx];
+          gSum += temp[aIdx + 1];
+          bSum += temp[aIdx + 2];
+          aSum += temp[aIdx + 3];
+          count++;
+        }
+      }
+    }
+  }
+
+  /**
+   * Radial vignette shading.
+   */
+  public static applyVignette(imageData: ImageData, strength: number = 0.5): void {
+    const w = imageData.width;
+    const h = imageData.height;
+    const d = imageData.data;
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxDist = Math.hypot(cx, cy);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dist = Math.hypot(x - cx, y - cy) / maxDist;
+        const factor = Math.max(0, 1 - Math.pow(dist, 2) * strength);
+        const idx = (y * w + x) * 4;
+        d[idx] = Math.round(d[idx] * factor);
+        d[idx + 1] = Math.round(d[idx + 1] * factor);
+        d[idx + 2] = Math.round(d[idx + 2] * factor);
+      }
+    }
+  }
 }

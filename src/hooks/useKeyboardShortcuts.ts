@@ -177,6 +177,13 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Filter Gallery (Alt+Ctrl+F)
+      if (isCtrl && e.altKey && (e.key === 'f' || e.key === 'F')) {
+        e.preventDefault();
+        store.openModal('filter-gallery');
+        return;
+      }
+
       // Commit / Cancel Transform
       if (e.key === 'Enter') {
         if (store.transformState.active) {
