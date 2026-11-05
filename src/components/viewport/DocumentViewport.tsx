@@ -340,7 +340,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (
       activeLayer.lockPixels &&
-      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'blur', 'sharpen', 'smudge', 'gradient', 'paint-bucket'].includes(
+      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'sponge', 'blur', 'sharpen', 'smudge', 'gradient', 'paint-bucket'].includes(
         store.activeTool
       )
     ) {
@@ -361,7 +361,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     if (
-      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
+      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'sponge', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
         store.activeTool
       )
     ) {
@@ -400,12 +400,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // Dodge & Burn Tools
-    if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
+    // Dodge, Burn & Sponge Tools
+    if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.options = {
         mode: store.activeTool,
+        spongeMode: store.toolOptions.spongeMode ?? 'desaturate',
         range: store.toolOptions.dodgeBurnRange ?? 'midtones',
-        exposure: store.toolOptions.dodgeBurnExposure ?? 0.5,
+        exposure:
+          store.activeTool === 'sponge'
+            ? store.toolOptions.spongeFlow ?? 0.5
+            : store.toolOptions.dodgeBurnExposure ?? 0.5,
         size: store.toolOptions.brushSize,
       };
       toolsRef.current.dodgeBurn.setSelectionMask(store.selectionMask);
@@ -683,7 +687,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerMove(docPos.x, docPos.y, activeLayer);
-    } else if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
+    } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
@@ -796,9 +800,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.healing.onPointerUp(activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Spot Healing Brush');
-    } else if (store.activeTool === 'dodge' || store.activeTool === 'burn') {
+    } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
-      store.pushHistory(store.activeTool === 'dodge' ? 'Dodge Tool' : 'Burn Tool');
+      const label =
+        store.activeTool === 'dodge'
+          ? 'Dodge Tool'
+          : store.activeTool === 'burn'
+          ? 'Burn Tool'
+          : 'Sponge Tool';
+      store.pushHistory(label);
     } else if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
       toolsRef.current.blurSharpen.onPointerUp(activeLayer);
       const label =

@@ -45,6 +45,157 @@ export class Adjustments {
     }
   }
 
+  /**
+   * High-performance single-pass Pro Adjustments & Camera Raw suite.
+   * Processes exposure, white balance, highlights, shadows, vibrance, contrast, and saturation in one O(N) pass.
+   */
+  public static applyProAdjustments(
+    imageData: ImageData,
+    opts: {
+      brightness?: number;
+      contrast?: number;
+      exposure?: number;
+      temperature?: number;
+      tint?: number;
+      highlights?: number;
+      shadows?: number;
+      vibrance?: number;
+      saturation?: number;
+      hue?: number;
+    }
+  ): void {
+    const {
+      brightness = 0,
+      contrast = 0,
+      exposure = 0,
+      temperature = 0,
+      tint = 0,
+      highlights = 0,
+      shadows = 0,
+      vibrance = 0,
+      saturation = 0,
+      hue = 0,
+    } = opts;
+
+    if (
+      brightness === 0 &&
+      contrast === 0 &&
+      exposure === 0 &&
+      temperature === 0 &&
+      tint === 0 &&
+      highlights === 0 &&
+      shadows === 0 &&
+      vibrance === 0 &&
+      saturation === 0 &&
+      hue === 0
+    ) {
+      return;
+    }
+
+    const data = imageData.data;
+    const len = data.length;
+
+    const contrastFactor = (259 * (contrast + 255)) / (255 * (259 - contrast));
+    const exposureFactor = Math.pow(2, exposure / 50);
+    const tempR = temperature * 0.5;
+    const tempB = -temperature * 0.5;
+    const tintG = -tint * 0.4;
+    const tintRB = tint * 0.2;
+    const satFactor = (saturation + 100) / 100;
+    const hasHue = hue !== 0;
+    const hueNorm = hue / 360;
+
+    for (let i = 0; i < len; i += 4) {
+      let r = data[i];
+      let g = data[i + 1];
+      let b = data[i + 2];
+      const a = data[i + 3];
+      if (a === 0) continue;
+
+      // 1. Exposure
+      if (exposure !== 0) {
+        r *= exposureFactor;
+        g *= exposureFactor;
+        b *= exposureFactor;
+      }
+
+      // 2. White Balance (Temperature & Tint)
+      if (temperature !== 0) {
+        r += tempR;
+        b += tempB;
+      }
+      if (tint !== 0) {
+        g += tintG;
+        r += tintRB;
+        b += tintRB;
+      }
+
+      // 3. Highlights & Shadows
+      if (highlights !== 0 || shadows !== 0) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (highlights !== 0 && lum > 128) {
+          const w = (lum - 128) / 128;
+          const hShift = highlights * 0.4 * w;
+          r += hShift;
+          g += hShift;
+          b += hShift;
+        }
+        if (shadows !== 0 && lum < 128) {
+          const w = (128 - lum) / 128;
+          const sShift = shadows * 0.4 * w;
+          r += sShift;
+          g += sShift;
+          b += sShift;
+        }
+      }
+
+      // 4. Contrast & Brightness
+      if (contrast !== 0 || brightness !== 0) {
+        r = contrastFactor * (r - 128) + 128 + brightness;
+        g = contrastFactor * (g - 128) + 128 + brightness;
+        b = contrastFactor * (b - 128) + 128 + brightness;
+      }
+
+      r = Math.max(0, Math.min(255, r));
+      g = Math.max(0, Math.min(255, g));
+      b = Math.max(0, Math.min(255, b));
+
+      // 5. Vibrance & Saturation
+      if (vibrance !== 0 || saturation !== 0 || hasHue) {
+        const maxC = Math.max(r, g, b);
+        const minC = Math.min(r, g, b);
+        const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+
+        let vFactor = 1.0;
+        if (vibrance !== 0) {
+          const currentSat = (maxC - minC) / 255;
+          vFactor = 1 + (vibrance / 100) * (1 - currentSat);
+        }
+
+        const totalSat = satFactor * vFactor;
+        if (totalSat !== 1.0 && !hasHue) {
+          r = gray + (r - gray) * totalSat;
+          g = gray + (g - gray) * totalSat;
+          b = gray + (b - gray) * totalSat;
+        }
+
+        if (hasHue) {
+          let [h, s, l] = this.rgbToHsl(r / 255, g / 255, b / 255);
+          h = (h + hueNorm + 1) % 1;
+          s = Math.max(0, Math.min(1, s * totalSat));
+          const [nr, ng, nb] = this.hslToRgb(h, s, l);
+          r = nr * 255;
+          g = ng * 255;
+          b = nb * 255;
+        }
+      }
+
+      data[i] = Math.max(0, Math.min(255, Math.round(r)));
+      data[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
+      data[i + 2] = Math.max(0, Math.min(255, Math.round(b)));
+    }
+  }
+
   public static applyHueSaturation(
     imageData: ImageData,
     hueDelta: number,        // -180 to 180

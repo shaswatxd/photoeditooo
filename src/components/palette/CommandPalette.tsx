@@ -35,6 +35,12 @@ export const CommandPalette: React.FC = () => {
     { id: 'tool-clone', title: 'Clone Stamp Tool', category: 'Tools', shortcut: 'S', action: () => store.setActiveTool('clone-stamp') },
     { id: 'tool-gradient', title: 'Gradient Tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('gradient') },
     { id: 'tool-bucket', title: 'Paint Bucket Tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('paint-bucket') },
+    { id: 'tool-dodge', title: 'Dodge Tool (Lighten)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('dodge') },
+    { id: 'tool-burn', title: 'Burn Tool (Darken)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('burn') },
+    { id: 'tool-sponge', title: 'Sponge Tool (Saturation)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('sponge') },
+    { id: 'tool-blur', title: 'Blur Tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('blur') },
+    { id: 'tool-sharpen', title: 'Sharpen Tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('sharpen') },
+    { id: 'tool-smudge', title: 'Smudge Tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('smudge') },
     { id: 'tool-pen', title: 'Pen Tool', category: 'Tools', shortcut: 'P', action: () => store.setActiveTool('pen') },
     { id: 'tool-text', title: 'Text Tool', category: 'Tools', shortcut: 'T', action: () => store.setActiveTool('text') },
     { id: 'tool-hand', title: 'Hand Tool', category: 'Tools', shortcut: 'H', action: () => store.setActiveTool('hand') },
@@ -61,7 +67,7 @@ export const CommandPalette: React.FC = () => {
 
     // Image & Filters
     { id: 'filter-gallery', title: 'Filter Gallery...', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },
-    { id: 'filter-adjustments', title: 'Adjustments (Brightness, Contrast, Hue, Saturation)...', category: 'Image & Filters', action: () => store.openModal('adjustments') },
+    { id: 'filter-adjustments', title: 'Camera Raw & Adjustments (Exposure, Temp, Tint, Highlights, Shadows, Vibrance)...', category: 'Image & Filters', shortcut: 'Ctrl+U', action: () => store.openModal('adjustments') },
     { id: 'filter-levels', title: 'Levels...', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },
     { id: 'filter-curves', title: 'Curves...', category: 'Image & Filters', shortcut: 'Ctrl+M', action: () => store.openModal('curves') },
     { id: 'filter-invert', title: 'Invert Colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {

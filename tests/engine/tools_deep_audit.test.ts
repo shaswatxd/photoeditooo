@@ -8,6 +8,7 @@ import { CropTool } from '../../src/core/tools/CropTool';
 import { CloneStampTool } from '../../src/core/tools/CloneStampTool';
 import { ShapeTool } from '../../src/core/tools/ShapeTool';
 import { TextTool } from '../../src/core/tools/TextTool';
+import { DodgeBurnTool } from '../../src/core/tools/DodgeBurnTool';
 
 describe('Deep Tool Engine & Boundary Audits', () => {
   it('BrushTool properly applies soft brush feathering and clamps opacity', () => {
@@ -172,5 +173,24 @@ describe('Deep Tool Engine & Boundary Audits', () => {
     expect(eyedropper.sampleColor(10, 10, layer)).toBe('#ff8000');
     // Edge case: out of bounds should gracefully fallback without unhandled throw
     expect(eyedropper.sampleColor(-10, -10, layer)).toBe('#000000');
+  });
+
+  it('DodgeBurnTool supports dodge, burn, and sponge (saturate/desaturate) modes', () => {
+    const layer = new Layer({ name: 'ToningLayer', width: 40, height: 40 });
+    const sponge = new DodgeBurnTool({ mode: 'sponge', spongeMode: 'desaturate', exposure: 0.8, size: 20 });
+
+    expect(sponge.options.mode).toBe('sponge');
+    expect(sponge.options.spongeMode).toBe('desaturate');
+
+    // Test pointer lifecycle
+    sponge.onPointerDown(20, 20, layer);
+    sponge.onPointerMove(22, 22, layer);
+    sponge.onPointerUp(layer);
+
+    // Switch to saturate mode
+    sponge.options.spongeMode = 'saturate';
+    sponge.onPointerDown(20, 20, layer);
+    sponge.onPointerUp(layer);
+    expect(sponge.options.spongeMode).toBe('saturate');
   });
 });

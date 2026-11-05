@@ -9,6 +9,7 @@ import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, safeHexColor } from '../utils/canvasHelper';
+import { loadGoogleFont } from '../utils/fontLoader';
 
 export interface EditorStore {
   // Document state
@@ -210,6 +211,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     healingSize: 25,
     dodgeBurnRange: 'midtones',
     dodgeBurnExposure: 0.5,
+    spongeMode: 'desaturate',
+    spongeFlow: 0.5,
     fontSize: 28,
     fontFamily: 'Inter, sans-serif',
     textColor: '#ffffff',
@@ -1822,6 +1825,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       layer.setTextData(updates);
       if (updates.text !== undefined && updates.text.trim().length > 0) {
         layer.name = updates.text.slice(0, 20);
+      }
+
+      if (updates.fontFamily) {
+        loadGoogleFont(updates.fontFamily).then(() => {
+          layer.renderTextLayer();
+          set({ layers: [...get().layers] });
+        });
       }
 
       history.pushState(`Edit Text: ${layer.name}`, state.layers, layer.id);

@@ -12,6 +12,7 @@ export type ToolType =
   | 'eraser'
   | 'dodge'
   | 'burn'
+  | 'sponge'
   | 'blur'
   | 'sharpen'
   | 'smudge'
@@ -193,6 +194,8 @@ export interface ToolOptions {
   healingSize: number; // For Spot Healing Brush
   dodgeBurnRange: 'shadows' | 'midtones' | 'highlights';
   dodgeBurnExposure: number; // 0.05 to 1.0 (5% to 100%)
+  spongeMode?: 'saturate' | 'desaturate';
+  spongeFlow?: number; // 0.05 to 1.0 (5% to 100%)
   fontSize: number;
   fontFamily: string;
   textColor: string;

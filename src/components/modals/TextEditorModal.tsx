@@ -2,20 +2,47 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { X, Check, Bold, Italic, AlignLeft, AlignCenter, AlignRight, Type } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
+import { loadGoogleFont } from '../../utils/fontLoader';
 
-const FONT_FAMILIES = [
+export const FONT_FAMILIES = [
+  // Clean Sans-Serif
+  { label: 'Inter', value: '"Inter", sans-serif' },
+  { label: 'Roboto', value: '"Roboto", sans-serif' },
+  { label: 'Poppins', value: '"Poppins", sans-serif' },
+  { label: 'Montserrat', value: '"Montserrat", sans-serif' },
+  { label: 'Open Sans', value: '"Open Sans", sans-serif' },
+  { label: 'Lato', value: '"Lato", sans-serif' },
+  { label: 'Oswald', value: '"Oswald", sans-serif' },
+  { label: 'Raleway', value: '"Raleway", sans-serif' },
   { label: 'Arial', value: 'Arial, sans-serif' },
   { label: 'Helvetica', value: 'Helvetica, Arial, sans-serif' },
-  { label: 'Times New Roman', value: '"Times New Roman", Times, serif' },
-  { label: 'Georgia', value: 'Georgia, serif' },
-  { label: 'Courier New', value: '"Courier New", Courier, monospace' },
-  { label: 'Impact', value: 'Impact, fantasy, sans-serif' },
   { label: 'Trebuchet MS', value: '"Trebuchet MS", sans-serif' },
   { label: 'Verdana', value: 'Verdana, Geneva, sans-serif' },
   { label: 'Segoe UI', value: '"Segoe UI", Tahoma, sans-serif' },
-  { label: 'Roboto', value: 'Roboto, sans-serif' },
-  { label: 'Montserrat', value: 'Montserrat, sans-serif' },
+
+  // Elegant Serif
+  { label: 'Playfair Display', value: '"Playfair Display", serif' },
+  { label: 'Merriweather', value: '"Merriweather", serif' },
+  { label: 'Cinzel', value: '"Cinzel", serif' },
+  { label: 'Times New Roman', value: '"Times New Roman", Times, serif' },
+  { label: 'Georgia', value: 'Georgia, serif' },
+
+  // Display & Bold Headlines
+  { label: 'Bebas Neue', value: '"Bebas Neue", sans-serif' },
+  { label: 'Anton', value: '"Anton", sans-serif' },
+  { label: 'Righteous', value: '"Righteous", cursive' },
+  { label: 'Impact', value: 'Impact, fantasy, sans-serif' },
+
+  // Handwritten & Script
+  { label: 'Pacifico', value: '"Pacifico", cursive' },
+  { label: 'Lobster', value: '"Lobster", cursive' },
+  { label: 'Dancing Script', value: '"Dancing Script", cursive' },
+  { label: 'Caveat', value: '"Caveat", cursive' },
+  { label: 'Permanent Marker', value: '"Permanent Marker", cursive' },
   { label: 'Comic Sans MS', value: '"Comic Sans MS", cursive' },
+
+  // Monospace
+  { label: 'Courier New', value: '"Courier New", Courier, monospace' },
 ];
 
 export const TextEditorModal: React.FC = () => {
@@ -31,8 +58,16 @@ export const TextEditorModal: React.FC = () => {
   const [italic, setItalic] = useState(false);
   const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
   const [lineHeight, setLineHeight] = useState(45);
+  const [renderTrigger, setRenderTrigger] = useState(0);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Auto load Google Font when changed
+  useEffect(() => {
+    loadGoogleFont(fontFamily).then(() => {
+      setRenderTrigger((c) => c + 1);
+    });
+  }, [fontFamily]);
 
   useEffect(() => {
     if (modalOpen === 'text-editor' && targetLayer && targetLayer.type === 'text') {
@@ -100,7 +135,7 @@ export const TextEditorModal: React.FC = () => {
       ctx.fillText(lines[i], startX, startY + i * lh);
     }
     ctx.restore();
-  }, [text, fontFamily, fontSize, color, bold, italic, align, lineHeight]);
+  }, [text, fontFamily, fontSize, color, bold, italic, align, lineHeight, renderTrigger]);
 
   if (modalOpen !== 'text-editor' || !targetLayer) return null;
 

@@ -23,6 +23,7 @@ import {
   Square,
   Hand,
   ZoomIn,
+  CircleDot,
 } from 'lucide-react';
 
 interface ToolItem {
@@ -61,9 +62,21 @@ export const ToolDock: React.FC = () => {
     { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={15} /> },
     {
       id: 'dodge',
-      label: activeTool === 'burn' ? 'Burn Tool' : 'Dodge Tool',
+      label:
+        activeTool === 'burn'
+          ? 'Burn Tool'
+          : activeTool === 'sponge'
+          ? 'Sponge Tool'
+          : 'Dodge Tool',
       hotkey: 'O',
-      icon: activeTool === 'burn' ? <Flame size={15} /> : <Sun size={15} />,
+      icon:
+        activeTool === 'burn' ? (
+          <Flame size={15} />
+        ) : activeTool === 'sponge' ? (
+          <CircleDot size={15} />
+        ) : (
+          <Sun size={15} />
+        ),
       hasSubTools: true,
     },
     {
@@ -162,7 +175,7 @@ export const ToolDock: React.FC = () => {
       return;
     }
 
-    if (toolId === 'dodge' || toolId === 'burn') {
+    if (toolId === 'dodge' || toolId === 'burn' || toolId === 'sponge') {
       store.openContextMenu({
         x: e.clientX + 10,
         y: e.clientY - 10,
@@ -177,6 +190,11 @@ export const ToolDock: React.FC = () => {
             label: 'Burn Tool (Darken)',
             shortcut: 'O',
             onClick: () => store.setActiveTool('burn'),
+          },
+          {
+            label: 'Sponge Tool (Saturate / Desaturate)',
+            shortcut: 'O',
+            onClick: () => store.setActiveTool('sponge'),
           },
         ],
       });
@@ -288,7 +306,7 @@ export const ToolDock: React.FC = () => {
             activeTool === t.id ||
             (t.id === 'marquee-rect' && activeTool === 'marquee-ellipse') ||
             (t.id === 'shape-rect' && activeTool.startsWith('shape-')) ||
-            (t.id === 'dodge' && activeTool === 'burn') ||
+            (t.id === 'dodge' && (activeTool === 'burn' || activeTool === 'sponge')) ||
             (t.id === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')) ||
             (t.id === 'gradient' && activeTool === 'paint-bucket');
 
@@ -299,6 +317,8 @@ export const ToolDock: React.FC = () => {
                 setActiveTool(
                   t.id === 'gradient' && activeTool === 'paint-bucket'
                     ? 'paint-bucket'
+                    : t.id === 'dodge' && (activeTool === 'burn' || activeTool === 'sponge')
+                    ? activeTool
                     : t.id === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')
                     ? activeTool
                     : t.id

@@ -371,7 +371,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 3. Image Menu
   const imageItems: MenuItem[] = [
     {
-      label: 'Adjustments...',
+      label: 'Camera Raw & Adjustments...',
+      shortcut: 'Ctrl+U',
       disabled: isLayerLocked,
       onClick: () => store.openModal('adjustments'),
     },

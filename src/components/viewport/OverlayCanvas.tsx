@@ -316,6 +316,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           state.activeTool === 'healing' ||
           state.activeTool === 'dodge' ||
           state.activeTool === 'burn' ||
+          state.activeTool === 'sponge' ||
           state.activeTool === 'blur' ||
           state.activeTool === 'sharpen' ||
           state.activeTool === 'smudge')

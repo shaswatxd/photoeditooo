@@ -2,7 +2,8 @@ import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
 
 export interface DodgeBurnOptions {
-  mode: 'dodge' | 'burn';
+  mode: 'dodge' | 'burn' | 'sponge';
+  spongeMode?: 'saturate' | 'desaturate';
   range: 'shadows' | 'midtones' | 'highlights';
   exposure: number; // 0.05 to 1.0
   size: number;
@@ -18,6 +19,7 @@ export class DodgeBurnTool extends BaseTool {
     super();
     this.options = {
       mode: options?.mode ?? 'dodge',
+      spongeMode: options?.spongeMode ?? 'desaturate',
       range: options?.range ?? 'midtones',
       exposure: options?.exposure ?? 0.5,
       size: options?.size ?? 30,
@@ -125,7 +127,15 @@ export class DodgeBurnTool extends BaseTool {
         const radialFalloff = 0.5 * (1 + Math.cos(normDist * Math.PI));
         const effectiveDelta = baseAmount * rangeWeight * radialFalloff;
 
-        if (isDodge) {
+        if (this.options.mode === 'sponge') {
+          const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          const factor = (this.options.spongeMode ?? 'desaturate') === 'saturate'
+            ? 1 + effectiveDelta * 1.8
+            : Math.max(0, 1 - effectiveDelta * 1.8);
+          data[idx] = Math.max(0, Math.min(255, Math.round(gray + (r - gray) * factor)));
+          data[idx + 1] = Math.max(0, Math.min(255, Math.round(gray + (g - gray) * factor)));
+          data[idx + 2] = Math.max(0, Math.min(255, Math.round(gray + (b - gray) * factor)));
+        } else if (isDodge) {
           // Lighten: Push pixel values towards 255
           data[idx] = Math.min(255, r + (255 - r) * effectiveDelta);
           data[idx + 1] = Math.min(255, g + (255 - g) * effectiveDelta);

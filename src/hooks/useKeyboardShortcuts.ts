@@ -252,7 +252,13 @@ export function useKeyboardShortcuts() {
           store.setActiveTool('brush');
           break;
         case 'o':
-          store.setActiveTool('dodge');
+          if (store.activeTool === 'dodge') {
+            store.setActiveTool('burn');
+          } else if (store.activeTool === 'burn') {
+            store.setActiveTool('sponge');
+          } else {
+            store.setActiveTool('dodge');
+          }
           break;
         case 's':
           store.setActiveTool('clone-stamp');

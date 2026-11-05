@@ -20,6 +20,8 @@ import {
   Type,
 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
+import { FONT_FAMILIES } from '../modals/TextEditorModal';
+import { loadGoogleFont } from '../../utils/fontLoader';
 
 export const ToolOptionsBar: React.FC = () => {
   const {
@@ -362,8 +364,8 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
-        {/* Dodge & Burn Controls */}
-        {(activeTool === 'dodge' || activeTool === 'burn') && (
+        {/* Dodge, Burn & Sponge Controls */}
+        {(activeTool === 'dodge' || activeTool === 'burn' || activeTool === 'sponge') && (
           <div className="flex items-center space-x-3">
             <label className="flex items-center space-x-1.5">
               <span>Tool:</span>
@@ -374,37 +376,72 @@ export const ToolOptionsBar: React.FC = () => {
               >
                 <option value="dodge">Dodge (Lighten)</option>
                 <option value="burn">Burn (Darken)</option>
+                <option value="sponge">Sponge (Saturation)</option>
               </select>
             </label>
 
-            <label className="flex items-center space-x-1.5">
-              <span>Range:</span>
-              <select
-                value={toolOptions.dodgeBurnRange ?? 'midtones'}
-                onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as any })}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
-              >
-                <option value="shadows">Shadows</option>
-                <option value="midtones">Midtones</option>
-                <option value="highlights">Highlights</option>
-              </select>
-            </label>
+            {activeTool === 'sponge' ? (
+              <>
+                <label className="flex items-center space-x-1.5">
+                  <span>Mode:</span>
+                  <select
+                    value={toolOptions.spongeMode ?? 'desaturate'}
+                    onChange={(e) => setToolOptions({ spongeMode: e.target.value as any })}
+                    className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                  >
+                    <option value="desaturate">Desaturate</option>
+                    <option value="saturate">Saturate</option>
+                  </select>
+                </label>
 
-            <label className="flex items-center space-x-1.5">
-              <span>Exposure:</span>
-              <input
-                type="range"
-                min="0.05"
-                max="1.0"
-                step="0.05"
-                value={toolOptions.dodgeBurnExposure ?? 0.5}
-                onChange={(e) => setToolOptions({ dodgeBurnExposure: Number(e.target.value) })}
-                className="w-20 accent-pea-accent cursor-pointer"
-              />
-              <span className="font-mono w-8 text-right">
-                {Math.round((toolOptions.dodgeBurnExposure ?? 0.5) * 100)}%
-              </span>
-            </label>
+                <label className="flex items-center space-x-1.5">
+                  <span>Flow:</span>
+                  <input
+                    type="range"
+                    min="0.05"
+                    max="1.0"
+                    step="0.05"
+                    value={toolOptions.spongeFlow ?? 0.5}
+                    onChange={(e) => setToolOptions({ spongeFlow: Number(e.target.value) })}
+                    className="w-20 accent-pea-accent cursor-pointer"
+                  />
+                  <span className="font-mono w-8 text-right">
+                    {Math.round((toolOptions.spongeFlow ?? 0.5) * 100)}%
+                  </span>
+                </label>
+              </>
+            ) : (
+              <>
+                <label className="flex items-center space-x-1.5">
+                  <span>Range:</span>
+                  <select
+                    value={toolOptions.dodgeBurnRange ?? 'midtones'}
+                    onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as any })}
+                    className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                  >
+                    <option value="shadows">Shadows</option>
+                    <option value="midtones">Midtones</option>
+                    <option value="highlights">Highlights</option>
+                  </select>
+                </label>
+
+                <label className="flex items-center space-x-1.5">
+                  <span>Exposure:</span>
+                  <input
+                    type="range"
+                    min="0.05"
+                    max="1.0"
+                    step="0.05"
+                    value={toolOptions.dodgeBurnExposure ?? 0.5}
+                    onChange={(e) => setToolOptions({ dodgeBurnExposure: Number(e.target.value) })}
+                    className="w-20 accent-pea-accent cursor-pointer"
+                  />
+                  <span className="font-mono w-8 text-right">
+                    {Math.round((toolOptions.dodgeBurnExposure ?? 0.5) * 100)}%
+                  </span>
+                </label>
+              </>
+            )}
 
             <label className="flex items-center space-x-1.5">
               <span>Size:</span>
@@ -726,6 +763,7 @@ export const ToolOptionsBar: React.FC = () => {
               value={toolOptions.fontFamily || 'Arial, sans-serif'}
               onChange={(e) => {
                 const fam = e.target.value;
+                loadGoogleFont(fam);
                 setToolOptions({ fontFamily: fam });
                 const state = useEditorStore.getState();
                 const active = state.layers.find((l) => l.id === state.activeLayerId);
@@ -735,16 +773,11 @@ export const ToolOptionsBar: React.FC = () => {
               }}
               className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
             >
-              <option value="Arial, sans-serif">Arial</option>
-              <option value="Helvetica, Arial, sans-serif">Helvetica</option>
-              <option value='"Times New Roman", Times, serif'>Times New Roman</option>
-              <option value="Georgia, serif">Georgia</option>
-              <option value='"Courier New", Courier, monospace'>Courier New</option>
-              <option value="Impact, fantasy, sans-serif">Impact</option>
-              <option value='"Trebuchet MS", sans-serif'>Trebuchet MS</option>
-              <option value="Verdana, Geneva, sans-serif">Verdana</option>
-              <option value="Roboto, sans-serif">Roboto</option>
-              <option value="Montserrat, sans-serif">Montserrat</option>
+              {FONT_FAMILIES.map((f) => (
+                <option key={f.value} value={f.value}>
+                  {f.label}
+                </option>
+              ))}
             </select>
 
             {/* Font Size */}

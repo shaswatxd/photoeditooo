@@ -49,6 +49,22 @@ describe('Image Adjustments and Convolution Filters', () => {
     expect(imgData.data[1]).toBe(imgData.data[2]);
   });
 
+  it('should apply single-pass Pro Adjustments (exposure, temperature, highlights, vibrance)', () => {
+    const data = new Uint8ClampedArray([100, 100, 100, 255]);
+    const imgData = { width: 1, height: 1, data } as ImageData;
+
+    // Test warm temperature: Red increases, Blue decreases
+    Adjustments.applyProAdjustments(imgData, { temperature: 30 });
+    expect(imgData.data[0]).toBeGreaterThan(100);
+    expect(imgData.data[2]).toBeLessThan(100);
+
+    // Test exposure boost
+    const expData = new Uint8ClampedArray([100, 100, 100, 255]);
+    const expImg = { width: 1, height: 1, data: expData } as ImageData;
+    Adjustments.applyProAdjustments(expImg, { exposure: 25 });
+    expect(expImg.data[0]).toBeGreaterThan(100);
+  });
+
   it('should apply convolution kernel for blur and sharpen', () => {
     // 3x3 image with center bright pixel
     const data = new Uint8ClampedArray(3 * 3 * 4);
