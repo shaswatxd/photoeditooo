@@ -561,10 +561,39 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         const selW = Math.max(1, selRight - selLeft);
         const selH = Math.max(1, selBottom - selTop);
 
+        // Helper: build a path for the selection shape on a given context, offset from doc coords
+        const buildSelectionPath = (
+          pathCtx: CanvasRenderingContext2D,
+          offsetX: number,
+          offsetY: number
+        ) => {
+          const sm = state.selectionMask;
+          pathCtx.beginPath();
+          if (sm.type === 'ellipse' && sm.rect) {
+            pathCtx.ellipse(
+              sm.rect.x - offsetX + sm.rect.width / 2,
+              sm.rect.y - offsetY + sm.rect.height / 2,
+              sm.rect.width / 2,
+              sm.rect.height / 2,
+              0, 0, Math.PI * 2
+            );
+          } else if (sm.type === 'lasso' && sm.points.length >= 3) {
+            pathCtx.moveTo(sm.points[0].x - offsetX, sm.points[0].y - offsetY);
+            for (let i = 1; i < sm.points.length; i++) {
+              pathCtx.lineTo(sm.points[i].x - offsetX, sm.points[i].y - offsetY);
+            }
+            pathCtx.closePath();
+          } else {
+            // rect (or fallback)
+            pathCtx.rect(selLeft - offsetX, selTop - offsetY, selW, selH);
+          }
+        };
+
         // 1. Extract floating content snapshot
         const floatingCanvas = createCanvas(selW, selH);
         const fCtx = floatingCanvas.getContext('2d');
         if (fCtx) {
+          // Draw the layer pixels in the selection area
           fCtx.drawImage(
             activeLayer.canvas,
             selLeft - activeLayer.x,
@@ -576,17 +605,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             selW,
             selH
           );
+          // Keep only the pixels inside the selection shape via destination-in
           fCtx.globalCompositeOperation = 'destination-in';
-          state.selectionMask.applyClip(fCtx, selLeft, selTop);
+          fCtx.fillStyle = 'rgba(0,0,0,1)';
+          buildSelectionPath(fCtx, selLeft, selTop);
+          fCtx.fill();
         }
 
-        // 2. Prepare original layer rest (cut out selected pixels)
+        // 2. Prepare original layer rest: copy full layer then punch out the selection
         const restCanvas = createCanvas(activeLayer.width, activeLayer.height);
         const rCtx = restCanvas.getContext('2d');
         if (rCtx) {
           rCtx.drawImage(activeLayer.canvas, 0, 0);
+          // Erase the selection area by filling with destination-out
           rCtx.globalCompositeOperation = 'destination-out';
-          state.selectionMask.applyClip(rCtx, activeLayer.x, activeLayer.y);
+          rCtx.fillStyle = 'rgba(0,0,0,1)';
+          buildSelectionPath(rCtx, activeLayer.x, activeLayer.y);
+          rCtx.fill();
         }
 
         set({

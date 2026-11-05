@@ -115,7 +115,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       // 1. Draw Active Selection (Marching Ants) - supports Rect, Ellipse, Lasso
-      if (hasSelection) {
+      // Hide static marching ants during selection-content Free Transform (Photopea & Photoshop standard)
+      if (hasSelection && (!state.transformState?.active || state.transformState?.target === 'selection-bounds')) {
         const mask = state.selectionMask;
         ctx.save();
 
