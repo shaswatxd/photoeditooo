@@ -9,7 +9,7 @@ interface RulersProps {
   panY: number;
 }
 
-export const Rulers: React.FC<RulersProps> = ({ width, height, zoom, panX, panY }) => {
+export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, zoom, panX, panY }) => {
   const store = useEditorStore();
 
   // Ensure at least 65 screen pixels between labels so numbers NEVER overlap
@@ -20,23 +20,31 @@ export const Rulers: React.FC<RulersProps> = ({ width, height, zoom, panX, panY 
   const majorStep = CANDIDATES.find((c) => c >= targetDocStep) || 50000;
   const minorStep = majorStep / 5;
 
-  // Horizontal ruler ticks
+  // Horizontal ruler ticks across entire viewport width
+  const screenW = typeof window !== 'undefined' ? window.innerWidth : 2000;
+  const startDocX = Math.floor((-panX - 50) / Math.max(0.005, zoom) / minorStep) * minorStep;
+  const endDocX = Math.ceil((screenW - panX + 50) / Math.max(0.005, zoom) / minorStep) * minorStep;
+
   const hTicks: { docVal: number; screenVal: number; isMajor: boolean }[] = [];
-  const maxDocX = width + majorStep;
-  for (let docX = 0; docX <= maxDocX; docX += minorStep) {
+  let count = 0;
+  for (let docX = startDocX; docX <= endDocX && count < 2500; docX += minorStep, count++) {
     const screenX = docX * zoom + panX;
-    if (screenX >= -50 && screenX <= (typeof window !== 'undefined' ? window.innerWidth + 50 : 2000)) {
+    if (screenX >= 16 && screenX <= screenW + 50) {
       const isMajor = Math.round(docX) % majorStep === 0;
       hTicks.push({ docVal: Math.round(docX), screenVal: screenX, isMajor });
     }
   }
 
-  // Vertical ruler ticks
+  // Vertical ruler ticks across entire viewport height
+  const screenH = typeof window !== 'undefined' ? window.innerHeight : 2000;
+  const startDocY = Math.floor((-panY - 50) / Math.max(0.005, zoom) / minorStep) * minorStep;
+  const endDocY = Math.ceil((screenH - panY + 50) / Math.max(0.005, zoom) / minorStep) * minorStep;
+
   const vTicks: { docVal: number; screenVal: number; isMajor: boolean }[] = [];
-  const maxDocY = height + majorStep;
-  for (let docY = 0; docY <= maxDocY; docY += minorStep) {
+  count = 0;
+  for (let docY = startDocY; docY <= endDocY && count < 2500; docY += minorStep, count++) {
     const screenY = docY * zoom + panY;
-    if (screenY >= -50 && screenY <= (typeof window !== 'undefined' ? window.innerHeight + 50 : 2000)) {
+    if (screenY >= 16 && screenY <= screenH + 50) {
       const isMajor = Math.round(docY) % majorStep === 0;
       vTicks.push({ docVal: Math.round(docY), screenVal: screenY, isMajor });
     }
