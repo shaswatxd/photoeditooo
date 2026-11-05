@@ -9,6 +9,9 @@ import { DocumentViewport } from './components/viewport/DocumentViewport';
 import { NewDocumentModal } from './components/modals/NewDocumentModal';
 import { AdjustmentsModal } from './components/modals/AdjustmentsModal';
 import { CanvasSizeModal } from './components/modals/CanvasSizeModal';
+import { ImageSizeModal } from './components/modals/ImageSizeModal';
+import { FillModal } from './components/modals/FillModal';
+import { KeyboardShortcutsModal } from './components/modals/KeyboardShortcutsModal';
 import { ColorPickerModal } from './components/modals/ColorPickerModal';
 import { LevelsModal } from './components/modals/LevelsModal';
 import { CurvesModal } from './components/modals/CurvesModal';
@@ -279,6 +282,9 @@ export const App: React.FC = () => {
       <LevelsModal />
       <CurvesModal />
       <CanvasSizeModal />
+      <ImageSizeModal />
+      <FillModal />
+      <KeyboardShortcutsModal />
       <ColorPickerModal />
       <LayerStylesModal />
       <FilterGalleryModal />

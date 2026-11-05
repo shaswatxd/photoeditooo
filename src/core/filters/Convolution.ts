@@ -271,4 +271,224 @@ export class Convolution {
       }
     }
   }
+
+  /**
+   * Motion Blur: Directional linear blur along an angle.
+   */
+  public static applyMotionBlur(imageData: ImageData, angleDeg: number = 0, distance: number = 12): void {
+    const dist = Math.max(1, Math.min(100, Math.round(distance)));
+    const rad = (angleDeg * Math.PI) / 180;
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+    const steps = Math.max(3, dist);
+
+    const cos = Math.cos(rad);
+    const sin = Math.sin(rad);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let r = 0, g = 0, b = 0, a = 0;
+        let count = 0;
+
+        for (let s = -steps / 2; s <= steps / 2; s++) {
+          const sampleX = Math.round(x + (s / (steps / 2)) * (dist / 2) * cos);
+          const sampleY = Math.round(y + (s / (steps / 2)) * (dist / 2) * sin);
+
+          if (sampleX >= 0 && sampleX < w && sampleY >= 0 && sampleY < h) {
+            const sIdx = (sampleY * w + sampleX) * 4;
+            r += src[sIdx];
+            g += src[sIdx + 1];
+            b += src[sIdx + 2];
+            a += src[sIdx + 3];
+            count++;
+          }
+        }
+
+        const outIdx = (y * w + x) * 4;
+        dst[outIdx] = Math.round(r / count);
+        dst[outIdx + 1] = Math.round(g / count);
+        dst[outIdx + 2] = Math.round(b / count);
+        dst[outIdx + 3] = Math.round(a / count);
+      }
+    }
+  }
+
+  /**
+   * Distort: Ripple filter.
+   */
+  public static applyRipple(imageData: ImageData, amplitude: number = 8, wavelength: number = 30): void {
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    for (let y = 0; y < h; y++) {
+      const offsetX = Math.sin((y / wavelength) * Math.PI * 2) * amplitude;
+      for (let x = 0; x < w; x++) {
+        const sx = Math.max(0, Math.min(w - 1, Math.round(x + offsetX)));
+        const srcIdx = (y * w + sx) * 4;
+        const dstIdx = (y * w + x) * 4;
+        dst[dstIdx] = src[srcIdx];
+        dst[dstIdx + 1] = src[srcIdx + 1];
+        dst[dstIdx + 2] = src[srcIdx + 2];
+        dst[dstIdx + 3] = src[srcIdx + 3];
+      }
+    }
+  }
+
+  /**
+   * Distort: Twirl filter.
+   */
+  public static applyTwirl(imageData: ImageData, angleDeg: number = 60): void {
+    const w = imageData.width;
+    const h = imageData.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxRadius = Math.min(cx, cy);
+    const maxAngleRad = (angleDeg * Math.PI) / 180;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+
+        let sx = x;
+        let sy = y;
+
+        if (dist < maxRadius && dist > 0) {
+          const factor = (maxRadius - dist) / maxRadius;
+          const theta = Math.atan2(dy, dx) + maxAngleRad * factor;
+          sx = Math.round(cx + dist * Math.cos(theta));
+          sy = Math.round(cy + dist * Math.sin(theta));
+          sx = Math.max(0, Math.min(w - 1, sx));
+          sy = Math.max(0, Math.min(h - 1, sy));
+        }
+
+        const srcIdx = (sy * w + sx) * 4;
+        const dstIdx = (y * w + x) * 4;
+        dst[dstIdx] = src[srcIdx];
+        dst[dstIdx + 1] = src[srcIdx + 1];
+        dst[dstIdx + 2] = src[srcIdx + 2];
+        dst[dstIdx + 3] = src[srcIdx + 3];
+      }
+    }
+  }
+
+  /**
+   * Pixelate: Color Halftone effect.
+   */
+  public static applyHalftone(imageData: ImageData, dotSize: number = 6): void {
+    const bs = Math.max(3, Math.min(40, Math.round(dotSize)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const d = imageData.data;
+    const radius = bs / 2;
+
+    for (let by = 0; by < h; by += bs) {
+      for (let bx = 0; bx < w; bx += bs) {
+        let lumSum = 0;
+        let count = 0;
+        const bw = Math.min(bs, w - bx);
+        const bh = Math.min(bs, h - by);
+
+        for (let py = 0; py < bh; py++) {
+          for (let px = 0; px < bw; px++) {
+            const idx = ((by + py) * w + (bx + px)) * 4;
+            lumSum += 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+            count++;
+          }
+        }
+
+        const avgLum = lumSum / count; // 0 to 255
+        const activeRadius = (1 - avgLum / 255) * radius;
+
+        const cellCx = bx + bw / 2;
+        const cellCy = by + bh / 2;
+
+        for (let py = 0; py < bh; py++) {
+          for (let px = 0; px < bw; px++) {
+            const curX = bx + px;
+            const curY = by + py;
+            const dist = Math.hypot(curX - cellCx, curY - cellCy);
+            const idx = (curY * w + curX) * 4;
+
+            if (dist <= activeRadius) {
+              d[idx] = 0;
+              d[idx + 1] = 0;
+              d[idx + 2] = 0;
+            } else {
+              d[idx] = 255;
+              d[idx + 1] = 255;
+              d[idx + 2] = 255;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /**
+   * Render: Clouds procedural noise filter (Photoshop classic).
+   */
+  public static applyClouds(imageData: ImageData): void {
+    const w = imageData.width;
+    const h = imageData.height;
+    const d = imageData.data;
+
+    // Fast integer-hash noise synthesis
+    const noise2D = (x: number, y: number): number => {
+      let n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      return n - Math.floor(n);
+    };
+
+    const smoothNoise = (x: number, y: number): number => {
+      const corners = (noise2D(x - 1, y - 1) + noise2D(x + 1, y - 1) + noise2D(x - 1, y + 1) + noise2D(x + 1, y + 1)) / 16;
+      const sides = (noise2D(x - 1, y) + noise2D(x + 1, y) + noise2D(x, y - 1) + noise2D(x, y + 1)) / 8;
+      const center = noise2D(x, y) / 4;
+      return corners + sides + center;
+    };
+
+    const interpolatedNoise = (x: number, y: number): number => {
+      const intX = Math.floor(x);
+      const fracX = x - intX;
+      const intY = Math.floor(y);
+      const fracY = y - intY;
+
+      const v1 = smoothNoise(intX, intY);
+      const v2 = smoothNoise(intX + 1, intY);
+      const v3 = smoothNoise(intX, intY + 1);
+      const v4 = smoothNoise(intX + 1, intY + 1);
+
+      const i1 = v1 * (1 - fracX) + v2 * fracX;
+      const i2 = v3 * (1 - fracX) + v4 * fracX;
+      return i1 * (1 - fracY) + i2 * fracY;
+    };
+
+    const perlin = (x: number, y: number): number => {
+      let total = 0;
+      let p = 0.5;
+      for (let i = 0; i < 4; i++) {
+        const freq = Math.pow(2, i) * 0.015;
+        const amp = Math.pow(p, i);
+        total += interpolatedNoise(x * freq, y * freq) * amp;
+      }
+      return Math.max(0, Math.min(1, total));
+    };
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const val = Math.round(perlin(x, y) * 255);
+        const idx = (y * w + x) * 4;
+        d[idx] = val;
+        d[idx + 1] = val;
+        d[idx + 2] = val;
+        d[idx + 3] = 255;
+      }
+    }
+  }
 }

@@ -4,6 +4,7 @@ import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
+import { notify } from '../common/ToastContainer';
 import { Layers } from 'lucide-react';
 
 interface MenuBarProps {
@@ -279,6 +280,30 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
+      label: 'Copy Merged',
+      shortcut: 'Ctrl+Shift+C',
+      disabled: !store.hasDocument,
+      onClick: async () => {
+        await store.copyMerged();
+        notify('Copied merged visible pixels to clipboard', 'info');
+      },
+    },
+    {
+      label: 'Paste in Place',
+      shortcut: 'Ctrl+Shift+V',
+      disabled: !(window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__,
+      onClick: async () => {
+        await store.pasteInPlace();
+      },
+    },
+    {
+      label: 'Fill...',
+      shortcut: 'Shift+F5',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('fill'),
+    },
+    { divider: true },
+    {
       label: 'Free Transform',
       shortcut: 'Ctrl+T',
       disabled: isLayerLocked,
@@ -389,8 +414,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('curves'),
     },
     {
+      label: 'Image Size...',
+      shortcut: 'Alt+Ctrl+I',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('image-size'),
+    },
+    {
       label: 'Canvas Size...',
+      disabled: !store.hasDocument,
       onClick: () => store.openModal('canvas-size'),
+    },
+    {
+      label: 'Trim...',
+      disabled: !store.hasDocument,
+      onClick: () => {
+        store.trimDocument('transparent');
+        notify('Trimmed transparent canvas borders', 'info');
+      },
     },
     { divider: true },
     {
@@ -500,6 +540,34 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         ]
       : []),
     {
+      label: 'Arrange',
+      disabled: !activeLayer,
+      submenu: [
+        {
+          label: 'Bring Forward',
+          shortcut: 'Ctrl+]',
+          onClick: () => store.bringForward(),
+        },
+        {
+          label: 'Send Backward',
+          shortcut: 'Ctrl+[',
+          onClick: () => store.sendBackward(),
+        },
+        { divider: true },
+        {
+          label: 'Bring to Front',
+          shortcut: 'Ctrl+Shift+]',
+          onClick: () => store.bringToFront(),
+        },
+        {
+          label: 'Send to Back',
+          shortcut: 'Ctrl+Shift+[',
+          onClick: () => store.sendToBack(),
+        },
+      ],
+    },
+    { divider: true },
+    {
       label: activeLayer?.clippingMask ? 'Release Clipping Mask' : 'Create Clipping Mask',
       shortcut: 'Ctrl+Alt+G',
       disabled: !activeLayer,
@@ -516,21 +584,59 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
+      label: 'Layer Style',
+      disabled: !activeLayer,
+      submenu: [
+        {
+          label: 'Blending Options (Shadow, Stroke)...',
+          onClick: () => store.openModal('layer-styles'),
+        },
+        { divider: true },
+        {
+          label: 'Copy Layer Style',
+          disabled: !activeLayer?.styles,
+          onClick: () => {
+            store.copyLayerStyles();
+            notify('Copied layer style', 'info');
+          },
+        },
+        {
+          label: 'Paste Layer Style',
+          disabled: !store.copiedLayerStyles,
+          onClick: () => {
+            store.pasteLayerStyles();
+            notify('Pasted layer style', 'success');
+          },
+        },
+        {
+          label: 'Clear Layer Style',
+          disabled: !activeLayer?.styles,
+          onClick: () => store.clearLayerStyles(),
+        },
+      ],
+    },
+    { divider: true },
+    {
       label: 'Merge Down',
       shortcut: 'Ctrl+E',
       disabled: store.layers.findIndex((l) => l.id === store.activeLayerId) <= 0,
       onClick: () => activeLayer && store.mergeDown(activeLayer.id),
     },
     {
+      label: 'Merge Visible',
+      shortcut: 'Shift+Ctrl+E',
+      disabled: store.layers.filter((l) => l.visible).length <= 1,
+      onClick: () => store.mergeVisibleLayers(),
+    },
+    {
+      label: 'Flatten Image',
+      disabled: store.layers.length === 0,
+      onClick: () => store.flattenImage(),
+    },
+    {
       label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
       disabled: !activeLayer,
       onClick: () => activeLayer && store.setLayerLocked(activeLayer.id, !activeLayer.locked),
-    },
-    { divider: true },
-    {
-      label: 'Layer Styles (Drop Shadow, Stroke)...',
-      disabled: !activeLayer,
-      onClick: () => store.openModal('layer-styles'),
     },
   ];
 
@@ -686,44 +792,112 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Gaussian Blur',
+      label: 'Blur',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Gaussian Blur', (d) => Convolution.applyGaussianBlur(d)),
+      submenu: [
+        {
+          label: 'Gaussian Blur',
+          onClick: () => applyActiveLayerFilter('Gaussian Blur', (d) => Convolution.applyGaussianBlur(d)),
+        },
+        {
+          label: 'Box Blur (3px)...',
+          onClick: () => applyActiveLayerFilter('Box Blur', (d) => Convolution.applyBoxBlur(d, 3)),
+        },
+        {
+          label: 'Motion Blur Horizontal...',
+          onClick: () => applyActiveLayerFilter('Motion Blur', (d) => Convolution.applyMotionBlur(d, 0, 12)),
+        },
+        {
+          label: 'Motion Blur Vertical...',
+          onClick: () => applyActiveLayerFilter('Motion Blur', (d) => Convolution.applyMotionBlur(d, 90, 12)),
+        },
+      ],
     },
     {
       label: 'Sharpen',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
+      submenu: [
+        {
+          label: 'Sharpen',
+          onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
+        },
+        {
+          label: 'High Pass...',
+          onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
+        },
+      ],
     },
     {
-      label: 'High Pass',
+      label: 'Distort',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
+      submenu: [
+        {
+          label: 'Ripple...',
+          onClick: () => applyActiveLayerFilter('Ripple', (d) => Convolution.applyRipple(d, 8, 30)),
+        },
+        {
+          label: 'Twirl...',
+          onClick: () => applyActiveLayerFilter('Twirl', (d) => Convolution.applyTwirl(d, 60)),
+        },
+      ],
     },
     {
-      label: 'Find Edges',
+      label: 'Pixelate',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
+      submenu: [
+        {
+          label: 'Mosaic (12px)...',
+          onClick: () => applyActiveLayerFilter('Mosaic', (d) => Convolution.applyMosaic(d, 12)),
+        },
+        {
+          label: 'Color Halftone...',
+          onClick: () => applyActiveLayerFilter('Halftone', (d) => Convolution.applyHalftone(d, 6)),
+        },
+      ],
     },
     {
-      label: 'Emboss',
+      label: 'Render',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Emboss', (d) => Convolution.applyEmboss(d)),
+      submenu: [
+        {
+          label: 'Clouds (Procedural Noise)',
+          onClick: () => applyActiveLayerFilter('Clouds', (d) => Convolution.applyClouds(d)),
+        },
+      ],
     },
     {
-      label: 'Add Noise',
+      label: 'Stylize',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+      submenu: [
+        {
+          label: 'Find Edges',
+          onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
+        },
+        {
+          label: 'Emboss',
+          onClick: () => applyActiveLayerFilter('Emboss', (d) => Convolution.applyEmboss(d)),
+        },
+        {
+          label: 'Solarize',
+          onClick: () => applyActiveLayerFilter('Solarize', (d) => Adjustments.applySolarize(d, 128)),
+        },
+      ],
     },
     {
-      label: 'Pixelate (Mosaic 12px)',
+      label: 'Noise',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Mosaic', (d) => Convolution.applyMosaic(d, 12)),
+      submenu: [
+        {
+          label: 'Add Noise (25)...',
+          onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+        },
+      ],
     },
+    { divider: true },
     {
-      label: 'Solarize',
+      label: 'Vignette Shading',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Solarize', (d) => Adjustments.applySolarize(d, 128)),
+      onClick: () => applyActiveLayerFilter('Vignette', (d) => Convolution.applyVignette(d, 0.5)),
     },
   ];
 
@@ -777,10 +951,28 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 8. Window Menu
   const windowItems: MenuItem[] = [
     {
-      label: 'Layers & Panels',
+      label: 'Layers',
       shortcut: 'F7',
-      onClick: () => store.toggleSidebar(),
+      onClick: () => {
+        store.setRightSidebarTab('layers');
+        store.setSidebarOpen(true);
+      },
     },
+    {
+      label: 'Channels',
+      onClick: () => {
+        store.setRightSidebarTab('channels');
+        store.setSidebarOpen(true);
+      },
+    },
+    {
+      label: 'Paths',
+      onClick: () => {
+        store.setRightSidebarTab('paths');
+        store.setSidebarOpen(true);
+      },
+    },
+    { divider: true },
     {
       label: 'Reset Workspace',
       onClick: () => {
@@ -792,6 +984,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
   // 9. More Menu
   const moreItems: MenuItem[] = [
+    {
+      label: 'Keyboard Shortcuts Reference...',
+      shortcut: 'F1',
+      onClick: () => {
+        store.openModal('shortcuts');
+      },
+    },
+    { divider: true },
     {
       label: 'About PhotoEditooo',
       onClick: () => {

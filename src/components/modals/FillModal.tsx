@@ -1,0 +1,194 @@
+import React, { useState, useEffect } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+import { BlendMode } from '../../types/editor';
+import { X } from 'lucide-react';
+
+export const FillModal: React.FC = () => {
+  const {
+    modalOpen,
+    openModal,
+    activeLayerId,
+    layers,
+    foregroundColor,
+    backgroundColor,
+    selectionMask,
+    pushHistory,
+  } = useEditorStore();
+
+  const [contents, setContents] = useState<'fg' | 'bg' | 'white' | 'black' | 'gray' | 'custom'>('fg');
+  const [customColor, setCustomColor] = useState('#ff0000');
+  const [blendMode, setBlendMode] = useState<BlendMode>('source-over');
+  const [opacity, setOpacity] = useState<number>(100);
+  const [preserveTransparency, setPreserveTransparency] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (modalOpen !== 'fill') return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') openModal(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [modalOpen, openModal]);
+
+  if (modalOpen !== 'fill') return null;
+
+  const handleApply = () => {
+    const activeLayer = layers.find((l) => l.id === activeLayerId);
+    if (!activeLayer || activeLayer.locked) {
+      openModal(null);
+      return;
+    }
+
+    let fillColor = foregroundColor;
+    if (contents === 'bg') fillColor = backgroundColor;
+    else if (contents === 'white') fillColor = '#ffffff';
+    else if (contents === 'black') fillColor = '#000000';
+    else if (contents === 'gray') fillColor = '#808080';
+    else if (contents === 'custom') fillColor = customColor;
+
+    const ctx = activeLayer.ctx;
+    ctx.save();
+
+    if (preserveTransparency) {
+      ctx.globalCompositeOperation = 'source-atop';
+    } else {
+      ctx.globalCompositeOperation = blendMode as GlobalCompositeOperation;
+    }
+
+    ctx.globalAlpha = Math.max(0, Math.min(1, opacity / 100));
+
+    if (selectionMask.hasSelection()) {
+      selectionMask.applyClip(ctx, activeLayer.x, activeLayer.y);
+    }
+
+    ctx.fillStyle = fillColor;
+    ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+    ctx.restore();
+
+    useEditorStore.setState({
+      layers: [...layers],
+      isDirty: true,
+    });
+
+    pushHistory(`Fill (${contents})`);
+    openModal(null);
+  };
+
+  return (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) openModal(null);
+      }}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+    >
+      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
+        {/* Header */}
+        <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
+          <span className="font-semibold text-pea-bright text-xs">Fill</span>
+          <button
+            onClick={() => openModal(null)}
+            className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-4 space-y-4">
+          <div className="space-y-1">
+            <label className="block text-[11px] font-medium text-pea-bright">Contents</label>
+            <select
+              value={contents}
+              onChange={(e) => setContents(e.target.value as any)}
+              className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
+            >
+              <option value="fg">Foreground Color</option>
+              <option value="bg">Background Color</option>
+              <option value="white">White</option>
+              <option value="black">Black</option>
+              <option value="gray">50% Gray</option>
+              <option value="custom">Color...</option>
+            </select>
+          </div>
+
+          {contents === 'custom' && (
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={customColor}
+                onChange={(e) => setCustomColor(e.target.value)}
+                className="w-8 h-8 rounded border border-pea-border cursor-pointer bg-transparent"
+              />
+              <span className="font-mono text-pea-bright">{customColor.toUpperCase()}</span>
+            </div>
+          )}
+
+          <div className="border-t border-pea-border pt-3 space-y-3">
+            <span className="block text-[11px] font-medium text-pea-bright">Blending</span>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] text-pea-text mb-1">Mode</label>
+                <select
+                  value={blendMode}
+                  onChange={(e) => setBlendMode(e.target.value as BlendMode)}
+                  className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
+                >
+                  <option value="source-over">Normal</option>
+                  <option value="multiply">Multiply</option>
+                  <option value="screen">Screen</option>
+                  <option value="overlay">Overlay</option>
+                  <option value="darken">Darken</option>
+                  <option value="lighten">Lighten</option>
+                  <option value="color-dodge">Color Dodge</option>
+                  <option value="color-burn">Color Burn</option>
+                  <option value="hard-light">Hard Light</option>
+                  <option value="soft-light">Soft Light</option>
+                  <option value="difference">Difference</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] text-pea-text mb-1">Opacity (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={opacity}
+                  onChange={(e) => setOpacity(Math.max(0, Math.min(100, Number(e.target.value))))}
+                  className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-center gap-2 pt-1 text-[11px] text-pea-text cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={preserveTransparency}
+                onChange={(e) => setPreserveTransparency(e.target.checked)}
+                className="rounded border-pea-border bg-pea-darkest text-pea-accent focus:ring-0 cursor-pointer"
+              />
+              <span>Preserve Transparency</span>
+            </label>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
+          <button
+            onClick={() => openModal(null)}
+            className="px-3.5 py-1 text-xs text-pea-text hover:bg-pea-hover cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleApply}
+            className="px-4 py-1 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer shadow-sm"
+          >
+            OK
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

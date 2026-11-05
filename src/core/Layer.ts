@@ -244,6 +244,49 @@ export class Layer {
     }
   }
 
+  /**
+   * Resamples (scales) the layer content to new dimensions using bilinear or nearest-neighbor filtering.
+   */
+  public resample(newWidth: number, newHeight: number, quality: 'bilinear' | 'nearest' = 'bilinear'): void {
+    const clamped = clampDimensions(newWidth, newHeight);
+    if (clamped.width === this.width && clamped.height === this.height) return;
+
+    const oldW = this.width;
+    const oldH = this.height;
+    const oldCanvas = this.canvas;
+    const newCanvas = createCanvas(clamped.width, clamped.height);
+    const newCtx = newCanvas.getContext('2d');
+
+    if (newCtx) {
+      newCtx.imageSmoothingEnabled = quality !== 'nearest';
+      newCtx.imageSmoothingQuality = 'high';
+      newCtx.drawImage(oldCanvas, 0, 0, oldW, oldH, 0, 0, clamped.width, clamped.height);
+      this.canvas = newCanvas;
+      this.ctx = newCtx;
+      this.width = clamped.width;
+      this.height = clamped.height;
+    }
+
+    if (this.maskCanvas) {
+      const oldMask = this.maskCanvas;
+      const newMask = createCanvas(clamped.width, clamped.height);
+      const newMCtx = newMask.getContext('2d');
+      if (newMCtx) {
+        newMCtx.imageSmoothingEnabled = quality !== 'nearest';
+        newMCtx.imageSmoothingQuality = 'high';
+        newMCtx.drawImage(oldMask, 0, 0, oldW, oldH, 0, 0, clamped.width, clamped.height);
+        this.maskCanvas = newMask;
+        this.maskCtx = newMCtx;
+      }
+    }
+
+    if (this.type === 'text' && this.textData) {
+      const scaleY = clamped.height / (oldH || 1);
+      this.textData.fontSize = Math.max(6, Math.round(this.textData.fontSize * scaleY));
+      this.renderTextLayer();
+    }
+  }
+
   public clear(): void {
     this.ctx.clearRect(0, 0, this.width, this.height);
   }

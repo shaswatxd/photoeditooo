@@ -61,6 +61,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
   }
 
   // Fallback mock canvas for headless Node/test environments
+  const buf = new Uint8ClampedArray(clamped.width * clamped.height * 4);
   const mockCtx: any = {
     canvas: null,
     globalAlpha: 1,
@@ -83,8 +84,36 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     rect: () => {},
     arc: () => {},
     ellipse: () => {},
-    clearRect: () => {},
-    fillRect: () => {},
+    clearRect: (x: number, y: number, w: number, h: number) => {
+      const x0 = Math.max(0, Math.floor(x));
+      const y0 = Math.max(0, Math.floor(y));
+      const x1 = Math.min(clamped.width, Math.floor(x + w));
+      const y1 = Math.min(clamped.height, Math.floor(y + h));
+      for (let r = y0; r < y1; r++) {
+        for (let c = x0; c < x1; c++) {
+          const idx = (r * clamped.width + c) * 4;
+          buf[idx] = 0;
+          buf[idx + 1] = 0;
+          buf[idx + 2] = 0;
+          buf[idx + 3] = 0;
+        }
+      }
+    },
+    fillRect: (x: number, y: number, w: number, h: number) => {
+      const x0 = Math.max(0, Math.floor(x));
+      const y0 = Math.max(0, Math.floor(y));
+      const x1 = Math.min(clamped.width, Math.floor(x + w));
+      const y1 = Math.min(clamped.height, Math.floor(y + h));
+      for (let r = y0; r < y1; r++) {
+        for (let c = x0; c < x1; c++) {
+          const idx = (r * clamped.width + c) * 4;
+          buf[idx] = 255;
+          buf[idx + 1] = 255;
+          buf[idx + 2] = 255;
+          buf[idx + 3] = 255;
+        }
+      }
+    },
     strokeRect: () => {},
     fillText: () => {},
     measureText: (text: string) => ({ width: text.length * 10 }),
@@ -94,7 +123,40 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     createRadialGradient: () => ({
       addColorStop: () => {},
     }),
-    drawImage: () => {},
+    drawImage: (src: any, ...args: any[]) => {
+      if (src && src._buffer) {
+        let dx = 0;
+        let dy = 0;
+        if (args.length === 2) {
+          dx = Math.floor(args[0]);
+          dy = Math.floor(args[1]);
+        } else if (args.length === 4) {
+          dx = Math.floor(args[0]);
+          dy = Math.floor(args[1]);
+        } else if (args.length >= 8) {
+          dx = Math.floor(args[4]);
+          dy = Math.floor(args[5]);
+        }
+        const sw = src.width;
+        const sh = src.height;
+        for (let r = 0; r < sh; r++) {
+          const tr = dy + r;
+          if (tr < 0 || tr >= clamped.height) continue;
+          for (let c = 0; c < sw; c++) {
+            const tc = dx + c;
+            if (tc < 0 || tc >= clamped.width) continue;
+            const sIdx = (r * sw + c) * 4;
+            const tIdx = (tr * clamped.width + tc) * 4;
+            if (src._buffer[sIdx + 3] > 0) {
+              buf[tIdx] = src._buffer[sIdx];
+              buf[tIdx + 1] = src._buffer[sIdx + 1];
+              buf[tIdx + 2] = src._buffer[sIdx + 2];
+              buf[tIdx + 3] = src._buffer[sIdx + 3];
+            }
+          }
+        }
+      }
+    },
     createImageData: (w: number, h: number) => ({
       width: w,
       height: h,
@@ -103,7 +165,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     getImageData: (_x: number, _y: number, w: number, h: number) => ({
       width: w,
       height: h,
-      data: new Uint8ClampedArray(w * h * 4),
+      data: buf,
     }),
     putImageData: () => {},
     setTransform: () => {},
@@ -116,6 +178,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
   const mockCanvas: any = {
     width: clamped.width,
     height: clamped.height,
+    _buffer: buf,
     getContext: (type: string) => {
       if (type === '2d') {
         mockCtx.canvas = mockCanvas;

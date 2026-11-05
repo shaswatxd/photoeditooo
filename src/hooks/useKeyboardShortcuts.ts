@@ -87,6 +87,15 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Image Size (Alt+Ctrl+I)
+      if (isCtrl && e.altKey && (e.key === 'i' || e.key === 'I')) {
+        e.preventDefault();
+        if (store.hasDocument) {
+          store.openModal('image-size');
+        }
+        return;
+      }
+
       // Inverse Selection (Ctrl+Shift+I)
       if (isCtrl && e.shiftKey && (e.key === 'i' || e.key === 'I')) {
         e.preventDefault();
@@ -94,6 +103,65 @@ export function useKeyboardShortcuts() {
           store.selectionMask.invert(store.document.width, store.document.height);
           useEditorStore.setState({ selectionMask: store.selectionMask });
           store.pushHistory('Inverse Selection');
+        }
+        return;
+      }
+
+      // Merge Visible (Shift+Ctrl+E) vs Merge Down (Ctrl+E)
+      if (isCtrl && (e.key === 'e' || e.key === 'E')) {
+        e.preventDefault();
+        if (e.shiftKey) {
+          store.mergeVisibleLayers();
+        } else if (store.activeLayerId) {
+          store.mergeDown(store.activeLayerId);
+        }
+        return;
+      }
+
+      // Copy Merged (Ctrl+Shift+C)
+      if (isCtrl && e.shiftKey && (e.key === 'c' || e.key === 'C')) {
+        e.preventDefault();
+        store.copyMerged();
+        return;
+      }
+
+      // Paste in Place (Ctrl+Shift+V)
+      if (isCtrl && e.shiftKey && (e.key === 'v' || e.key === 'V')) {
+        e.preventDefault();
+        store.pasteInPlace();
+        return;
+      }
+
+      // Fill Dialog (Shift+F5)
+      if (e.shiftKey && e.key === 'F5') {
+        e.preventDefault();
+        store.openModal('fill');
+        return;
+      }
+
+      // Shortcuts Reference (F1)
+      if (e.key === 'F1') {
+        e.preventDefault();
+        store.openModal('shortcuts');
+        return;
+      }
+
+      // Layer Arrange (Ctrl+[ / Ctrl+] / Ctrl+Shift+[ / Ctrl+Shift+])
+      if (isCtrl && e.key === '[') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          store.sendToBack();
+        } else {
+          store.sendBackward();
+        }
+        return;
+      }
+      if (isCtrl && e.key === ']') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          store.bringToFront();
+        } else {
+          store.bringForward();
         }
         return;
       }

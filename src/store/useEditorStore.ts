@@ -8,7 +8,7 @@ import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
-import { createCanvas, safeHexColor } from '../utils/canvasHelper';
+import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelper';
 import { loadGoogleFont } from '../utils/fontLoader';
 
 export interface EditorStore {
@@ -101,7 +101,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | null;
   editingTextLayerId: string | null;
   openTextEditor: (layerId?: string) => void;
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
@@ -169,12 +169,26 @@ export interface EditorStore {
   addAdjustmentLayer: (type: AdjustmentData['type'], params?: Record<string, any>) => Layer;
   setLayerColorLabel: (layerId: string, label: LayerColorLabel) => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
+  bringForward: (id?: string) => void;
+  sendBackward: (id?: string) => void;
+  bringToFront: (id?: string) => void;
+  sendToBack: (id?: string) => void;
   mergeDown: (id: string) => void;
+  mergeVisibleLayers: () => void;
+  flattenImage: () => void;
+  copiedLayerStyles: LayerStyles | null;
+  copyLayerStyles: (id?: string) => void;
+  pasteLayerStyles: (id?: string) => void;
+  clearLayerStyles: (id?: string) => void;
   layerViaCopy: () => void;
   layerViaCut: () => void;
   fillSelection: (color?: string) => void;
   strokeSelection: (color?: string, width?: number) => void;
   executeCrop: (rect: Rect) => void;
+  resampleDocument: (newWidth: number, newHeight: number, quality?: 'bilinear' | 'nearest') => void;
+  trimDocument: (basedOn?: 'transparent' | 'top-left') => void;
+  copyMerged: () => Promise<void>;
+  pasteInPlace: () => Promise<void>;
 
   // Viewport actions
   setZoom: (zoom: number) => void;
@@ -514,6 +528,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     modalOpen: null,
+    copiedLayerStyles: null,
     editingTextLayerId: null,
     isSidebarOpen: false,
     rightSidebarTab: 'layers',
@@ -1634,6 +1649,151 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       });
     },
 
+    bringForward: (id?: string) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const idx = state.layers.findIndex((l) => l.id === targetId);
+      if (idx < 0 || idx >= state.layers.length - 1) return;
+      get().reorderLayers(idx, idx + 1);
+    },
+
+    sendBackward: (id?: string) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const idx = state.layers.findIndex((l) => l.id === targetId);
+      if (idx <= 0) return;
+      get().reorderLayers(idx, idx - 1);
+    },
+
+    bringToFront: (id?: string) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const idx = state.layers.findIndex((l) => l.id === targetId);
+      if (idx < 0 || idx === state.layers.length - 1) return;
+      get().reorderLayers(idx, state.layers.length - 1);
+    },
+
+    sendToBack: (id?: string) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const idx = state.layers.findIndex((l) => l.id === targetId);
+      if (idx <= 0) return;
+      get().reorderLayers(idx, 0);
+    },
+
+    mergeVisibleLayers: () => {
+      const state = get();
+      if (state.layers.length <= 1) return;
+      const visibleLayers = state.layers.filter((l) => l.visible);
+      if (visibleLayers.length <= 1) return;
+
+      const docW = state.document.width;
+      const docH = state.document.height;
+
+      const mergedLayer = new Layer({
+        name: 'Merged Layers',
+        width: docW,
+        height: docH,
+        x: 0,
+        y: 0,
+        opacity: 1,
+        blendMode: 'source-over',
+      });
+
+      Compositor.compositeLayers(visibleLayers, mergedLayer.ctx, docW, docH, true);
+
+      const firstVisibleIdx = state.layers.findIndex((l) => l.visible);
+      const newLayers: Layer[] = [];
+
+      for (let i = 0; i < state.layers.length; i++) {
+        const l = state.layers[i];
+        if (i === firstVisibleIdx) {
+          newLayers.push(mergedLayer);
+        } else if (!l.visible) {
+          newLayers.push(l);
+        }
+      }
+
+      history.pushState('Merge Visible', newLayers, mergedLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: mergedLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    flattenImage: () => {
+      const state = get();
+      if (state.layers.length === 0) return;
+
+      const docW = state.document.width;
+      const docH = state.document.height;
+
+      const flatLayer = new Layer({
+        name: 'Background',
+        width: docW,
+        height: docH,
+        x: 0,
+        y: 0,
+        opacity: 1,
+        blendMode: 'source-over',
+      });
+
+      flatLayer.ctx.fillStyle = '#ffffff';
+      flatLayer.ctx.fillRect(0, 0, docW, docH);
+
+      Compositor.compositeLayers(state.layers, flatLayer.ctx, docW, docH, false);
+
+      const newLayers = [flatLayer];
+      history.pushState('Flatten Image', newLayers, flatLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: flatLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    copyLayerStyles: (id?: string) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === targetId);
+      if (!layer || !layer.styles) return;
+      set({ copiedLayerStyles: JSON.parse(JSON.stringify(layer.styles)) });
+    },
+
+    pasteLayerStyles: (id?: string) => {
+      const state = get();
+      if (!state.copiedLayerStyles) return;
+      const targetId = id || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === targetId);
+      if (!layer || layer.locked) return;
+      layer.styles = JSON.parse(JSON.stringify(state.copiedLayerStyles));
+      Compositor.clearStrokeCache(layer);
+      history.pushState(`Paste Layer Style (${layer.name})`, [...state.layers], layer.id);
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    clearLayerStyles: (id?: string) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === targetId);
+      if (!layer || layer.locked || !layer.styles) return;
+      layer.styles = {};
+      Compositor.clearStrokeCache(layer);
+      history.pushState(`Clear Layer Style (${layer.name})`, [...state.layers], layer.id);
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
     mergeDown: (id) => {
       const state = get();
       const index = state.layers.findIndex((l) => l.id === id);
@@ -1892,6 +2052,233 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeTool: 'move',
       });
       state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
+    },
+
+    resampleDocument: (newWidth: number, newHeight: number, quality: 'bilinear' | 'nearest' = 'bilinear') => {
+      const state = get();
+      if (!state.hasDocument) return;
+      const oldW = state.document.width;
+      const oldH = state.document.height;
+      const { width: nw, height: nh } = clampDimensions(newWidth, newHeight);
+      if (nw === oldW && nh === oldH) return;
+
+      const scaleX = nw / oldW;
+      const scaleY = nh / oldH;
+
+      for (const layer of state.layers) {
+        layer.x = Math.round(layer.x * scaleX);
+        layer.y = Math.round(layer.y * scaleY);
+        layer.resample(Math.max(1, Math.round(layer.width * scaleX)), Math.max(1, Math.round(layer.height * scaleY)), quality);
+      }
+
+      // Rescale guides
+      const updatedGuides = state.guides.map((g) => ({
+        ...g,
+        pos: Math.round(g.pos * (g.type === 'v' ? scaleX : scaleY)),
+      }));
+
+      // Rescale selection if any
+      if (state.selectionMask.hasSelection()) {
+        const b = state.selectionMask.getBounds();
+        if (b) {
+          state.selectionMask.setRect(
+            Math.round(b.x * scaleX),
+            Math.round(b.y * scaleY),
+            Math.max(1, Math.round(b.width * scaleX)),
+            Math.max(1, Math.round(b.height * scaleY))
+          );
+        }
+      }
+
+      set({
+        document: {
+          ...state.document,
+          width: nw,
+          height: nh,
+        },
+        layers: [...state.layers],
+        guides: updatedGuides,
+        selectionMask: state.selectionMask,
+        isDirty: true,
+      });
+
+      state.pushHistory(`Image Size: ${nw}×${nh}`);
+      state.fitToScreen();
+    },
+
+    trimDocument: (basedOn: 'transparent' | 'top-left' = 'transparent') => {
+      const state = get();
+      if (!state.hasDocument || state.layers.length === 0) return;
+
+      const docW = state.document.width;
+      const docH = state.document.height;
+
+      const tempCanvas = createCanvas(docW, docH);
+      const tempCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
+      if (!tempCtx) return;
+
+      Compositor.compositeLayers(state.layers, tempCtx, docW, docH, true);
+      const imgData = tempCtx.getImageData(0, 0, docW, docH);
+      const u32 = new Uint32Array(imgData.data.buffer);
+
+      let targetPixel = 0;
+      if (basedOn === 'top-left') {
+        targetPixel = u32[0];
+      }
+
+      let minX = docW;
+      let minY = docH;
+      let maxX = -1;
+      let maxY = -1;
+
+      for (let y = 0; y < docH; y++) {
+        const rowOffset = y * docW;
+        for (let x = 0; x < docW; x++) {
+          const pix = u32[rowOffset + x];
+          const matches = basedOn === 'transparent' ? (pix >>> 24) > 0 : pix !== targetPixel;
+          if (matches) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      if (maxX < minX || maxY < minY) {
+        return;
+      }
+
+      const nw = maxX - minX + 1;
+      const nh = maxY - minY + 1;
+
+      if (nw === docW && nh === docH && minX === 0 && minY === 0) {
+        return;
+      }
+
+      for (const layer of state.layers) {
+        if (layer.width === docW && layer.height === docH && layer.x === 0 && layer.y === 0) {
+          const newCanvas = createCanvas(nw, nh);
+          const nCtx = newCanvas.getContext('2d');
+          if (nCtx) {
+            nCtx.drawImage(layer.canvas, -minX, -minY);
+            layer.canvas = newCanvas;
+            layer.ctx = nCtx;
+            layer.width = nw;
+            layer.height = nh;
+          }
+          if (layer.maskCanvas) {
+            const newMC = createCanvas(nw, nh);
+            const mCtx = newMC.getContext('2d');
+            if (mCtx) {
+              mCtx.fillStyle = '#ffffff';
+              mCtx.fillRect(0, 0, nw, nh);
+              mCtx.drawImage(layer.maskCanvas, -minX, -minY);
+              layer.maskCanvas = newMC;
+              layer.maskCtx = mCtx;
+            }
+          }
+        } else {
+          layer.x -= minX;
+          layer.y -= minY;
+        }
+      }
+
+      const newGuides = state.guides
+        .map((g) => ({
+          ...g,
+          pos: g.type === 'v' ? g.pos - minX : g.pos - minY,
+        }))
+        .filter((g) => g.pos >= 0 && g.pos <= (g.type === 'v' ? nw : nh));
+
+      state.selectionMask.clear();
+
+      set({
+        document: {
+          ...state.document,
+          width: nw,
+          height: nh,
+        },
+        layers: [...state.layers],
+        guides: newGuides,
+        selectionMask: state.selectionMask,
+        isDirty: true,
+      });
+
+      state.pushHistory(`Trim Canvas: ${nw}×${nh}`);
+      state.fitToScreen();
+    },
+
+    copyMerged: async () => {
+      const state = get();
+      if (!state.hasDocument || state.layers.length === 0) return;
+
+      const docW = state.document.width;
+      const docH = state.document.height;
+
+      let sx = 0;
+      let sy = 0;
+      let sw = docW;
+      let sh = docH;
+      if (state.selectionMask.hasSelection()) {
+        const b = state.selectionMask.getBounds();
+        if (b) {
+          sx = Math.max(0, b.x);
+          sy = Math.max(0, b.y);
+          sw = Math.min(docW - sx, b.width);
+          sh = Math.min(docH - sy, b.height);
+        }
+      }
+
+      if (sw <= 0 || sh <= 0) return;
+
+      const compCanvas = createCanvas(docW, docH);
+      const compCtx = compCanvas.getContext('2d');
+      if (!compCtx) return;
+      Compositor.compositeLayers(state.layers, compCtx, docW, docH, true);
+
+      const cropCanvas = createCanvas(sw, sh);
+      const cropCtx = cropCanvas.getContext('2d');
+      if (!cropCtx) return;
+
+      if (state.selectionMask.hasSelection()) {
+        state.selectionMask.applyClip(cropCtx, sx, sy);
+      }
+      cropCtx.drawImage(compCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+
+      const clipLayer = new Layer({
+        name: 'Merged Paste',
+        width: sw,
+        height: sh,
+        x: sx,
+        y: sy,
+      });
+      clipLayer.ctx.drawImage(cropCanvas, 0, 0);
+      (window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__ = clipLayer;
+
+      try {
+        cropCanvas.toBlob((blob) => {
+          if (blob && navigator.clipboard && window.ClipboardItem) {
+            navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(() => {});
+          }
+        }, 'image/png');
+      } catch {}
+    },
+
+    pasteInPlace: async () => {
+      const clipLayer = (window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__ as Layer | undefined;
+      if (!clipLayer) return;
+
+      const state = get();
+      const newLayer = clipLayer.clone('Layer Paste');
+      const newLayers = [...state.layers, newLayer];
+      history.pushState(`Paste in Place (${newLayer.name})`, newLayers, newLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: newLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
     },
 
     openTextEditor: (layerId?: string) => {
