@@ -130,6 +130,7 @@ export const ChannelsPanel: React.FC = () => {
           return (
             <div
               key={ch.id}
+              data-testid={`channel-row-${ch.id}`}
               onClick={() => setActiveChannel(ch.id)}
               className={`flex items-center px-3 py-1.5 cursor-pointer transition-colors ${
                 isSelected

@@ -258,7 +258,7 @@ export const App: React.FC = () => {
           <span className="text-pea-border">|</span>
           <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
           <span className="text-pea-border">|</span>
-          <span>RGB / 8-bit</span>
+          <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
         </div>
         <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
           <span>Space + Drag to Pan</span>

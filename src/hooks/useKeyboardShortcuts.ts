@@ -49,6 +49,16 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Channel Selection (Photoshop / Photopea Standard: Ctrl+2 RGB, Ctrl+3 Red, Ctrl+4 Green, Ctrl+5 Blue)
+      if (isCtrl && ['2', '3', '4', '5'].includes(e.key)) {
+        e.preventDefault();
+        if (e.key === '2') store.setActiveChannel('rgb');
+        else if (e.key === '3') store.setActiveChannel('red');
+        else if (e.key === '4') store.setActiveChannel('green');
+        else if (e.key === '5') store.setActiveChannel('blue');
+        return;
+      }
+
       if (isCtrl && (e.key === 'y' || e.key === 'Y')) {
         e.preventDefault();
         store.redo();

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
+import { createCanvas } from '../../utils/canvasHelper';
 
 interface CanvasRendererProps {
   onPointerDown?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
@@ -47,6 +48,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
   const pan = useEditorStore((state) => state.pan);
   const gridVisible = useEditorStore((state) => state.gridVisible);
   const transformState = useEditorStore((state) => state.transformState);
+  const activeChannel = useEditorStore((state) => state.activeChannel);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
   // Resize canvas resolution to match its container viewport exactly with HiDPI support
@@ -126,7 +128,19 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       ctx.fillRect(0, 0, doc.width, doc.height);
     }
 
-    // 4. Composite all active layers (supporting live Free Transform preview)
+    // 4. Composite all active layers (supporting live Free Transform preview and Channel isolation)
+    const isChannelSolo = activeChannel && activeChannel !== 'rgb';
+    let targetLayerCtx: CanvasRenderingContext2D = ctx;
+    let channelBufferCanvas: HTMLCanvasElement | null = null;
+
+    if (isChannelSolo) {
+      channelBufferCanvas = createCanvas(doc.width, doc.height);
+      const bCtx = channelBufferCanvas.getContext('2d');
+      if (bCtx) {
+        targetLayerCtx = bCtx;
+      }
+    }
+
     const isTransforming = transformState.active;
     if (isTransforming) {
       if (transformState.target === 'selection-content') {
@@ -134,69 +148,69 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
         // Draw layers: for transforming layer, draw originalLayerRest (layer with cut-out hole)
         for (const l of layers) {
           if (!l.visible) continue;
-          ctx.save();
-          ctx.globalAlpha = l.opacity;
-          ctx.globalCompositeOperation = l.blendMode;
+          targetLayerCtx.save();
+          targetLayerCtx.globalAlpha = l.opacity;
+          targetLayerCtx.globalCompositeOperation = l.blendMode;
           if (l.id === transformState.layerId && transformState.originalLayerRest) {
-            ctx.drawImage(transformState.originalLayerRest, l.x, l.y);
+            targetLayerCtx.drawImage(transformState.originalLayerRest, l.x, l.y);
           } else {
-            ctx.drawImage(l.canvas, l.x, l.y);
+            targetLayerCtx.drawImage(l.canvas, l.x, l.y);
           }
-          ctx.restore();
+          targetLayerCtx.restore();
         }
 
         // Draw floating transformed selection content
         if (transformState.originalSnapshot && activeLayer) {
-          ctx.save();
-          ctx.globalAlpha = activeLayer.opacity;
-          ctx.globalCompositeOperation = activeLayer.blendMode;
+          targetLayerCtx.save();
+          targetLayerCtx.globalAlpha = activeLayer.opacity;
+          targetLayerCtx.globalCompositeOperation = activeLayer.blendMode;
           const tw = transformState.width * transformState.scaleX;
           const th = transformState.height * transformState.scaleY;
           const cx = transformState.x + tw / 2;
           const cy = transformState.y + th / 2;
 
-          ctx.translate(cx, cy);
+          targetLayerCtx.translate(cx, cy);
           if (transformState.rotation) {
-            ctx.rotate(transformState.rotation);
+            targetLayerCtx.rotate(transformState.rotation);
           }
-          ctx.drawImage(
+          targetLayerCtx.drawImage(
             transformState.originalSnapshot,
             -Math.abs(tw) / 2,
             -Math.abs(th) / 2,
             Math.abs(tw),
             Math.abs(th)
           );
-          ctx.restore();
+          targetLayerCtx.restore();
         }
       } else if (transformState.target === 'selection-bounds') {
         // Selection bounds transform only touches the outline, draw normal composite
-        Compositor.compositeLayers(layers, ctx, doc.width, doc.height, false);
+        Compositor.compositeLayers(layers, targetLayerCtx, doc.width, doc.height, false);
       } else {
         // Whole layer transform
         const layersToDraw = layers.map((l) =>
           l.id === transformState.layerId ? { ...l, visible: false } : l
         );
-        Compositor.compositeLayers(layersToDraw as any, ctx, doc.width, doc.height, false);
+        Compositor.compositeLayers(layersToDraw as any, targetLayerCtx, doc.width, doc.height, false);
 
         const activeLayer = layers.find((l) => l.id === transformState.layerId);
         const opacity = activeLayer ? activeLayer.opacity : 1;
         const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
 
-        ctx.save();
-        ctx.globalAlpha = opacity;
-        ctx.globalCompositeOperation = blendMode;
+        targetLayerCtx.save();
+        targetLayerCtx.globalAlpha = opacity;
+        targetLayerCtx.globalCompositeOperation = blendMode;
 
         const tw = transformState.width * transformState.scaleX;
         const th = transformState.height * transformState.scaleY;
         const cx = transformState.x + tw / 2;
         const cy = transformState.y + th / 2;
 
-        ctx.translate(cx, cy);
+        targetLayerCtx.translate(cx, cy);
         if (transformState.rotation) {
-          ctx.rotate(transformState.rotation);
+          targetLayerCtx.rotate(transformState.rotation);
         }
         if (transformState.originalSnapshot) {
-          ctx.drawImage(
+          targetLayerCtx.drawImage(
             transformState.originalSnapshot,
             -Math.abs(tw) / 2,
             -Math.abs(th) / 2,
@@ -204,10 +218,34 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
             Math.abs(th)
           );
         }
-        ctx.restore();
+        targetLayerCtx.restore();
       }
     } else {
-      Compositor.compositeLayers(layers, ctx, doc.width, doc.height, false);
+      Compositor.compositeLayers(layers, targetLayerCtx, doc.width, doc.height, false);
+    }
+
+    // 4b. If an isolated channel (Red, Green, Blue) is soloed, render as Photoshop/Photopea 8-bit luminance grayscale map
+    if (isChannelSolo && channelBufferCanvas) {
+      const bCtx = channelBufferCanvas.getContext('2d');
+      if (bCtx) {
+        try {
+          const imgData = bCtx.getImageData(0, 0, doc.width, doc.height);
+          const d = imgData.data;
+          const chIdx = activeChannel === 'red' ? 0 : activeChannel === 'green' ? 1 : 2;
+          for (let i = 0; i < d.length; i += 4) {
+            const val = d[i + chIdx];
+            d[i] = val;
+            d[i + 1] = val;
+            d[i + 2] = val;
+            // d[i + 3] (alpha) remains untouched
+          }
+          bCtx.putImageData(imgData, 0, 0);
+          ctx.drawImage(channelBufferCanvas, 0, 0);
+        } catch {
+          // Fallback if canvas is tainted
+          ctx.drawImage(channelBufferCanvas, 0, 0);
+        }
+      }
     }
 
     // 5. Optional Grid Overlay
@@ -235,7 +273,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
     ctx.strokeRect(0, 0, doc.width, doc.height);
 
     ctx.restore();
-  }, [doc.width, doc.height, layers, zoom, pan, gridVisible, canvasSize, transformState]);
+  }, [doc.width, doc.height, layers, zoom, pan, gridVisible, canvasSize, transformState, activeChannel]);
 
   return (
     <canvas
