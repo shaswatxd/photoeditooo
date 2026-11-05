@@ -8,9 +8,6 @@ import {
   Sparkles,
   Globe,
   UploadCloud,
-  Layers,
-  ShieldCheck,
-  Zap,
   Monitor,
   Share2,
   Printer,
@@ -264,39 +261,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
                 </div>
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* 5. Feature Highlights Row (Photopea Core Competencies) */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs text-pea-text/80">
-          <div className="flex items-start space-x-2.5 p-3 bg-pea-panel/30 border border-pea-border/40 rounded-xs">
-            <Layers size={18} className="text-blue-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold text-pea-bright text-xs">Full Layered Editing</div>
-              <p className="text-[11px] text-pea-text/60 mt-0.5 leading-relaxed">
-                PSD import/export, 12 Photoshop blend modes, layer opacity, duplicate, merge down, lock.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start space-x-2.5 p-3 bg-pea-panel/30 border border-pea-border/40 rounded-xs">
-            <ShieldCheck size={18} className="text-green-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold text-pea-bright text-xs">100% In-Browser Privacy</div>
-              <p className="text-[11px] text-pea-text/60 mt-0.5 leading-relaxed">
-                Client-side execution with Web Workers & Canvas. Your photos never leave your device.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-start space-x-2.5 p-3 bg-pea-panel/30 border border-pea-border/40 rounded-xs">
-            <Zap size={18} className="text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <div className="font-semibold text-pea-bright text-xs">Full Precision Tools</div>
-              <p className="text-[11px] text-pea-text/60 mt-0.5 leading-relaxed">
-                13 Photoshop-standard tools, soft brush feathering, flood fill, marquee, lasso, adjustments.
-              </p>
-            </div>
           </div>
         </div>
 

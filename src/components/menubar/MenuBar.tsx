@@ -3,7 +3,6 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
-import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { Layers } from 'lucide-react';
 
@@ -858,12 +857,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       ref={menuBarRef}
       className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
-      {/* 1. Permanently Fixed Brand Logo */}
-      <div className="flex items-center space-x-1 mr-1.5 sm:mr-3 pr-1.5 sm:pr-3 border-r border-pea-border shrink-0 select-none">
-        <PhotoeditoooLogo />
-      </div>
-
-      {/* 2. Menu Items - overflow-visible so dropdowns pop down cleanly */}
+      {/* Menu Items - overflow-visible so dropdowns pop down cleanly */}
       <div className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5">
         {menus.map((menu) => (
           <MenuDropdown
