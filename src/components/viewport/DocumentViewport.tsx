@@ -1027,7 +1027,76 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     const state = useEditorStore.getState();
     const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
 
-    // 0. Active Selection Context Menu (Photopea 1:1 Match: Deselect, Inverse, Modify, Layer Via Copy/Cut, Transform, Fill, Stroke)
+    // 0. Free Transform Active Context Menu (Photoshop / Photopea 1:1 Match)
+    if (state.transformState.active) {
+      state.openContextMenu({
+        x: e.clientX,
+        y: e.clientY,
+        items: [
+          {
+            label: 'Apply Transform',
+            shortcut: 'Enter',
+            onClick: () => {
+              state.commitTransform();
+              showToast('Transform applied');
+            },
+          },
+          {
+            label: 'Cancel Transform',
+            shortcut: 'Esc',
+            onClick: () => {
+              state.cancelTransform();
+              showToast('Transform canceled');
+            },
+          },
+          { divider: true },
+          {
+            label: 'Rotate 180°',
+            onClick: () => {
+              state.updateTransform({
+                rotation: (state.transformState.rotation || 0) + Math.PI,
+              });
+            },
+          },
+          {
+            label: 'Rotate 90° Clockwise',
+            onClick: () => {
+              state.updateTransform({
+                rotation: (state.transformState.rotation || 0) + Math.PI / 2,
+              });
+            },
+          },
+          {
+            label: 'Rotate 90° Counter-Clockwise',
+            onClick: () => {
+              state.updateTransform({
+                rotation: (state.transformState.rotation || 0) - Math.PI / 2,
+              });
+            },
+          },
+          { divider: true },
+          {
+            label: 'Flip Horizontal',
+            onClick: () => {
+              state.updateTransform({
+                scaleX: -(state.transformState.scaleX || 1),
+              });
+            },
+          },
+          {
+            label: 'Flip Vertical',
+            onClick: () => {
+              state.updateTransform({
+                scaleY: -(state.transformState.scaleY || 1),
+              });
+            },
+          },
+        ],
+      });
+      return;
+    }
+
+    // 1. Active Selection Context Menu (Photopea 1:1 Match: Deselect, Inverse, Modify, Layer Via Copy/Cut, Transform, Fill, Stroke)
     if (
       state.selectionMask.hasSelection() ||
       state.activeTool === 'marquee-rect' ||
@@ -1178,17 +1247,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             label: 'Layer Via Copy',
             shortcut: 'Ctrl+J',
             disabled: !activeLayer,
-            onClick: () => state.layerViaCopy(),
+            onClick: () => {
+              state.layerViaCopy();
+              showToast('Layer created via copy (Selection deselected)');
+            },
           },
           {
             label: 'Layer Via Cut',
             shortcut: 'Ctrl+Shift+J',
             disabled: !activeLayer || activeLayer.locked || !hasSel,
-            onClick: () => state.layerViaCut(),
+            onClick: () => {
+              state.layerViaCut();
+              showToast('Layer created via cut (Selection deselected)');
+            },
           },
           {
             label: 'New Layer',
-            onClick: () => state.addLayer(),
+            onClick: () => {
+              const layer = state.addLayer();
+              showToast(`New Layer added: ${layer.name}`);
+            },
           },
           { divider: true },
           {

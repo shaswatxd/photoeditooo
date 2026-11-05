@@ -45,10 +45,18 @@ describe('Photopea Selection Operations & Context Menu Parity', () => {
 
     store.layerViaCopy();
 
-    const newLayers = useEditorStore.getState().layers;
+    const state = useEditorStore.getState();
+    const newLayers = state.layers;
     expect(newLayers.length).toBeGreaterThan(1);
     const copiedLayer = newLayers[newLayers.length - 1];
     expect(copiedLayer.name).toContain('copy');
+    // Tight bounding box to eliminate memory bloat & lag
+    expect(copiedLayer.width).toBe(40);
+    expect(copiedLayer.height).toBe(40);
+    expect(copiedLayer.x).toBe(20);
+    expect(copiedLayer.y).toBe(20);
+    // Selection should be deselected so user can immediately transform/move cleanly
+    expect(state.selectionMask.hasSelection()).toBe(false);
   });
 
   it('should execute layerViaCut erasing selected pixels from source layer', () => {
@@ -67,6 +75,11 @@ describe('Photopea Selection Operations & Context Menu Parity', () => {
     const state = useEditorStore.getState();
     const cutLayer = state.layers.find((l) => l.name.includes('cut'));
     expect(cutLayer).toBeDefined();
+    expect(cutLayer?.width).toBe(30);
+    expect(cutLayer?.height).toBe(30);
+    expect(cutLayer?.x).toBe(10);
+    expect(cutLayer?.y).toBe(10);
+    expect(state.selectionMask.hasSelection()).toBe(false);
   });
 
   it('should fill and stroke active selection', () => {

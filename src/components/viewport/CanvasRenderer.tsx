@@ -33,7 +33,7 @@ function getCheckerboardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | 
   return checkerPattern;
 }
 
-export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
+export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -287,4 +287,4 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = ({
       className="absolute inset-0 touch-none w-full h-full"
     />
   );
-};
+});

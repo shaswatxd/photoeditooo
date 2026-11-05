@@ -1168,6 +1168,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     addLayer: (name) => {
       const state = get();
+      if (state.transformState.active) {
+        state.commitTransform();
+      }
+
       const count = state.layers.length;
       const layer = new Layer({
         name: name || `Layer ${count + 1}`,
@@ -1175,7 +1179,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         height: state.document.height,
       });
 
-      const newLayers = [...state.layers, layer];
+      const activeIdx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      const newLayers = [...state.layers];
+      if (activeIdx >= 0) {
+        // Insert directly above active layer (Photoshop standard)
+        newLayers.splice(activeIdx + 1, 0, layer);
+      } else {
+        newLayers.push(layer);
+      }
+
       history.pushState(`New Layer: ${layer.name}`, newLayers, layer.id);
 
       set({
@@ -1189,6 +1201,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     duplicateLayer: (id) => {
       const state = get();
+      if (state.transformState.active) {
+        state.commitTransform();
+      }
+
       const targetIndex = state.layers.findIndex((l) => l.id === id);
       if (targetIndex === -1) return;
 
@@ -1641,6 +1657,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     layerViaCopy: () => {
       const state = get();
+      if (state.transformState.active) {
+        state.commitTransform();
+      }
+
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer) return;
 
@@ -1649,20 +1669,46 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return;
       }
 
+      const bounds = state.selectionMask.getBounds();
+      if (!bounds) return;
+
+      // Clip selection bounds to activeLayer's bounding box
+      const selLeft = Math.max(activeLayer.x, bounds.x);
+      const selTop = Math.max(activeLayer.y, bounds.y);
+      const selRight = Math.min(activeLayer.x + activeLayer.width, bounds.x + bounds.width);
+      const selBottom = Math.min(activeLayer.y + activeLayer.height, bounds.y + bounds.height);
+
+      const selW = Math.max(1, Math.round(selRight - selLeft));
+      const selH = Math.max(1, Math.round(selBottom - selTop));
+
+      if (selRight <= selLeft || selBottom <= selTop) {
+        return;
+      }
+
+      // Create tightly-bounded layer (Photopea/Photoshop standard: only takes memory of selected area)
       const newLayer = new Layer({
         name: `${activeLayer.name} copy`,
-        width: activeLayer.width,
-        height: activeLayer.height,
-        x: activeLayer.x,
-        y: activeLayer.y,
+        width: selW,
+        height: selH,
+        x: selLeft,
+        y: selTop,
         opacity: activeLayer.opacity,
         blendMode: activeLayer.blendMode,
       });
 
       newLayer.ctx.save();
-      state.selectionMask.applyClip(newLayer.ctx, activeLayer.x, activeLayer.y);
-      newLayer.ctx.drawImage(activeLayer.canvas, 0, 0);
+      // Apply selection mask clip translated to newLayer coordinates (0, 0 is at selLeft, selTop)
+      state.selectionMask.applyClip(newLayer.ctx, selLeft, selTop);
+      // Draw activeLayer content offset so that (selLeft, selTop) lines up with newLayer (0, 0)
+      newLayer.ctx.drawImage(
+        activeLayer.canvas,
+        -(selLeft - activeLayer.x),
+        -(selTop - activeLayer.y)
+      );
       newLayer.ctx.restore();
+
+      // Clear selection mask after copy so the new layer can be manipulated immediately without obstruction
+      state.selectionMask.clear();
 
       const activeIdx = state.layers.findIndex((l) => l.id === activeLayer.id);
       const newLayers = [...state.layers];
@@ -1677,6 +1723,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: newLayer.id,
+        selectionMask: state.selectionMask,
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -1684,6 +1731,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     layerViaCut: () => {
       const state = get();
+      if (state.transformState.active) {
+        state.commitTransform();
+      }
+
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || activeLayer.locked) return;
 
@@ -1691,28 +1742,52 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return;
       }
 
+      const bounds = state.selectionMask.getBounds();
+      if (!bounds) return;
+
+      // Clip selection bounds to activeLayer's bounding box
+      const selLeft = Math.max(activeLayer.x, bounds.x);
+      const selTop = Math.max(activeLayer.y, bounds.y);
+      const selRight = Math.min(activeLayer.x + activeLayer.width, bounds.x + bounds.width);
+      const selBottom = Math.min(activeLayer.y + activeLayer.height, bounds.y + bounds.height);
+
+      const selW = Math.max(1, Math.round(selRight - selLeft));
+      const selH = Math.max(1, Math.round(selBottom - selTop));
+
+      if (selRight <= selLeft || selBottom <= selTop) {
+        return;
+      }
+
+      // 1. Create tightly-bounded new layer with copied pixels
       const newLayer = new Layer({
         name: `${activeLayer.name} cut`,
-        width: activeLayer.width,
-        height: activeLayer.height,
-        x: activeLayer.x,
-        y: activeLayer.y,
+        width: selW,
+        height: selH,
+        x: selLeft,
+        y: selTop,
         opacity: activeLayer.opacity,
         blendMode: activeLayer.blendMode,
       });
 
-      // 1. Copy selected pixels
       newLayer.ctx.save();
-      state.selectionMask.applyClip(newLayer.ctx, activeLayer.x, activeLayer.y);
-      newLayer.ctx.drawImage(activeLayer.canvas, 0, 0);
+      state.selectionMask.applyClip(newLayer.ctx, selLeft, selTop);
+      newLayer.ctx.drawImage(
+        activeLayer.canvas,
+        -(selLeft - activeLayer.x),
+        -(selTop - activeLayer.y)
+      );
       newLayer.ctx.restore();
 
-      // 2. Erase from source layer
+      // 2. Erase cut pixels from source layer
       activeLayer.ctx.save();
       activeLayer.ctx.globalCompositeOperation = 'destination-out';
       state.selectionMask.applyClip(activeLayer.ctx, activeLayer.x, activeLayer.y);
+      activeLayer.ctx.fillStyle = '#000000';
       activeLayer.ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
       activeLayer.ctx.restore();
+
+      // Clear selection mask after cut
+      state.selectionMask.clear();
 
       const activeIdx = state.layers.findIndex((l) => l.id === activeLayer.id);
       const newLayers = [...state.layers];
@@ -1727,6 +1802,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: newLayer.id,
+        selectionMask: state.selectionMask,
         historyEntries: history.getEntries(),
         isDirty: true,
       });
