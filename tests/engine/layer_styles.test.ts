@@ -85,4 +85,38 @@ describe('Layer Styles and Effects Engine', () => {
       Compositor.compositeLayers([bg, fg], targetCtx, 300, 300);
     }).not.toThrow();
   });
+
+  it('should composite layers with Inner Shadow and Gradient Overlay styles without errors', () => {
+    const targetCanvas = createCanvas(300, 300);
+    const targetCtx = targetCanvas.getContext('2d')!;
+
+    const bg = new Layer({ name: 'Background', width: 300, height: 300 });
+    bg.ctx.fillStyle = '#ffffff';
+    bg.ctx.fillRect(0, 0, 300, 300);
+
+    const fg = new Layer({ name: 'Button Shape', width: 300, height: 300 });
+    fg.ctx.fillStyle = '#10b981';
+    fg.ctx.fillRect(50, 50, 200, 100);
+
+    fg.styles = {
+      innerShadow: {
+        enabled: true,
+        color: '#000000',
+        blur: 10,
+        offsetX: 4,
+        offsetY: 4,
+        opacity: 0.8,
+      },
+      gradientOverlay: {
+        enabled: true,
+        colors: ['#3b82f6', '#9333ea'],
+        angle: 90,
+        opacity: 0.9,
+      },
+    };
+
+    expect(() => {
+      Compositor.compositeLayers([bg, fg], targetCtx, 300, 300);
+    }).not.toThrow();
+  });
 });

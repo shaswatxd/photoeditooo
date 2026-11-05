@@ -7,7 +7,7 @@ export const LayerStylesModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, setLayerStyles } = useEditorStore();
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
-  const [activeTab, setActiveTab] = useState<'dropShadow' | 'stroke' | 'outerGlow' | 'colorOverlay'>('dropShadow');
+  const [activeTab, setActiveTab] = useState<'dropShadow' | 'innerShadow' | 'outerGlow' | 'stroke' | 'colorOverlay' | 'gradientOverlay'>('dropShadow');
 
   // Drop Shadow options
   const [dsEnabled, setDsEnabled] = useState(false);
@@ -16,6 +16,14 @@ export const LayerStylesModal: React.FC = () => {
   const [dsOffsetX, setDsOffsetX] = useState(4);
   const [dsOffsetY, setDsOffsetY] = useState(4);
   const [dsBlur, setDsBlur] = useState(8);
+
+  // Inner Shadow options
+  const [isEnabled, setIsEnabled] = useState(false);
+  const [isColor, setIsColor] = useState('#000000');
+  const [isOpacity, setIsOpacity] = useState(0.75);
+  const [isOffsetX, setIsOffsetX] = useState(3);
+  const [isOffsetY, setIsOffsetY] = useState(3);
+  const [isBlur, setIsBlur] = useState(8);
 
   // Stroke options
   const [strokeEnabled, setStrokeEnabled] = useState(false);
@@ -34,6 +42,12 @@ export const LayerStylesModal: React.FC = () => {
   const [coColor, setCoColor] = useState('#3b82f6');
   const [coOpacity, setCoOpacity] = useState(0.8);
 
+  // Gradient Overlay options
+  const [goEnabled, setGoEnabled] = useState(false);
+  const [goColors, setGoColors] = useState<string[]>(['#3b82f6', '#9333ea']);
+  const [goAngle, setGoAngle] = useState(90);
+  const [goOpacity, setGoOpacity] = useState(0.9);
+
   // Save initial backup
   const [initialStyles, setInitialStyles] = useState<LayerStyles | null>(null);
 
@@ -49,6 +63,13 @@ export const LayerStylesModal: React.FC = () => {
       setDsOffsetY(s.dropShadow?.offsetY ?? 4);
       setDsBlur(s.dropShadow?.blur ?? 8);
 
+      setIsEnabled(s.innerShadow?.enabled ?? false);
+      setIsColor(s.innerShadow?.color ?? '#000000');
+      setIsOpacity(s.innerShadow?.opacity ?? 0.75);
+      setIsOffsetX(s.innerShadow?.offsetX ?? 3);
+      setIsOffsetY(s.innerShadow?.offsetY ?? 3);
+      setIsBlur(s.innerShadow?.blur ?? 8);
+
       setStrokeEnabled(s.stroke?.enabled ?? false);
       setStrokeColor(s.stroke?.color ?? '#ff0000');
       setStrokeSize(s.stroke?.size ?? 3);
@@ -62,6 +83,11 @@ export const LayerStylesModal: React.FC = () => {
       setCoEnabled(s.colorOverlay?.enabled ?? false);
       setCoColor(s.colorOverlay?.color ?? '#3b82f6');
       setCoOpacity(s.colorOverlay?.opacity ?? 0.8);
+
+      setGoEnabled(s.gradientOverlay?.enabled ?? false);
+      setGoColors(s.gradientOverlay?.colors && s.gradientOverlay.colors.length >= 2 ? s.gradientOverlay.colors : ['#3b82f6', '#9333ea']);
+      setGoAngle(s.gradientOverlay?.angle ?? 90);
+      setGoOpacity(s.gradientOverlay?.opacity ?? 0.9);
     }
   }, [modalOpen, activeLayerId]);
 
@@ -88,10 +114,24 @@ export const LayerStylesModal: React.FC = () => {
       blur: ogBlur,
       opacity: ogOpacity,
     },
+    innerShadow: {
+      enabled: isEnabled,
+      color: isColor,
+      blur: isBlur,
+      offsetX: isOffsetX,
+      offsetY: isOffsetY,
+      opacity: isOpacity,
+    },
     colorOverlay: {
       enabled: coEnabled,
       color: coColor,
       opacity: coOpacity,
+    },
+    gradientOverlay: {
+      enabled: goEnabled,
+      colors: goColors,
+      angle: goAngle,
+      opacity: goOpacity,
     },
   };
 
@@ -119,6 +159,27 @@ export const LayerStylesModal: React.FC = () => {
     setStrokeColor('#ff0000');
     setStrokeSize(3);
     setStrokeOpacity(1.0);
+
+    setIsEnabled(false);
+    setIsColor('#000000');
+    setIsOpacity(0.75);
+    setIsOffsetX(3);
+    setIsOffsetY(3);
+    setIsBlur(8);
+
+    setOgEnabled(false);
+    setOgColor('#ffff00');
+    setOgBlur(12);
+    setOgOpacity(0.8);
+
+    setCoEnabled(false);
+    setCoColor('#3b82f6');
+    setCoOpacity(0.8);
+
+    setGoEnabled(false);
+    setGoColors(['#3b82f6', '#9333ea']);
+    setGoAngle(90);
+    setGoOpacity(0.9);
   };
 
   return (
@@ -170,6 +231,27 @@ export const LayerStylesModal: React.FC = () => {
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
               <span>Drop Shadow</span>
+            </div>
+
+            {/* Inner Shadow Tab */}
+            <div
+              onClick={() => setActiveTab('innerShadow')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'innerShadow'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={isEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setIsEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Inner Shadow</span>
             </div>
 
             {/* Outer Glow Tab */}
@@ -233,6 +315,27 @@ export const LayerStylesModal: React.FC = () => {
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
               <span>Color Overlay</span>
+            </div>
+
+            {/* Gradient Overlay Tab */}
+            <div
+              onClick={() => setActiveTab('gradientOverlay')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'gradientOverlay'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={goEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setGoEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Gradient Overlay</span>
             </div>
           </div>
 
@@ -337,6 +440,104 @@ export const LayerStylesModal: React.FC = () => {
                     onChange={(e) => setDsBlur(Number(e.target.value))}
                     className="w-full accent-pea-accent cursor-pointer"
                   />
+                </div>
+              </div>
+            ) : activeTab === 'innerShadow' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Inner Shadow Settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={isEnabled}
+                      onChange={(e) => setIsEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                {/* Color & Opacity */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] text-pea-text/75 block mb-1">Shadow Color</label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={isColor}
+                        onChange={(e) => setIsColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={isColor}
+                        onChange={(e) => setIsColor(e.target.value)}
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Opacity</span>
+                      <span>{Math.round(isOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={isOpacity}
+                      onChange={(e) => setIsOpacity(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Offsets & Blur */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Distance X</span>
+                      <span>{isOffsetX} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-40"
+                      max="40"
+                      value={isOffsetX}
+                      onChange={(e) => setIsOffsetX(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Distance Y</span>
+                      <span>{isOffsetY} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="-40"
+                      max="40"
+                      value={isOffsetY}
+                      onChange={(e) => setIsOffsetY(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Blur</span>
+                      <span>{isBlur} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="40"
+                      value={isBlur}
+                      onChange={(e) => setIsBlur(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
                 </div>
               </div>
             ) : activeTab === 'outerGlow' ? (
@@ -456,6 +657,99 @@ export const LayerStylesModal: React.FC = () => {
                     onChange={(e) => setCoOpacity(Number(e.target.value))}
                     className="w-full accent-pea-accent cursor-pointer"
                   />
+                </div>
+              </div>
+            ) : activeTab === 'gradientOverlay' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Gradient Overlay Settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={goEnabled}
+                      onChange={(e) => setGoEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                {/* Gradient Presets */}
+                <div>
+                  <label className="text-[11px] text-pea-text/75 block mb-1">Preset Palettes</label>
+                  <div className="grid grid-cols-4 gap-2 mb-2">
+                    {[
+                      { label: 'Blue Purple', colors: ['#3b82f6', '#9333ea'] },
+                      { label: 'Sunset', colors: ['#f97316', '#ec4899'] },
+                      { label: 'Emerald', colors: ['#10b981', '#06b6d4'] },
+                      { label: 'Monochrome', colors: ['#000000', '#ffffff'] },
+                    ].map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => setGoColors(p.colors)}
+                        className="h-6 rounded border border-pea-border cursor-pointer shadow-xs transition-transform hover:scale-105"
+                        style={{
+                          background: `linear-gradient(to right, ${p.colors[0]}, ${p.colors[1]})`,
+                        }}
+                        title={p.label}
+                      />
+                    ))}
+                  </div>
+                  <div className="flex items-center space-x-3">
+                    <div className="flex items-center space-x-1">
+                      <span className="text-[10px] text-pea-text/60">Color 1:</span>
+                      <input
+                        type="color"
+                        value={goColors[0] || '#3b82f6'}
+                        onChange={(e) => setGoColors([e.target.value, goColors[1] || '#9333ea'])}
+                        className="w-6 h-6 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                    </div>
+                    <div className="flex items-center space-x-1">
+                      <span className="text-[10px] text-pea-text/60">Color 2:</span>
+                      <input
+                        type="color"
+                        value={goColors[1] || '#9333ea'}
+                        onChange={(e) => setGoColors([goColors[0] || '#3b82f6', e.target.value])}
+                        className="w-6 h-6 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Angle & Opacity */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Angle</span>
+                      <span>{goAngle}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="360"
+                      value={goAngle}
+                      onChange={(e) => setGoAngle(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Opacity</span>
+                      <span>{Math.round(goOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={goOpacity}
+                      onChange={(e) => setGoOpacity(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
                 </div>
               </div>
             ) : (

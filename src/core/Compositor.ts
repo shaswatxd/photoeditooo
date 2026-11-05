@@ -244,6 +244,60 @@ export class Compositor {
         ctx.restore();
       }
 
+      // Gradient Overlay
+      if (layer.styles?.gradientOverlay?.enabled) {
+        const go = layer.styles.gradientOverlay;
+        const colors = go.colors && go.colors.length >= 2 ? go.colors : ['#3b82f6', '#9333ea'];
+        const angleRad = ((go.angle ?? 90) * Math.PI) / 180;
+        const cx = layer.x + layer.width / 2;
+        const cy = layer.y + layer.height / 2;
+        const length = Math.hypot(layer.width, layer.height) / 2;
+        const x1 = cx - Math.cos(angleRad) * length;
+        const y1 = cy - Math.sin(angleRad) * length;
+        const x2 = cx + Math.cos(angleRad) * length;
+        const y2 = cy + Math.sin(angleRad) * length;
+
+        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
+        for (let i = 0; i < colors.length; i++) {
+          grad.addColorStop(i / (colors.length - 1), colors[i]);
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, go.opacity ?? 1.0));
+        ctx.fillRect(layer.x, layer.y, layer.width, layer.height);
+        ctx.restore();
+      }
+
+      // Inner Shadow
+      if (layer.styles?.innerShadow?.enabled) {
+        const is = layer.styles.innerShadow;
+        const shadowCanvas = createCanvas(layer.width, layer.height);
+        const sctx = shadowCanvas.getContext('2d');
+        if (sctx) {
+          sctx.save();
+          sctx.drawImage(renderCanvas, 0, 0);
+          sctx.globalCompositeOperation = 'source-out';
+          sctx.fillStyle = '#000000';
+          sctx.fillRect(0, 0, layer.width, layer.height);
+
+          sctx.globalCompositeOperation = 'source-in';
+          sctx.shadowColor = is.color || '#000000';
+          sctx.shadowBlur = Math.max(1, is.blur ?? 8);
+          sctx.shadowOffsetX = is.offsetX ?? 3;
+          sctx.shadowOffsetY = is.offsetY ?? 3;
+          sctx.drawImage(renderCanvas, 0, 0);
+          sctx.restore();
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'source-atop';
+          ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, is.opacity ?? 0.75));
+          ctx.drawImage(shadowCanvas, layer.x, layer.y);
+          ctx.restore();
+        }
+      }
+
       ctx.restore();
     }
 
