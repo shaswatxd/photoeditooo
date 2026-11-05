@@ -70,7 +70,7 @@ export function createSampleProject(): Layer[] {
   textCtx.font = '600 48px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   textCtx.fillStyle = '#f3f4f6';
   textCtx.textAlign = 'center';
-  textCtx.fillText('photoeditooo', 600, 240);
+  textCtx.fillText('PhotoEditooo', 600, 240);
 
   textCtx.font = '400 16px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
   textCtx.fillStyle = '#9ba0ab';

@@ -793,7 +793,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 9. More Menu
   const moreItems: MenuItem[] = [
     {
-      label: 'About photoeditooo',
+      label: 'About PhotoEditooo',
       onClick: () => {
         store.openModal('about');
       },

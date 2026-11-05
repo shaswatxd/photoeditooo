@@ -31,7 +31,7 @@ export const TextEditorModal: React.FC = () => {
   useEffect(() => {
     if (modalOpen === 'text-editor' && targetLayer && targetLayer.type === 'text') {
       const td = targetLayer.textData || {
-        text: 'photoeditooo',
+        text: 'PhotoEditooo',
         fontFamily: 'Arial, sans-serif',
         fontSize: 36,
         color: '#ffffff',

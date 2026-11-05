@@ -74,7 +74,7 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
       bold: true,
     });
 
-    textTool.renderText('photoeditooo', 20, 50, layer);
+    textTool.renderText('PhotoEditooo', 20, 50, layer);
     expect(textTool.options.fontSize).toBe(24);
     expect(textTool.options.bold).toBe(true);
   });

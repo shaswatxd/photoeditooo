@@ -134,9 +134,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
         
         {/* 1. Brand Logo Badge */}
         <div className="text-center pt-2">
-          <div className="inline-flex items-center space-x-2.5 px-3.5 py-1 bg-pea-darker border border-pea-border rounded-full shadow-inner">
+          <div className="inline-flex items-center space-x-2 px-3.5 py-1 bg-pea-darker border border-pea-border/80 rounded-full shadow-lg shadow-black/30 hover:border-pea-accent/40 transition-all">
             <PhotoeditoooIcon size={18} />
-            <span className="font-bold text-xs tracking-tight text-pea-bright">photoeditooo</span>
+            <span className="font-bold text-xs tracking-tight">
+              <span className="text-pea-bright font-extrabold">Photo</span>
+              <span className="text-sky-400 font-bold">Editooo</span>
+            </span>
           </div>
         </div>
 
@@ -204,7 +207,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
               {isMobile ? 'Tap to choose image / photo from device' : 'Drop any files here or paste from clipboard (Ctrl+V)'}
             </div>
             <div className="text-[11px] text-pea-text/60">
-              Supports opening PSD, images, or previous photoeditooo project files
+              Supports opening PSD, images, or previous PhotoEditooo project files
             </div>
 
             {/* Supported formats pills */}

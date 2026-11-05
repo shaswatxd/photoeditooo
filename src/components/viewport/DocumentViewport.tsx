@@ -468,7 +468,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.openTextEditor(activeLayer.id);
       } else {
         store.addTextLayer(
-          'photoeditooo',
+          'PhotoEditooo',
           Math.round(docPos.x),
           Math.round(docPos.y)
         );

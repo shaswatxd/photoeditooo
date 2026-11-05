@@ -110,8 +110,8 @@ describe('Deep Tool Engine & Boundary Audits', () => {
       filledText = text;
     };
 
-    textTool.renderText('photoeditooo', 20, 30, layer);
-    expect(filledText).toBe('photoeditooo');
+    textTool.renderText('PhotoEditooo', 20, 30, layer);
+    expect(filledText).toBe('PhotoEditooo');
 
     // Locked layer guard
     const lockedLayer = new Layer({ name: 'Locked', width: 100, height: 100, locked: true });

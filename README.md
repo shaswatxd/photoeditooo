@@ -1,4 +1,4 @@
-# photoeditooo 🎨
+# PhotoEditooo 🎨
 
 > High-performance, client-side, in-browser photo & graphic editor workstation.
 

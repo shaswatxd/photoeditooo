@@ -199,7 +199,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
   const defaultDoc: DocumentState = {
     id: 'doc_1',
-    name: 'photoeditooo-canvas-1',
+    name: 'PhotoEditooo-canvas-1',
     width: 1280,
     height: 720,
     zoom: 1.0,
@@ -1111,7 +1111,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     toggleSidebar: () => set((state) => ({ isSidebarOpen: !state.isSidebarOpen })),
     setSidebarOpen: (open) => set({ isSidebarOpen: open }),
 
-    initDocument: ({ name = 'photoeditooo-canvas-1', width, height, fillWhite = true }) => {
+    initDocument: ({ name = 'PhotoEditooo-canvas-1', width, height, fillWhite = true }) => {
       get().resetDocumentState();
       const bgLayer = new Layer({
         name: 'Background',
@@ -1829,7 +1829,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         });
       } else {
         const newId = state.addTextLayer(
-          'photoeditooo',
+          'PhotoEditooo',
           Math.round(state.document.width * 0.1),
           Math.round(state.document.height * 0.2)
         );
@@ -1843,7 +1843,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => {
       const state = get();
       const textCount = state.layers.filter((l) => l.type === 'text').length;
-      const initialText = text || 'photoeditooo';
+      const initialText = text || 'PhotoEditooo';
       const fontSize = options?.fontSize ?? state.toolOptions.fontSize ?? 36;
       const fontFamily = options?.fontFamily ?? state.toolOptions.fontFamily ?? 'Arial, sans-serif';
       const color = options?.color ?? state.toolOptions.textColor ?? state.foregroundColor ?? '#ffffff';
