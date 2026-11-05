@@ -65,6 +65,17 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Group Layers (Ctrl+G) & Clipping Mask (Ctrl+Alt+G)
+      if (isCtrl && (e.key === 'g' || e.key === 'G')) {
+        e.preventDefault();
+        if (e.altKey) {
+          store.toggleClippingMask();
+        } else {
+          store.groupSelectedLayers();
+        }
+        return;
+      }
+
       // Layer Via Copy (Ctrl+J) & Layer Via Cut (Ctrl+Shift+J)
       if (isCtrl && (e.key === 'j' || e.key === 'J')) {
         e.preventDefault();

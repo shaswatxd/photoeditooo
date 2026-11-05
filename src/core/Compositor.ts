@@ -1,5 +1,6 @@
 import { Layer } from './Layer';
 import { createCanvas } from '../utils/canvasHelper';
+import { Adjustments } from './filters/Adjustments';
 
 export class Compositor {
   private static strokeCache = new WeakMap<
@@ -67,7 +68,8 @@ export class Compositor {
   }
 
   /**
-   * Composites layers onto target rendering context in order from bottom to top.
+   * Composites layers onto target rendering context in order from bottom to top,
+   * supporting Layer Masks, Clipping Masks, Layer Groups, and Non-Destructive Adjustment Layers.
    */
   public static compositeLayers(
     layers: Layer[],
@@ -81,52 +83,184 @@ export class Compositor {
       targetCtx.clearRect(0, 0, docWidth, docHeight);
     }
 
+    const layersById = new Map<string, Layer>();
+    for (const l of layers) {
+      layersById.set(l.id, l);
+    }
+
+    const isLayerHiddenByParent = (l: Layer): boolean => {
+      let gid = l.groupId;
+      while (gid) {
+        const parent = layersById.get(gid);
+        if (!parent) break;
+        if (!parent.visible) return true;
+        gid = parent.groupId;
+      }
+      return false;
+    };
+
+    let baseLayer: Layer | null = null;
+    let baseRenderCanvas: HTMLCanvasElement | null = null;
+
     for (const layer of layers) {
-      if (!layer.visible) continue;
+      if (!layer.visible || isLayerHiddenByParent(layer)) continue;
 
-      targetCtx.save();
-      targetCtx.globalAlpha = layer.opacity;
-      targetCtx.globalCompositeOperation = layer.blendMode;
+      // Group folders do not render pixel data directly
+      if (layer.isGroup || layer.type === 'group') continue;
 
-      // 1. Drop Shadow Layer Style
-      if (layer.styles?.dropShadow?.enabled) {
-        const ds = layer.styles.dropShadow;
-        targetCtx.save();
-        targetCtx.shadowColor = ds.color || 'rgba(0,0,0,0.5)';
-        targetCtx.shadowBlur = Math.max(0, ds.blur ?? 8);
-        targetCtx.shadowOffsetX = ds.offsetX ?? 4;
-        targetCtx.shadowOffsetY = ds.offsetY ?? 4;
-        targetCtx.globalAlpha = layer.opacity * Math.max(0, Math.min(1, ds.opacity ?? 0.75));
-        targetCtx.drawImage(layer.canvas, layer.x, layer.y);
-        targetCtx.restore();
+      // 1. Non-destructive Adjustment Layer Execution
+      if (layer.type === 'adjustment' && layer.adjustment) {
+        try {
+          const imgData = targetCtx.getImageData(0, 0, docWidth, docHeight);
+          const originalData = new Uint8ClampedArray(imgData.data);
+          Adjustments.applyAdjustmentData(imgData, layer.adjustment);
+
+          const maskData =
+            layer.maskCanvas && layer.maskEnabled
+              ? layer.maskCtx?.getImageData(0, 0, layer.width, layer.height)?.data
+              : null;
+
+          const d = imgData.data;
+          const op = layer.opacity;
+
+          for (let i = 0; i < d.length; i += 4) {
+            let blendFactor = op;
+            if (maskData) {
+              const px = (i / 4) % docWidth;
+              const py = Math.floor(i / 4 / docWidth);
+              const lx = px - layer.x;
+              const ly = py - layer.y;
+              if (lx >= 0 && lx < layer.width && ly >= 0 && ly < layer.height) {
+                const mIdx = (ly * layer.width + lx) * 4;
+                const maskLum =
+                  (maskData[mIdx] * 0.299 + maskData[mIdx + 1] * 0.587 + maskData[mIdx + 2] * 0.114) / 255;
+                blendFactor *= maskLum;
+              } else {
+                blendFactor = 0;
+              }
+            }
+
+            if (blendFactor < 1) {
+              d[i] = Math.round(originalData[i] + (d[i] - originalData[i]) * blendFactor);
+              d[i + 1] = Math.round(originalData[i + 1] + (d[i + 1] - originalData[i + 1]) * blendFactor);
+              d[i + 2] = Math.round(originalData[i + 2] + (d[i + 2] - originalData[i + 2]) * blendFactor);
+            }
+          }
+
+          targetCtx.putImageData(imgData, 0, 0);
+        } catch {
+          // Fallback if cross-origin tainted
+        }
+        continue;
       }
 
-      // 2. Base layer image (affected by fillOpacity)
-      const fill = layer.fillOpacity !== undefined ? layer.fillOpacity : 1.0;
-      if (fill > 0) {
-        targetCtx.save();
-        targetCtx.globalAlpha = layer.opacity * fill;
-        targetCtx.drawImage(layer.canvas, layer.x, layer.y);
-        targetCtx.restore();
-      }
+      // 2. Standard or Masked Pixel Layer Rendering
+      const renderCanvas = layer.getRenderCanvas();
 
-      // 3. Stroke Layer Style
-      if (layer.styles?.stroke?.enabled && (layer.styles.stroke.size ?? 0) > 0) {
-        const strokeCanvas = this.renderStroke(layer);
-        if (strokeCanvas) {
-          const size = Math.max(1, Math.min(100, Math.round(layer.styles.stroke.size)));
+      if (layer.clippingMask && baseLayer && baseRenderCanvas) {
+        // Render into clipping buffer
+        const clipCanvas = createCanvas(docWidth, docHeight);
+        const clipCtx = clipCanvas.getContext('2d');
+        if (clipCtx) {
+          this.renderSingleLayer(layer, renderCanvas, clipCtx);
+
+          // Clip to base layer's alpha contour
+          clipCtx.save();
+          clipCtx.globalCompositeOperation = 'destination-in';
+          clipCtx.drawImage(baseRenderCanvas, baseLayer.x, baseLayer.y);
+          clipCtx.restore();
+
+          // Draw clipped result to target
           targetCtx.save();
-          targetCtx.globalAlpha =
-            layer.opacity * Math.max(0, Math.min(1, layer.styles.stroke.opacity ?? 1.0));
-          targetCtx.drawImage(strokeCanvas, layer.x - size, layer.y - size);
+          targetCtx.globalAlpha = layer.opacity;
+          targetCtx.globalCompositeOperation = layer.blendMode;
+          targetCtx.drawImage(clipCanvas, 0, 0);
           targetCtx.restore();
         }
+      } else {
+        // Direct layer rendering onto targetCtx
+        this.renderSingleLayer(layer, renderCanvas, targetCtx);
+        baseLayer = layer;
+        baseRenderCanvas = renderCanvas;
       }
-
-      targetCtx.restore();
     }
 
     targetCtx.restore();
+  }
+
+  /**
+   * Helper to render a single layer with its styles (shadow, stroke, overlays) onto a context.
+   */
+  private static renderSingleLayer(
+    layer: Layer,
+    renderCanvas: HTMLCanvasElement,
+    ctx: CanvasRenderingContext2D
+  ): void {
+    ctx.save();
+    ctx.globalAlpha = layer.opacity;
+    ctx.globalCompositeOperation = layer.blendMode;
+
+    // 1. Drop Shadow Layer Style
+    if (layer.styles?.dropShadow?.enabled) {
+      const ds = layer.styles.dropShadow;
+      ctx.save();
+      ctx.shadowColor = ds.color || 'rgba(0,0,0,0.5)';
+      ctx.shadowBlur = Math.max(0, ds.blur ?? 8);
+      ctx.shadowOffsetX = ds.offsetX ?? 4;
+      ctx.shadowOffsetY = ds.offsetY ?? 4;
+      ctx.globalAlpha = layer.opacity * Math.max(0, Math.min(1, ds.opacity ?? 0.75));
+      ctx.drawImage(renderCanvas, layer.x, layer.y);
+      ctx.restore();
+    }
+
+    // 2. Outer Glow Layer Style
+    if (layer.styles?.outerGlow?.enabled) {
+      const og = layer.styles.outerGlow;
+      ctx.save();
+      ctx.shadowColor = og.color || '#ffff00';
+      ctx.shadowBlur = Math.max(1, og.blur ?? 12);
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.globalAlpha = layer.opacity * Math.max(0, Math.min(1, og.opacity ?? 0.8));
+      ctx.drawImage(renderCanvas, layer.x, layer.y);
+      ctx.restore();
+    }
+
+    // 3. Base Layer Image (with fillOpacity and Color Overlay)
+    const fill = layer.fillOpacity !== undefined ? layer.fillOpacity : 1.0;
+    if (fill > 0) {
+      ctx.save();
+      ctx.globalAlpha = layer.opacity * fill;
+      ctx.drawImage(renderCanvas, layer.x, layer.y);
+
+      // Color Overlay
+      if (layer.styles?.colorOverlay?.enabled) {
+        const co = layer.styles.colorOverlay;
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = co.color || '#ff0000';
+        ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, co.opacity ?? 1.0));
+        ctx.fillRect(layer.x, layer.y, layer.width, layer.height);
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // 4. Stroke Layer Style
+    if (layer.styles?.stroke?.enabled && (layer.styles.stroke.size ?? 0) > 0) {
+      const strokeCanvas = this.renderStroke(layer);
+      if (strokeCanvas) {
+        const size = Math.max(1, Math.min(100, Math.round(layer.styles.stroke.size)));
+        ctx.save();
+        ctx.globalAlpha =
+          layer.opacity * Math.max(0, Math.min(1, layer.styles.stroke.opacity ?? 1.0));
+        ctx.drawImage(strokeCanvas, layer.x - size, layer.y - size);
+        ctx.restore();
+      }
+    }
+
+    ctx.restore();
   }
 
   /**

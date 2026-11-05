@@ -7,7 +7,7 @@ export const LayerStylesModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, setLayerStyles } = useEditorStore();
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
-  const [activeTab, setActiveTab] = useState<'dropShadow' | 'stroke'>('dropShadow');
+  const [activeTab, setActiveTab] = useState<'dropShadow' | 'stroke' | 'outerGlow' | 'colorOverlay'>('dropShadow');
 
   // Drop Shadow options
   const [dsEnabled, setDsEnabled] = useState(false);
@@ -22,6 +22,17 @@ export const LayerStylesModal: React.FC = () => {
   const [strokeColor, setStrokeColor] = useState('#ff0000');
   const [strokeSize, setStrokeSize] = useState(3);
   const [strokeOpacity, setStrokeOpacity] = useState(1.0);
+
+  // Outer Glow options
+  const [ogEnabled, setOgEnabled] = useState(false);
+  const [ogColor, setOgColor] = useState('#ffff00');
+  const [ogBlur, setOgBlur] = useState(12);
+  const [ogOpacity, setOgOpacity] = useState(0.8);
+
+  // Color Overlay options
+  const [coEnabled, setCoEnabled] = useState(false);
+  const [coColor, setCoColor] = useState('#3b82f6');
+  const [coOpacity, setCoOpacity] = useState(0.8);
 
   // Save initial backup
   const [initialStyles, setInitialStyles] = useState<LayerStyles | null>(null);
@@ -42,6 +53,15 @@ export const LayerStylesModal: React.FC = () => {
       setStrokeColor(s.stroke?.color ?? '#ff0000');
       setStrokeSize(s.stroke?.size ?? 3);
       setStrokeOpacity(s.stroke?.opacity ?? 1.0);
+
+      setOgEnabled(s.outerGlow?.enabled ?? false);
+      setOgColor(s.outerGlow?.color ?? '#ffff00');
+      setOgBlur(s.outerGlow?.blur ?? 12);
+      setOgOpacity(s.outerGlow?.opacity ?? 0.8);
+
+      setCoEnabled(s.colorOverlay?.enabled ?? false);
+      setCoColor(s.colorOverlay?.color ?? '#3b82f6');
+      setCoOpacity(s.colorOverlay?.opacity ?? 0.8);
     }
   }, [modalOpen, activeLayerId]);
 
@@ -61,6 +81,17 @@ export const LayerStylesModal: React.FC = () => {
       color: strokeColor,
       size: strokeSize,
       opacity: strokeOpacity,
+    },
+    outerGlow: {
+      enabled: ogEnabled,
+      color: ogColor,
+      blur: ogBlur,
+      opacity: ogOpacity,
+    },
+    colorOverlay: {
+      enabled: coEnabled,
+      color: coColor,
+      opacity: coOpacity,
     },
   };
 
@@ -141,6 +172,27 @@ export const LayerStylesModal: React.FC = () => {
               <span>Drop Shadow</span>
             </div>
 
+            {/* Outer Glow Tab */}
+            <div
+              onClick={() => setActiveTab('outerGlow')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'outerGlow'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={ogEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setOgEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Outer Glow</span>
+            </div>
+
             {/* Stroke Tab */}
             <div
               onClick={() => setActiveTab('stroke')}
@@ -160,6 +212,27 @@ export const LayerStylesModal: React.FC = () => {
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
               <span>Stroke</span>
+            </div>
+
+            {/* Color Overlay Tab */}
+            <div
+              onClick={() => setActiveTab('colorOverlay')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'colorOverlay'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={coEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setCoEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Color Overlay</span>
             </div>
           </div>
 
@@ -262,6 +335,125 @@ export const LayerStylesModal: React.FC = () => {
                     max="60"
                     value={dsBlur}
                     onChange={(e) => setDsBlur(Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              </div>
+            ) : activeTab === 'outerGlow' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Outer Glow Settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={ogEnabled}
+                      onChange={(e) => setOgEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                {/* Color & Blur */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] text-pea-text/75 block mb-1">Glow Color</label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={ogColor}
+                        onChange={(e) => setOgColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={ogColor}
+                        onChange={(e) => setOgColor(e.target.value)}
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                      <span>Blur (Size)</span>
+                      <span>{ogBlur} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="50"
+                      value={ogBlur}
+                      onChange={(e) => setOgBlur(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                {/* Opacity */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <span>Opacity</span>
+                    <span>{Math.round(ogOpacity * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={ogOpacity}
+                    onChange={(e) => setOgOpacity(Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              </div>
+            ) : activeTab === 'colorOverlay' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Color Overlay Settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                    <input
+                      type="checkbox"
+                      checked={coEnabled}
+                      onChange={(e) => setCoEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                {/* Color */}
+                <div>
+                  <label className="text-[11px] text-pea-text/75 block mb-1">Overlay Color</label>
+                  <div className="flex items-center space-x-2">
+                    <input
+                      type="color"
+                      value={coColor}
+                      onChange={(e) => setCoColor(e.target.value)}
+                      className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                    />
+                    <input
+                      type="text"
+                      value={coColor}
+                      onChange={(e) => setCoColor(e.target.value)}
+                      className="w-24 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                    />
+                  </div>
+                </div>
+
+                {/* Opacity */}
+                <div>
+                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <span>Opacity</span>
+                    <span>{Math.round(coOpacity * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={coOpacity}
+                    onChange={(e) => setCoOpacity(Number(e.target.value))}
                     className="w-full accent-pea-accent cursor-pointer"
                   />
                 </div>

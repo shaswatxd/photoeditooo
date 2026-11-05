@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -145,6 +145,16 @@ export interface EditorStore {
   setLayerLockPosition: (id: string, lock: boolean) => void;
   alignLayer: (type: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => void;
   createGradientFillLayer: () => void;
+  addLayerMask: (layerId?: string, fillWhite?: boolean) => void;
+  removeLayerMask: (layerId?: string) => void;
+  toggleLayerMaskEnabled: (layerId?: string) => void;
+  setLayerEditingTarget: (layerId: string, target: 'layer' | 'mask') => void;
+  toggleClippingMask: (layerId?: string) => void;
+  createLayerGroup: (name?: string) => Layer;
+  groupSelectedLayers: () => void;
+  toggleGroupExpanded: (groupId: string) => void;
+  addAdjustmentLayer: (type: AdjustmentData['type'], params?: Record<string, any>) => Layer;
+  setLayerColorLabel: (layerId: string, label: LayerColorLabel) => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
   mergeDown: (id: string) => void;
   layerViaCopy: () => void;
@@ -1271,6 +1281,207 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       );
       set({ layers: [...get().layers], isDirty: true });
       get().pushHistory('New Gradient Fill Layer');
+    },
+
+    addLayerMask: (layerId, fillWhite = true) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const target = state.layers.find((l) => l.id === id);
+      if (!target || target.maskCanvas) return;
+
+      target.addMask(fillWhite);
+      history.pushState(`Add Layer Mask (${target.name})`, state.layers, target.id);
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    removeLayerMask: (layerId) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const target = state.layers.find((l) => l.id === id);
+      if (!target || !target.maskCanvas) return;
+
+      target.removeMask();
+      history.pushState(`Delete Layer Mask (${target.name})`, state.layers, target.id);
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    toggleLayerMaskEnabled: (layerId) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const target = state.layers.find((l) => l.id === id);
+      if (!target || !target.maskCanvas) return;
+
+      target.setMaskEnabled(!target.maskEnabled);
+      history.pushState(
+        `${target.maskEnabled ? 'Enable' : 'Disable'} Layer Mask (${target.name})`,
+        state.layers,
+        target.id
+      );
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    setLayerEditingTarget: (layerId, target) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (layer) {
+        layer.setEditingTarget(target);
+        set({ layers: [...state.layers] });
+      }
+    },
+
+    toggleClippingMask: (layerId) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const target = state.layers.find((l) => l.id === id);
+      if (!target) return;
+
+      target.setClippingMask(!target.clippingMask);
+      history.pushState(
+        `${target.clippingMask ? 'Create' : 'Release'} Clipping Mask (${target.name})`,
+        state.layers,
+        target.id
+      );
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    createLayerGroup: (name) => {
+      const state = get();
+      const count = state.layers.filter((l) => l.isGroup).length;
+      const groupLayer = new Layer({
+        name: name || `📁 Group ${count + 1}`,
+        width: state.document.width,
+        height: state.document.height,
+        isGroup: true,
+        type: 'group',
+      });
+
+      const activeIndex = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      const newLayers = [...state.layers];
+      if (activeIndex !== -1) {
+        newLayers.splice(activeIndex + 1, 0, groupLayer);
+      } else {
+        newLayers.push(groupLayer);
+      }
+
+      history.pushState(`New Group (${groupLayer.name})`, newLayers, groupLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: groupLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+      return groupLayer;
+    },
+
+    groupSelectedLayers: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer) return;
+
+      const count = state.layers.filter((l) => l.isGroup).length;
+      const groupLayer = new Layer({
+        name: `📁 Group ${count + 1}`,
+        width: state.document.width,
+        height: state.document.height,
+        isGroup: true,
+        type: 'group',
+      });
+
+      const activeIndex = state.layers.findIndex((l) => l.id === activeLayer.id);
+      activeLayer.groupId = groupLayer.id;
+
+      const newLayers = [...state.layers];
+      newLayers.splice(activeIndex + 1, 0, groupLayer);
+
+      history.pushState(`Group Layers (${groupLayer.name})`, newLayers, groupLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: groupLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    toggleGroupExpanded: (groupId) => {
+      const state = get();
+      const group = state.layers.find((l) => l.id === groupId);
+      if (group) {
+        group.expanded = !group.expanded;
+        set({ layers: [...state.layers] });
+      }
+    },
+
+    addAdjustmentLayer: (type, params = {}) => {
+      const state = get();
+      const count = state.layers.filter((l) => l.type === 'adjustment').length;
+      const typeLabels: Record<string, string> = {
+        'brightness-contrast': 'Brightness/Contrast',
+        'hue-saturation': 'Hue/Saturation',
+        'levels': 'Levels',
+        'curves': 'Curves',
+        'invert': 'Invert',
+        'black-white': 'Black & White',
+        'sepia': 'Sepia',
+        'threshold': 'Threshold',
+        'posterize': 'Posterize',
+      };
+      const label = typeLabels[type] || 'Adjustment';
+
+      const adjLayer = new Layer({
+        name: `${label} ${count + 1}`,
+        width: state.document.width,
+        height: state.document.height,
+        type: 'adjustment',
+        adjustment: {
+          type,
+          params,
+        },
+      });
+
+      // Photoshop default: Adjustment layers come with a layer mask automatically
+      adjLayer.addMask(true);
+
+      const activeIndex = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      const newLayers = [...state.layers];
+      if (activeIndex !== -1) {
+        newLayers.splice(activeIndex + 1, 0, adjLayer);
+      } else {
+        newLayers.push(adjLayer);
+      }
+
+      history.pushState(`New Adjustment Layer (${adjLayer.name})`, newLayers, adjLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: adjLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+      return adjLayer;
+    },
+
+    setLayerColorLabel: (layerId, label) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (layer) {
+        layer.setColorLabel(label);
+        set({ layers: [...state.layers], isDirty: true });
+      }
     },
 
     reorderLayers: (startIndex, endIndex) => {

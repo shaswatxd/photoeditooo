@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { BlendMode } from '../../types/editor';
+import { BlendMode, LayerColorLabel } from '../../types/editor';
 import { Layer } from '../../core/Layer';
 import { sanitizeFilename } from '../../utils/canvasHelper';
 import {
@@ -12,13 +12,29 @@ import {
   Trash2,
   ChevronUp,
   ChevronDown,
-  SquareDashed,
+  ChevronRight,
   Contrast,
   FolderPlus,
+  Folder,
+  FolderOpen,
   Paintbrush,
   Move,
   Grid,
+  CornerDownRight,
+  CircleDot,
+  Link2,
 } from 'lucide-react';
+
+const COLOR_LABEL_BORDER: Record<LayerColorLabel, string> = {
+  none: '',
+  red: 'border-l-4 border-l-red-500',
+  orange: 'border-l-4 border-l-orange-500',
+  yellow: 'border-l-4 border-l-yellow-400',
+  green: 'border-l-4 border-l-emerald-500',
+  blue: 'border-l-4 border-l-blue-500',
+  violet: 'border-l-4 border-l-purple-500',
+  gray: 'border-l-4 border-l-gray-500',
+};
 
 const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Normal', value: 'source-over' },
@@ -69,7 +85,39 @@ const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
       ref={canvasRef}
       width={28}
       height={20}
-      className="border border-pea-border rounded-2xs mr-2 bg-pea-darkest pointer-events-none"
+      className={`border rounded-2xs bg-pea-darkest pointer-events-none transition-all ${
+        layer.editingTarget === 'layer' ? 'border-pea-bright ring-1 ring-pea-bright' : 'border-pea-border'
+      }`}
+    />
+  );
+};
+
+// Live mini-canvas thumbnail of the Layer Mask buffer
+const LayerMaskThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !layer.maskCanvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    try {
+      ctx.drawImage(layer.maskCanvas, 0, 0, canvas.width, canvas.height);
+    } catch {
+      // Ignore boundary errors
+    }
+  }, [layer, layer.maskCanvas]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={28}
+      height={20}
+      className={`border rounded-2xs bg-black pointer-events-none transition-all ${
+        layer.editingTarget === 'mask' ? 'border-white ring-1 ring-white' : 'border-pea-border opacity-80'
+      }`}
     />
   );
 };
@@ -93,6 +141,11 @@ export const LayersPanel: React.FC = () => {
     deleteLayer,
     reorderLayers,
     openModal,
+    addLayerMask,
+    setLayerEditingTarget,
+    createLayerGroup,
+    toggleGroupExpanded,
+    addAdjustmentLayer,
   } = useEditorStore();
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
@@ -164,6 +217,58 @@ export const LayersPanel: React.FC = () => {
           label: 'Layer Styles (Drop Shadow, Stroke)...',
           onClick: () => store.openModal('layer-styles'),
         },
+        { divider: true },
+        {
+          label: layer.maskCanvas ? 'Delete Layer Mask' : 'Add Layer Mask',
+          onClick: () => {
+            if (layer.maskCanvas) {
+              store.removeLayerMask(layer.id);
+            } else {
+              store.addLayerMask(layer.id, true);
+            }
+          },
+        },
+        ...(layer.maskCanvas
+          ? [
+              {
+                label: layer.maskEnabled ? 'Disable Layer Mask' : 'Enable Layer Mask',
+                onClick: () => store.toggleLayerMaskEnabled(layer.id),
+              },
+              {
+                label: 'Invert Layer Mask',
+                onClick: () => {
+                  layer.invertMask();
+                  useEditorStore.setState({ layers: [...store.layers] });
+                  store.pushHistory('Invert Mask');
+                },
+              },
+            ]
+          : []),
+        {
+          label: layer.clippingMask ? 'Release Clipping Mask' : 'Create Clipping Mask',
+          shortcut: 'Ctrl+Alt+G',
+          onClick: () => store.toggleClippingMask(layer.id),
+        },
+        {
+          label: 'Group Layers',
+          shortcut: 'Ctrl+G',
+          onClick: () => store.groupSelectedLayers(),
+        },
+        { divider: true },
+        {
+          label: 'Color Label',
+          submenu: [
+            { label: 'None', onClick: () => store.setLayerColorLabel(layer.id, 'none') },
+            { label: '🔴 Red', onClick: () => store.setLayerColorLabel(layer.id, 'red') },
+            { label: '🟠 Orange', onClick: () => store.setLayerColorLabel(layer.id, 'orange') },
+            { label: '🟡 Yellow', onClick: () => store.setLayerColorLabel(layer.id, 'yellow') },
+            { label: '🟢 Green', onClick: () => store.setLayerColorLabel(layer.id, 'green') },
+            { label: '🔵 Blue', onClick: () => store.setLayerColorLabel(layer.id, 'blue') },
+            { label: '🟣 Violet', onClick: () => store.setLayerColorLabel(layer.id, 'violet') },
+            { label: '⚪ Gray', onClick: () => store.setLayerColorLabel(layer.id, 'gray') },
+          ],
+        },
+        { divider: true },
         {
           label: layer.locked ? 'Unlock Layer' : 'Lock Layer',
           onClick: () => store.setLayerLocked(layer.id, !layer.locked),
@@ -356,6 +461,8 @@ export const LayersPanel: React.FC = () => {
         )}
         {displayLayers.map((layer) => {
           const isSelected = layer.id === activeLayerId;
+          const colorBorder = COLOR_LABEL_BORDER[layer.colorLabel || 'none'];
+          const isChild = Boolean(layer.groupId);
 
           return (
             <div
@@ -368,9 +475,30 @@ export const LayersPanel: React.FC = () => {
               onDoubleClick={() => openModal('layer-styles')}
               onContextMenu={(e) => handleLayerContextMenu(e, layer)}
               className={`flex items-center px-2 py-1.5 cursor-pointer transition-colors ${
-                isSelected ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent' : 'hover:bg-pea-darker/60 text-pea-text'
-              }`}
+                isSelected
+                  ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent'
+                  : 'hover:bg-pea-darker/60 text-pea-text'
+              } ${colorBorder} ${isChild ? 'pl-6' : ''} ${layer.clippingMask ? 'pl-7' : ''}`}
             >
+              {/* Clipping mask arrow indicator */}
+              {layer.clippingMask && (
+                <CornerDownRight size={12} className="text-pea-accent mr-1 -ml-1 opacity-80" />
+              )}
+
+              {/* Group expand / collapse toggle */}
+              {layer.isGroup && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleGroupExpanded(layer.id);
+                  }}
+                  className="p-0.5 text-pea-text hover:text-white mr-1"
+                >
+                  {layer.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                </button>
+              )}
+
               {/* Visibility Eye */}
               <button
                 onClick={(e) => {
@@ -392,16 +520,64 @@ export const LayersPanel: React.FC = () => {
                 className="p-1 text-pea-text hover:text-pea-bright mr-1"
                 title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
               >
-                {layer.locked ? <Lock size={12} className="text-amber-400" /> : <Unlock size={12} className="opacity-20 hover:opacity-100" />}
+                {layer.locked ? (
+                  <Lock size={12} className="text-amber-400" />
+                ) : (
+                  <Unlock size={12} className="opacity-20 hover:opacity-100" />
+                )}
               </button>
 
-              {/* Live Thumbnail Preview */}
-              <LayerThumbnail layer={layer} />
+              {/* Group icon or Live Thumbnail Preview */}
+              {layer.isGroup ? (
+                <div className="flex items-center justify-center w-7 h-5 mr-2 bg-pea-darkest rounded border border-pea-border text-amber-400">
+                  {layer.expanded ? <FolderOpen size={13} /> : <Folder size={13} />}
+                </div>
+              ) : (
+                <div className="flex items-center space-x-1 mr-2">
+                  {/* Layer raster thumbnail */}
+                  <div
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      selectLayer(layer.id);
+                      setLayerEditingTarget(layer.id, 'layer');
+                    }}
+                    title="Edit Layer Pixels"
+                    className="cursor-pointer"
+                  >
+                    <LayerThumbnail layer={layer} />
+                  </div>
+
+                  {/* Dual Thumbnail: Layer Mask Thumbnail */}
+                  {layer.maskCanvas && (
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        selectLayer(layer.id);
+                        setLayerEditingTarget(layer.id, 'mask');
+                      }}
+                      title="Edit Layer Mask (Black hides, White reveals)"
+                      className="cursor-pointer flex items-center"
+                    >
+                      <Link2 size={10} className="text-pea-text/50 mr-0.5" />
+                      <LayerMaskThumbnail layer={layer} />
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Title & Stats */}
-              <span className="flex-1 truncate text-xs">{layer.name}</span>
-              {(layer.styles?.dropShadow?.enabled || layer.styles?.stroke?.enabled) && (
-                <span className="text-[10px] font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1" title="Active Layer Styles">
+              <span className="flex-1 truncate text-xs">
+                {layer.type === 'adjustment' && '⚡ '}
+                {layer.name}
+              </span>
+              {(layer.styles?.dropShadow?.enabled ||
+                layer.styles?.stroke?.enabled ||
+                layer.styles?.colorOverlay?.enabled ||
+                layer.styles?.outerGlow?.enabled) && (
+                <span
+                  className="text-[10px] font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1"
+                  title="Active Layer Styles"
+                >
                   fx
                 </span>
               )}
@@ -443,64 +619,68 @@ export const LayersPanel: React.FC = () => {
             fx
           </button>
 
+          {/* Add Layer Mask button */}
           <button
-            onClick={() => {
-              if (activeLayer) {
-                const store = useEditorStore.getState();
-                store.pushHistory(`Add Layer Mask (${activeLayer.name})`);
-              }
-            }}
-            disabled={!activeLayer}
-            title="Add Raster Mask"
+            onClick={() => activeLayer && addLayerMask(activeLayer.id)}
+            disabled={!activeLayer || Boolean(activeLayer.maskCanvas) || activeLayer.isGroup}
+            title="Add Layer Mask"
             className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
-            <SquareDashed size={13} />
+            <CircleDot size={13} />
           </button>
 
+          {/* New Adjustment Layer */}
           <button
             onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
               const store = useEditorStore.getState();
               store.openContextMenu({
-                x: e.clientX,
-                y: e.clientY - 120,
+                x: rect.left,
+                y: Math.max(10, rect.top - 240),
                 title: 'New Adjustment Layer',
                 items: [
                   {
-                    label: 'Brightness / Contrast & Levels...',
-                    onClick: () => store.openModal('adjustments'),
+                    label: 'Brightness / Contrast',
+                    onClick: () => addAdjustmentLayer('brightness-contrast', { brightness: 15, contrast: 15 }),
                   },
                   {
-                    label: 'Invert Colors',
-                    onClick: () => {
-                      if (activeLayer && !activeLayer.locked) {
-                        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-                        for (let i = 0; i < imgData.data.length; i += 4) {
-                          imgData.data[i] = 255 - imgData.data[i];
-                          imgData.data[i + 1] = 255 - imgData.data[i + 1];
-                          imgData.data[i + 2] = 255 - imgData.data[i + 2];
-                        }
-                        activeLayer.ctx.putImageData(imgData, 0, 0);
-                        useEditorStore.setState({ layers: [...store.layers] });
-                        store.pushHistory('Invert Colors');
-                      }
-                    },
+                    label: 'Levels',
+                    onClick: () =>
+                      addAdjustmentLayer('levels', {
+                        inBlack: 0,
+                        inGamma: 1.0,
+                        inWhite: 255,
+                        outBlack: 0,
+                        outWhite: 255,
+                      }),
+                  },
+                  {
+                    label: 'Curves',
+                    onClick: () => addAdjustmentLayer('curves', {}),
+                  },
+                  {
+                    label: 'Hue / Saturation',
+                    onClick: () => addAdjustmentLayer('hue-saturation', { hue: 0, saturation: 20 }),
+                  },
+                  {
+                    label: 'Invert',
+                    onClick: () => addAdjustmentLayer('invert'),
                   },
                   {
                     label: 'Black & White',
-                    onClick: () => {
-                      if (activeLayer && !activeLayer.locked) {
-                        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-                        for (let i = 0; i < imgData.data.length; i += 4) {
-                          const gray = 0.299 * imgData.data[i] + 0.587 * imgData.data[i + 1] + 0.114 * imgData.data[i + 2];
-                          imgData.data[i] = gray;
-                          imgData.data[i + 1] = gray;
-                          imgData.data[i + 2] = gray;
-                        }
-                        activeLayer.ctx.putImageData(imgData, 0, 0);
-                        useEditorStore.setState({ layers: [...store.layers] });
-                        store.pushHistory('Black & White');
-                      }
-                    },
+                    onClick: () => addAdjustmentLayer('black-white'),
+                  },
+                  {
+                    label: 'Sepia',
+                    onClick: () => addAdjustmentLayer('sepia', { amount: 1.0 }),
+                  },
+                  {
+                    label: 'Threshold',
+                    onClick: () => addAdjustmentLayer('threshold', { threshold: 128 }),
+                  },
+                  {
+                    label: 'Posterize',
+                    onClick: () => addAdjustmentLayer('posterize', { levels: 4 }),
                   },
                 ],
               });
@@ -512,12 +692,10 @@ export const LayersPanel: React.FC = () => {
             <Contrast size={13} />
           </button>
 
+          {/* New Folder / Group */}
           <button
-            onClick={() => {
-              const newLayer = addLayer(`📁 Folder ${layers.length}`);
-              selectLayer(newLayer.id);
-            }}
-            title="New Folder / Group"
+            onClick={() => createLayerGroup()}
+            title="New Folder / Group (Ctrl+G)"
             className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
           >
             <FolderPlus size={13} />

@@ -67,9 +67,61 @@ export interface StrokeStyle {
   opacity: number;
 }
 
+export type LayerType = 'raster' | 'group' | 'adjustment' | 'text' | 'shape' | 'smart-object';
+
+export type LayerColorLabel = 'none' | 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'violet' | 'gray';
+
+export interface AdjustmentData {
+  type:
+    | 'brightness-contrast'
+    | 'levels'
+    | 'curves'
+    | 'hue-saturation'
+    | 'invert'
+    | 'black-white'
+    | 'sepia'
+    | 'threshold'
+    | 'posterize';
+  params: Record<string, any>;
+}
+
+export interface InnerShadowStyle {
+  enabled: boolean;
+  color: string;
+  blur: number;
+  offsetX: number;
+  offsetY: number;
+  opacity: number;
+}
+
+export interface OuterGlowStyle {
+  enabled: boolean;
+  color: string;
+  blur: number;
+  opacity: number;
+}
+
+export interface ColorOverlayStyle {
+  enabled: boolean;
+  color: string;
+  opacity: number;
+  blendMode?: BlendMode;
+}
+
+export interface GradientOverlayStyle {
+  enabled: boolean;
+  colors: string[];
+  angle: number;
+  opacity: number;
+}
+
 export interface LayerStyles {
   dropShadow?: DropShadowStyle;
   stroke?: StrokeStyle;
+  innerShadow?: InnerShadowStyle;
+  outerGlow?: OuterGlowStyle;
+  colorOverlay?: ColorOverlayStyle;
+  gradientOverlay?: GradientOverlayStyle;
 }
 
 export interface Guide {
@@ -81,15 +133,26 @@ export interface Guide {
 export interface LayerData {
   id: string;
   name: string;
+  type?: LayerType;
   visible: boolean;
   locked: boolean;
   opacity: number; // 0 to 1
+  fillOpacity?: number;
   blendMode: BlendMode;
   x: number;
   y: number;
   width: number;
   height: number;
+  styles?: LayerStyles;
+  isGroup?: boolean;
+  groupId?: string | null;
+  expanded?: boolean;
+  clippingMask?: boolean;
+  colorLabel?: LayerColorLabel;
+  maskEnabled?: boolean;
+  adjustment?: AdjustmentData;
   imageData?: ImageData;
+  maskData?: ImageData;
 }
 
 export interface PathAnchor {

@@ -1,3 +1,5 @@
+import { AdjustmentData } from '../../types/editor';
+
 export class Adjustments {
   public static applyInvert(imageData: ImageData): void {
     const data = imageData.data;
@@ -351,6 +353,57 @@ export class Adjustments {
       data[i] = Math.min(255, Math.max(0, Math.round(((data[i] - minR) / rangeR) * 255)));
       data[i + 1] = Math.min(255, Math.max(0, Math.round(((data[i + 1] - minG) / rangeG) * 255)));
       data[i + 2] = Math.min(255, Math.max(0, Math.round(((data[i + 2] - minB) / rangeB) * 255)));
+    }
+  }
+
+  /**
+   * Dispatches and applies non-destructive adjustment data to an ImageData buffer.
+   */
+  public static applyAdjustmentData(imageData: ImageData, adjustment: AdjustmentData): void {
+    const params = adjustment.params || {};
+    switch (adjustment.type) {
+      case 'brightness-contrast':
+        this.applyBrightnessContrast(imageData, params.brightness ?? 0, params.contrast ?? 0);
+        break;
+      case 'hue-saturation':
+        this.applyHueSaturation(imageData, params.hue ?? 0, params.saturation ?? 0);
+        break;
+      case 'invert':
+        this.applyInvert(imageData);
+        break;
+      case 'black-white':
+        this.applyGrayscale(imageData);
+        break;
+      case 'sepia':
+        this.applySepia(imageData);
+        break;
+      case 'threshold':
+        this.applyThreshold(imageData, params.threshold ?? 128);
+        break;
+      case 'posterize':
+        this.applyPosterize(imageData, params.levels ?? 4);
+        break;
+      case 'levels':
+        this.applyLevels(
+          imageData,
+          params.inBlack ?? 0,
+          params.inGamma ?? 1.0,
+          params.inWhite ?? 255,
+          params.outBlack ?? 0,
+          params.outWhite ?? 255
+        );
+        break;
+      case 'curves':
+        if (params.masterLut) {
+          this.applyCurves(
+            imageData,
+            params.masterLut,
+            params.rLut,
+            params.gLut,
+            params.bLut
+          );
+        }
+        break;
     }
   }
 }

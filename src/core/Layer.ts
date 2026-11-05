@@ -1,4 +1,4 @@
-import { BlendMode, LayerStyles } from '../types/editor';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData } from '../types/editor';
 import { createCanvas, clampDimensions } from '../utils/canvasHelper';
 
 export interface LayerOptions {
@@ -6,6 +6,7 @@ export interface LayerOptions {
   name: string;
   width: number;
   height: number;
+  type?: LayerType;
   visible?: boolean;
   locked?: boolean;
   lockTransparent?: boolean;
@@ -17,6 +18,13 @@ export interface LayerOptions {
   y?: number;
   styles?: LayerStyles;
   fillOpacity?: number;
+  isGroup?: boolean;
+  groupId?: string | null;
+  expanded?: boolean;
+  clippingMask?: boolean;
+  colorLabel?: LayerColorLabel;
+  maskEnabled?: boolean;
+  adjustment?: AdjustmentData;
 }
 
 export class Layer {
@@ -24,6 +32,7 @@ export class Layer {
   public name: string;
   public width: number;
   public height: number;
+  public type: LayerType;
   public visible: boolean;
   public locked: boolean;
   public lockTransparent: boolean;
@@ -35,6 +44,16 @@ export class Layer {
   public x: number;
   public y: number;
   public styles: LayerStyles;
+  public isGroup: boolean;
+  public groupId: string | null;
+  public expanded: boolean;
+  public clippingMask: boolean;
+  public colorLabel: LayerColorLabel;
+  public maskEnabled: boolean;
+  public maskCanvas: HTMLCanvasElement | null = null;
+  public maskCtx: CanvasRenderingContext2D | null = null;
+  public editingTarget: 'layer' | 'mask' = 'layer';
+  public adjustment?: AdjustmentData;
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
 
@@ -44,6 +63,7 @@ export class Layer {
     const clamped = clampDimensions(options.width, options.height);
     this.width = clamped.width;
     this.height = clamped.height;
+    this.type = options.type || (options.isGroup ? 'group' : options.adjustment ? 'adjustment' : 'raster');
     this.visible = options.visible ?? true;
     this.locked = options.locked ?? false;
     this.lockTransparent = options.lockTransparent ?? false;
@@ -55,6 +75,13 @@ export class Layer {
     this.x = options.x ?? 0;
     this.y = options.y ?? 0;
     this.styles = options.styles ? JSON.parse(JSON.stringify(options.styles)) : {};
+    this.isGroup = options.isGroup ?? (this.type === 'group');
+    this.groupId = options.groupId ?? null;
+    this.expanded = options.expanded ?? true;
+    this.clippingMask = options.clippingMask ?? false;
+    this.colorLabel = options.colorLabel ?? 'none';
+    this.maskEnabled = options.maskEnabled ?? true;
+    this.adjustment = options.adjustment ? JSON.parse(JSON.stringify(options.adjustment)) : undefined;
 
     this.canvas = createCanvas(this.width, this.height);
     const ctx = this.canvas.getContext('2d');
@@ -101,6 +128,85 @@ export class Layer {
     this.y = y;
   }
 
+  public setClippingMask(clip: boolean): void {
+    this.clippingMask = clip;
+  }
+
+  public setColorLabel(label: LayerColorLabel): void {
+    this.colorLabel = label;
+  }
+
+  public setEditingTarget(target: 'layer' | 'mask'): void {
+    this.editingTarget = target;
+  }
+
+  public addMask(fillWhite: boolean = true): void {
+    this.maskCanvas = createCanvas(this.width, this.height);
+    const mctx = this.maskCanvas.getContext('2d');
+    if (!mctx) return;
+    this.maskCtx = mctx;
+    this.maskEnabled = true;
+    this.editingTarget = 'mask';
+    mctx.fillStyle = fillWhite ? '#ffffff' : '#000000';
+    mctx.fillRect(0, 0, this.width, this.height);
+  }
+
+  public removeMask(): void {
+    this.maskCanvas = null;
+    this.maskCtx = null;
+    this.maskEnabled = false;
+    this.editingTarget = 'layer';
+  }
+
+  public setMaskEnabled(enabled: boolean): void {
+    this.maskEnabled = enabled;
+  }
+
+  public invertMask(): void {
+    if (!this.maskCanvas || !this.maskCtx) return;
+    const imgData = this.maskCtx.getImageData(0, 0, this.width, this.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      d[i] = 255 - d[i];
+      d[i + 1] = 255 - d[i + 1];
+      d[i + 2] = 255 - d[i + 2];
+    }
+    this.maskCtx.putImageData(imgData, 0, 0);
+  }
+
+  /**
+   * Renders the layer's pixel content with its mask applied into an output canvas.
+   * If no mask exists or mask is disabled, returns layer.canvas directly.
+   */
+  public getRenderCanvas(): HTMLCanvasElement {
+    if (!this.maskCanvas || !this.maskEnabled) {
+      return this.canvas;
+    }
+    const outCanvas = createCanvas(this.width, this.height);
+    const outCtx = outCanvas.getContext('2d');
+    if (!outCtx) return this.canvas;
+
+    outCtx.drawImage(this.canvas, 0, 0);
+
+    try {
+      const maskData = this.maskCtx?.getImageData(0, 0, this.width, this.height);
+      if (maskData) {
+        const targetData = outCtx.getImageData(0, 0, this.width, this.height);
+        const td = targetData.data;
+        const md = maskData.data;
+        for (let i = 0; i < td.length; i += 4) {
+          const maskLum = (md[i] * 0.299 + md[i + 1] * 0.587 + md[i + 2] * 0.114) / 255;
+          td[i + 3] = Math.round(td[i + 3] * maskLum);
+        }
+        outCtx.putImageData(targetData, 0, 0);
+      }
+    } catch {
+      // Fallback
+    }
+
+    return outCanvas;
+  }
+
   public resize(newWidth: number, newHeight: number): void {
     const clamped = clampDimensions(newWidth, newHeight);
     if (clamped.width === this.width && clamped.height === this.height) return;
@@ -116,6 +222,19 @@ export class Layer {
       this.width = clamped.width;
       this.height = clamped.height;
     }
+
+    if (this.maskCanvas) {
+      const oldMask = this.maskCanvas;
+      const newMask = createCanvas(clamped.width, clamped.height);
+      const newMCtx = newMask.getContext('2d');
+      if (newMCtx) {
+        newMCtx.fillStyle = '#ffffff';
+        newMCtx.fillRect(0, 0, clamped.width, clamped.height);
+        newMCtx.drawImage(oldMask, 0, 0);
+        this.maskCanvas = newMask;
+        this.maskCtx = newMCtx;
+      }
+    }
   }
 
   public clear(): void {
@@ -128,6 +247,7 @@ export class Layer {
       name: newName || `${this.name} copy`,
       width: this.width,
       height: this.height,
+      type: this.type,
       visible: this.visible,
       locked: this.locked,
       lockTransparent: this.lockTransparent,
@@ -139,9 +259,26 @@ export class Layer {
       x: this.x,
       y: this.y,
       styles: this.styles,
+      isGroup: this.isGroup,
+      groupId: this.groupId,
+      expanded: this.expanded,
+      clippingMask: this.clippingMask,
+      colorLabel: this.colorLabel,
+      maskEnabled: this.maskEnabled,
+      adjustment: this.adjustment ? JSON.parse(JSON.stringify(this.adjustment)) : undefined,
     });
 
     clone.ctx.drawImage(this.canvas, 0, 0);
+
+    if (this.maskCanvas && this.maskCtx) {
+      clone.addMask(true);
+      if (clone.maskCtx) {
+        clone.maskCtx.drawImage(this.maskCanvas, 0, 0);
+        clone.maskEnabled = this.maskEnabled;
+        clone.editingTarget = this.editingTarget;
+      }
+    }
+
     return clone;
   }
 }
