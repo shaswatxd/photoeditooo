@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -93,7 +93,12 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | null;
+  editingTextLayerId: string | null;
+  openTextEditor: (layerId?: string) => void;
+  addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
+  updateTextLayer: (layerId: string, updates: Partial<TextData>) => void;
+  rasterizeLayer: (layerId: string) => void;
 
   // Mobile & Sidebar state
   isSidebarOpen: boolean;
@@ -177,7 +182,7 @@ export interface EditorStore {
   jumpToHistory: (index: number) => void;
 
   // Modal actions
-  openModal: (modal: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | null) => void;
+  openModal: (modal: EditorStore['modalOpen']) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
@@ -433,6 +438,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     modalOpen: null,
+    editingTextLayerId: null,
     isSidebarOpen: false,
     rightSidebarTab: 'layers',
     setRightSidebarTab: (tab) => set({ rightSidebarTab: tab }),
@@ -499,13 +505,51 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const y = bounds.y;
       const w = bounds.width;
       const h = bounds.height;
+      let anchors: PathAnchor[] = [];
 
-      const anchors: PathAnchor[] = [
-        { x: x, y: y, cp1: { x: x, y: y }, cp2: { x: x + w / 3, y: y } },
-        { x: x + w, y: y, cp1: { x: x + (w * 2) / 3, y: y }, cp2: { x: x + w, y: y + h / 3 } },
-        { x: x + w, y: y + h, cp1: { x: x + w, y: y + (h * 2) / 3 }, cp2: { x: x + (w * 2) / 3, y: y + h } },
-        { x: x, y: y + h, cp1: { x: x + w / 3, y: y + h }, cp2: { x: x, y: y + (h * 2) / 3 } },
-      ];
+      if (selectionMask.type === 'ellipse') {
+        // Exact 4-point Bézier ellipse using standard kappa = 0.5522847498
+        const cx = x + w / 2;
+        const cy = y + h / 2;
+        const rx = w / 2;
+        const ry = h / 2;
+        const kx = rx * 0.5522847498;
+        const ky = ry * 0.5522847498;
+
+        anchors = [
+          { x: cx, y: cy - ry, cp1: { x: cx - kx, y: cy - ry }, cp2: { x: cx + kx, y: cy - ry } },
+          { x: cx + rx, y: cy, cp1: { x: cx + rx, y: cy - ky }, cp2: { x: cx + rx, y: cy + ky } },
+          { x: cx, y: cy + ry, cp1: { x: cx + kx, y: cy + ry }, cp2: { x: cx - kx, y: cy + ry } },
+          { x: cx - rx, y: cy, cp1: { x: cx - rx, y: cy + ky }, cp2: { x: cx - rx, y: cy - ky } },
+        ];
+      } else if (selectionMask.type === 'lasso' && selectionMask.points.length >= 3) {
+        const pts = selectionMask.points;
+        const step = Math.max(1, Math.floor(pts.length / 32));
+        const sampled: Point[] = [];
+        for (let i = 0; i < pts.length; i += step) {
+          sampled.push(pts[i]);
+        }
+
+        anchors = sampled.map((p, idx) => {
+          const prev = sampled[(idx - 1 + sampled.length) % sampled.length];
+          const next = sampled[(idx + 1) % sampled.length];
+          const dx = (next.x - prev.x) / 4;
+          const dy = (next.y - prev.y) / 4;
+          return {
+            x: p.x,
+            y: p.y,
+            cp1: { x: p.x - dx, y: p.y - dy },
+            cp2: { x: p.x + dx, y: p.y + dy },
+          };
+        });
+      } else {
+        anchors = [
+          { x: x, y: y, cp1: { x: x, y: y }, cp2: { x: x + w / 3, y: y } },
+          { x: x + w, y: y, cp1: { x: x + (w * 2) / 3, y: y }, cp2: { x: x + w, y: y + h / 3 } },
+          { x: x + w, y: y + h, cp1: { x: x + w, y: y + (h * 2) / 3 }, cp2: { x: x + (w * 2) / 3, y: y + h } },
+          { x: x, y: y + h, cp1: { x: x + w / 3, y: y + h }, cp2: { x: x, y: y + (h * 2) / 3 } },
+        ];
+      }
 
       const workPath: VectorPath = {
         id: 'path_work',
@@ -1696,6 +1740,112 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeTool: 'move',
       });
       state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
+    },
+
+    openTextEditor: (layerId?: string) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const target = state.layers.find((l) => l.id === id);
+      if (target && target.type === 'text') {
+        set({
+          editingTextLayerId: target.id,
+          modalOpen: 'text-editor',
+        });
+      } else {
+        const newId = state.addTextLayer(
+          'photoeditooo',
+          Math.round(state.document.width * 0.1),
+          Math.round(state.document.height * 0.2)
+        );
+        set({
+          editingTextLayerId: newId,
+          modalOpen: 'text-editor',
+        });
+      }
+    },
+
+    addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => {
+      const state = get();
+      const textCount = state.layers.filter((l) => l.type === 'text').length;
+      const initialText = text || 'photoeditooo';
+      const fontSize = options?.fontSize ?? state.toolOptions.fontSize ?? 36;
+      const fontFamily = options?.fontFamily ?? state.toolOptions.fontFamily ?? 'Arial, sans-serif';
+      const color = options?.color ?? state.toolOptions.textColor ?? state.foregroundColor ?? '#ffffff';
+
+      const textData: TextData = {
+        text: initialText,
+        fontSize,
+        fontFamily,
+        color,
+        bold: options?.bold ?? state.toolOptions.textBold ?? false,
+        italic: options?.italic ?? state.toolOptions.textItalic ?? false,
+        align: options?.align ?? state.toolOptions.textAlign ?? 'left',
+        lineHeight: options?.lineHeight ?? Math.round(fontSize * 1.25),
+      };
+
+      const posX = x !== undefined ? Math.round(x) : Math.round(state.document.width * 0.1);
+      const posY = y !== undefined ? Math.round(y) : Math.round(state.document.height * 0.2);
+
+      const textLayer = new Layer({
+        name: initialText.slice(0, 20) || `Text ${textCount + 1}`,
+        width: state.document.width,
+        height: state.document.height,
+        x: posX,
+        y: posY,
+        type: 'text',
+        textData,
+      });
+
+      const activeIndex = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      const newLayers = [...state.layers];
+      const insertIndex = activeIndex !== -1 ? activeIndex + 1 : newLayers.length;
+      newLayers.splice(insertIndex, 0, textLayer);
+
+      history.pushState(`New Text Layer: ${textLayer.name}`, newLayers, textLayer.id);
+
+      set({
+        layers: newLayers,
+        activeLayerId: textLayer.id,
+        editingTextLayerId: textLayer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+
+      return textLayer.id;
+    },
+
+    updateTextLayer: (layerId: string, updates: Partial<TextData>) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked) return;
+
+      layer.setTextData(updates);
+      if (updates.text !== undefined && updates.text.trim().length > 0) {
+        layer.name = updates.text.slice(0, 20);
+      }
+
+      history.pushState(`Edit Text: ${layer.name}`, state.layers, layer.id);
+
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    rasterizeLayer: (layerId: string) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer) return;
+
+      layer.rasterize();
+      history.pushState(`Rasterize ${layer.name}`, state.layers, layer.id);
+
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
     },
 
     setZoom: (zoom) => {

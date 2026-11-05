@@ -107,6 +107,11 @@ export const CommandPalette: React.FC = () => {
 
     // Layers
     { id: 'layer-new', title: 'New Layer', category: 'Layers', shortcut: 'Shift+Ctrl+N', action: () => store.addLayer() },
+    { id: 'layer-new-text', title: 'New Text / Typography Layer', category: 'Layers', action: () => store.openTextEditor() },
+    { id: 'layer-rasterize-type', title: 'Rasterize Type Layer', category: 'Layers', action: () => {
+      const aid = store.activeLayerId;
+      if (aid) store.rasterizeLayer(aid);
+    } },
     { id: 'layer-dup', title: 'Duplicate Layer', category: 'Layers', shortcut: 'Ctrl+J', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.duplicateLayer(aid);

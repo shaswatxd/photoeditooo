@@ -1,4 +1,4 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData } from '../types/editor';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData } from '../types/editor';
 import { createCanvas, clampDimensions } from '../utils/canvasHelper';
 
 export interface LayerOptions {
@@ -25,6 +25,7 @@ export interface LayerOptions {
   colorLabel?: LayerColorLabel;
   maskEnabled?: boolean;
   adjustment?: AdjustmentData;
+  textData?: TextData;
 }
 
 export class Layer {
@@ -54,6 +55,7 @@ export class Layer {
   public maskCtx: CanvasRenderingContext2D | null = null;
   public editingTarget: 'layer' | 'mask' = 'layer';
   public adjustment?: AdjustmentData;
+  public textData?: TextData;
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
 
@@ -63,7 +65,7 @@ export class Layer {
     const clamped = clampDimensions(options.width, options.height);
     this.width = clamped.width;
     this.height = clamped.height;
-    this.type = options.type || (options.isGroup ? 'group' : options.adjustment ? 'adjustment' : 'raster');
+    this.type = options.type || (options.isGroup ? 'group' : options.adjustment ? 'adjustment' : options.textData ? 'text' : 'raster');
     this.visible = options.visible ?? true;
     this.locked = options.locked ?? false;
     this.lockTransparent = options.lockTransparent ?? false;
@@ -82,6 +84,7 @@ export class Layer {
     this.colorLabel = options.colorLabel ?? 'none';
     this.maskEnabled = options.maskEnabled ?? true;
     this.adjustment = options.adjustment ? JSON.parse(JSON.stringify(options.adjustment)) : undefined;
+    this.textData = options.textData ? JSON.parse(JSON.stringify(options.textData)) : undefined;
 
     this.canvas = createCanvas(this.width, this.height);
     const ctx = this.canvas.getContext('2d');
@@ -89,6 +92,10 @@ export class Layer {
       throw new Error('Failed to acquire 2D context for layer: ' + this.name);
     }
     this.ctx = ctx;
+
+    if (this.type === 'text' && this.textData) {
+      this.renderTextLayer();
+    }
   }
 
   public setVisible(visible: boolean): void {
@@ -241,6 +248,66 @@ export class Layer {
     this.ctx.clearRect(0, 0, this.width, this.height);
   }
 
+  /**
+   * Renders typography onto the layer's canvas dynamically while preserving vector editable attributes.
+   */
+  public renderTextLayer(): void {
+    if (this.type !== 'text' || !this.textData) return;
+    this.clear();
+    const td = this.textData;
+    const ctx = this.ctx;
+    ctx.save();
+
+    const fontStyle = `${td.italic ? 'italic ' : ''}${td.bold ? 'bold ' : ''}${td.fontSize}px ${
+      td.fontFamily || 'Arial, sans-serif'
+    }`;
+    ctx.font = fontStyle;
+    ctx.fillStyle = td.color || '#ffffff';
+    ctx.textAlign = td.align || 'left';
+    ctx.textBaseline = 'top';
+
+    const lines = (td.text || '').split('\n');
+    const lh = td.lineHeight || td.fontSize * 1.25;
+
+    let startX = 0;
+    if (td.align === 'center') {
+      startX = this.width / 2;
+    } else if (td.align === 'right') {
+      startX = this.width;
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], startX, i * lh);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Updates text properties and re-renders the text layer buffer.
+   */
+  public setTextData(updates: Partial<TextData>): void {
+    if (!this.textData) {
+      this.textData = {
+        text: 'Text',
+        fontSize: 32,
+        fontFamily: 'Arial, sans-serif',
+        color: '#ffffff',
+      };
+    }
+    this.textData = { ...this.textData, ...updates };
+    this.type = 'text';
+    this.renderTextLayer();
+  }
+
+  /**
+   * Rasterizes text layer into ordinary pixels (Photoshop Rasterize Type).
+   */
+  public rasterize(): void {
+    this.type = 'raster';
+    this.textData = undefined;
+  }
+
   public clone(newName?: string, id?: string): Layer {
     const clone = new Layer({
       id: id || undefined,
@@ -266,6 +333,7 @@ export class Layer {
       colorLabel: this.colorLabel,
       maskEnabled: this.maskEnabled,
       adjustment: this.adjustment ? JSON.parse(JSON.stringify(this.adjustment)) : undefined,
+      textData: this.textData ? JSON.parse(JSON.stringify(this.textData)) : undefined,
     });
 
     clone.ctx.drawImage(this.canvas, 0, 0);

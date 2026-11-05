@@ -1,5 +1,5 @@
 import { Layer } from '../Layer';
-import { BlendMode } from '../../types/editor';
+import { BlendMode, LayerType, TextData, LayerStyles, LayerColorLabel } from '../../types/editor';
 import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 
 export interface SerializedLayer {
@@ -12,6 +12,11 @@ export interface SerializedLayer {
   blendMode: BlendMode;
   x: number;
   y: number;
+  type?: LayerType;
+  textData?: TextData;
+  styles?: LayerStyles;
+  clippingMask?: boolean;
+  colorLabel?: LayerColorLabel;
   dataUrl?: string;
 }
 
@@ -90,6 +95,11 @@ export class ProjectSerializer {
         blendMode: this.validateBlendMode(layer.blendMode),
         x: layer.x,
         y: layer.y,
+        type: layer.type,
+        textData: layer.textData ? JSON.parse(JSON.stringify(layer.textData)) : undefined,
+        styles: layer.styles ? JSON.parse(JSON.stringify(layer.styles)) : undefined,
+        clippingMask: layer.clippingMask,
+        colorLabel: layer.colorLabel,
         dataUrl,
       };
     });
@@ -170,6 +180,11 @@ export class ProjectSerializer {
         blendMode: this.validateBlendMode(sLayer.blendMode),
         x: Math.max(-16384, Math.min(16384, Number(sLayer.x) || 0)),
         y: Math.max(-16384, Math.min(16384, Number(sLayer.y) || 0)),
+        type: sLayer.type,
+        textData: sLayer.textData,
+        styles: sLayer.styles,
+        clippingMask: Boolean(sLayer.clippingMask),
+        colorLabel: sLayer.colorLabel || 'none',
       });
 
       // Strictly allow ONLY verified base64 raster data URIs; reject session blob: URLs

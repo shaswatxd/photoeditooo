@@ -464,6 +464,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.addLayer(),
     },
     {
+      label: 'New Text Layer',
+      onClick: () => store.openTextEditor(),
+    },
+    {
+      label: 'New Group / Folder',
+      shortcut: 'Ctrl+G',
+      onClick: () => store.createLayerGroup(),
+    },
+    {
       label: 'Duplicate Layer',
       shortcut: 'Ctrl+J',
       disabled: !activeLayer,
@@ -474,6 +483,35 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       shortcut: 'Delete',
       disabled: store.layers.length <= 1,
       onClick: () => activeLayer && store.deleteLayer(activeLayer.id),
+    },
+    { divider: true },
+    ...(activeLayer?.type === 'text'
+      ? [
+          {
+            label: 'Edit Text...',
+            onClick: () => store.openTextEditor(activeLayer.id),
+          },
+          {
+            label: 'Rasterize Type',
+            onClick: () => store.rasterizeLayer(activeLayer.id),
+          },
+          { divider: true },
+        ]
+      : []),
+    {
+      label: activeLayer?.clippingMask ? 'Release Clipping Mask' : 'Create Clipping Mask',
+      shortcut: 'Ctrl+Alt+G',
+      disabled: !activeLayer,
+      onClick: () => activeLayer && store.toggleClippingMask(activeLayer.id),
+    },
+    {
+      label: activeLayer?.maskCanvas ? 'Delete Layer Mask' : 'Add Layer Mask',
+      disabled: !activeLayer || activeLayer.isGroup,
+      onClick: () => {
+        if (!activeLayer) return;
+        if (activeLayer.maskCanvas) store.removeLayerMask(activeLayer.id);
+        else store.addLayerMask(activeLayer.id, true);
+      },
     },
     { divider: true },
     {

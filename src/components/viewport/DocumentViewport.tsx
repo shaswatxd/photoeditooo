@@ -458,30 +458,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // Text tool
+    // Text tool - creates or edits an editable typography text layer
     if (store.activeTool === 'text') {
-      store.openPromptModal({
-        title: 'Add Text',
-        label: 'Enter text to rasterize onto active layer:',
-        defaultValue: 'photoeditooo',
-        confirmText: 'Add Text',
-        onConfirm: (text) => {
-          if (text && text.trim().length > 0) {
-            toolsRef.current.text.options = {
-              fontSize: store.toolOptions.fontSize || 32,
-              fontFamily: store.toolOptions.fontFamily || 'Arial, sans-serif',
-              color: store.toolOptions.textColor || store.foregroundColor,
-              bold: false,
-              italic: false,
-              align: 'left',
-            };
-            toolsRef.current.text.setSelectionMask(store.selectionMask);
-            toolsRef.current.text.renderText(text, docPos.x, docPos.y, activeLayer);
-            useEditorStore.setState({ layers: [...store.layers] });
-            store.pushHistory(`Text: "${text.slice(0, 15)}"`);
-          }
-        },
-      });
+      if (activeLayer && activeLayer.type === 'text') {
+        store.openTextEditor(activeLayer.id);
+      } else {
+        store.addTextLayer(
+          'photoeditooo',
+          Math.round(docPos.x),
+          Math.round(docPos.y)
+        );
+        store.openModal('text-editor');
+      }
       return;
     }
 

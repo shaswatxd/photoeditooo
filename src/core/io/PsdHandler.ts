@@ -116,6 +116,16 @@ function extractLayersRecursive(
         blendMode: psdToCanvasBlendMode(child.blendMode),
       });
 
+      if (child.text && typeof child.text.text === 'string') {
+        layer.type = 'text';
+        layer.textData = {
+          text: child.text.text,
+          fontSize: 36,
+          fontFamily: 'Arial, sans-serif',
+          color: '#ffffff',
+        };
+      }
+
       if (child.canvas) {
         try {
           layer.ctx.drawImage(child.canvas as any, 0, 0);
@@ -215,6 +225,7 @@ export class PsdHandler {
       hidden: !layer.visible,
       blendMode: canvasToPsdBlendMode(layer.blendMode),
       canvas: layer.canvas as any,
+      text: layer.type === 'text' && layer.textData ? { text: layer.textData.text } : undefined,
     }));
 
     const psd: Psd = {

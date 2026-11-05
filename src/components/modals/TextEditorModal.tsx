@@ -1,0 +1,367 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+import { X, Check, Bold, Italic, AlignLeft, AlignCenter, AlignRight, Type } from 'lucide-react';
+import { safeHexColor } from '../../utils/canvasHelper';
+
+const FONT_FAMILIES = [
+  { label: 'Arial', value: 'Arial, sans-serif' },
+  { label: 'Helvetica', value: 'Helvetica, Arial, sans-serif' },
+  { label: 'Times New Roman', value: '"Times New Roman", Times, serif' },
+  { label: 'Georgia', value: 'Georgia, serif' },
+  { label: 'Courier New', value: '"Courier New", Courier, monospace' },
+  { label: 'Impact', value: 'Impact, fantasy, sans-serif' },
+  { label: 'Trebuchet MS', value: '"Trebuchet MS", sans-serif' },
+  { label: 'Verdana', value: 'Verdana, Geneva, sans-serif' },
+  { label: 'Segoe UI', value: '"Segoe UI", Tahoma, sans-serif' },
+  { label: 'Roboto', value: 'Roboto, sans-serif' },
+  { label: 'Montserrat', value: 'Montserrat, sans-serif' },
+  { label: 'Comic Sans MS', value: '"Comic Sans MS", cursive' },
+];
+
+export const TextEditorModal: React.FC = () => {
+  const { modalOpen, openModal, layers, editingTextLayerId, activeLayerId, updateTextLayer } = useEditorStore();
+  const targetId = editingTextLayerId || activeLayerId;
+  const targetLayer = layers.find((l) => l.id === targetId);
+
+  const [text, setText] = useState('');
+  const [fontFamily, setFontFamily] = useState('Arial, sans-serif');
+  const [fontSize, setFontSize] = useState(36);
+  const [color, setColor] = useState('#ffffff');
+  const [bold, setBold] = useState(false);
+  const [italic, setItalic] = useState(false);
+  const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
+  const [lineHeight, setLineHeight] = useState(45);
+
+  const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (modalOpen === 'text-editor' && targetLayer && targetLayer.type === 'text') {
+      const td = targetLayer.textData || {
+        text: 'photoeditooo',
+        fontFamily: 'Arial, sans-serif',
+        fontSize: 36,
+        color: '#ffffff',
+        bold: false,
+        italic: false,
+        align: 'left',
+        lineHeight: 45,
+      };
+      setText(td.text || '');
+      setFontFamily(td.fontFamily || 'Arial, sans-serif');
+      setFontSize(td.fontSize || 36);
+      setColor(td.color || '#ffffff');
+      setBold(Boolean(td.bold));
+      setItalic(Boolean(td.italic));
+      setAlign(td.align || 'left');
+      setLineHeight(td.lineHeight || Math.round((td.fontSize || 36) * 1.25));
+    }
+  }, [modalOpen, targetLayer]);
+
+  // Live preview canvas rendering
+  useEffect(() => {
+    const canvas = previewCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Dark checkerboard background
+    const pattern = 8;
+    for (let x = 0; x < canvas.width; x += pattern) {
+      for (let y = 0; y < canvas.height; y += pattern) {
+        ctx.fillStyle = (Math.floor(x / pattern) + Math.floor(y / pattern)) % 2 === 0 ? '#181a20' : '#22252e';
+        ctx.fillRect(x, y, pattern, pattern);
+      }
+    }
+
+    ctx.save();
+    const scale = Math.min(1, 160 / Math.max(1, fontSize * 2));
+    ctx.scale(scale, scale);
+
+    const fontStyle = `${italic ? 'italic ' : ''}${bold ? 'bold ' : ''}${fontSize}px ${fontFamily}`;
+    ctx.font = fontStyle;
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.textBaseline = 'top';
+
+    const lines = (text || 'Sample Text').split('\n');
+    const lh = lineHeight || fontSize * 1.25;
+
+    let startX = 16 / scale;
+    if (align === 'center') {
+      startX = (canvas.width / 2) / scale;
+    } else if (align === 'right') {
+      startX = (canvas.width - 16) / scale;
+    }
+
+    const startY = 16 / scale;
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], startX, startY + i * lh);
+    }
+    ctx.restore();
+  }, [text, fontFamily, fontSize, color, bold, italic, align, lineHeight]);
+
+  if (modalOpen !== 'text-editor' || !targetLayer) return null;
+
+  const handleApply = () => {
+    updateTextLayer(targetLayer.id, {
+      text,
+      fontFamily,
+      fontSize,
+      color,
+      bold,
+      italic,
+      align,
+      lineHeight,
+    });
+    openModal(null);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      handleApply();
+    } else if (e.key === 'Escape') {
+      openModal(null);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
+      onKeyDown={handleKeyDown}
+    >
+      <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl text-pea-text overflow-hidden flex flex-col">
+        {/* Header */}
+        <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Type size={16} className="text-pea-accent" />
+            <h2 className="text-sm font-semibold text-pea-bright">Character & Paragraph Typography</h2>
+          </div>
+          <button
+            onClick={() => openModal(null)}
+            className="p-1 hover:bg-pea-hover text-pea-text hover:text-pea-bright rounded transition-colors"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        {/* Content Body */}
+        <div className="p-4 space-y-4">
+          {/* Textarea */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-pea-text/80 flex items-center justify-between">
+              <span>Text Content (Supports Multi-line)</span>
+              <span className="text-[10px] text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
+            </label>
+            <textarea
+              autoFocus
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              rows={3}
+              placeholder="Type your text here..."
+              className="w-full bg-pea-darkest border border-pea-border rounded px-3 py-2 text-pea-bright text-sm focus:outline-none focus:border-pea-accent resize-none custom-scrollbar font-sans"
+            />
+          </div>
+
+          {/* Typography Controls Grid */}
+          <div className="grid grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
+            {/* Font Family */}
+            <div className="space-y-1 col-span-2 sm:col-span-1">
+              <label className="text-[11px] text-pea-text/70 block">Font Family</label>
+              <select
+                value={fontFamily}
+                onChange={(e) => setFontFamily(e.target.value)}
+                className="w-full bg-pea-darkest border border-pea-border rounded px-2 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent"
+              >
+                {FONT_FAMILIES.map((f) => (
+                  <option key={f.value} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Font Size */}
+            <div className="space-y-1 col-span-2 sm:col-span-1">
+              <div className="flex justify-between items-center text-[11px] text-pea-text/70">
+                <span>Font Size</span>
+                <span className="font-mono text-pea-bright">{fontSize}px</span>
+              </div>
+              <div className="flex items-center space-x-2">
+                <input
+                  type="range"
+                  min="10"
+                  max="180"
+                  value={fontSize}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setFontSize(val);
+                    setLineHeight(Math.round(val * 1.25));
+                  }}
+                  className="flex-1 accent-pea-accent cursor-pointer"
+                />
+                <input
+                  type="number"
+                  min="8"
+                  max="300"
+                  value={fontSize}
+                  onChange={(e) => {
+                    const val = Number(e.target.value);
+                    setFontSize(val);
+                    setLineHeight(Math.round(val * 1.25));
+                  }}
+                  className="w-14 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+              </div>
+            </div>
+
+            {/* Formatting: Bold, Italic & Alignment */}
+            <div className="space-y-1">
+              <label className="text-[11px] text-pea-text/70 block">Font Style & Alignment</label>
+              <div className="flex items-center space-x-1">
+                <button
+                  type="button"
+                  onClick={() => setBold(!bold)}
+                  title="Bold"
+                  className={`p-1.5 rounded border transition-colors ${
+                    bold
+                      ? 'bg-pea-accent text-white border-pea-accent'
+                      : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
+                  }`}
+                >
+                  <Bold size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setItalic(!italic)}
+                  title="Italic"
+                  className={`p-1.5 rounded border transition-colors ${
+                    italic
+                      ? 'bg-pea-accent text-white border-pea-accent'
+                      : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
+                  }`}
+                >
+                  <Italic size={13} />
+                </button>
+                <div className="h-4 w-px bg-pea-border mx-1" />
+                <button
+                  type="button"
+                  onClick={() => setAlign('left')}
+                  title="Align Left"
+                  className={`p-1.5 rounded border transition-colors ${
+                    align === 'left'
+                      ? 'bg-pea-accent text-white border-pea-accent'
+                      : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
+                  }`}
+                >
+                  <AlignLeft size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlign('center')}
+                  title="Align Center"
+                  className={`p-1.5 rounded border transition-colors ${
+                    align === 'center'
+                      ? 'bg-pea-accent text-white border-pea-accent'
+                      : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
+                  }`}
+                >
+                  <AlignCenter size={13} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAlign('right')}
+                  title="Align Right"
+                  className={`p-1.5 rounded border transition-colors ${
+                    align === 'right'
+                      ? 'bg-pea-accent text-white border-pea-accent'
+                      : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
+                  }`}
+                >
+                  <AlignRight size={13} />
+                </button>
+              </div>
+            </div>
+
+            {/* Text Color & Line Height */}
+            <div className="space-y-1">
+              <label className="text-[11px] text-pea-text/70 block">Text Color & Spacing</label>
+              <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-2 py-0.5">
+                  <input
+                    type="color"
+                    value={safeHexColor(color, '#ffffff')}
+                    onChange={(e) => setColor(e.target.value)}
+                    className="w-5 h-5 bg-transparent border-0 rounded cursor-pointer p-0"
+                  />
+                  <span className="font-mono text-xs uppercase text-pea-bright">{color}</span>
+                </div>
+                <div className="flex items-center space-x-1 flex-1">
+                  <span className="text-[10px] text-pea-text/60">Line:</span>
+                  <input
+                    type="number"
+                    min="10"
+                    max="300"
+                    value={lineHeight}
+                    onChange={(e) => setLineHeight(Number(e.target.value))}
+                    className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                  />
+                  <span className="text-[10px] text-pea-text/50">px</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Live Preview Canvas */}
+          <div className="space-y-1">
+            <label className="text-[11px] font-semibold text-pea-text/80 block">Live Preview</label>
+            <div className="border border-pea-border rounded bg-pea-darkest p-1 overflow-hidden flex items-center justify-center">
+              <canvas
+                ref={previewCanvasRef}
+                width={500}
+                height={90}
+                className="w-full h-[90px] rounded object-contain"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Actions */}
+        <div className="px-4 py-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              if (targetLayer) {
+                useEditorStore.getState().rasterizeLayer(targetLayer.id);
+                openModal(null);
+              }
+            }}
+            title="Convert vector text layer to raster pixels"
+            className="text-xs text-pea-text/70 hover:text-amber-400 transition-colors"
+          >
+            Rasterize Type
+          </button>
+          <div className="flex items-center space-x-2">
+            <button
+              type="button"
+              onClick={() => openModal(null)}
+              className="px-3 py-1.5 text-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleApply}
+              className="flex items-center space-x-1.5 px-4 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white text-xs font-semibold rounded shadow-sm transition-colors cursor-pointer"
+            >
+              <Check size={14} />
+              <span>Apply Changes</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

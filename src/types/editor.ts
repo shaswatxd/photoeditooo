@@ -130,6 +130,18 @@ export interface Guide {
   pos: number;
 }
 
+export interface TextData {
+  text: string;
+  fontSize: number;
+  fontFamily: string;
+  color: string;
+  bold?: boolean;
+  italic?: boolean;
+  align?: 'left' | 'center' | 'right';
+  lineHeight?: number;
+  letterSpacing?: number;
+}
+
 export interface LayerData {
   id: string;
   name: string;
@@ -151,6 +163,7 @@ export interface LayerData {
   colorLabel?: LayerColorLabel;
   maskEnabled?: boolean;
   adjustment?: AdjustmentData;
+  textData?: TextData;
   imageData?: ImageData;
   maskData?: ImageData;
 }
@@ -183,6 +196,9 @@ export interface ToolOptions {
   fontSize: number;
   fontFamily: string;
   textColor: string;
+  textBold?: boolean;
+  textItalic?: boolean;
+  textAlign?: 'left' | 'center' | 'right';
   shapeFillColor: string;
   shapeStrokeColor: string;
   shapeStrokeWidth: number;

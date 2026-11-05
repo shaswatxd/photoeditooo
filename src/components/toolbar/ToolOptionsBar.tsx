@@ -12,6 +12,12 @@ import {
   AlignEndHorizontal,
   Check,
   X,
+  Bold,
+  Italic,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Type,
 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 
@@ -714,29 +720,183 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Text Controls */}
         {activeTool === 'text' && (
-          <div className="flex items-center space-x-3">
-            <label className="flex items-center space-x-1.5">
+          <div className="flex items-center space-x-2.5">
+            {/* Font Family */}
+            <select
+              value={toolOptions.fontFamily || 'Arial, sans-serif'}
+              onChange={(e) => {
+                const fam = e.target.value;
+                setToolOptions({ fontFamily: fam });
+                const state = useEditorStore.getState();
+                const active = state.layers.find((l) => l.id === state.activeLayerId);
+                if (active && active.type === 'text') {
+                  state.updateTextLayer(active.id, { fontFamily: fam });
+                }
+              }}
+              className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+            >
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="Helvetica, Arial, sans-serif">Helvetica</option>
+              <option value='"Times New Roman", Times, serif'>Times New Roman</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value='"Courier New", Courier, monospace'>Courier New</option>
+              <option value="Impact, fantasy, sans-serif">Impact</option>
+              <option value='"Trebuchet MS", sans-serif'>Trebuchet MS</option>
+              <option value="Verdana, Geneva, sans-serif">Verdana</option>
+              <option value="Roboto, sans-serif">Roboto</option>
+              <option value="Montserrat, sans-serif">Montserrat</option>
+            </select>
+
+            {/* Font Size */}
+            <label className="flex items-center space-x-1">
               <span>Size:</span>
               <input
                 type="number"
                 min="8"
-                max="200"
+                max="250"
                 value={toolOptions.fontSize}
-                onChange={(e) => setToolOptions({ fontSize: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
+                onChange={(e) => {
+                  const sz = Number(e.target.value);
+                  setToolOptions({ fontSize: sz });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { fontSize: sz, lineHeight: Math.round(sz * 1.25) });
+                  }
+                }}
+                className="w-13 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
               />
-              <span>px</span>
+              <span className="text-[10px]">px</span>
             </label>
 
-            <label className="flex items-center space-x-1.5">
+            {/* Bold / Italic */}
+            <div className="flex items-center space-x-0.5 bg-pea-darkest border border-pea-border rounded-xs p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const b = !toolOptions.textBold;
+                  setToolOptions({ textBold: b });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { bold: b });
+                  }
+                }}
+                title="Bold"
+                className={`p-0.5 rounded-2xs ${
+                  toolOptions.textBold ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                }`}
+              >
+                <Bold size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const it = !toolOptions.textItalic;
+                  setToolOptions({ textItalic: it });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { italic: it });
+                  }
+                }}
+                title="Italic"
+                className={`p-0.5 rounded-2xs ${
+                  toolOptions.textItalic ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                }`}
+              >
+                <Italic size={12} />
+              </button>
+            </div>
+
+            {/* Alignment */}
+            <div className="flex items-center space-x-0.5 bg-pea-darkest border border-pea-border rounded-xs p-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setToolOptions({ textAlign: 'left' });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { align: 'left' });
+                  }
+                }}
+                title="Align Left"
+                className={`p-0.5 rounded-2xs ${
+                  toolOptions.textAlign !== 'center' && toolOptions.textAlign !== 'right'
+                    ? 'bg-pea-accent text-white'
+                    : 'text-pea-text hover:text-white'
+                }`}
+              >
+                <AlignLeft size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolOptions({ textAlign: 'center' });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { align: 'center' });
+                  }
+                }}
+                title="Align Center"
+                className={`p-0.5 rounded-2xs ${
+                  toolOptions.textAlign === 'center' ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                }`}
+              >
+                <AlignCenter size={12} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setToolOptions({ textAlign: 'right' });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { align: 'right' });
+                  }
+                }}
+                title="Align Right"
+                className={`p-0.5 rounded-2xs ${
+                  toolOptions.textAlign === 'right' ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                }`}
+              >
+                <AlignRight size={12} />
+              </button>
+            </div>
+
+            {/* Color */}
+            <label className="flex items-center space-x-1">
               <span>Color:</span>
               <input
                 type="color"
                 value={safeHexColor(toolOptions.textColor, '#ffffff')}
-                onChange={(e) => setToolOptions({ textColor: e.target.value })}
+                onChange={(e) => {
+                  const col = e.target.value;
+                  setToolOptions({ textColor: col });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { color: col });
+                  }
+                }}
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />
             </label>
+
+            {/* Edit Text Dialog button */}
+            <button
+              type="button"
+              onClick={() => {
+                const state = useEditorStore.getState();
+                state.openTextEditor();
+              }}
+              className="px-2 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
+            >
+              <Type size={12} />
+              <span>Edit Text...</span>
+            </button>
           </div>
         )}
 

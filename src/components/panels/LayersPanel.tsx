@@ -56,6 +56,7 @@ const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
+    if (layer.type === 'text') return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -79,6 +80,19 @@ const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
       // Ignore boundary errors
     }
   }, [layer, layer.canvas]);
+
+  if (layer.type === 'text') {
+    return (
+      <div
+        className={`w-7 h-5 flex items-center justify-center font-serif font-black text-xs bg-white text-pea-darkest border rounded-2xs pointer-events-none transition-all shadow-inner ${
+          layer.editingTarget === 'layer' ? 'ring-1 ring-pea-bright border-pea-bright' : 'border-pea-border'
+        }`}
+        title="Type Layer"
+      >
+        T
+      </div>
+    );
+  }
 
   return (
     <canvas
@@ -146,6 +160,7 @@ export const LayersPanel: React.FC = () => {
     createLayerGroup,
     toggleGroupExpanded,
     addAdjustmentLayer,
+    openTextEditor,
   } = useEditorStore();
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
@@ -206,6 +221,19 @@ export const LayersPanel: React.FC = () => {
           disabled: store.layers.length <= 1,
           onClick: () => store.deleteLayer(layer.id),
         },
+        ...(layer.type === 'text'
+          ? [
+              { divider: true },
+              {
+                label: 'Edit Text...',
+                onClick: () => store.openTextEditor(layer.id),
+              },
+              {
+                label: 'Rasterize Type',
+                onClick: () => store.rasterizeLayer(layer.id),
+              },
+            ]
+          : []),
         { divider: true },
         {
           label: 'Merge Down',
@@ -472,7 +500,13 @@ export const LayersPanel: React.FC = () => {
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, layer.id)}
               onClick={() => selectLayer(layer.id)}
-              onDoubleClick={() => openModal('layer-styles')}
+              onDoubleClick={() => {
+                if (layer.type === 'text') {
+                  openTextEditor(layer.id);
+                } else {
+                  openModal('layer-styles');
+                }
+              }}
               onContextMenu={(e) => handleLayerContextMenu(e, layer)}
               className={`flex items-center px-2 py-1.5 cursor-pointer transition-colors ${
                 isSelected
