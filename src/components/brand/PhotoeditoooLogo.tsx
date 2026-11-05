@@ -82,15 +82,30 @@ export const PhotoeditoooIcon: React.FC<{ size?: number; className?: string }> =
 
 export const PhotoEditoooIcon = PhotoeditoooIcon;
 
-export const PhotoeditoooLogo: React.FC<{ className?: string; showText?: boolean }> = ({
+export const PhotoeditoooLogo: React.FC<{
+  className?: string;
+  showText?: boolean;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
+}> = ({
   className = '',
   showText = true,
+  size = 'md',
 }) => {
+  const iconSize = size === 'xl' ? 36 : size === 'lg' ? 28 : size === 'md' ? 22 : 18;
+  const textSize =
+    size === 'xl'
+      ? 'text-2xl sm:text-3xl'
+      : size === 'lg'
+      ? 'text-lg sm:text-xl'
+      : size === 'md'
+      ? 'text-sm'
+      : 'text-xs';
+
   return (
-    <div className={`flex items-center space-x-2 select-none shrink-0 ${className}`}>
-      <PhotoeditoooIcon size={19} />
+    <div className={`flex items-center space-x-2.5 select-none shrink-0 ${className}`}>
+      <PhotoeditoooIcon size={iconSize} />
       {showText && (
-        <span className="font-bold text-xs tracking-tight whitespace-nowrap hidden sm:inline flex items-center">
+        <span className={`font-black tracking-tight whitespace-nowrap flex items-center ${textSize}`}>
           <span className="text-pea-bright font-extrabold">Photo</span>
           <span className="text-sky-400 font-bold">Editooo</span>
         </span>

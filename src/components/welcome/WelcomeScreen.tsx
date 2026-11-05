@@ -134,13 +134,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
         
         {/* 1. Brand Logo Badge */}
         <div className="text-center pt-2">
-          <div className="inline-flex items-center space-x-2 px-3.5 py-1 bg-pea-darker border border-pea-border/80 rounded-full shadow-lg shadow-black/30 hover:border-pea-accent/40 transition-all">
-            <PhotoeditoooIcon size={18} />
-            <span className="font-bold text-xs tracking-tight">
+          <div className="inline-flex items-center space-x-3.5 px-6 py-2.5 sm:px-8 sm:py-3.5 bg-pea-darker border border-pea-border rounded-full shadow-2xl shadow-black/40 hover:border-sky-500/50 transition-all group">
+            <PhotoeditoooIcon size={38} className="group-hover:scale-105 transition-transform" />
+            <span className="font-black text-2xl sm:text-3xl tracking-tight select-none flex items-center">
               <span className="text-pea-bright font-extrabold">Photo</span>
-              <span className="text-sky-400 font-bold">Editooo</span>
+              <span className="text-sky-400 font-black">Editooo</span>
             </span>
           </div>
+          <p className="text-xs sm:text-sm text-pea-muted font-medium tracking-wide mt-2.5">
+            Professional In-Browser Photo &amp; Graphic Editor
+          </p>
         </div>
 
         {/* 2. Main Action Buttons (Photopea Style) */}
