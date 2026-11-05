@@ -132,19 +132,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
     <div className="flex-1 flex flex-col bg-[#14161b] text-pea-text overflow-y-auto select-none p-4 sm:p-8 custom-scrollbar">
       <div className="max-w-5xl mx-auto w-full flex flex-col space-y-8 my-auto">
         
-        {/* 1. Header Hero with Unified Branding */}
-        <div className="text-center space-y-2 pt-2">
-          <div className="inline-flex items-center space-x-3 px-3 py-1 bg-pea-darker border border-pea-border rounded-full shadow-inner mb-1">
-            <PhotoeditoooIcon size={20} />
-            <span className="font-bold text-sm tracking-tight text-pea-bright">photoeditooo</span>
-            <span className="text-[10px] bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded-full font-mono font-medium">v1.0 Pro</span>
+        {/* 1. Brand Logo Badge */}
+        <div className="text-center pt-2">
+          <div className="inline-flex items-center space-x-2.5 px-3.5 py-1 bg-pea-darker border border-pea-border rounded-full shadow-inner">
+            <PhotoeditoooIcon size={18} />
+            <span className="font-bold text-xs tracking-tight text-pea-bright">photoeditooo</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Advanced In-Browser Photo & Graphics Editor
-          </h1>
-          <p className="text-xs sm:text-sm text-pea-text/75 max-w-2xl mx-auto">
-            Full layered raster workstation with PSD support, 12 blend modes, real-time filters, and zero-server privacy.
-          </p>
         </div>
 
         {/* 2. Main Action Buttons (Photopea Style) */}
