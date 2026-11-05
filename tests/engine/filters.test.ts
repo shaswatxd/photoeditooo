@@ -85,4 +85,84 @@ describe('Image Adjustments and Convolution Filters', () => {
     // Uniform area minus blurred uniform area is 0, offset by 128 = 128
     expect(imgData.data[0]).toBeCloseTo(128, 0);
   });
+
+  it('should apply sepia tone transformation', () => {
+    const data = new Uint8ClampedArray([100, 100, 100, 255]);
+    const imgData = { width: 1, height: 1, data } as ImageData;
+
+    Adjustments.applySepia(imgData);
+
+    // Sepia produces warmer red tones: R > G > B
+    expect(imgData.data[0]).toBeGreaterThan(imgData.data[1]);
+    expect(imgData.data[1]).toBeGreaterThan(imgData.data[2]);
+    expect(imgData.data[3]).toBe(255);
+  });
+
+  it('should apply threshold binary conversion', () => {
+    // 2 pixels: one dark (50, 50, 50) and one bright (200, 200, 200)
+    const data = new Uint8ClampedArray([
+      50, 50, 50, 255,
+      200, 200, 200, 255
+    ]);
+    const imgData = { width: 2, height: 1, data } as ImageData;
+
+    Adjustments.applyThreshold(imgData, 128);
+
+    // Pixel 0 below threshold -> 0
+    expect(imgData.data[0]).toBe(0);
+    expect(imgData.data[1]).toBe(0);
+    expect(imgData.data[2]).toBe(0);
+
+    // Pixel 1 above threshold -> 255
+    expect(imgData.data[4]).toBe(255);
+    expect(imgData.data[5]).toBe(255);
+    expect(imgData.data[6]).toBe(255);
+  });
+
+  it('should apply posterize quantization', () => {
+    const data = new Uint8ClampedArray([63, 120, 190, 255]);
+    const imgData = { width: 1, height: 1, data } as ImageData;
+
+    Adjustments.applyPosterize(imgData, 4);
+
+    // 4 levels have discrete steps at 0, 85, 170, 255
+    const allowed = [0, 85, 170, 255];
+    expect(allowed).toContain(imgData.data[0]);
+    expect(allowed).toContain(imgData.data[1]);
+    expect(allowed).toContain(imgData.data[2]);
+  });
+
+  it('should apply auto contrast stretching min and max levels to 0 and 255', () => {
+    // 2 pixels: 50 and 200
+    const data = new Uint8ClampedArray([
+      50, 50, 50, 255,
+      200, 200, 200, 255
+    ]);
+    const imgData = { width: 2, height: 1, data } as ImageData;
+
+    Adjustments.applyAutoContrast(imgData);
+
+    // Minimum should stretch to 0, maximum to 255
+    expect(imgData.data[0]).toBe(0);
+    expect(imgData.data[4]).toBe(255);
+  });
+
+  it('should apply pixelate mosaic grouping adjacent pixels into uniform color blocks', () => {
+    // 4x4 image with varying pixels
+    const data = new Uint8ClampedArray(4 * 4 * 4);
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = i * 2;
+      data[i + 1] = i * 2;
+      data[i + 2] = i * 2;
+      data[i + 3] = 255;
+    }
+    const imgData = { width: 4, height: 4, data } as ImageData;
+
+    Convolution.applyMosaic(imgData, 2);
+
+    // Top-left 2x2 block (0,0) and (1,0) should have identical averaged RGB
+    expect(imgData.data[0]).toBe(imgData.data[4]);
+    expect(imgData.data[1]).toBe(imgData.data[5]);
+    expect(imgData.data[2]).toBe(imgData.data[6]);
+  });
 });

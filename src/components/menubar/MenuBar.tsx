@@ -279,6 +279,26 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Grayscale', (d) => Adjustments.applyGrayscale(d)),
     },
+    {
+      label: 'Sepia Tone',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Sepia', (d) => Adjustments.applySepia(d)),
+    },
+    {
+      label: 'Auto Contrast',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Auto Contrast', (d) => Adjustments.applyAutoContrast(d)),
+    },
+    {
+      label: 'Threshold (128)...',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Threshold', (d) => Adjustments.applyThreshold(d, 128)),
+    },
+    {
+      label: 'Posterize (4 levels)...',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Posterize', (d) => Adjustments.applyPosterize(d, 4)),
+    },
     { divider: true },
     {
       label: 'Flip Horizontal',
@@ -381,6 +401,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Add Noise',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+    },
+    {
+      label: 'Pixelate (Mosaic 12px)',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Mosaic', (d) => Convolution.applyMosaic(d, 12)),
+    },
+    {
+      label: 'Solarize',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Solarize', (d) => Adjustments.applySolarize(d, 128)),
     },
   ];
 

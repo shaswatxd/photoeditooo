@@ -106,4 +106,50 @@ export class Convolution {
       data[i + 2] = Math.max(0, Math.min(255, 128 + (clone[i + 2] - bData[i + 2])));
     }
   }
+
+  /**
+   * Pixelate / Mosaic filter: groups pixels into blocks of uniform averaged color.
+   */
+  public static applyMosaic(imageData: ImageData, blockSize: number = 10): void {
+    const bs = Math.max(2, Math.min(100, Math.round(blockSize)));
+    const data = imageData.data;
+    const w = imageData.width;
+    const h = imageData.height;
+
+    for (let by = 0; by < h; by += bs) {
+      for (let bx = 0; bx < w; bx += bs) {
+        let rSum = 0, gSum = 0, bSum = 0, aSum = 0;
+        let count = 0;
+
+        const bw = Math.min(bs, w - bx);
+        const bh = Math.min(bs, h - by);
+
+        for (let py = 0; py < bh; py++) {
+          for (let px = 0; px < bw; px++) {
+            const idx = ((by + py) * w + (bx + px)) * 4;
+            rSum += data[idx];
+            gSum += data[idx + 1];
+            bSum += data[idx + 2];
+            aSum += data[idx + 3];
+            count++;
+          }
+        }
+
+        const avgR = Math.round(rSum / count);
+        const avgG = Math.round(gSum / count);
+        const avgB = Math.round(bSum / count);
+        const avgA = Math.round(aSum / count);
+
+        for (let py = 0; py < bh; py++) {
+          for (let px = 0; px < bw; px++) {
+            const idx = ((by + py) * w + (bx + px)) * 4;
+            data[idx] = avgR;
+            data[idx + 1] = avgG;
+            data[idx + 2] = avgB;
+            data[idx + 3] = avgA;
+          }
+        }
+      }
+    }
+  }
 }

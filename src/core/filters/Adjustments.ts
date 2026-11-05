@@ -263,4 +263,94 @@ export class Adjustments {
       data[i + 2] = b;
     }
   }
+
+  /**
+   * Classic Sepia filter using standard W3C color matrix formula.
+   */
+  public static applySepia(imageData: ImageData): void {
+    const data = imageData.data;
+    const len = data.length;
+    for (let i = 0; i < len; i += 4) {
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      data[i] = Math.min(255, Math.round(0.393 * r + 0.769 * g + 0.189 * b));
+      data[i + 1] = Math.min(255, Math.round(0.349 * r + 0.686 * g + 0.168 * b));
+      data[i + 2] = Math.min(255, Math.round(0.272 * r + 0.534 * g + 0.131 * b));
+    }
+  }
+
+  /**
+   * Threshold adjustment (converts image to 1-bit high-contrast black & white).
+   */
+  public static applyThreshold(imageData: ImageData, threshold: number = 128): void {
+    const data = imageData.data;
+    const len = data.length;
+    for (let i = 0; i < len; i += 4) {
+      const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+      const val = lum >= threshold ? 255 : 0;
+      data[i] = val;
+      data[i + 1] = val;
+      data[i + 2] = val;
+    }
+  }
+
+  /**
+   * Posterize adjustment (reduces tonal steps per color channel).
+   */
+  public static applyPosterize(imageData: ImageData, levels: number = 4): void {
+    const lvl = Math.max(2, Math.min(255, Math.round(levels)));
+    const step = 255 / (lvl - 1);
+    const data = imageData.data;
+    const len = data.length;
+    for (let i = 0; i < len; i += 4) {
+      data[i] = Math.min(255, Math.round(Math.round(data[i] / step) * step));
+      data[i + 1] = Math.min(255, Math.round(Math.round(data[i + 1] / step) * step));
+      data[i + 2] = Math.min(255, Math.round(Math.round(data[i + 2] / step) * step));
+    }
+  }
+
+  /**
+   * Solarize filter (inverts luminance for pixels above threshold).
+   */
+  public static applySolarize(imageData: ImageData, threshold: number = 128): void {
+    const data = imageData.data;
+    const len = data.length;
+    for (let i = 0; i < len; i += 4) {
+      if (data[i] > threshold) data[i] = 255 - data[i];
+      if (data[i + 1] > threshold) data[i + 1] = 255 - data[i + 1];
+      if (data[i + 2] > threshold) data[i + 2] = 255 - data[i + 2];
+    }
+  }
+
+  /**
+   * Auto Contrast (stretches RGB histogram to full 0..255 range).
+   */
+  public static applyAutoContrast(imageData: ImageData): void {
+    const data = imageData.data;
+    const len = data.length;
+    let minR = 255, maxR = 0;
+    let minG = 255, maxG = 0;
+    let minB = 255, maxB = 0;
+
+    for (let i = 0; i < len; i += 4) {
+      if (data[i + 3] === 0) continue; // Skip fully transparent pixels
+      if (data[i] < minR) minR = data[i];
+      if (data[i] > maxR) maxR = data[i];
+      if (data[i + 1] < minG) minG = data[i + 1];
+      if (data[i + 1] > maxG) maxG = data[i + 1];
+      if (data[i + 2] < minB) minB = data[i + 2];
+      if (data[i + 2] > maxB) maxB = data[i + 2];
+    }
+
+    const rangeR = maxR - minR || 1;
+    const rangeG = maxG - minG || 1;
+    const rangeB = maxB - minB || 1;
+
+    for (let i = 0; i < len; i += 4) {
+      data[i] = Math.min(255, Math.max(0, Math.round(((data[i] - minR) / rangeR) * 255)));
+      data[i + 1] = Math.min(255, Math.max(0, Math.round(((data[i + 1] - minG) / rangeG) * 255)));
+      data[i + 2] = Math.min(255, Math.max(0, Math.round(((data[i + 2] - minB) / rangeB) * 255)));
+    }
+  }
 }
