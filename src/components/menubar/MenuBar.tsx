@@ -564,6 +564,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         store.pushHistory('Inverse Selection');
       },
     },
+    {
+      label: 'Color Range...',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('color-range'),
+    },
     { divider: true },
     {
       label: 'Modify',

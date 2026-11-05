@@ -36,6 +36,11 @@ export interface EditorStore {
   historyEntries: HistoryEntry[];
   selectionMask: SelectionMask;
 
+  // Quick Mask Mode
+  quickMaskMode: boolean;
+  quickMaskCanvas: HTMLCanvasElement | null;
+  toggleQuickMask: () => void;
+
   // Discard Confirmation state
   discardConfirmation: DiscardConfirmationState | null;
   requestDiscardConfirmation: (onConfirm: () => void, message?: string, title?: string) => void;
@@ -85,16 +90,18 @@ export interface EditorStore {
   // Guides & Snapping
   guides: Guide[];
   snapToGuides: boolean;
+  activeSmartGuides: { type: 'v' | 'h'; pos: number }[];
   addGuide: (guide: Omit<Guide, 'id'>) => void;
   removeGuide: (id: string) => void;
   clearGuides: () => void;
   setSnapToGuides: (snap: boolean) => void;
+  setActiveSmartGuides: (guides: { type: 'v' | 'h'; pos: number }[]) => void;
 
   // Layer Styles
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | null;
   editingTextLayerId: string | null;
   openTextEditor: (layerId?: string) => void;
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
@@ -219,6 +226,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     shapeFillColor: '#3b82f6',
     shapeStrokeColor: '#1d4ed8',
     shapeStrokeWidth: 2,
+    customShapeId: 'heart',
     cropAspect: 'free',
     gradientType: 'linear',
     gradientOpacity: 1.0,
@@ -406,6 +414,69 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     historyEntries: [],
     selectionMask,
 
+    quickMaskMode: false,
+    quickMaskCanvas: null,
+    toggleQuickMask: () => {
+      const state = get();
+      const nextMode = !state.quickMaskMode;
+
+      if (nextMode) {
+        // Entering Quick Mask Mode
+        const w = state.document.width;
+        const h = state.document.height;
+        const canvas = createCanvas(w, h);
+        const ctx = canvas.getContext('2d');
+
+        if (ctx) {
+          if (state.selectionMask && state.selectionMask.hasSelection()) {
+            const maskData = state.selectionMask.getMaskData(w, h);
+            const imgData = ctx.createImageData(w, h);
+            const d = imgData.data;
+            for (let i = 0; i < w * h; i++) {
+              const isSelected = maskData[i] > 128;
+              const idx = i * 4;
+              if (!isSelected) {
+                // Ruby red for unselected mask
+                d[idx] = 239;
+                d[idx + 1] = 68;
+                d[idx + 2] = 68;
+                d[idx + 3] = 255;
+              }
+            }
+            ctx.putImageData(imgData, 0, 0);
+            state.selectionMask.clear();
+          } else {
+            // No selection: canvas is transparent (unmasked)
+            ctx.clearRect(0, 0, w, h);
+          }
+        }
+
+        set({ quickMaskMode: true, quickMaskCanvas: canvas });
+      } else {
+        // Exiting Quick Mask Mode: sync mask back to SelectionMask
+        const canvas = state.quickMaskCanvas;
+        const w = state.document.width;
+        const h = state.document.height;
+
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) {
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            const maskData = new Uint8Array(w * h);
+            for (let i = 0; i < w * h; i++) {
+              const alpha = d[i * 4 + 3];
+              // Unmasked areas (alpha < 128) become selection
+              maskData[i] = alpha < 128 ? 255 : 0;
+            }
+            state.selectionMask.syncFromMaskData(maskData, w, h);
+          }
+        }
+
+        set({ quickMaskMode: false, quickMaskCanvas: null });
+      }
+    },
+
     activeTool: 'move',
     toolOptions: defaultToolOptions,
     foregroundColor: '#ffffff',
@@ -418,6 +489,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     gridVisible: false,
     guides: [],
     snapToGuides: true,
+    activeSmartGuides: [],
     addGuide: (guide) => {
       const id = 'guide_' + Math.random().toString(36).substring(2, 9);
       set((s) => ({ guides: [...s.guides, { ...guide, id }] }));
@@ -427,6 +499,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
     clearGuides: () => set({ guides: [] }),
     setSnapToGuides: (snap) => set({ snapToGuides: snap }),
+    setActiveSmartGuides: (guides) => set({ activeSmartGuides: guides }),
 
     setLayerStyles: (id, styles) => {
       const state = get();

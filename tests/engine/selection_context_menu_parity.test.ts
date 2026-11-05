@@ -120,4 +120,35 @@ describe('Photopea Selection Operations & Context Menu Parity', () => {
     expect(mask.hasSelection()).toBe(true);
     expect(mask.isInside(40, 40)).toBe(true);
   });
+
+  it('should toggle Quick Mask Mode (Q), transferring between selection and mask canvas', () => {
+    const store = useEditorStore.getState();
+    store.initDocument({ name: 'QMDoc', width: 100, height: 100 });
+    expect(store.quickMaskMode).toBe(false);
+
+    // Set selection
+    store.selectionMask.setRect(10, 10, 30, 30);
+    expect(store.selectionMask.hasSelection()).toBe(true);
+
+    // Enter Quick Mask Mode
+    store.toggleQuickMask();
+    const qmState = useEditorStore.getState();
+    expect(qmState.quickMaskMode).toBe(true);
+    expect(qmState.quickMaskCanvas).toBeDefined();
+
+    // Exit Quick Mask Mode
+    store.toggleQuickMask();
+    const finalState = useEditorStore.getState();
+    expect(finalState.quickMaskMode).toBe(false);
+    expect(finalState.quickMaskCanvas).toBeNull();
+    expect(finalState.selectionMask.hasSelection()).toBe(true);
+  });
+
+  it('should support color-range modal in editor store', () => {
+    const store = useEditorStore.getState();
+    store.openModal('color-range');
+    expect(useEditorStore.getState().modalOpen).toBe('color-range');
+    store.openModal(null);
+    expect(useEditorStore.getState().modalOpen).toBeNull();
+  });
 });

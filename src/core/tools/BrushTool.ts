@@ -25,6 +25,39 @@ export class BrushTool extends BaseTool {
     };
   }
 
+  private toMaskGrayscale(color: string): string {
+    if (!color) return '#000000';
+    if (color.startsWith('#')) {
+      const hex = color.slice(1);
+      let r = 0, g = 0, b = 0;
+      if (hex.length === 3) {
+        r = parseInt(hex[0] + hex[0], 16) || 0;
+        g = parseInt(hex[1] + hex[1], 16) || 0;
+        b = parseInt(hex[2] + hex[2], 16) || 0;
+      } else if (hex.length >= 6) {
+        r = parseInt(hex.substring(0, 2), 16) || 0;
+        g = parseInt(hex.substring(2, 4), 16) || 0;
+        b = parseInt(hex.substring(4, 6), 16) || 0;
+      }
+      const gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+      return `rgb(${gray}, ${gray}, ${gray})`;
+    }
+    return color;
+  }
+
+  private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; color: string } {
+    if (layer.editingTarget === 'mask' && layer.maskCtx) {
+      return {
+        ctx: layer.maskCtx,
+        color: this.toMaskGrayscale(this.options.color),
+      };
+    }
+    return {
+      ctx: layer.ctx,
+      color: this.options.color,
+    };
+  }
+
   public onPointerDown(x: number, y: number, layer: Layer): void {
     if (layer.locked) return;
     this.isDrawing = true;
@@ -51,7 +84,7 @@ export class BrushTool extends BaseTool {
         this.drawPoint(curX, curY, layer);
       }
     } else {
-      const ctx = layer.ctx;
+      const { ctx, color } = this.getTarget(layer);
       ctx.save();
       if (this.selectionMask?.hasSelection()) {
         this.selectionMask.applyClip(ctx, layer.x, layer.y);
@@ -59,7 +92,7 @@ export class BrushTool extends BaseTool {
 
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
-      ctx.strokeStyle = this.options.color;
+      ctx.strokeStyle = color;
       ctx.lineWidth = Math.max(1, this.options.size);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
@@ -87,7 +120,7 @@ export class BrushTool extends BaseTool {
   }
 
   private drawPoint(x: number, y: number, layer: Layer): void {
-    const ctx = layer.ctx;
+    const { ctx, color } = this.getTarget(layer);
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
@@ -109,14 +142,14 @@ export class BrushTool extends BaseTool {
           y - layer.y,
           radius
         );
-        grad.addColorStop(0, this.options.color);
+        grad.addColorStop(0, color);
         grad.addColorStop(1, 'transparent');
         ctx.fillStyle = grad;
       } catch {
-        ctx.fillStyle = this.options.color;
+        ctx.fillStyle = color;
       }
     } else {
-      ctx.fillStyle = this.options.color;
+      ctx.fillStyle = color;
     }
 
     ctx.beginPath();

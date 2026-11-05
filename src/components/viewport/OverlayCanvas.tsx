@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Point, Rect } from '../../types/editor';
 import { PenTool } from '../../core/tools/PenTool';
+import { getCustomShape } from '../../utils/customShapes';
 
 interface OverlayCanvasProps {
   cursorPos: Point | null;
@@ -21,7 +22,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   gradientLine = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, paths, activePathId } = useEditorStore();
+  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId } = useEditorStore();
 
   const stateRef = useRef({
     cursorPos,
@@ -37,6 +38,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     selectionMask,
     transformState,
     guides,
+    activeSmartGuides,
+    quickMaskMode,
+    quickMaskCanvas,
     paths,
     activePathId,
   });
@@ -56,10 +60,13 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       selectionMask,
       transformState,
       guides,
+      activeSmartGuides,
+      quickMaskMode,
+      quickMaskCanvas,
       paths,
       activePathId,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, paths, activePathId]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -112,6 +119,14 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       const hasSelection = state.selectionMask.hasSelection();
       if (hasSelection) {
         offset = (offset + 0.35) % 8;
+      }
+
+      // 0. Draw Quick Mask Mode Ruby Red Translucent Overlay
+      if (state.quickMaskMode && state.quickMaskCanvas) {
+        ctx.save();
+        ctx.globalAlpha = 0.5;
+        ctx.drawImage(state.quickMaskCanvas, 0, 0);
+        ctx.restore();
       }
 
       // 1. Draw Active Selection (Marching Ants) - supports Rect, Ellipse, Lasso
@@ -199,6 +214,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.save();
 
         const isEllipse = state.activeTool === 'marquee-ellipse' || state.activeTool === 'shape-ellipse';
+        const isCustom = state.activeTool === 'shape-custom';
         const normX = ds.width < 0 ? ds.x + ds.width : ds.x;
         const normY = ds.height < 0 ? ds.y + ds.height : ds.y;
         const normW = Math.abs(ds.width);
@@ -206,7 +222,12 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
         // 1. Translucent fill for crystal clear visibility against any background
         ctx.fillStyle = 'rgba(59, 130, 246, 0.15)';
-        if (isEllipse) {
+        if (isCustom) {
+          ctx.beginPath();
+          const shape = getCustomShape(state.toolOptions.customShapeId);
+          shape.draw(ctx, normX, normY, normW, normH);
+          ctx.fill();
+        } else if (isEllipse) {
           const cx = normX + normW / 2;
           const cy = normY + normH / 2;
           const rx = normW / 2;
@@ -222,7 +243,12 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)';
         ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([]);
-        if (isEllipse) {
+        if (isCustom) {
+          ctx.beginPath();
+          const shape = getCustomShape(state.toolOptions.customShapeId);
+          shape.draw(ctx, normX, normY, normW, normH);
+          ctx.stroke();
+        } else if (isEllipse) {
           const cx = normX + normW / 2;
           const cy = normY + normH / 2;
           const rx = normW / 2;
@@ -238,7 +264,12 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.strokeStyle = '#38bdf8'; // crisp light sky blue
         ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
-        if (isEllipse) {
+        if (isCustom) {
+          ctx.beginPath();
+          const shape = getCustomShape(state.toolOptions.customShapeId);
+          shape.draw(ctx, normX, normY, normW, normH);
+          ctx.stroke();
+        } else if (isEllipse) {
           const cx = normX + normW / 2;
           const cy = normY + normH / 2;
           const rx = normW / 2;
@@ -353,6 +384,27 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
 
         for (const guide of state.guides) {
+          ctx.beginPath();
+          if (guide.type === 'h') {
+            ctx.moveTo(-10000, guide.pos);
+            ctx.lineTo(20000, guide.pos);
+          } else {
+            ctx.moveTo(guide.pos, -10000);
+            ctx.lineTo(guide.pos, 20000);
+          }
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 4c. Draw Dynamic Smart Alignment Guides (Photoshop Magenta Pink #ec4899)
+      if (state.activeSmartGuides && state.activeSmartGuides.length > 0) {
+        ctx.save();
+        ctx.strokeStyle = '#ec4899';
+        ctx.lineWidth = 1.2 / state.zoom;
+        ctx.setLineDash([4 / state.zoom, 2 / state.zoom]);
+
+        for (const guide of state.activeSmartGuides) {
           ctx.beginPath();
           if (guide.type === 'h') {
             ctx.moveTo(-10000, guide.pos);

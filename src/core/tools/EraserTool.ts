@@ -23,6 +23,13 @@ export class EraserTool extends BaseTool {
     };
   }
 
+  private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; isMask: boolean } {
+    if (layer.editingTarget === 'mask' && layer.maskCtx) {
+      return { ctx: layer.maskCtx, isMask: true };
+    }
+    return { ctx: layer.ctx, isMask: false };
+  }
+
   public onPointerDown(x: number, y: number, layer: Layer): void {
     if (layer.locked) return;
     this.isErasing = true;
@@ -35,13 +42,19 @@ export class EraserTool extends BaseTool {
   public onPointerMove(x: number, y: number, layer: Layer): void {
     if (!this.isErasing || layer.locked) return;
 
-    const ctx = layer.ctx;
+    const { ctx, isMask } = this.getTarget(layer);
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
     }
 
-    ctx.globalCompositeOperation = 'destination-out';
+    if (isMask) {
+      // In Photoshop, erasing on a mask reveals the layer (paints opaque white)
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.strokeStyle = '#ffffff';
+    } else {
+      ctx.globalCompositeOperation = 'destination-out';
+    }
     ctx.globalAlpha = this.options.opacity;
     ctx.lineWidth = this.options.size;
     ctx.lineCap = 'round';
@@ -69,13 +82,18 @@ export class EraserTool extends BaseTool {
   }
 
   private erasePoint(x: number, y: number, layer: Layer): void {
-    const ctx = layer.ctx;
+    const { ctx, isMask } = this.getTarget(layer);
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
     }
 
-    ctx.globalCompositeOperation = 'destination-out';
+    if (isMask) {
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.fillStyle = '#ffffff';
+    } else {
+      ctx.globalCompositeOperation = 'destination-out';
+    }
     ctx.globalAlpha = this.options.opacity;
 
     ctx.beginPath();

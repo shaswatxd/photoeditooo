@@ -31,6 +31,16 @@ describe('Shapes, Typography, Transform & Crop Tools', () => {
     shapeTool.options.type = 'ellipse';
     shapeTool.drawShape(20, 20, 60, 60, layer);
     expect(shapeTool.options.type).toBe('ellipse');
+
+    // Test Custom Shape drawing (heart, star-5, speech-bubble)
+    shapeTool.options.type = 'custom';
+    shapeTool.options.customShapeId = 'heart';
+    shapeTool.drawShape(20, 20, 50, 50, layer);
+    expect(shapeTool.options.customShapeId).toBe('heart');
+
+    shapeTool.options.customShapeId = 'star-5';
+    shapeTool.drawShape(10, 10, 80, 80, layer);
+    expect(shapeTool.options.customShapeId).toBe('star-5');
   });
 
   it('should support elliptical and lasso selection masks with point testing', () => {

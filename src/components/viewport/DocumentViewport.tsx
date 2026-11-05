@@ -477,6 +477,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Quick Mask Mode Direct Drawing
+    if (store.quickMaskMode && store.quickMaskCanvas) {
+      if (store.activeTool === 'brush' || store.activeTool === 'eraser') {
+        const mctx = store.quickMaskCanvas.getContext('2d');
+        if (mctx) {
+          const size = store.activeTool === 'eraser' ? store.toolOptions.eraserSize : store.toolOptions.brushSize;
+          const isErase = store.activeTool === 'eraser' || store.foregroundColor === '#ffffff';
+          mctx.save();
+          mctx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over';
+          mctx.fillStyle = 'rgba(239, 68, 68, 1)';
+          mctx.beginPath();
+          mctx.arc(docPos.x, docPos.y, Math.max(1, size / 2), 0, Math.PI * 2);
+          mctx.fill();
+          mctx.restore();
+          useEditorStore.setState({ quickMaskCanvas: store.quickMaskCanvas });
+        }
+        return;
+      }
+    }
+
     // Brush tool - immediate dot render on click
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.options = {
@@ -527,11 +547,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Transform / Move Tool
     if (store.activeTool === 'move') {
+      const siblingLayers = store.layers
+        .filter((l) => l.id !== activeLayer.id && l.visible)
+        .map((l) => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
+
       toolsRef.current.transform.snapOptions = {
         enabled: store.snapToGuides,
         docWidth: store.document.width,
         docHeight: store.document.height,
         guides: store.guides,
+        siblingLayers,
       };
       toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, activeLayer);
       return;
@@ -679,6 +704,28 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (!isToolActive || !startPoint || !activeLayer) return;
 
+    if (store.quickMaskMode && store.quickMaskCanvas && (store.activeTool === 'brush' || store.activeTool === 'eraser')) {
+      const mctx = store.quickMaskCanvas.getContext('2d');
+      if (mctx) {
+        const size = store.activeTool === 'eraser' ? store.toolOptions.eraserSize : store.toolOptions.brushSize;
+        const isErase = store.activeTool === 'eraser' || store.foregroundColor === '#ffffff';
+        mctx.save();
+        mctx.globalCompositeOperation = isErase ? 'destination-out' : 'source-over';
+        mctx.strokeStyle = 'rgba(239, 68, 68, 1)';
+        mctx.lineWidth = Math.max(1, size);
+        mctx.lineCap = 'round';
+        mctx.lineJoin = 'round';
+        mctx.beginPath();
+        mctx.moveTo(startPoint.x, startPoint.y);
+        mctx.lineTo(docPos.x, docPos.y);
+        mctx.stroke();
+        mctx.restore();
+        setStartPoint(docPos);
+        useEditorStore.setState({ quickMaskCanvas: store.quickMaskCanvas });
+      }
+      return;
+    }
+
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
@@ -698,6 +745,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
+      store.setActiveSmartGuides(toolsRef.current.transform.activeGuides);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'gradient') {
       toolsRef.current.gradient.onPointerMove(docPos.x, docPos.y, activeLayer);
@@ -785,6 +833,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    if (store.quickMaskMode && store.quickMaskCanvas && (store.activeTool === 'brush' || store.activeTool === 'eraser')) {
+      setIsToolActive(false);
+      setStartPoint(null);
+      return;
+    }
+
     setIsToolActive(false);
     const docPos = screenToDoc(e.clientX, e.clientY);
 
@@ -824,6 +878,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       store.pushHistory('Clone Stamp');
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
+      store.setActiveSmartGuides([]);
       useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Move Layer');
     } else if (store.activeTool === 'gradient' && startPoint) {
@@ -863,10 +918,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           ? 'ellipse'
           : store.activeTool === 'shape-line'
           ? 'line'
+          : store.activeTool === 'shape-custom'
+          ? 'custom'
           : 'rect';
 
       toolsRef.current.shape.options = {
         type: shapeType,
+        customShapeId: store.toolOptions.customShapeId,
         fillColor: store.toolOptions.shapeFillColor,
         strokeColor: store.toolOptions.shapeStrokeColor,
         strokeWidth: Math.max(1, store.toolOptions.shapeStrokeWidth),
@@ -891,7 +949,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         );
       }
       setDragSelectionRect(null);
-      store.pushHistory(`Draw ${shapeType === 'line' ? 'Line' : shapeType === 'ellipse' ? 'Ellipse' : 'Rectangle'}`);
+      const label =
+        shapeType === 'line'
+          ? 'Line'
+          : shapeType === 'ellipse'
+          ? 'Ellipse'
+          : shapeType === 'custom'
+          ? `Custom Shape (${store.toolOptions.customShapeId || 'Shape'})`
+          : 'Rectangle';
+      store.pushHistory(`Draw ${label}`);
       useEditorStore.setState({ layers: [...store.layers] });
     }
 

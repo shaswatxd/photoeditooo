@@ -20,8 +20,8 @@ import {
   Type,
 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
-import { FONT_FAMILIES } from '../modals/TextEditorModal';
-import { loadGoogleFont } from '../../utils/fontLoader';
+import { FONT_FAMILIES, loadGoogleFont } from '../../utils/fontLoader';
+import { CUSTOM_SHAPES } from '../../utils/customShapes';
 
 export const ToolOptionsBar: React.FC = () => {
   const {
@@ -566,8 +566,26 @@ export const ToolOptionsBar: React.FC = () => {
                 <option value="shape-rect">Rectangle</option>
                 <option value="shape-ellipse">Ellipse / Circle</option>
                 <option value="shape-line">Line</option>
+                <option value="shape-custom">Custom Shape</option>
               </select>
             </label>
+
+            {activeTool === 'shape-custom' && (
+              <label className="flex items-center space-x-1.5">
+                <span>Shape:</span>
+                <select
+                  value={toolOptions.customShapeId || 'heart'}
+                  onChange={(e) => setToolOptions({ customShapeId: e.target.value })}
+                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+                >
+                  {CUSTOM_SHAPES.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
 
             <label className="flex items-center space-x-1.5">
               <span>Fill:</span>

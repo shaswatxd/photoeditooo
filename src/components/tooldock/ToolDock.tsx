@@ -21,6 +21,7 @@ import {
   PenTool as PenIcon,
   Type,
   Square,
+  Heart,
   Hand,
   ZoomIn,
   CircleDot,
@@ -47,7 +48,7 @@ const GradientIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
 );
 
 export const ToolDock: React.FC = () => {
-  const { activeTool, setActiveTool } = useEditorStore();
+  const { activeTool, setActiveTool, quickMaskMode, toggleQuickMask } = useEditorStore();
 
   const tools: ToolItem[] = [
     { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={15} /> },
@@ -107,7 +108,20 @@ export const ToolDock: React.FC = () => {
     },
     { id: 'pen', label: 'Pen Tool', hotkey: 'P', icon: <PenIcon size={15} /> },
     { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={15} /> },
-    { id: 'shape-rect', label: 'Shape Tool', hotkey: 'U', icon: <Square size={15} />, hasSubTools: true },
+    {
+      id: 'shape-rect',
+      label:
+        activeTool === 'shape-ellipse'
+          ? 'Ellipse Shape'
+          : activeTool === 'shape-line'
+          ? 'Line Shape'
+          : activeTool === 'shape-custom'
+          ? 'Custom Shape Tool'
+          : 'Shape Tool',
+      hotkey: 'U',
+      icon: activeTool === 'shape-custom' ? <Heart size={15} /> : <Square size={15} />,
+      hasSubTools: true,
+    },
     { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={15} />, hasSubTools: true },
     { id: 'zoom', label: 'Zoom Tool', hotkey: 'Z', icon: <ZoomIn size={15} /> },
   ];
@@ -269,6 +283,11 @@ export const ToolDock: React.FC = () => {
             shortcut: 'U',
             onClick: () => store.setActiveTool('shape-line'),
           },
+          {
+            label: 'Custom Shape Tool',
+            shortcut: 'U',
+            onClick: () => store.setActiveTool('shape-custom'),
+          },
         ],
       });
       return;
@@ -317,6 +336,8 @@ export const ToolDock: React.FC = () => {
                 setActiveTool(
                   t.id === 'gradient' && activeTool === 'paint-bucket'
                     ? 'paint-bucket'
+                    : t.id === 'shape-rect' && activeTool.startsWith('shape-')
+                    ? activeTool
                     : t.id === 'dodge' && (activeTool === 'burn' || activeTool === 'sponge')
                     ? activeTool
                     : t.id === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')
@@ -342,6 +363,24 @@ export const ToolDock: React.FC = () => {
       </div>
 
       <ColorSwatches />
+
+      {/* Quick Mask Mode Toggle Button (Photoshop & Photopea Standard) */}
+      <div className="mt-2 pt-1 border-t border-pea-border/50 flex flex-col items-center">
+        <button
+          onClick={toggleQuickMask}
+          title={quickMaskMode ? 'Standard Mode (Q) — Exit Quick Mask' : 'Edit in Quick Mask Mode (Q)'}
+          className={`w-7 h-7 flex items-center justify-center rounded-xs transition-colors cursor-pointer ${
+            quickMaskMode
+              ? 'bg-red-500/20 text-red-400 border border-red-500/40 shadow-xs'
+              : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
+          }`}
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" />
+            <circle cx="12" cy="12" r="5" fill={quickMaskMode ? 'currentColor' : 'none'} />
+          </svg>
+        </button>
+      </div>
     </div>
   );
 };

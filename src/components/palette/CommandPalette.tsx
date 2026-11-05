@@ -112,6 +112,8 @@ export const CommandPalette: React.FC = () => {
     } },
 
     // Layers
+    { id: 'select-color-range', title: 'Color Range Selection...', category: 'Select', action: () => store.openModal('color-range') },
+    { id: 'select-quick-mask', title: 'Toggle Quick Mask Mode', category: 'Select', shortcut: 'Q', action: () => store.toggleQuickMask() },
     { id: 'layer-new', title: 'New Layer', category: 'Layers', shortcut: 'Shift+Ctrl+N', action: () => store.addLayer() },
     { id: 'layer-new-text', title: 'New Text / Typography Layer', category: 'Layers', action: () => store.openTextEditor() },
     { id: 'layer-rasterize-type', title: 'Rasterize Type Layer', category: 'Layers', action: () => {

@@ -68,7 +68,8 @@ export class GradientTool extends BaseTool {
     const localEndX = end.x - layer.x;
     const localEndY = end.y - layer.y;
 
-    const ctx = layer.ctx;
+    const isMask = layer.editingTarget === 'mask' && !!layer.maskCtx;
+    const ctx = isMask && layer.maskCtx ? layer.maskCtx : layer.ctx;
     ctx.save();
 
     // Apply active selection clipping if present
@@ -77,7 +78,7 @@ export class GradientTool extends BaseTool {
     }
 
     ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
-    ctx.globalCompositeOperation = this.options.blendMode;
+    ctx.globalCompositeOperation = isMask ? 'source-over' : this.options.blendMode;
 
     let grad: CanvasGradient;
     const dx = localEndX - localStartX;
@@ -110,7 +111,7 @@ export class GradientTool extends BaseTool {
       grad = ctx.createLinearGradient(localStartX, localStartY, ex, localEndY);
     }
 
-    const stops = this.options.stops && this.options.stops.length >= 2
+    let stops = this.options.stops && this.options.stops.length >= 2
       ? this.options.stops
       : (defaultStops && defaultStops.length >= 2
           ? defaultStops
@@ -118,6 +119,28 @@ export class GradientTool extends BaseTool {
               { offset: 0, color: '#000000' },
               { offset: 1, color: '#ffffff' },
             ]);
+
+    if (isMask) {
+      stops = stops.map((s) => {
+        let color = s.color;
+        if (color.startsWith('#')) {
+          const hex = color.slice(1);
+          let r = 0, g = 0, b = 0;
+          if (hex.length === 3) {
+            r = parseInt(hex[0] + hex[0], 16) || 0;
+            g = parseInt(hex[1] + hex[1], 16) || 0;
+            b = parseInt(hex[2] + hex[2], 16) || 0;
+          } else if (hex.length >= 6) {
+            r = parseInt(hex.substring(0, 2), 16) || 0;
+            g = parseInt(hex.substring(2, 4), 16) || 0;
+            b = parseInt(hex.substring(4, 6), 16) || 0;
+          }
+          const gray = Math.round(r * 0.299 + g * 0.587 + b * 0.114);
+          color = `rgb(${gray}, ${gray}, ${gray})`;
+        }
+        return { ...s, color };
+      });
+    }
 
     if (this.options.type === 'reflected') {
       // For reflected, stop 0 is at center (0.5), and stop 1 is at outer boundaries (0 and 1)

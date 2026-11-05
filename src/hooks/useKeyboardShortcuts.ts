@@ -227,6 +227,9 @@ export function useKeyboardShortcuts() {
 
       // Tool Hotkeys
       switch (e.key.toLowerCase()) {
+        case 'q':
+          store.toggleQuickMask();
+          break;
         case 'w':
           store.setActiveTool('magic-wand');
           break;
@@ -289,7 +292,15 @@ export function useKeyboardShortcuts() {
           store.setActiveTool('pen');
           break;
         case 'u':
-          store.setActiveTool('shape-rect');
+          if (store.activeTool === 'shape-rect') {
+            store.setActiveTool('shape-ellipse');
+          } else if (store.activeTool === 'shape-ellipse') {
+            store.setActiveTool('shape-line');
+          } else if (store.activeTool === 'shape-line') {
+            store.setActiveTool('shape-custom');
+          } else {
+            store.setActiveTool('shape-rect');
+          }
           break;
         case 'h':
           store.setActiveTool('hand');

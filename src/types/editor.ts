@@ -23,6 +23,7 @@ export type ToolType =
   | 'shape-rect'
   | 'shape-ellipse'
   | 'shape-line'
+  | 'shape-custom'
   | 'hand'
   | 'zoom';
 
@@ -205,6 +206,7 @@ export interface ToolOptions {
   shapeFillColor: string;
   shapeStrokeColor: string;
   shapeStrokeWidth: number;
+  customShapeId?: string;
   cropAspect: 'free' | '1:1' | '16:9' | '4:3';
   gradientType: 'linear' | 'radial' | 'angle' | 'reflected' | 'diamond';
   gradientOpacity: number;

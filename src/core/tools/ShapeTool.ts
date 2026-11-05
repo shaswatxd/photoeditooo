@@ -1,10 +1,12 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
+import { getCustomShape } from '../../utils/customShapes';
 
-export type ShapeType = 'rect' | 'rounded-rect' | 'ellipse' | 'line';
+export type ShapeType = 'rect' | 'rounded-rect' | 'ellipse' | 'line' | 'custom';
 
 export interface ShapeOptions {
   type: ShapeType;
+  customShapeId?: string;
   fillColor: string;
   strokeColor: string;
   strokeWidth: number;
@@ -22,6 +24,7 @@ export class ShapeTool extends BaseTool {
     super();
     this.options = {
       type: options?.type ?? 'rect',
+      customShapeId: options?.customShapeId ?? 'heart',
       fillColor: options?.fillColor ?? '#3b82f6',
       strokeColor: options?.strokeColor ?? '#1d4ed8',
       strokeWidth: options?.strokeWidth ?? 2,
@@ -72,6 +75,9 @@ export class ShapeTool extends BaseTool {
     } else if (this.options.type === 'line') {
       ctx.moveTo(x - layer.x, y - layer.y);
       ctx.lineTo(x + width - layer.x, y + height - layer.y);
+    } else if (this.options.type === 'custom') {
+      const shape = getCustomShape(this.options.customShapeId);
+      shape.draw(ctx, rx - layer.x, ry - layer.y, rw, rh);
     }
 
     if (this.options.fillColor && this.options.fillColor !== 'transparent' && this.options.type !== 'line') {

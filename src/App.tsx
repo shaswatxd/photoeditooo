@@ -14,6 +14,7 @@ import { LevelsModal } from './components/modals/LevelsModal';
 import { CurvesModal } from './components/modals/CurvesModal';
 import { LayerStylesModal } from './components/modals/LayerStylesModal';
 import { FilterGalleryModal } from './components/modals/FilterGalleryModal';
+import { ColorRangeModal } from './components/modals/ColorRangeModal';
 import { TextEditorModal } from './components/modals/TextEditorModal';
 import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
 import { PromptModal } from './components/modals/PromptModal';
@@ -281,6 +282,7 @@ export const App: React.FC = () => {
       <ColorPickerModal />
       <LayerStylesModal />
       <FilterGalleryModal />
+      <ColorRangeModal />
       <TextEditorModal />
       <ConfirmDiscardModal />
       <PromptModal />

@@ -66,4 +66,30 @@ describe('Ruler Guides & Smart Snapping Engine', () => {
 
     expect(layer.x).toBe(350); // Magnetically snapped to guide
   });
+
+  it('should snap layer to sibling layer and emit smart guide lines', () => {
+    const layer = new Layer({ name: 'Active', width: 100, height: 100 });
+    layer.setPosition(100, 100);
+
+    const sibling = { x: 300, y: 300, width: 100, height: 100 };
+
+    const transformTool = new TransformTool({
+      enabled: true,
+      docWidth: 1000,
+      docHeight: 1000,
+      siblingLayers: [sibling],
+      threshold: 8,
+    });
+
+    transformTool.onPointerDown(100, 100, layer);
+    // Move layer to x = 295 (within 8px of sibling.x = 300)
+    transformTool.onPointerMove(295, 100, layer);
+
+    expect(layer.x).toBe(300); // Snapped to sibling left edge
+    expect(transformTool.activeGuides.length).toBeGreaterThan(0);
+    expect(transformTool.activeGuides.some((g) => g.type === 'v' && g.pos === 300)).toBe(true);
+
+    transformTool.onPointerUp(layer);
+    expect(transformTool.activeGuides.length).toBe(0); // Cleared on release
+  });
 });

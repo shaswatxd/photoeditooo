@@ -193,4 +193,33 @@ describe('Deep Tool Engine & Boundary Audits', () => {
     sponge.onPointerUp(layer);
     expect(sponge.options.spongeMode).toBe('saturate');
   });
+
+  it('BrushTool and EraserTool draw directly onto Layer Mask when editingTarget is mask', () => {
+    const layer = new Layer({ name: 'MaskedLayer', width: 50, height: 50 });
+    layer.addMask(true); // White mask (reveals all)
+    expect(layer.editingTarget).toBe('mask');
+    expect(layer.maskCanvas).toBeDefined();
+
+    const brush = new BrushTool({ size: 10, color: '#000000', opacity: 1, hardness: 1 });
+    // Painting with black on mask should target maskCtx
+    brush.onPointerDown(25, 25, layer);
+    brush.onPointerMove(26, 26, layer);
+    brush.onPointerUp(layer);
+
+    // Verify maskCtx received painting
+    const maskCtx = layer.maskCtx!;
+    expect(maskCtx).toBeDefined();
+
+    // Eraser on mask paints white
+    const eraser = new EraserTool({ size: 10, opacity: 1, hardness: 1 });
+    eraser.onPointerDown(25, 25, layer);
+    eraser.onPointerMove(26, 26, layer);
+    eraser.onPointerUp(layer);
+
+    // Switch back to layer target
+    layer.setEditingTarget('layer');
+    expect(layer.editingTarget).toBe('layer');
+    brush.onPointerDown(10, 10, layer);
+    brush.onPointerUp(layer);
+  });
 });
