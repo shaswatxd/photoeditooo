@@ -91,6 +91,19 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   });
 
   const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
+  const preStrokeTargetRef = useRef<'layer' | 'mask'>('layer');
+
+  /**
+   * Commits a painting step. The pre-stroke snapshot travels with the call so
+   * history can store the stroke's bounding box instead of a full layer copy.
+   */
+  const pushPaintHistory = (label: string) => {
+    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    useEditorStore.getState().pushHistory(label, {
+      beforeCanvas: preStrokeSnapshotRef.current,
+      beforeTarget: preStrokeTargetRef.current,
+    });
+  };
 
   // Auto-fit document on screen when document changes or loads (Adobe Photoshop standard)
   const lastFittedDocIdRef = useRef<string | null>(null);
@@ -379,16 +392,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     if (
-      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'sponge', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
+      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'sponge', 'blur', 'sharpen', 'smudge', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
         store.activeTool
       )
     ) {
+      // Snapshot whichever buffer the tool will paint into, so a cancelled
+      // stroke rolls back the mask as well as the pixels.
+      const paintsMask = activeLayer.editingTarget === 'mask' && !!activeLayer.maskCtx;
+      const source = paintsMask ? activeLayer.maskCanvas! : activeLayer.canvas;
       const backup = createCanvas(activeLayer.width, activeLayer.height);
       const bCtx = backup.getContext('2d');
       if (bCtx) {
-        bCtx.drawImage(activeLayer.canvas, 0, 0);
+        bCtx.drawImage(source, 0, 0);
       }
       preStrokeSnapshotRef.current = backup;
+      preStrokeTargetRef.current = paintsMask ? 'mask' : 'layer';
     }
 
     // Magic Wand tool
@@ -917,16 +935,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
-      useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Brush Tool');
+      pushPaintHistory('Brush Tool');
     } else if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.onPointerUp(activeLayer);
-      useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Eraser Tool');
+      pushPaintHistory('Eraser Tool');
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerUp(activeLayer);
-      useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Spot Healing Brush');
+      pushPaintHistory('Spot Healing Brush');
     } else if (store.activeTool === 'quick-selection') {
       toolsRef.current.quickSelection.quickSelectUp(
         docPos,
@@ -944,7 +959,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           : store.activeTool === 'burn'
           ? 'Burn Tool'
           : 'Sponge Tool';
-      store.pushHistory(label);
+      pushPaintHistory(label);
     } else if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
       toolsRef.current.blurSharpen.onPointerUp(activeLayer);
       const label =
@@ -953,11 +968,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           : store.activeTool === 'sharpen'
           ? 'Sharpen Tool'
           : 'Smudge Tool';
-      store.pushHistory(label);
+      pushPaintHistory(label);
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
-      useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Clone Stamp');
+      pushPaintHistory('Clone Stamp');
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
       store.setActiveSmartGuides([]);
@@ -1117,8 +1131,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // 1. If active layer was partially drawn on during this stroke, restore clean pre-stroke state
     const currentActiveLayer = store.layers.find((l) => l.id === store.activeLayerId);
     if (preStrokeSnapshotRef.current && currentActiveLayer) {
-      currentActiveLayer.ctx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
-      currentActiveLayer.ctx.drawImage(preStrokeSnapshotRef.current, 0, 0);
+      const restoreCtx =
+        preStrokeTargetRef.current === 'mask' ? currentActiveLayer.maskCtx : currentActiveLayer.ctx;
+      if (restoreCtx) {
+        restoreCtx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
+        restoreCtx.drawImage(preStrokeSnapshotRef.current, 0, 0);
+      }
+      currentActiveLayer.clearDirtyRegion();
       try {
         preStrokeSnapshotRef.current.width = 0;
         preStrokeSnapshotRef.current.height = 0;

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
-import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
+import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
@@ -16,6 +16,17 @@ import {
   applySubjectMatte,
   matteToDocumentMask,
 } from '../core/ai/SubjectMatte';
+
+export interface HistoryPushOptions {
+  /**
+   * Pixels of the active layer as they were before this edit. Painting tools
+   * pass their pre-stroke snapshot so the step is stored as a rect patch
+   * instead of a full layer copy.
+   */
+  beforeCanvas?: HTMLCanvasElement | null;
+  /** Which buffer `beforeCanvas` describes. */
+  beforeTarget?: 'layer' | 'mask';
+}
 
 export interface SavedSelection {
   id: string;
@@ -256,7 +267,7 @@ export interface EditorStore {
   toggleGrid: () => void;
 
   // History actions
-  pushHistory: (description: string) => void;
+  pushHistory: (description: string, options?: HistoryPushOptions) => void;
   undo: () => void;
   redo: () => void;
   jumpToHistory: (index: number) => void;
@@ -2702,14 +2713,29 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     toggleRuler: () => set((state) => ({ rulerVisible: !state.rulerVisible })),
     toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
 
-    pushHistory: (description) => {
+    pushHistory: (description, options) => {
       const state = get();
+      const activeLayer = state.layers.find((layer) => layer.id === state.activeLayerId);
+      let beforePixels: Map<string, PixelPatchSource> | undefined;
+      if (options?.beforeCanvas && activeLayer) {
+        beforePixels = new Map([
+          [
+            activeLayer.id,
+            {
+              canvas: options.beforeCanvas,
+              target: options.beforeTarget ?? 'layer',
+            },
+          ],
+        ]);
+      }
+
       history.pushState(
         description,
         state.layers,
         state.activeLayerId,
         state.document.width,
-        state.document.height
+        state.document.height,
+        beforePixels ? { beforePixels } : undefined
       );
       set({
         historyEntries: history.getEntries(),

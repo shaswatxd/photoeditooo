@@ -43,7 +43,15 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Changed
 
-- **Undo history no longer copies the whole document on every step.** Snapshots are copy-on-write: a layer's
+- **Brush strokes no longer cost a whole-layer copy in undo history.** A painting tool now reports the
+  rectangle it touched (`Layer.markPixelsDirty` / `markStamp` / `markSegment`), the viewport hands its
+  pre-stroke snapshot to `pushHistory`, and the history entry stores that rectangle's pixels before and after
+  the stroke instead of the full layer. Measured in Chromium on a 1600×1600 document (10.24 MB per layer):
+  one 60 px stroke stored **684 kB (6.7 % of a layer copy)**, six strokes together **1.47 MB instead of
+  61 MB**, and stepping back through the whole stack reproduced every intermediate state byte-for-byte.
+  Untracked edits (filters, transforms, adjustments, shapes) keep the old full-copy behaviour, so correctness
+  never depends on a tool remembering to report.
+- Undo history no longer copies the whole document on every step. Snapshots are copy-on-write: a layer's
   pixels are copied only when its `contentVersion` changed since the previous snapshot, snapshots are
   read-only, and the byte budget now counts distinct pixel buffers instead of summing per-entry estimates.
   Measured in Chromium on a 400×400 layer (640 kB): ten property edits added **0 bytes** (previously 10 full
@@ -61,6 +69,8 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- A cancelled stroke now rolls back the buffer it actually painted into: painting on a layer mask used to
+  restore the layer's own pixels and leave the half-finished mask stroke behind.
 - Compositing no longer allocates full-size canvases per frame: masked layers draw into a reusable per-layer
   render target, clipping masks share one document-sized buffer per composite, and the inner-shadow style is
   cached per layer keyed on `contentVersion` + parameters.

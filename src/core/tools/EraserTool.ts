@@ -31,7 +31,6 @@ export class EraserTool extends BaseTool {
     }
     return { ctx: layer.ctx, isMask: false };
   }
-
   public onPointerDown(x: number, y: number, layer: Layer, pressure?: number): void {
     if (layer.locked) return;
     this.isErasing = true;
@@ -86,6 +85,15 @@ export class EraserTool extends BaseTool {
 
     ctx.restore();
 
+    layer.markSegment(
+      this.lastX - layer.x,
+      this.lastY - layer.y,
+      x - layer.x,
+      y - layer.y,
+      this.getEffectiveSize() + 2,
+      isMask ? 'mask' : 'layer'
+    );
+
     this.lastX = x;
     this.lastY = y;
   }
@@ -126,5 +134,12 @@ export class EraserTool extends BaseTool {
     ctx.fill();
 
     ctx.restore();
+
+    layer.markStamp(
+      x - layer.x,
+      y - layer.y,
+      this.getEffectiveSize() / 2 + 1,
+      isMask ? 'mask' : 'layer'
+    );
   }
 }

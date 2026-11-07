@@ -213,5 +213,6 @@ export class BlurSharpenTool extends BaseTool {
     }
 
     layer.ctx.putImageData(imgData, sampleMinX, sampleMinY);
+    layer.markPixelsDirty(sampleMinX, sampleMinY, sampleW, sampleH);
   }
 }

@@ -63,17 +63,19 @@ export class BrushTool extends BaseTool {
     return color;
   }
 
-  private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; color: string } {
+  private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; color: string; target: 'layer' | 'mask' } {
     layer.invalidateRenderCache();
     if (layer.editingTarget === 'mask' && layer.maskCtx) {
       return {
         ctx: layer.maskCtx,
         color: this.toMaskGrayscale(this.options.color),
+        target: 'mask',
       };
     }
     return {
       ctx: layer.ctx,
       color: this.options.color,
+      target: 'layer',
     };
   }
 
@@ -133,7 +135,7 @@ export class BrushTool extends BaseTool {
         );
       }
     } else {
-      const { ctx, color } = this.getTarget(layer);
+      const { ctx, color, target } = this.getTarget(layer);
       ctx.save();
       if (this.selectionMask?.hasSelection()) {
         this.selectionMask.applyClip(ctx, layer.x, layer.y);
@@ -152,6 +154,15 @@ export class BrushTool extends BaseTool {
       ctx.stroke();
 
       ctx.restore();
+
+      layer.markSegment(
+        this.lastX - layer.x,
+        this.lastY - layer.y,
+        x - layer.x,
+        y - layer.y,
+        this.getEffectiveSize() + 2,
+        target
+      );
     }
 
     this.lastX = x;
@@ -175,7 +186,7 @@ export class BrushTool extends BaseTool {
   }
 
   private drawPoint(x: number, y: number, layer: Layer): void {
-    const { ctx, color } = this.getTarget(layer);
+    const { ctx, color, target } = this.getTarget(layer);
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
@@ -186,6 +197,10 @@ export class BrushTool extends BaseTool {
 
     const radius = this.getEffectiveSize() / 2;
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
+
+    // Tell history what this dab touched, so the stroke is stored as a rect
+    // instead of a full layer copy.
+    layer.markStamp(x - layer.x, y - layer.y, radius + 1, target);
 
     if (hardness < 0.95 && typeof ctx.createRadialGradient === 'function') {
       try {

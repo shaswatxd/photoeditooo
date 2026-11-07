@@ -152,5 +152,7 @@ export class CloneStampTool extends BaseTool {
     }
 
     ctx.restore();
+
+    layer.markStamp(dstLayerX, dstLayerY, r + 1);
   }
 }

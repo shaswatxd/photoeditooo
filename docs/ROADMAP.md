@@ -29,7 +29,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Copy-on-write undo history | ✅ | Pixels copied only for layers whose `contentVersion` changed; byte budget counts distinct buffers |
 | Platform-aware canvas limits | ✅ | iOS/iPadOS 16.7 MP area cap and 4096 px per side, Android/desktop 67 MP; silent downscale is now reported |
 | Reusable composite buffers | ✅ | One clipping buffer per composite, cached inner-shadow and stroke buffers |
-| Per-stroke pixel-delta history | ⬜ | A paint step still stores a whole layer copy — next step, see `docs/research/2026-11-07-stability-audit.md` §9 |
+| Per-stroke pixel-delta history | ✅ | Painting tools report their footprint; the entry stores the touched rectangle's before/after pixels (Chromium: 60 px stroke on 1600² = 6.7 % of a layer copy). Untracked edits still copy in full |
 | Adjustment-layer result cache | ⬜ | Currently recomputed every composite |
 | Dirty-region rendering | ⬜ | Full-viewport redraw today |
 | WebGL / WebGPU compositor | ⬜ | Canvas 2D only |

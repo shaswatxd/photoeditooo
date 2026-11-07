@@ -185,5 +185,6 @@ export class HealingBrushTool extends BaseTool {
 
     // 5. Apply blended image buffer back to layer
     layer.ctx.putImageData(imgData, bbX, bbY);
+    layer.markPixelsDirty(bbX, bbY, bbW, bbH);
   }
 }

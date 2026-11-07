@@ -90,6 +90,8 @@ Measured in Chromium against the real `Layer`/`HistoryManager`/`Compositor` modu
 | First snapshot of a 400×400 layer | 640 kB | 640 kB |
 | 10 property edits (opacity, visibility, blend mode) | +6.4 MB (10 full clones) | **+0 kB** (buffers shared) |
 | Painting one layer of the same document | +640 kB (one layer) | +640 kB (one layer) |
+| One brush stroke on a 1600×1600 layer (10.24 MB) | +10.24 MB (full clone) | **+684 kB** (touched rect, 6.7 %) |
+| Six strokes on the same layer | +61 MB (six clones) | **+1.47 MB** (six rects) |
 
 The undo stack now stores **copy-on-write snapshots**: a layer's pixels are copied only when its
 `contentVersion` changed since the previous snapshot, and snapshots are read-only so a shared buffer can
@@ -127,8 +129,8 @@ Exporting no longer deletes the recovery slot.
 3. **PSD encode/decode** runs on the main thread; a 100 MB PSD will block while `ag-psd` parses.
 4. **No WebGL/WebGPU path.** Large-zoom composites are still CPU rasterised; a 8K document at 100 % zoom is
    outside the comfortable range.
-5. **No dirty-region rendering.** Each paint redraws the whole viewport, and a paint step still stores a whole
-   layer copy in history — a per-stroke pixel delta (only the touched rectangle) is the next step, see
+5. **No dirty-region rendering.** Each paint redraws the whole viewport. History no longer stores a whole
+   layer per stroke (see §7), but the *repaint* is still full-frame — see
    `docs/research/2026-11-07-stability-audit.md` §9 and §14.
 6. **No OffscreenCanvas.** Only filter/adjustment maths is off-thread; compositing stays on the UI thread.
 

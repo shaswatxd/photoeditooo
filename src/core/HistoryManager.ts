@@ -1,4 +1,31 @@
-import { Layer } from './Layer';
+import { Layer, DirtyRegion } from './Layer';
+
+/** Rect delta of one layer between two consecutive history entries. */
+export interface PixelPatch {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  target: 'layer' | 'mask';
+  /** Pixels of the rectangle before the edit (state i-1). */
+  before: ImageData;
+  /** Pixels of the rectangle after the edit (state i). */
+  after: ImageData;
+}
+
+/** Pre-edit pixels a caller can hand over so a stroke can be stored as a rect. */
+export interface PixelPatchSource {
+  canvas: HTMLCanvasElement;
+  target: 'layer' | 'mask';
+}
+
+export interface PushStateOptions {
+  /**
+   * Pre-edit pixels keyed by layer id. A painting tool that tracked its
+   * footprint provides these, and the layer is then stored as one rect.
+   */
+  beforePixels?: Map<string, PixelPatchSource>;
+}
 
 export interface HistoryEntry {
   id: string;
@@ -8,6 +35,12 @@ export interface HistoryEntry {
   activeLayerId: string;
   docWidth?: number;
   docHeight?: number;
+  /**
+   * Per-layer rect deltas against the previous entry. A patch entry keeps the
+   * previous entry's pixel buffers and describes only what changed, so a brush
+   * stroke costs its bounding box instead of a whole layer copy.
+   */
+  patches?: Map<string, PixelPatch>;
   /**
    * Bytes of new pixel storage this entry introduced. Layers whose pixels are
    * shared with an earlier snapshot cost 0, which is what keeps a long undo
@@ -23,6 +56,28 @@ export interface HistoryManagerOptions {
   minEntries?: number;
 }
 
+type PatchSide = 'before' | 'after';
+
+function clampRect(rect: DirtyRegion, width: number, height: number): DirtyRegion | null {
+  const x = Math.max(0, Math.floor(rect.x));
+  const y = Math.max(0, Math.floor(rect.y));
+  const x1 = Math.min(width, Math.ceil(rect.x + rect.width));
+  const y1 = Math.min(height, Math.ceil(rect.y + rect.height));
+  if (x1 <= x || y1 <= y) return null;
+  return { x, y, width: x1 - x, height: y1 - y, target: rect.target };
+}
+
+function readRect(source: HTMLCanvasElement | null | undefined, rect: DirtyRegion): ImageData | null {
+  if (!source) return null;
+  const ctx = source.getContext('2d');
+  if (!ctx || typeof ctx.getImageData !== 'function') return null;
+  try {
+    return ctx.getImageData(rect.x, rect.y, rect.width, rect.height);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Undo/redo stack with copy-on-write pixel storage.
  *
@@ -30,6 +85,12 @@ export interface HistoryManagerOptions {
  * only copied for layers whose `contentVersion` changed since the previous
  * snapshot. A visibility toggle therefore costs one small object, and painting
  * one layer costs one layer's pixels instead of the entire document.
+ *
+ * Painting on top of that records a *rect patch*: the tool's footprint plus the
+ * pixels before and after the stroke. That keeps a long brush session at a few
+ * hundred kilobytes per step instead of one full layer per step. Restoring an
+ * entry replays the patches that sit between it and the nearest entry that
+ * still owns real pixels for that layer, so the stored state is exact.
  */
 export class HistoryManager {
   private entries: HistoryEntry[] = [];
@@ -56,7 +117,8 @@ export class HistoryManager {
     layers: Layer[],
     activeLayerId: string,
     docWidth?: number,
-    docHeight?: number
+    docHeight?: number,
+    options?: PushStateOptions
   ): void {
     // Dropping the redo branch first frees its canvases before we allocate.
     if (this.currentIndex < this.entries.length - 1) {
@@ -73,9 +135,45 @@ export class HistoryManager {
     }
 
     let newBytes = 0;
+    const patches = new Map<string, PixelPatch>();
+
     const snapshotLayers = layers.map((layer) => {
-      const snapshot = layer.cloneForHistory(previousById.get(layer.id) ?? null);
-      if (snapshot.canvas !== (previousById.get(layer.id)?.canvas ?? null)) {
+      const previousLayer = previousById.get(layer.id) ?? null;
+      const dirty = layer.dirtyRegion;
+      const beforeSource = options?.beforePixels?.get(layer.id) ?? null;
+
+      // A tool tracked its footprint and the caller handed us the pre-edit
+      // pixels: store the rectangle instead of the whole layer.
+      if (
+        dirty &&
+        beforeSource &&
+        !layer.dirtyRegionSpansTargets &&
+        beforeSource.target === dirty.target &&
+        previousLayer &&
+        layer.canShareGeometryWith(previousLayer)
+      ) {
+        const rect = clampRect(dirty, layer.width, layer.height);
+        if (rect) {
+          const beforeData = readRect(beforeSource.canvas, rect);
+          const afterData = readRect(
+            rect.target === 'mask' ? layer.maskCanvas : layer.canvas,
+            rect
+          );
+          if (beforeData && afterData) {
+            const snapshot = layer.cloneForHistory(previousLayer, true);
+            // The canvas is intentionally stale: the patch carries the change,
+            // so the snapshot keeps the base version. That also makes the next
+            // push see a version mismatch and copy in full instead of sharing
+            // pixels it no longer owns.
+            patches.set(layer.id, { ...rect, before: beforeData, after: afterData });
+            newBytes += rect.width * rect.height * 4 * 2;
+            return snapshot;
+          }
+        }
+      }
+
+      const snapshot = layer.cloneForHistory(previousLayer);
+      if (snapshot.canvas !== (previousLayer?.canvas ?? null)) {
         newBytes += Math.max(1, snapshot.width) * Math.max(1, snapshot.height) * 4;
         if (snapshot.maskCanvas) {
           newBytes += Math.max(1, snapshot.width) * Math.max(1, snapshot.height) * 4;
@@ -83,6 +181,9 @@ export class HistoryManager {
       }
       return snapshot;
     });
+
+    // The tracked regions describe this step only; a later push starts clean.
+    for (const layer of layers) layer.clearDirtyRegion();
 
     const entry: HistoryEntry = {
       id: 'hist_' + Math.random().toString(36).substring(2, 9),
@@ -92,6 +193,7 @@ export class HistoryManager {
       activeLayerId,
       docWidth,
       docHeight,
+      patches: patches.size > 0 ? patches : undefined,
       estimatedBytes: newBytes,
     };
 
@@ -120,6 +222,24 @@ export class HistoryManager {
   }
 
   private dropOldest(): void {
+    if (this.entries.length === 0) return;
+
+    // The oldest entry can be the pixel base of the next one. Bake that base
+    // into the survivor before the buffers are released, so its patches still
+    // resolve to real pixels.
+    if (this.entries.length > 1 && this.entries[1].patches?.size) {
+      const promoted = this.materialize(1);
+      this.entries[1] = {
+        ...this.entries[1],
+        layers: promoted.layers,
+        patches: undefined,
+        estimatedBytes: promoted.layers.reduce(
+          (sum, layer) => sum + Math.max(1, layer.width) * Math.max(1, layer.height) * 4,
+          0
+        ),
+      };
+    }
+
     const removed = this.entries.shift();
     if (!removed) return;
     if (this.currentIndex > 0) this.currentIndex--;
@@ -132,9 +252,9 @@ export class HistoryManager {
   }
 
   /**
-   * Sums every distinct pixel buffer still referenced by the stack. Shared
-   * buffers are counted once, so the number matches real retained memory rather
-   * than the sum of per-entry estimates.
+   * Sums every distinct pixel buffer still referenced by the stack, plus the
+   * rect patches. Shared buffers are counted once, so the number matches real
+   * retained memory rather than the sum of per-entry estimates.
    */
   private computeRetainedBytes(): number {
     const seen = new Set<HTMLCanvasElement>();
@@ -148,6 +268,11 @@ export class HistoryManager {
         if (layer.maskCanvas && !seen.has(layer.maskCanvas)) {
           seen.add(layer.maskCanvas);
           total += Math.max(1, layer.width) * Math.max(1, layer.height) * 4;
+        }
+      }
+      if (entry.patches) {
+        for (const patch of entry.patches.values()) {
+          total += patch.width * patch.height * 4 * 2;
         }
       }
     }
@@ -186,6 +311,8 @@ export class HistoryManager {
         }
       }
     }
+
+    entry.patches?.clear();
   }
 
   public canUndo(): boolean {
@@ -199,19 +326,19 @@ export class HistoryManager {
   public undo(): HistoryEntry | null {
     if (!this.canUndo()) return null;
     this.currentIndex--;
-    return this.cloneEntry(this.entries[this.currentIndex]);
+    return this.materialize(this.currentIndex);
   }
 
   public redo(): HistoryEntry | null {
     if (!this.canRedo()) return null;
     this.currentIndex++;
-    return this.cloneEntry(this.entries[this.currentIndex]);
+    return this.materialize(this.currentIndex);
   }
 
   public jumpTo(index: number): HistoryEntry | null {
     if (index < 0 || index >= this.entries.length) return null;
     this.currentIndex = index;
-    return this.cloneEntry(this.entries[this.currentIndex]);
+    return this.materialize(this.currentIndex);
   }
 
   public getEntries(): HistoryEntry[] {
@@ -263,10 +390,56 @@ export class HistoryManager {
     }
   }
 
-  private cloneEntry(entry: HistoryEntry): HistoryEntry {
+  /**
+   * Builds the concrete layers for one entry: the stored structure, with the
+   * pixel buffers resolved. Entries without a patch for a layer already carry
+   * their pixels, so they are copied as before; a patched layer starts from the
+   * nearest entry that still owns pixels and replays every patch on top.
+   */
+  private materialize(index: number): HistoryEntry {
+    const entry = this.entries[index];
     return {
       ...entry,
-      layers: entry.layers.map((l) => l.clone(l.name, l.id)),
+      layers: entry.layers.map((snapshot) => this.materializeLayer(snapshot, index)),
     };
+  }
+
+  private materializeLayer(snapshot: Layer, index: number): Layer {
+    let baseIndex = index;
+    while (baseIndex > 0 && this.entries[baseIndex].patches?.has(snapshot.id)) {
+      baseIndex--;
+    }
+
+    if (baseIndex === index) {
+      return snapshot.clone(snapshot.name, snapshot.id);
+    }
+
+    const baseLayer = this.entries[baseIndex].layers.find((layer) => layer.id === snapshot.id);
+    const materialized = snapshot.clone(snapshot.name, snapshot.id);
+
+    if (baseLayer) {
+      if (baseLayer.canvas && materialized.canvas) {
+        materialized.ctx.clearRect(0, 0, materialized.width, materialized.height);
+        materialized.ctx.drawImage(baseLayer.canvas, 0, 0);
+      }
+      if (baseLayer.maskCanvas && materialized.maskCanvas && materialized.maskCtx) {
+        materialized.maskCtx.clearRect(0, 0, materialized.width, materialized.height);
+        materialized.maskCtx.drawImage(baseLayer.maskCanvas, 0, 0);
+      }
+    }
+
+    for (let i = baseIndex + 1; i <= index; i++) {
+      const patch = this.entries[i].patches?.get(snapshot.id);
+      if (patch) HistoryManager.applyPatch(materialized, patch, 'after');
+    }
+
+    return materialized;
+  }
+
+  /** Writes one side of a rect patch into a layer (or its mask). */
+  public static applyPatch(layer: Layer, patch: PixelPatch, side: PatchSide): void {
+    const ctx = patch.target === 'mask' ? layer.maskCtx : layer.ctx;
+    if (!ctx) return;
+    ctx.putImageData(patch[side], patch.x, patch.y);
   }
 }

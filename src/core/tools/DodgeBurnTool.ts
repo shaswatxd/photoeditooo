@@ -151,5 +151,6 @@ export class DodgeBurnTool extends BaseTool {
     }
 
     layer.ctx.putImageData(imgData, minX, minY);
+    layer.markPixelsDirty(minX, minY, w, h);
   }
 }

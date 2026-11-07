@@ -38,6 +38,18 @@ export interface LayerOptions {
   sharedPixelsFrom?: Layer;
 }
 
+/**
+ * Rectangle a painting tool touched during one history step, in layer-local
+ * pixels. `target` records whether the layer canvas or its mask was painted.
+ */
+export interface DirtyRegion {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  target: 'layer' | 'mask';
+}
+
 export class Layer {
   public readonly id: string;
   public name: string;
@@ -222,6 +234,92 @@ export class Layer {
     this.contentCanvas = this.canvas;
     this.maskAlphaCanvas = null;
     this.maskAlphaVersion = -1;
+  }
+
+  /**
+   * Pixel region a tool has touched since the last history push, in layer-local
+   * pixels. Painting tools expand it through `markPixelsDirty` so the history
+   * manager can store one rectangle instead of copying the whole layer.
+   *
+   * `null` means "nothing tracked": the history manager then falls back to a
+   * full pixel copy, which is what keeps an untracked tool correct.
+   */
+  public dirtyRegion: DirtyRegion | null = null;
+
+  /** Expands the tracked region to cover a dab centred on layer-local `(x, y)`. */
+  public markStamp(x: number, y: number, radius: number, target: 'layer' | 'mask' = 'layer'): void {
+    const r = Math.max(0.5, radius);
+    this.markPixelsDirty(x - r, y - r, r * 2, r * 2, target);
+  }
+
+  /** Expands the tracked region to cover a brush segment of the given width. */
+  public markSegment(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    width: number,
+    target: 'layer' | 'mask' = 'layer'
+  ): void {
+    const half = Math.max(0.5, width / 2);
+    const minX = Math.min(x0, x1) - half;
+    const minY = Math.min(y0, y1) - half;
+    this.markPixelsDirty(
+      minX,
+      minY,
+      Math.abs(x1 - x0) + half * 2,
+      Math.abs(y1 - y0) + half * 2,
+      target
+    );
+  }
+
+  /** Adds a rectangle (layer-local, unclamped) to the tracked region. */
+  public markPixelsDirty(
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    target: 'layer' | 'mask' = 'layer'
+  ): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(width) || !Number.isFinite(height)) {
+      return;
+    }
+
+    const x0 = Math.max(0, Math.floor(Math.min(x, x + width)));
+    const y0 = Math.max(0, Math.floor(Math.min(y, y + height)));
+    const x1 = Math.min(this.width, Math.ceil(Math.max(x, x + width)));
+    const y1 = Math.min(this.height, Math.ceil(Math.max(y, y + height)));
+    if (x1 <= x0 || y1 <= y0) return;
+
+    const current = this.dirtyRegion;
+    if (!current || current.target !== target) {
+      // Two different targets in one push cannot be expressed as one rectangle;
+      // widen to the whole layer so the fallback path stays correct.
+      if (current && current.target !== target) {
+        this.dirtyRegion = { x: 0, y: 0, width: this.width, height: this.height, target: 'layer' };
+        this.dirtyRegionSpansTargets = true;
+        return;
+      }
+      this.dirtyRegion = { x: x0, y: y0, width: x1 - x0, height: y1 - y0, target };
+      return;
+    }
+
+    const nx0 = Math.min(current.x, x0);
+    const ny0 = Math.min(current.y, y0);
+    const nx1 = Math.max(current.x + current.width, x1);
+    const ny1 = Math.max(current.y + current.height, y1);
+    current.x = nx0;
+    current.y = ny0;
+    current.width = nx1 - nx0;
+    current.height = ny1 - ny0;
+  }
+
+  /** True when a stroke touched both the layer and its mask in one history step. */
+  public dirtyRegionSpansTargets = false;
+
+  public clearDirtyRegion(): void {
+    this.dirtyRegion = null;
+    this.dirtyRegionSpansTargets = false;
   }
 
   public addMask(fillWhite: boolean = true): void {
@@ -734,14 +832,30 @@ export class Layer {
    * adopted instead of copied — a property-only edit therefore costs no pixels,
    * and a one-layer paint costs one layer instead of the whole document.
    */
-  public cloneForHistory(sharedFrom?: Layer | null): Layer {
-    if (sharedFrom && this.canSharePixelsWith(sharedFrom)) {
+  public cloneForHistory(sharedFrom?: Layer | null, forceShare = false): Layer {
+    if (sharedFrom && (forceShare ? this.canShareGeometryWith(sharedFrom) : this.canSharePixelsWith(sharedFrom))) {
       return new Layer({
         ...this.optionsForCopy(this.id, this.name),
         sharedPixelsFrom: sharedFrom,
       });
     }
     return this.clone(this.name, this.id);
+  }
+
+  /**
+   * Geometry/mask compatibility only. Used when a snapshot deliberately keeps
+   * the previous entry's pixels and describes the change as a rect patch.
+   */
+  public canShareGeometryWith(other: Layer): boolean {
+    return (
+      other !== this &&
+      !!other.canvas &&
+      other.width === this.width &&
+      other.height === this.height &&
+      other.canvas.width === this.width &&
+      other.canvas.height === this.height &&
+      !!other.maskCanvas === !!this.maskCanvas
+    );
   }
 
   private canSharePixelsWith(other: Layer): boolean {
