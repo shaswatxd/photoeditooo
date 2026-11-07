@@ -3,7 +3,7 @@
  * Keep APP_VERSION in sync with package.json when releasing.
  */
 export const APP_NAME = 'PhotoEditooo';
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '2.1.0';
 export const DEVELOPER_NAME = 'ShaswatCrafts';
 export const DEVELOPER_CREDIT = `Developed by ${DEVELOPER_NAME}`;
 export const APP_HOMEPAGE = 'https://photoeditooo.vercel.app';

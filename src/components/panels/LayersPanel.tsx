@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode, LayerColorLabel } from '../../types/editor';
 import { Layer } from '../../core/Layer';
 import { sanitizeFilename } from '../../utils/canvasHelper';
+import { useLongPress } from '../../hooks/useLongPress';
 import {
   Eye,
   EyeOff,
@@ -202,16 +203,20 @@ export const LayersPanel: React.FC = () => {
     }
   };
 
-  const handleLayerContextMenu = (e: React.MouseEvent, layer: Layer) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const pressedLayerRef = useRef<Layer | null>(null);
+  const longPress = useLongPress((x, y) => {
+    const layer = pressedLayerRef.current;
+    if (layer) openLayerMenuAt(x, y, layer);
+  });
 
+  // Opened by the desktop right-click and by a touch long press.
+  const openLayerMenuAt = (x: number, y: number, layer: Layer) => {
     selectLayer(layer.id);
     const store = useEditorStore.getState();
 
     store.openContextMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       title: `Layer: ${layer.name}`,
       items: [
         {
@@ -406,7 +411,7 @@ export const LayersPanel: React.FC = () => {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              className="w-11 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
+              className="w-11 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
             />
             <span className="text-[10px]">%</span>
           </div>
@@ -420,7 +425,7 @@ export const LayersPanel: React.FC = () => {
               onClick={() => activeLayer && setLayerLockTransparent(activeLayer.id, !activeLayer.lockTransparent)}
               disabled={!activeLayer}
               title="Lock transparent pixels"
-              className={`p-0.5 rounded-2xs cursor-pointer ${
+              className={`p-1.5 sm:p-0.5 rounded-2xs cursor-pointer touch-manipulation ${
                 activeLayer?.lockTransparent ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
               }`}
             >
@@ -431,7 +436,7 @@ export const LayersPanel: React.FC = () => {
               onClick={() => activeLayer && setLayerLockPixels(activeLayer.id, !activeLayer.lockPixels)}
               disabled={!activeLayer}
               title="Lock image pixels (brush/drawing)"
-              className={`p-0.5 rounded-2xs cursor-pointer ${
+              className={`p-1.5 sm:p-0.5 rounded-2xs cursor-pointer touch-manipulation ${
                 activeLayer?.lockPixels ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
               }`}
             >
@@ -442,7 +447,7 @@ export const LayersPanel: React.FC = () => {
               onClick={() => activeLayer && setLayerLockPosition(activeLayer.id, !activeLayer.lockPosition)}
               disabled={!activeLayer}
               title="Lock position (movement)"
-              className={`p-0.5 rounded-2xs cursor-pointer ${
+              className={`p-1.5 sm:p-0.5 rounded-2xs cursor-pointer touch-manipulation ${
                 activeLayer?.lockPosition ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
               }`}
             >
@@ -453,7 +458,7 @@ export const LayersPanel: React.FC = () => {
               onClick={() => activeLayer && setLayerLocked(activeLayer.id, !activeLayer.locked)}
               disabled={!activeLayer}
               title={activeLayer?.locked ? 'Unlock Layer' : 'Lock All'}
-              className={`p-0.5 rounded-2xs cursor-pointer ${
+              className={`p-1.5 sm:p-0.5 rounded-2xs cursor-pointer touch-manipulation ${
                 activeLayer?.locked ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
               }`}
             >
@@ -476,7 +481,7 @@ export const LayersPanel: React.FC = () => {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              className="w-11 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
+              className="w-11 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
             />
             <span className="text-[10px]">%</span>
           </div>
@@ -511,8 +516,21 @@ export const LayersPanel: React.FC = () => {
                   openModal('layer-styles');
                 }
               }}
-              onContextMenu={(e) => handleLayerContextMenu(e, layer)}
-              className={`flex items-center px-2 py-1.5 cursor-pointer transition-colors ${
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openLayerMenuAt(e.clientX, e.clientY, layer);
+              }}
+              onPointerDown={(e) => {
+                pressedLayerRef.current = layer;
+                longPress.onPointerDown(e);
+              }}
+              onPointerMove={longPress.onPointerMove}
+              onPointerUp={longPress.onPointerUp}
+              onPointerLeave={longPress.onPointerLeave}
+              onPointerCancel={longPress.onPointerCancel}
+              onClickCapture={longPress.onClickCapture}
+              className={`flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors touch-manipulation ${
                 isSelected
                   ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent'
                   : 'hover:bg-pea-darker/60 text-pea-text'
@@ -531,7 +549,7 @@ export const LayersPanel: React.FC = () => {
                     e.stopPropagation();
                     toggleGroupExpanded(layer.id);
                   }}
-                  className="p-0.5 text-pea-text hover:text-white mr-1"
+                  className="p-1.5 sm:p-0.5 text-pea-text hover:text-white mr-1 touch-manipulation"
                 >
                   {layer.expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 </button>
@@ -543,7 +561,7 @@ export const LayersPanel: React.FC = () => {
                   e.stopPropagation();
                   setLayerVisibility(layer.id, !layer.visible);
                 }}
-                className="p-1 text-pea-text hover:text-pea-bright mr-1"
+                className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright mr-1 touch-manipulation"
                 title={layer.visible ? 'Hide Layer' : 'Show Layer'}
               >
                 {layer.visible ? <Eye size={14} /> : <EyeOff size={14} className="opacity-40" />}
@@ -555,7 +573,7 @@ export const LayersPanel: React.FC = () => {
                   e.stopPropagation();
                   setLayerLocked(layer.id, !layer.locked);
                 }}
-                className="p-1 text-pea-text hover:text-pea-bright mr-1"
+                className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright mr-1 touch-manipulation"
                 title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
               >
                 {layer.locked ? (
@@ -632,7 +650,7 @@ export const LayersPanel: React.FC = () => {
             onClick={moveLayerUp}
             disabled={activeIndex >= layers.length - 1}
             title="Move Layer Up"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
           >
             <ChevronUp size={14} />
           </button>
@@ -640,7 +658,7 @@ export const LayersPanel: React.FC = () => {
             onClick={moveLayerDown}
             disabled={activeIndex <= 0}
             title="Move Layer Down"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
           >
             <ChevronDown size={14} />
           </button>
@@ -662,7 +680,7 @@ export const LayersPanel: React.FC = () => {
             onClick={() => activeLayer && addLayerMask(activeLayer.id)}
             disabled={!activeLayer || Boolean(activeLayer.maskCanvas) || activeLayer.isGroup}
             title="Add Layer Mask"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <CircleDot size={13} />
           </button>
@@ -725,7 +743,7 @@ export const LayersPanel: React.FC = () => {
             }}
             disabled={!activeLayer}
             title="New Adjustment Layer"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <Contrast size={13} />
           </button>
@@ -734,7 +752,7 @@ export const LayersPanel: React.FC = () => {
           <button
             onClick={() => createLayerGroup()}
             title="New Folder / Group (Ctrl+G)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
           >
             <FolderPlus size={13} />
           </button>
@@ -742,7 +760,7 @@ export const LayersPanel: React.FC = () => {
           <button
             onClick={() => addLayer()}
             title="Create New Layer"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
           >
             <Plus size={14} />
           </button>
@@ -751,7 +769,7 @@ export const LayersPanel: React.FC = () => {
             onClick={() => activeLayer && deleteLayer(activeLayer.id)}
             disabled={layers.length <= 1}
             title="Delete Layer"
-            className="p-1 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
+            className="p-1.5 sm:p-1 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <Trash2 size={13} />
           </button>

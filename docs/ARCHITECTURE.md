@@ -101,14 +101,19 @@ Last updated: 2026-11-07
 ## Privacy boundaries
 
 - Local files never leave the browser.
-- Remote URL import: direct request to the host, then a direct CORS fetch. Only if both fail, and only after
-  the user confirms, the URL is sent to `images.weserv.nl`.
+- Remote URL import: direct request to the host, then a direct CORS fetch, then PhotoEditooo's own
+  same-origin relay (`/api/proxy`). The relay fetches on the server, trusts the image's magic bytes rather
+  than the declared content type, follows a page link to the photo it advertises (`og:image`,
+  `twitter:image`, `image_src`, JSON-LD), and retries behind hotlink protection by varying Referer and
+  User-Agent. Only if all of that fails, and only after the user confirms, the URL is sent to
+  `images.weserv.nl` (which is also asked to transcode to JPEG when the browser cannot decode a format).
 - Google Fonts stylesheets/font files are requested only when a non-system font family is selected.
 - No analytics, telemetry or third-party scripts.
 
 ## Testing
 
 - Vitest (node environment) with a mock canvas in `src/utils/canvasHelper.ts`.
-- 42 suites / 244 tests as of this revision, covering compositing, history, selection geometry, filters,
-  PSD round-trips, project serialization, autosave, image loader consent and the worker job pipeline.
+- 50 suites / 326 tests as of this revision, covering compositing, history, selection geometry, filters,
+  PSD round-trips, project serialization, autosave, image loader consent, relay byte sniffing and
+  page-to-image resolution, and the worker job pipeline.
 - Browser smoke tests are manual and documented in `docs/TEST_REPORT.md`.

@@ -88,7 +88,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
   const handleOpenUrlPrompt = () => {
     openPromptModal({
       title: 'Open Image from URL',
-      label: 'Direct image link (JPEG, PNG, WebP, SVG):',
+      label: 'Image link or page link (JPEG, PNG, WebP, SVG, AVIF…):',
       placeholder: 'https://images.unsplash.com/...',
       confirmText: 'Load Image',
       onConfirm: (url) => {
@@ -141,9 +141,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
             <span className="font-black text-2xl sm:text-3xl tracking-tight select-none flex items-center">
               <span className="text-pea-bright font-extrabold">Photo</span>
               <span className="text-sky-400 font-black">Editooo</span>
-              <span className="ml-2.5 text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white shadow-md">
-                v2.1 Pro
-              </span>
             </span>
           </div>
           <p className="text-xs sm:text-sm text-pea-muted font-medium tracking-wide mt-2.5">

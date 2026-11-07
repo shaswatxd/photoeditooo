@@ -3,6 +3,31 @@
 All notable changes to PhotoEditooo. The project follows a semantic-ish scheme: major for incompatible
 project-format changes, minor for feature sets, patch for fixes.
 
+## [Unreleased]
+
+### Changed
+
+- The version number now lives only in **Settings** (header, About tab and footer). It no longer appears on the
+  menu bar, the Start screen badge or the status bar, and `APP_VERSION` finally matches `package.json`
+  (2.1.0 instead of the stale 1.3.0 project-format number).
+
+### Fixed
+
+- **Any image URL now opens.** The same-origin relay (`/api/proxy`) no longer trusts the upstream
+  `Content-Type`: it sniffs magic bytes, so CDNs that serve JPEG/PNG as `application/octet-stream` or
+  `text/plain` work instead of failing on a `nosniff` mismatch.
+- The relay resolves **web page links** to the photo they advertise (`og:image`, `og:image:secure_url`,
+  `twitter:image`, `link rel=image_src`, JSON-LD, first real `<img>`), so pasting an article, product page
+  or Pin opens its picture.
+- The relay retries behind **hotlink protection** by varying `Referer` and `User-Agent`, and follows up to
+  five redirects while re-validating every hop against the SSRF guard.
+- `vite dev` now mounts the relay, so "Open from URL" behaves locally exactly as it does on Vercel.
+- Google Images and Bing Images result URLs are unwrapped to the real file before loading.
+- Remote images are requested with `referrerPolicy: no-referrer`; the third-party proxy fallback is also
+  asked to transcode to JPEG when the browser cannot decode the served format.
+- **File → Open from URL...** is available while a document is open (it used to exist only on the Start
+  screen).
+
 ## [1.3.0] — 2026-11-07
 
 ### Added

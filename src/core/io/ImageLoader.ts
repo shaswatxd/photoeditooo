@@ -151,6 +151,9 @@ export class ImageLoader {
     const tryLoad = (src: string, isCors = true): Promise<Layer> => {
       return new Promise((resolve, reject) => {
         const img = new Image();
+        // A Referer pointing at the editor is a common hotlink block; a direct
+        // visit to the same image sends none.
+        img.referrerPolicy = 'no-referrer';
         if (isCors && !src.startsWith('data:') && !src.startsWith('blob:')) {
           img.crossOrigin = 'anonymous';
         }
@@ -177,7 +180,11 @@ export class ImageLoader {
       // 2. Direct fetch from the origin host
       if (/^https?:/i.test(trimmed)) {
         try {
-          const resp = await fetch(trimmed, { mode: 'cors', credentials: 'omit' });
+          const resp = await fetch(trimmed, {
+            mode: 'cors',
+            credentials: 'omit',
+            referrerPolicy: 'no-referrer',
+          });
           if (resp.ok) {
             const blob = await resp.blob();
             const objUrl = URL.createObjectURL(blob);
@@ -198,6 +205,7 @@ export class ImageLoader {
           try {
             const resp = await fetch(`${relay}?url=${encodeURIComponent(trimmed)}`, {
               credentials: 'omit',
+              referrerPolicy: 'no-referrer',
             });
             if (resp.ok) {
               const blob = await resp.blob();
@@ -239,12 +247,18 @@ export class ImageLoader {
           throw new ProxyConsentRequiredError(trimmed);
         }
 
+        const clean = trimmed.replace(/^https?:\/\//i, '');
+        const proxyUrl = `https://${ProxyConsentRequiredError.PROXY_HOST}/?url=${encodeURIComponent(clean)}`;
         try {
-          const clean = trimmed.replace(/^https?:\/\//i, '');
-          const proxyUrl = `https://${ProxyConsentRequiredError.PROXY_HOST}/?url=${encodeURIComponent(clean)}`;
           return await tryLoad(proxyUrl, true);
         } catch {
-          throw new Error('Could not load image through the proxy: the host rejected the request.');
+          // The proxy can also transcode, which rescues formats the browser
+          // itself cannot decode (HEIC, some AVIF) and awkward colour profiles.
+          try {
+            return await tryLoad(`${proxyUrl}&output=jpg&q=92`, true);
+          } catch {
+            throw new Error('Could not load image through the proxy: the host rejected the request.');
+          }
         }
       }
 

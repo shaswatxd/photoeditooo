@@ -9,10 +9,11 @@ import { Layers, Settings, Search } from 'lucide-react';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
+  onOpenUrl?: (url: string) => void;
   onSaveFile?: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json') => void;
 }
 
-export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
+export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpenUrl }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1024
@@ -219,6 +220,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
+      // Photo, screenshot or article link: the loader resolves a page to the
+      // picture it advertises, so any URL is worth trying.
+      label: 'Open from URL...',
+      onClick: () => {
+        store.openPromptModal({
+          title: 'Open Image from URL',
+          label: 'Image link or page link (JPEG, PNG, WebP, SVG, AVIF…):',
+          placeholder: 'https://',
+          confirmText: 'Load Image',
+          onConfirm: (url) => {
+            if (url.trim()) onOpenUrl?.(url.trim());
+          },
+        });
+      },
+    },
+    {
       label: 'Sample Artwork Template',
       onClick: () => {
         store.loadSampleProject();
@@ -269,6 +286,25 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
   const isLayerLocked = !activeLayer || activeLayer.locked;
 
+  // Shared AI entry points. Kept in one place because the same commands are
+  // offered by the Edit menu, the Select menu and the phone menus, so each of
+  // them must behave (and report) identically.
+  const handleRemoveBackground = () => {
+    notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+    void store.removeBackground().then((ok) => {
+      if (ok) notify('✨ Background removed successfully!', 'success');
+      else notify('Could not remove background on active layer', 'warn');
+    });
+  };
+
+  const handleSelectSubject = () => {
+    notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+    void store.selectSubject().then((ok) => {
+      if (ok) notify('🎯 Subject selected automatically!', 'success');
+      else notify('Could not clearly isolate subject', 'warn');
+    });
+  };
+
   // 2. Edit Menu
   const editItems: MenuItem[] = [
     {
@@ -282,6 +318,20 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       shortcut: 'Ctrl+Y',
       disabled: !store.history.canRedo(),
       onClick: () => store.redo(),
+    },
+    { divider: true },
+    // AI actions live here as well as in the Select menu: below 768 px the
+    // Select menu is folded away, so Edit is the only menu that is always on
+    // screen and reachable by touch.
+    {
+      label: 'Remove Background (AI)',
+      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      onClick: handleRemoveBackground,
+    },
+    {
+      label: 'Select Subject (AI)',
+      disabled: !store.hasDocument || store.aiBusy,
+      onClick: handleSelectSubject,
     },
     { divider: true },
     {
@@ -688,24 +738,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Select Subject (AI)',
       shortcut: 'Alt+Shift+S',
       disabled: !store.hasDocument || store.aiBusy,
-      onClick: () => {
-        notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
-        void store.selectSubject().then((ok) => {
-          if (ok) notify('🎯 Subject selected automatically!', 'success');
-          else notify('Could not clearly isolate subject', 'warn');
-        });
-      },
+      onClick: handleSelectSubject,
     },
     {
       label: 'Remove Background (AI)',
       disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
-      onClick: () => {
-        notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
-        void store.removeBackground().then((ok) => {
-          if (ok) notify('✨ Background removed successfully!', 'success');
-          else notify('Could not remove background on active layer', 'warn');
-        });
-      },
+      onClick: handleRemoveBackground,
     },
     { divider: true },
     {
@@ -1142,7 +1180,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   return (
     <div
       ref={menuBarRef}
-      className="h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 sm:px-2 select-none relative z-50 overflow-visible justify-between"
+      className="h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
       {/* Menu Items - overflow-visible so dropdowns pop down cleanly */}
       <div className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5">
@@ -1171,21 +1209,18 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             onClick={() => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette'))}
             title="All Commands (Command Palette)"
             aria-label="Open command palette"
-            className="flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+            className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
           >
             <Search size={13} />
           </button>
         </div>
 
-        <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wider uppercase bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white shadow-xs select-none">
-          v2.1 Pro
-        </span>
 
         <button
           onClick={() => store.openModal('settings')}
           title="Settings (Ctrl+,) — Developed by ShaswatCrafts"
           aria-label="Open settings"
-          className="flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+          className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
         >
           <Settings size={13} />
         </button>

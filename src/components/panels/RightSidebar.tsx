@@ -46,7 +46,7 @@ export const RightSidebar: React.FC = () => {
         <div className="flex bg-pea-darker border-b border-pea-border text-xs">
           <button
             onClick={() => setSecondaryTab('history')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
               secondaryTab === 'history'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -57,7 +57,7 @@ export const RightSidebar: React.FC = () => {
           </button>
           <button
             onClick={() => setSecondaryTab('color')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
               secondaryTab === 'color'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -68,7 +68,7 @@ export const RightSidebar: React.FC = () => {
           </button>
           <button
             onClick={() => setSecondaryTab('properties')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1 font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 font-medium transition-colors ${
               secondaryTab === 'properties'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -97,7 +97,7 @@ export const RightSidebar: React.FC = () => {
         <div className="flex bg-pea-darker border-b border-pea-border text-xs">
           <button
             onClick={() => setRightSidebarTab('layers')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
               rightSidebarTab === 'layers'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -108,7 +108,7 @@ export const RightSidebar: React.FC = () => {
           </button>
           <button
             onClick={() => setRightSidebarTab('channels')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
               rightSidebarTab === 'channels'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -119,7 +119,7 @@ export const RightSidebar: React.FC = () => {
           </button>
           <button
             onClick={() => setRightSidebarTab('paths')}
-            className={`flex-1 py-1.5 flex items-center justify-center space-x-1.5 font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 font-medium transition-colors ${
               rightSidebarTab === 'paths'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -161,7 +161,7 @@ export const RightSidebar: React.FC = () => {
           />
 
           {/* Drawer container */}
-          <div className="relative ml-auto w-72 max-w-[85vw] h-full shadow-2xl border-l border-pea-border z-10">
+          <div className="relative ml-auto w-72 max-w-[85vw] h-full pb-[env(safe-area-inset-bottom)] shadow-2xl border-l border-pea-border z-10">
             {sidebarContent}
           </div>
         </div>

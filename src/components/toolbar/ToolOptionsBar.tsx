@@ -95,7 +95,7 @@ export const ToolOptionsBar: React.FC = () => {
 
   if (transformState.active) {
     return (
-      <div className="h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-3 text-xs text-pea-text select-none overflow-x-auto">
+      <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-2 sm:px-3 text-xs text-pea-text select-none overflow-x-auto">
         <div className="flex items-center space-x-4 shrink-0">
           <span className="font-semibold text-amber-400 uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
             <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
@@ -217,7 +217,7 @@ export const ToolOptionsBar: React.FC = () => {
   }
 
   return (
-    <div className="h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-3 text-xs text-pea-text select-none overflow-x-auto">
+    <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-2 sm:px-3 text-xs text-pea-text select-none overflow-x-auto">
       {/* Left tool options */}
       <div className="flex items-center space-x-4 shrink-0">
         <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none">
@@ -333,7 +333,9 @@ export const ToolOptionsBar: React.FC = () => {
                 <span className="w-7 text-[10px] text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
               </div>
             )}
-            <div className="flex items-center space-x-1.5 ml-2 pl-2 border-l border-pea-border">
+            {/* On a phone the options row scrolls sideways, so the AI actions are
+                pulled to the front to stay visible without horizontal scrolling. */}
+            <div className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-none sm:ml-2 sm:pl-2 sm:border-l sm:border-pea-border">
               <button
                 type="button"
                 disabled={aiBusy}

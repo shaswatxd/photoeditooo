@@ -6,15 +6,27 @@
   color-scheme: dark;
 }
 
+html,
 body {
   margin: 0;
   padding: 0;
   overflow: hidden;
+  /* Android Chrome fires pull-to-refresh when a long brush stroke drags down,
+     and iOS rubber-bands the page the same way. Neither may interrupt drawing. */
+  overscroll-behavior: none;
+}
+
+body {
   background-color: #181818;
   color: #cccccc;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
   -webkit-user-select: none;
+  /* No grey flash on tap and no callout sheet when a control is held down. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
 }
 
 /* Custom Photoshop/Photopea dark scrollbar */
@@ -41,4 +53,59 @@ body {
 .app-shell {
   height: 100vh;
   height: 100dvh;
+  /* Keep the shell clear of the notch, rounded corners and the home indicator. */
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+}
+
+/* Controls react on touch-down instead of waiting out the double-tap-zoom delay. */
+button,
+[role='button'],
+select,
+input[type='checkbox'],
+input[type='radio'] {
+  touch-action: manipulation;
+}
+
+@media (max-width: 767px) {
+  /* iOS Safari zooms the whole page when a focused field's font is under 16px.
+     The utility classes on each field would win on specificity, so this has to
+     be explicit. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* The range slider is the main adjustment control on a phone: give the track a
+     finger-height hit area. */
+  input[type='range'] {
+    min-height: 28px;
+  }
+
+  /* Spin buttons steal half of a 44px-wide field and are near-impossible to hit
+     with a finger; the value is typed or dragged instead. */
+  input[type='number']::-webkit-outer-spin-button,
+  input[type='number']::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  input[type='number'] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  /* Desktop fits the tool options into 20px-high controls; on touch every
+     control in that strip needs a reachable minimum. */
+  .tool-options-bar button,
+  .tool-options-bar select {
+    min-height: 28px;
+  }
+
+  .tool-options-bar input {
+    min-height: 24px;
+  }
 }

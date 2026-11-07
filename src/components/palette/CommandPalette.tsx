@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { notify } from '../common/ToastContainer';
 import { Search, Command, ArrowRight } from 'lucide-react';
 import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -51,6 +52,13 @@ export const CommandPalette: React.FC = () => {
     { id: 'file-canvas-size', title: 'Canvas Size...', category: 'File', action: () => store.openModal('canvas-size') },
 
     // Edit
+    { id: 'edit-remove-bg', title: 'Remove Background (AI)', category: 'Edit', action: () => {
+      notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+      void store.removeBackground().then((ok) => {
+        if (ok) notify('✨ Background removed successfully!', 'success');
+        else notify('Could not remove background on active layer', 'warn');
+      });
+    } },
     { id: 'edit-undo', title: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: () => store.undo() },
     { id: 'edit-redo', title: 'Redo', category: 'Edit', shortcut: 'Ctrl+Y', action: () => store.redo() },
     { id: 'edit-free-transform', title: 'Free Transform', category: 'Edit', shortcut: 'Ctrl+T', action: () => store.startTransform() },
@@ -64,6 +72,13 @@ export const CommandPalette: React.FC = () => {
     { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => { store.selectionMask.clear(); useEditorStore.setState({ selectionMask: store.selectionMask }); } },
     { id: 'sel-inv', title: 'Inverse Selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
     { id: 'sel-workpath', title: 'Make Work Path from Selection', category: 'Select', action: () => store.makeWorkPathFromSelection() },
+    { id: 'sel-subject-ai', title: 'Select Subject (AI)', category: 'Select', action: () => {
+      notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+      void store.selectSubject().then((ok) => {
+        if (ok) notify('🎯 Subject selected automatically!', 'success');
+        else notify('Could not clearly isolate subject', 'warn');
+      });
+    } },
 
     // Image & Filters
     { id: 'filter-gallery', title: 'Filter Gallery...', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },

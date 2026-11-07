@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ToolType } from '../../types/editor';
 import { ColorSwatches } from './ColorSwatches';
+import { useLongPress } from '../../hooks/useLongPress';
+import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import {
   Move,
   SquareDashed,
@@ -49,6 +51,7 @@ const GradientIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
 
 export const ToolDock: React.FC = () => {
   const { activeTool, setActiveTool, quickMaskMode, toggleQuickMask } = useEditorStore();
+  const touchHint = isMobileOrTouchDevice();
 
   const tools: ToolItem[] = [
     { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={15} /> },
@@ -132,16 +135,15 @@ export const ToolDock: React.FC = () => {
     { id: 'zoom', label: 'Zoom Tool', hotkey: 'Z', icon: <ZoomIn size={15} /> },
   ];
 
-  const handleToolContextMenu = (e: React.MouseEvent, toolId: ToolType) => {
-    e.preventDefault();
-    e.stopPropagation();
-
+  // Opens the tool-group menu at a screen position. Used by both the desktop
+  // right-click and the touch long press.
+  const openToolMenuAt = (x: number, y: number, toolId: ToolType) => {
     const store = useEditorStore.getState();
 
     if (toolId === 'marquee-rect' || toolId === 'marquee-ellipse' || toolId === 'lasso' || toolId === 'magic-wand') {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Selection Tools',
         items: [
           {
@@ -176,8 +178,8 @@ export const ToolDock: React.FC = () => {
 
     if (toolId === 'brush' || toolId === 'clone-stamp' || toolId === 'eraser') {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Painting & Erasing',
         items: [
           {
@@ -202,8 +204,8 @@ export const ToolDock: React.FC = () => {
 
     if (toolId === 'dodge' || toolId === 'burn' || toolId === 'sponge') {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Toning Tools',
         items: [
           {
@@ -228,8 +230,8 @@ export const ToolDock: React.FC = () => {
 
     if (toolId === 'blur' || toolId === 'sharpen' || toolId === 'smudge') {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Focus & Smudge Tools',
         items: [
           {
@@ -254,8 +256,8 @@ export const ToolDock: React.FC = () => {
 
     if (toolId === 'gradient' || toolId === 'paint-bucket') {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Gradient & Fill Tools',
         items: [
           {
@@ -275,8 +277,8 @@ export const ToolDock: React.FC = () => {
 
     if (toolId === 'shape-rect' || toolId.startsWith('shape-')) {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Shape Tools',
         items: [
           {
@@ -306,8 +308,8 @@ export const ToolDock: React.FC = () => {
 
     if (toolId === 'hand' || toolId === 'zoom') {
       store.openContextMenu({
-        x: e.clientX + 10,
-        y: e.clientY - 10,
+        x,
+        y,
         title: 'Navigation Tools',
         items: [
           {
@@ -328,8 +330,16 @@ export const ToolDock: React.FC = () => {
     store.setActiveTool(toolId);
   };
 
+  // Which tool the finger is currently holding; the long press callback only
+  // receives coordinates, so the tool travels through a ref.
+  const pressedToolRef = useRef<ToolType | null>(null);
+  const longPress = useLongPress((x, y) => {
+    const toolId = pressedToolRef.current;
+    if (toolId) openToolMenuAt(x, y, toolId);
+  });
+
   return (
-    <div className="w-9 sm:w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="w-10 bg-pea-darker border-r border-pea-border flex flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <div className="flex flex-col space-y-0.5">
         {tools.map((t) => {
           const isActive =
@@ -356,9 +366,23 @@ export const ToolDock: React.FC = () => {
                     : t.id
                 )
               }
-              onContextMenu={(e) => handleToolContextMenu(e, t.id)}
-              title={`${t.label} (${t.hotkey}) — Right-click for options`}
-              className={`w-7 h-7 relative flex items-center justify-center rounded-xs transition-colors cursor-pointer ${
+              onContextMenu={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openToolMenuAt(e.clientX + 10, e.clientY - 10, t.id);
+              }}
+              onPointerDown={(e) => {
+                // Only tools with a sub-tool group have anything to show.
+                pressedToolRef.current = t.hasSubTools ? t.id : null;
+                longPress.onPointerDown(e);
+              }}
+              onPointerMove={longPress.onPointerMove}
+              onPointerUp={longPress.onPointerUp}
+              onPointerLeave={longPress.onPointerLeave}
+              onPointerCancel={longPress.onPointerCancel}
+              onClickCapture={longPress.onClickCapture}
+              title={`${t.label} (${t.hotkey}) — ${touchHint ? 'Long-press' : 'Right-click'} for options`}
+              className={`w-9 h-9 sm:w-7 sm:h-7 relative flex items-center justify-center rounded-xs transition-colors cursor-pointer touch-manipulation ${
                 isActive
                   ? 'bg-pea-hover text-pea-bright border border-pea-border'
                   : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
@@ -380,7 +404,7 @@ export const ToolDock: React.FC = () => {
         <button
           onClick={toggleQuickMask}
           title={quickMaskMode ? 'Standard Mode (Q) — Exit Quick Mask' : 'Edit in Quick Mask Mode (Q)'}
-          className={`w-7 h-7 flex items-center justify-center rounded-xs transition-colors cursor-pointer ${
+          className={`w-9 h-9 sm:w-7 sm:h-7 flex items-center justify-center rounded-xs transition-colors cursor-pointer touch-manipulation ${
             quickMaskMode
               ? 'bg-red-500/20 text-red-400 border border-red-500/40 shadow-xs'
               : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'

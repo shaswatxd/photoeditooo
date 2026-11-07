@@ -9,38 +9,201 @@
  *   GET /api/proxy?url=<encoded url>  ->  200 image bytes
  *                                       400 bad input
  *                                       403 blocked target (SSRF guard)
+ *                                       404 image not found upstream
  *                                       413 too large
- *                                       415 not an image
- *                                       502 upstream failure
+ *                                       415 not an image / page without a photo
+ *                                       502/504 upstream failure
+ *
+ * "Any URL loads" is the goal, so the relay does what a browser does not:
+ *   - trusts the bytes, not the Content-Type (many CDNs send octet-stream);
+ *   - follows a page link to the photo it advertises (og:image, twitter:image…);
+ *   - retries behind hotlink protection by varying Referer/User-Agent.
  */
 import { normalizeTarget, resolveSafeHost } from './_lib/target.mjs';
+import { isHtmlBody, sniffImageMime } from './_lib/sniff.mjs';
+import { extractImageUrl } from './_lib/htmlImage.mjs';
 
 const MAX_BYTES = 30 * 1024 * 1024;
-const TIMEOUT_MS = 15000;
-const MAX_REDIRECTS = 3;
+const MAX_PAGE_BYTES = 512 * 1024;
+const SNIFF_BYTES = 4096;
+const TIMEOUT_MS = 20000;
+const MAX_REDIRECTS = 5;
+const MAX_PAGE_HOPS = 2;
 
-const UPSTREAM_HEADERS = {
-  // Some CDNs refuse requests without a browser-ish UA / Accept header.
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
-  Accept: 'image/png,image/jpeg,image/webp,image/gif,image/*;q=0.8,*/*;q=0.5',
+const DESKTOP_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+const MOBILE_UA =
+  'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+
+const BASE_HEADERS = {
+  'User-Agent': DESKTOP_UA,
+  // No AVIF on purpose: some Android WebViews and older Safari builds cannot
+  // decode it, and "the photo opens" matters more than the smallest byte count.
+  Accept: 'image/webp,image/png,image/jpeg,image/gif,image/*;q=0.9,*/*;q=0.5',
   'Accept-Language': 'en-US,en;q=0.9',
   'Cache-Control': 'no-cache',
 };
 
+/** Hotlink protection keys on Referer/User-Agent; a direct visit still works. */
+const VARIANTS = [
+  { name: 'plain', headers: () => ({ ...BASE_HEADERS }) },
+  { name: 'referer', headers: (url) => ({ ...BASE_HEADERS, Referer: `${url.origin}/` }) },
+  {
+    name: 'mobile',
+    headers: (url) => ({ ...BASE_HEADERS, 'User-Agent': MOBILE_UA, Referer: `${url.origin}/` }),
+  },
+];
+
+const RETRY_STATUSES = new Set([401, 403, 406, 451]);
+
+class RelayError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = 'RelayError';
+    this.status = status;
+  }
+}
+
 function sendError(res, status, message) {
-  const body = JSON.stringify({ error: message });
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.end(body);
+  res.end(JSON.stringify({ error: message }));
 }
 
-function isImageType(type) {
-  if (/^image\//i.test(type)) return true;
-  // Some hosts serve images as generic binaries.
-  return /^application\/octet-stream/i.test(type) && type.length > 0;
+async function readAtMost(reader, limit) {
+  const chunks = [];
+  let total = 0;
+  while (total < limit) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    const chunk = Buffer.from(value);
+    chunks.push(chunk);
+    total += chunk.length;
+  }
+  return Buffer.concat(chunks);
+}
+
+async function fetchFollowingRedirects(startUrl, headersFor, signal) {
+  let current = startUrl;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const response = await fetch(current, {
+      redirect: 'manual',
+      signal,
+      headers: headersFor(new URL(current)),
+    });
+
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location');
+      if (!location) return { response, finalUrl: current };
+      await response.body?.cancel().catch(() => {});
+
+      let next;
+      try {
+        next = new URL(location, current);
+      } catch {
+        throw new RelayError(502, 'The image host sent an invalid redirect');
+      }
+
+      // Every hop is re-validated: a redirect must not reach a private address.
+      const nextTarget = normalizeTarget(next.href);
+      if (!nextTarget.ok) throw new RelayError(403, 'Redirected to a blocked host');
+      try {
+        await resolveSafeHost(nextTarget.hostname);
+      } catch {
+        throw new RelayError(403, 'Redirected to a blocked host');
+      }
+
+      current = nextTarget.url;
+      continue;
+    }
+
+    return { response, finalUrl: current };
+  }
+
+  throw new RelayError(502, 'The image host redirected too many times');
+}
+
+async function fetchWithHotlinkFallbacks(url, signal) {
+  let last = null;
+  for (const variant of VARIANTS) {
+    last = await fetchFollowingRedirects(url, variant.headers, signal);
+    if (!RETRY_STATUSES.has(last.response.status)) return last;
+    await last.response.body?.cancel().catch(() => {});
+  }
+  return last;
+}
+
+/**
+ * Resolves any URL to image bytes: direct image, redirect chain, or the photo a
+ * web page advertises. Returns a reader positioned after the sniffed header so
+ * the caller streams the rest without buffering the whole file.
+ */
+async function fetchImage(url, signal, depth) {
+  const { response, finalUrl } = await fetchWithHotlinkFallbacks(url, signal);
+
+  if (response.status === 404) {
+    throw new RelayError(404, 'That URL is not a reachable image (404)');
+  }
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => {});
+    if (response.status === 401 || response.status === 403 || response.status === 451) {
+      throw new RelayError(403, 'The image host refuses automated requests (hotlink protection)');
+    }
+    throw new RelayError(502, `Image host responded with ${response.status}`);
+  }
+
+  const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  const declaredLength = Number(response.headers.get('content-length') || 0);
+  if (declaredLength > MAX_BYTES) {
+    await response.body?.cancel().catch(() => {});
+    throw new RelayError(413, 'Image is larger than the 30 MB limit');
+  }
+  if (!response.body) {
+    throw new RelayError(502, 'The host returned an empty response');
+  }
+
+  const reader = response.body.getReader();
+  const head = await readAtMost(reader, SNIFF_BYTES);
+
+  if (isHtmlBody(head, contentType)) {
+    const rest = await readAtMost(reader, MAX_PAGE_BYTES - head.length);
+    await reader.cancel().catch(() => {});
+
+    if (depth >= MAX_PAGE_HOPS) {
+      throw new RelayError(415, 'That page points to another page, not to an image');
+    }
+
+    const html = Buffer.concat([head, rest]).toString('utf8');
+    const imageUrl = extractImageUrl(html, finalUrl);
+    if (!imageUrl) {
+      throw new RelayError(
+        415,
+        'That link is a web page without a preview image — open the image itself instead'
+      );
+    }
+
+    const nextTarget = normalizeTarget(imageUrl);
+    if (!nextTarget.ok) {
+      throw new RelayError(415, nextTarget.reason);
+    }
+    try {
+      await resolveSafeHost(nextTarget.hostname);
+    } catch {
+      throw new RelayError(415, 'That page points to a blocked host');
+    }
+
+    return fetchImage(nextTarget.url, signal, depth + 1);
+  }
+
+  const mime = sniffImageMime(head) || (/^image\//.test(contentType) ? contentType : null);
+  if (!mime) {
+    await reader.cancel().catch(() => {});
+    throw new RelayError(415, 'That URL is not an image');
+  }
+
+  return { reader, head, mime, finalUrl };
 }
 
 export default async function handler(req, res) {
@@ -68,93 +231,50 @@ export default async function handler(req, res) {
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    // Validate the first hop.
-    await resolveSafeHost(target.hostname);
-
-    let current = target.url;
-    let upstream;
-
-    // Follow redirects manually so every hop is re-validated (no DNS rebinding
-    // straight into a private network through a redirect).
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      upstream = await fetch(current, {
-        redirect: 'manual',
-        signal: controller.signal,
-        headers: UPSTREAM_HEADERS,
-      });
-
-      if (upstream.status >= 300 && upstream.status < 400) {
-        const location = upstream.headers.get('location');
-        if (!location) break;
-        const next = new URL(location, current);
-        const nextTarget = normalizeTarget(next.href);
-        if (!nextTarget.ok) {
-          sendError(res, 403, 'Redirected to a blocked host');
-          return;
-        }
-        await resolveSafeHost(nextTarget.hostname);
-        current = nextTarget.url;
-        continue;
-      }
-      break;
-    }
-
-    if (!upstream) {
-      sendError(res, 502, 'Could not reach the image host');
+    try {
+      await resolveSafeHost(target.hostname);
+    } catch {
+      sendError(res, 403, 'Blocked host');
       return;
     }
 
-    if (upstream.status === 404) {
-      sendError(res, 404, 'Image not found (404)');
-      return;
-    }
-    if (!upstream.ok) {
-      sendError(res, 502, `Image host responded with ${upstream.status}`);
-      return;
-    }
-
-    const contentType = upstream.headers.get('content-type') || '';
-    if (/^text\/html/i.test(contentType)) {
-      sendError(res, 415, 'That link is a web page, not an image — copy the direct image address.');
-      return;
-    }
-    if (!isImageType(contentType) && contentType) {
-      sendError(res, 415, 'That URL is not an image');
-      return;
-    }
-
-    const declaredLength = Number(upstream.headers.get('content-length') || 0);
-    if (declaredLength > MAX_BYTES) {
-      sendError(res, 413, 'Image is larger than the 30 MB limit');
-      return;
-    }
+    const image = await fetchImage(target.url, controller.signal, 0);
 
     res.statusCode = 200;
-    res.setHeader('Content-Type', contentType || 'application/octet-stream');
+    res.setHeader('Content-Type', image.mime);
     res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', 'inline');
     // The bytes are untrusted: keep them inert if ever opened directly.
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
 
-    if (req.method === 'HEAD' || !upstream.body) {
+    if (req.method === 'HEAD') {
+      await image.reader.cancel().catch(() => {});
       res.end();
       return;
     }
 
-    let received = 0;
-    for await (const chunk of upstream.body) {
-      received += chunk.length;
+    if (image.head.length > 0) res.write(image.head);
+
+    let received = image.head.length;
+    for (;;) {
+      const { done, value } = await image.reader.read();
+      if (done) break;
+      received += value.length;
       if (received > MAX_BYTES) {
         res.destroy();
         return;
       }
-      res.write(chunk);
+      res.write(Buffer.from(value));
     }
     res.end();
   } catch (error) {
     if (res.headersSent) {
       res.destroy();
+      return;
+    }
+    if (error instanceof RelayError) {
+      sendError(res, error.status, error.message);
       return;
     }
     if (error instanceof Error && error.name === 'AbortError') {

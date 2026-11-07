@@ -57,7 +57,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
         type="button"
         onClick={onToggle}
         onMouseEnter={onMouseEnter}
-        className={`px-1.5 sm:px-2.5 py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
+        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
           isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
       >
@@ -99,7 +99,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       }
                     }
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubOpen
@@ -140,7 +140,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                               onClose();
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-1.5 text-left text-xs ${
+                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
                             sub.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                               : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer'
