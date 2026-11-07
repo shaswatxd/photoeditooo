@@ -32,11 +32,16 @@ import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
 import { SvgExporter } from './core/io/SvgExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
+import { TiffEncoder } from './core/io/TiffEncoder';
+import { PdfExporter } from './core/io/PdfExporter';
+import { downloadBytes } from './core/io/download';
+import { Compositor } from './core/Compositor';
+import { createCanvas } from './utils/canvasHelper';
 import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
-import { DEVELOPER_CREDIT } from './config/appInfo';
+import { DEVELOPER_CREDIT, APP_VERSION } from './config/appInfo';
 
 export const App: React.FC = () => {
   const store = useEditorStore();
@@ -383,7 +388,9 @@ export const App: React.FC = () => {
   openUrlRef.current = handleOpenUrl;
 
   // Handle Export / Save
-  const handleSaveFile = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json') => {
+  const handleSaveFile = async (
+    format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json' | 'tiff' | 'pdf'
+  ) => {
     const { document: doc, layers } = store;
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
 
@@ -397,6 +404,25 @@ export const App: React.FC = () => {
         const warnings = SvgExporter.download(layers, doc.width, doc.height, baseName);
         for (const warning of warnings) {
           notify(warning, 'warn', 7000);
+        }
+      } else if (format === 'tiff' || format === 'pdf') {
+        // Print formats: flatten the composite, then encode at 300 DPI.
+        const exportCanvas = createCanvas(doc.width, doc.height);
+        const exportCtx = exportCanvas.getContext('2d');
+        if (!exportCtx) throw new Error('Could not create the export canvas');
+        Compositor.compositeLayers(layers, exportCtx, doc.width, doc.height);
+
+        const software = `PhotoEditooo ${APP_VERSION}`;
+        if (format === 'tiff') {
+          const bytes = TiffEncoder.encodeCanvas(exportCanvas, { dpi: 300, software });
+          downloadBytes(bytes, `${baseName}.tiff`, 'image/tiff');
+        } else {
+          const bytes = await PdfExporter.encodeCanvas(exportCanvas, {
+            dpi: 300,
+            title: baseName,
+            software,
+          });
+          downloadBytes(bytes, `${baseName}.pdf`, 'application/pdf');
         }
       } else if (format === 'json') {
         ProjectSerializer.downloadProject({

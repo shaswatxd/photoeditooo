@@ -5,6 +5,24 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Added
+
+- **TIFF export** (`File → Export as TIFF`) — baseline RGBA TIFF at 300 DPI, multi-strip so large documents
+  do not become one allocation, alpha written as unassociated. Verified by decoding the output with Pillow
+  (dimensions, DPI and every sampled pixel match).
+- **PDF export** (`File → Export as PDF`) — single page sized from the requested DPI, composite flattened over
+  white and embedded as a Flate-compressed image XObject; Info dictionary carries the document name.
+  Verified by decompressing the stream (byte count and pixels match) and checking every xref offset.
+- **Saved selections** (`Save Selection` / `Load Selection` / `Delete Saved Selection`) — the current selection
+  is captured as a named, document-sized channel and can be recalled later. Replaces the previous
+  placeholder that only printed a toast.
+- **Distribute layers** horizontally / vertically (Edit menu) — evens out layer centres between the outermost
+  layers, skips locked layers, and is undoable.
+- **Brush dynamics** — stylus/touch pressure now scales dab size and opacity, with a spacing control and a
+  Pressure toggle in the brush options bar. A mouse stroke is unaffected (mouse pressure is always 0.5).
+- **Real Refine Edge** — the selection-menu command now runs a smooth + feather pass instead of a placeholder
+  toast.
+
 ### Changed
 
 - **Undo history no longer copies the whole document on every step.** Snapshots are copy-on-write: a layer's

@@ -10,7 +10,9 @@ import { Layers, Settings, Search } from 'lucide-react';
 interface MenuBarProps {
   onOpenFile?: () => void;
   onOpenUrl?: (url: string) => void;
-  onSaveFile?: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json') => void;
+  onSaveFile?: (
+    format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json' | 'tiff' | 'pdf'
+  ) => void;
 }
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpenUrl }) => {
@@ -266,6 +268,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
       onClick: () => onSaveFile?.('webp'),
     },
     {
+      label: 'Export as TIFF (print, 300 DPI)',
+      disabled: !store.hasDocument,
+      onClick: () => onSaveFile?.('tiff'),
+    },
+    {
+      label: 'Export as PDF (print, 300 DPI)',
+      disabled: !store.hasDocument,
+      onClick: () => onSaveFile?.('pdf'),
+    },
+    {
       label: 'Export as SVG (vector shapes & text)',
       disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('svg'),
@@ -454,6 +466,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
       onClick: () => {
         store.fillSelectionContent(store.backgroundColor);
       },
+    },
+    { divider: true },
+    {
+      label: 'Distribute Horizontally',
+      disabled: !store.hasDocument || store.layers.length < 3,
+      onClick: () => store.distributeLayers('horizontal'),
+    },
+    {
+      label: 'Distribute Vertically',
+      disabled: !store.hasDocument || store.layers.length < 3,
+      onClick: () => store.distributeLayers('vertical'),
     },
   ];
 

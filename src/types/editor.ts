@@ -209,6 +209,10 @@ export interface ToolOptions {
   brushSize: number;
   brushHardness: number;
   brushOpacity: number;
+  /** Dab spacing as a fraction of the brush diameter (0.05 = dense, 1 = loose). */
+  brushSpacing?: number;
+  /** Scale dab size with stylus/touch pressure. */
+  brushPressureSize?: boolean;
   eraserSize: number;
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand

@@ -13,6 +13,7 @@ export class EraserTool extends BaseTool {
   private isErasing: boolean = false;
   private lastX: number = 0;
   private lastY: number = 0;
+  private pressure: number = 1;
 
   constructor(options?: Partial<EraserOptions>) {
     super();
@@ -31,17 +32,34 @@ export class EraserTool extends BaseTool {
     return { ctx: layer.ctx, isMask: false };
   }
 
-  public onPointerDown(x: number, y: number, layer: Layer): void {
+  public onPointerDown(x: number, y: number, layer: Layer, pressure?: number): void {
     if (layer.locked) return;
     this.isErasing = true;
     this.lastX = x;
     this.lastY = y;
+    if (pressure !== undefined) this.pressure = Math.max(0, Math.min(1, pressure));
 
     this.erasePoint(x, y, layer);
   }
 
-  public onPointerMove(x: number, y: number, layer: Layer): void {
+  public onPointerMove(x: number, y: number, layer: Layer, pressure?: number): void {
     if (!this.isErasing || layer.locked) return;
+    if (pressure !== undefined) this.pressure = Math.max(0, Math.min(1, pressure));
+
+    // A light stylus press erases a narrower band: stamp dabs so the width can
+    // taper instead of one constant-width line.
+    if (this.pressure < 0.999) {
+      const dist = Math.hypot(x - this.lastX, y - this.lastY);
+      const step = Math.max(0.5, (this.getEffectiveSize() / 2) * 0.25);
+      const numSteps = Math.max(1, Math.ceil(dist / step));
+      for (let s = 1; s <= numSteps; s++) {
+        const t = s / numSteps;
+        this.erasePoint(this.lastX + (x - this.lastX) * t, this.lastY + (y - this.lastY) * t, layer);
+      }
+      this.lastX = x;
+      this.lastY = y;
+      return;
+    }
 
     const { ctx, isMask } = this.getTarget(layer);
     ctx.save();
@@ -57,7 +75,7 @@ export class EraserTool extends BaseTool {
       ctx.globalCompositeOperation = 'destination-out';
     }
     ctx.globalAlpha = this.options.opacity;
-    ctx.lineWidth = this.options.size;
+    ctx.lineWidth = this.getEffectiveSize();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
 
@@ -80,6 +98,12 @@ export class EraserTool extends BaseTool {
     this.isErasing = false;
     this.lastX = 0;
     this.lastY = 0;
+    this.pressure = 1;
+  }
+
+  /** Diameter actually erased at the current pressure. */
+  public getEffectiveSize(): number {
+    return Math.max(1, this.options.size * (0.15 + 0.85 * this.pressure));
   }
 
   private erasePoint(x: number, y: number, layer: Layer): void {
@@ -98,7 +122,7 @@ export class EraserTool extends BaseTool {
     ctx.globalAlpha = this.options.opacity;
 
     ctx.beginPath();
-    ctx.arc(x - layer.x, y - layer.y, this.options.size / 2, 0, Math.PI * 2);
+    ctx.arc(x - layer.x, y - layer.y, this.getEffectiveSize() / 2, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

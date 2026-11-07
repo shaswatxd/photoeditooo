@@ -251,3 +251,16 @@ Runner-up worth scheduling next: worker pool sized by `hardwareConcurrency` (we 
 - **Photopea export format list** — the homepage lists opens, not saves. Enumerate from the Save dialog before claiming a specific export set.
 - **Adobe's 40 MB / 8,000×8,000 limits** — these appear in the error strings of the free quick-action widget on the product page; do not attribute them to the full editor without checking the editor's own limits.
 - **`docs/AI_FEATURES.md` and `docs/ROADMAP.md` are stale** — both say AI and content-aware fill are unimplemented while `src/core/ai/` ships MediaPipe segmentation, saliency subject selection and an exemplar-diffusion fill. Fix the docs before any external comparison quotes them.
+
+---
+
+## 9. Status after the 2026-11-07 feature wave
+
+| Gap (§4) | Before | Now |
+| :--- | :--- | :--- |
+| 3. Format and colour breadth | PNG/JPEG/WebP + PSD out, no print output | **TIFF and PDF export added** (300 DPI, Flate-compressed PDF, TIFF decoded with Pillow). Import breadth, ICC and 16-bit are unchanged. |
+| 6. Retouch, transform and vector depth | No distribute, no brush dynamics | **Distribute layers** (horizontal/vertical) and **stylus pressure + spacing** for brush and eraser. Liquify, warp, patch and vector masks are still missing. |
+| Quality: placeholder commands | "Save Selection" and "Refine Edge" only showed a toast | **Save/load/delete selection** is a real channel model; **Refine Edge** runs smooth + feather. |
+
+Gaps 1 (non-destructive PSD round-trip), 2 (prompt-driven generative edit), 4 (GPU/tiled compositor) and
+5 (collaboration/cloud) are unchanged and remain the largest distance to Photopea / Photoshop web.

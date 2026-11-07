@@ -17,6 +17,16 @@ import {
   matteToDocumentMask,
 } from '../core/ai/SubjectMatte';
 
+export interface SavedSelection {
+  id: string;
+  name: string;
+  /** Document-sized mask, 0…255 per pixel. */
+  mask: Uint8Array;
+  width: number;
+  height: number;
+  createdAt: number;
+}
+
 export interface EditorStore {
   // Document state
   document: DocumentState;
@@ -187,6 +197,14 @@ export interface EditorStore {
   setLayerLockPixels: (id: string, lock: boolean) => void;
   setLayerLockPosition: (id: string, lock: boolean) => void;
   alignLayer: (type: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => void;
+  /** Even spacing of layer centres between the outermost layers (Photoshop's Distribute). */
+  distributeLayers: (axis: 'horizontal' | 'vertical') => void;
+
+  // Saved selections (the channels model: keep a selection and recall it later)
+  savedSelections: SavedSelection[];
+  saveSelection: (name?: string) => boolean;
+  loadSelection: (id: string) => boolean;
+  deleteSavedSelection: (id: string) => void;
   createGradientFillLayer: () => void;
   addLayerMask: (layerId?: string, fillWhite?: boolean) => void;
   removeLayerMask: (layerId?: string) => void;
@@ -262,6 +280,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     brushSize: 15,
     brushHardness: 0.9,
     brushOpacity: 1.0,
+    brushSpacing: 0.25,
+    brushPressureSize: true,
     eraserSize: 25,
     tolerance: 32,
     wandTolerance: 32,
@@ -376,6 +396,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         guides: [],
         activeTool: 'move',
         isDirty: false,
+        // Saved selections are document-sized buffers: they cannot outlive the document.
+        savedSelections: [],
       });
     },
 
@@ -473,6 +495,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     quickMaskMode: false,
     quickMaskCanvas: null,
+    savedSelections: [],
     toggleQuickMask: () => {
       const state = get();
       const nextMode = !state.quickMaskMode;
@@ -1453,6 +1476,91 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       layer.setPosition(newX, newY);
       set({ layers: [...layers], isDirty: true });
       get().pushHistory(`Align Layer (${type})`);
+    },
+
+    distributeLayers: (axis) => {
+      const { layers } = get();
+      // Groups have no pixels of their own; distributing them would be misleading.
+      const targets = layers.filter((l) => !l.isGroup && l.type !== 'group');
+      if (targets.length < 3) return;
+
+      const centerOf = (layer: Layer) =>
+        axis === 'horizontal' ? layer.x + layer.width / 2 : layer.y + layer.height / 2;
+
+      const sorted = [...targets].sort((a, b) => centerOf(a) - centerOf(b));
+      const firstCenter = centerOf(sorted[0]);
+      const lastCenter = centerOf(sorted[sorted.length - 1]);
+      const step = (lastCenter - firstCenter) / (sorted.length - 1);
+      if (!Number.isFinite(step) || step === 0) return;
+
+      let moved = 0;
+      for (let i = 1; i < sorted.length - 1; i++) {
+        const layer = sorted[i];
+        if (layer.locked || layer.lockPosition) continue;
+        const targetCenter = Math.round(firstCenter + step * i);
+        if (axis === 'horizontal') {
+          const nextX = Math.round(targetCenter - layer.width / 2);
+          if (nextX !== layer.x) {
+            layer.setPosition(nextX, layer.y);
+            moved++;
+          }
+        } else {
+          const nextY = Math.round(targetCenter - layer.height / 2);
+          if (nextY !== layer.y) {
+            layer.setPosition(layer.x, nextY);
+            moved++;
+          }
+        }
+      }
+
+      if (moved === 0) return;
+      set({ layers: [...get().layers], isDirty: true });
+      get().pushHistory(
+        `Distribute ${axis === 'horizontal' ? 'Horizontally' : 'Vertically'} (${sorted.length} layers)`
+      );
+    },
+
+    saveSelection: (name) => {
+      const state = get();
+      if (!state.hasDocument || !state.selectionMask.hasSelection()) return false;
+
+      const { width, height } = state.document;
+      const mask = state.selectionMask.getMaskData(width, height);
+      const entry: SavedSelection = {
+        id: 'sel_' + Math.random().toString(36).substring(2, 9),
+        name: name?.trim() || `Selection ${state.savedSelections.length + 1}`,
+        mask,
+        width,
+        height,
+        createdAt: Date.now(),
+      };
+
+      set({
+        savedSelections: [...state.savedSelections, entry],
+        isDirty: true,
+      });
+      return true;
+    },
+
+    loadSelection: (id) => {
+      const state = get();
+      const entry = state.savedSelections.find((selection) => selection.id === id);
+      if (!entry) return false;
+
+      const { width, height } = state.document;
+      // Saved selections belong to the document they were captured on.
+      if (entry.width !== width || entry.height !== height) return false;
+
+      state.selectionMask.syncFromMaskData(new Uint8Array(entry.mask), width, height);
+      set({ selectionMask: state.selectionMask, isDirty: true });
+      get().pushHistory(`Load Selection (${entry.name})`);
+      return true;
+    },
+
+    deleteSavedSelection: (id) => {
+      set((state) => ({
+        savedSelections: state.savedSelections.filter((selection) => selection.id !== id),
+      }));
     },
 
     createGradientFillLayer: () => {

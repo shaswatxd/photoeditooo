@@ -1,0 +1,34 @@
+feat(io,tools,layers): TIFF/PDF print export, saved selections, distribute, brush dynamics
+
+Print output (format breadth, competitor gap #3)
+- TiffEncoder: baseline little-endian TIFF, uncompressed RGB/RGBA, multi-strip,
+  unassociated alpha, 300 DPI resolution tags. Verified by decoding the output
+  with Pillow: dimensions, DPI and sampled pixels match exactly.
+- PdfExporter: single-page PDF sized from DPI (300 default), composite flattened
+  over white, Flate-compressed image XObject, Info dictionary with title.
+  Verified by decompressing the stream (byte count + pixels) and checking every
+  xref offset resolves to its object.
+- File menu and the export handler wire both formats through a shared
+  downloadBytes helper.
+
+Selections (were placeholder commands)
+- Saved selections: save the current selection as a named, document-sized mask
+  channel, load it back later, delete it; cleared when the document closes and
+  rejected when the document size changed.
+- Refine Edge now runs a real smooth + feather pass instead of only a toast.
+
+Layers
+- Distribute horizontally/vertically across all pixel layers (Edit menu), with
+  locked layers skipped and one undo entry.
+
+Brush/eraser dynamics (competitor gap #6)
+- Stylus/touch pressure scales dab size and opacity; mouse strokes are untouched
+  because a mouse always reports 0.5.
+- Spacing control plus a Pressure toggle in the brush options bar, dab-based
+  stroke when pressure or a soft brush requires varying width.
+
+Docs: feature audit, roadmap, changelog and the competitor gap analysis updated
+with what moved and what is still missing.
+
+Verified: 363 tests across 53 suites, tsc clean, production build clean, and the
+new formats/UI exercised against real canvas in Chromium.

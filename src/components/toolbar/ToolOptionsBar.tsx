@@ -437,6 +437,43 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
+        {/* Brush dynamics: dab spacing and stylus pressure */}
+        {activeTool === 'brush' && (
+          <div className="flex items-center space-x-3">
+            <label className="flex items-center space-x-1.5">
+              <span>Spacing:</span>
+              <input
+                type="range"
+                min="0.05"
+                max="1"
+                step="0.05"
+                value={toolOptions.brushSpacing ?? 0.25}
+                onChange={(e) => setToolOptions({ brushSpacing: Number(e.target.value) })}
+                className="w-16 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-8 text-right">
+                {Math.round((toolOptions.brushSpacing ?? 0.25) * 100)}%
+              </span>
+            </label>
+
+            <button
+              type="button"
+              onClick={() =>
+                setToolOptions({ brushPressureSize: !(toolOptions.brushPressureSize ?? true) })
+              }
+              title="Scale brush size with pen/touch pressure"
+              aria-pressed={toolOptions.brushPressureSize ?? true}
+              className={`px-2 py-0.5 rounded border text-[10px] transition-colors ${
+                (toolOptions.brushPressureSize ?? true)
+                  ? 'border-pea-accent text-pea-bright bg-pea-accent/15'
+                  : 'border-pea-border text-pea-muted hover:text-pea-text'
+              }`}
+            >
+              Pressure
+            </button>
+          </div>
+        )}
+
         {/* Eraser Controls */}
         {activeTool === 'eraser' && (
           <div className="flex items-center space-x-3">

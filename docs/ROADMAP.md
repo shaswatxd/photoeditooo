@@ -46,6 +46,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Multiple open documents / tabs | ⬜ | One document; tabs are a shell |
 | Versioned project snapshots (history of saves) | ⬜ | Single autosave slot |
 | Batch export / export presets | ⬜ | — |
+| Print output: TIFF + PDF export | ✅ | Baseline RGBA TIFF and single-page PDF at 300 DPI; TIFF decoded with Pillow, PDF stream verified |
 | Command palette | ✅ | Existing |
 | Workspace preferences / customisable panels | 🟡 | Settings panel stores workspace, history, autosave and worker preferences; panels themselves are fixed |
 
@@ -60,8 +61,8 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Layer effects: inner glow, bevel/emboss, satin, pattern overlay | ⬜ | Six of ten effects implemented |
 | Selection modes + modify (feather/expand/contract/smooth/border) | ✅ | — |
 | Quick selection / object selection / select subject | ⬜ | Requires a model; see `docs/AI_FEATURES.md` |
-| Refine Edge / Select and Mask workspace | ⬜ | — |
-| Save / load selection | ⬜ | Selections are session-only |
+| Refine Edge / Select and Mask workspace | 🟡 | One-click smooth 2px + feather 2px from the selection menu; no docked workspace yet |
+| Save / load selection | ✅ | Named document-sized mask channel, recall + delete from the selection menu |
 | Selection history (undo/redo of selection geometry) | ⬜ | Selection changes are not part of the snapshot stack, so the modify commands create history entries that only restore layers |
 | Selection to mask | 🟡 | Available via layer mask + fill; no one-click command |
 | PSD group/mask/clipping round-trip | ✅ | With warnings for lossy constructs |
@@ -71,12 +72,12 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 
 | Item | State | Notes |
 | :--- | :--- | :--- |
-| Brush flow / spacing / pressure / smoothing | ⬜ | Size, hardness, opacity only |
+| Brush flow / spacing / pressure / smoothing | 🟡 | Stylus/touch pressure scales size + opacity, spacing slider added; flow and smoothing missing |
 | Brush presets, custom tips, import/export | ⬜ | — |
 | Free transform with handles | ✅ | 8 handles + rotate |
 | Skew / distort / perspective / warp grid | ⬜ | — |
 | Liquify / puppet warp | ⬜ | — |
-| Healing, patch, content-aware fill | 🟡 / ⬜ / ⬜ | Spot healing exists; patch and content-aware fill do not |
+| Healing, patch, content-aware fill | 🟡 / ⬜ / ✅ | Spot healing + exemplar-diffusion content-aware fill exist; patch tool missing |
 | Dodge / burn / sponge / smudge | ✅ | — |
 | Red-eye removal | ⬜ | — |
 

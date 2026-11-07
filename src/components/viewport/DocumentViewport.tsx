@@ -30,6 +30,21 @@ interface DocumentViewportProps {
   onOpenUrl?: (url: string) => void;
 }
 
+/**
+ * Stylus/touch pressure for brush dynamics. A mouse reports 0.5 while a button
+ * is held (and 0 when not), so it is deliberately ignored: only a pen or a
+ * pressure-aware touch device can taper a stroke.
+ */
+function stylusPressure(event: React.PointerEvent): number | undefined {
+  const type = event.pointerType;
+  if (type !== 'pen' && type !== 'touch') return undefined;
+  const pressure = (event as React.PointerEvent & { pressure?: number }).pressure;
+  if (typeof pressure !== 'number' || !Number.isFinite(pressure) || pressure <= 0) {
+    return undefined;
+  }
+  return Math.min(1, pressure);
+}
+
 export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, onOpenUrl }) => {
   const store = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -532,9 +547,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         color: store.foregroundColor,
         opacity: store.toolOptions.brushOpacity,
         hardness: store.toolOptions.brushHardness,
+        spacing: store.toolOptions.brushSpacing ?? 0.25,
+        pressureSize: store.toolOptions.brushPressureSize ?? true,
       };
       toolsRef.current.brush.setSelectionMask(store.selectionMask);
-      toolsRef.current.brush.onPointerDown(docPos.x, docPos.y, activeLayer);
+      toolsRef.current.brush.onPointerDown(
+        docPos.x,
+        docPos.y,
+        activeLayer,
+        stylusPressure(e)
+      );
       useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
@@ -547,7 +569,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         hardness: 1.0,
       };
       toolsRef.current.eraser.setSelectionMask(store.selectionMask);
-      toolsRef.current.eraser.onPointerDown(docPos.x, docPos.y, activeLayer);
+      toolsRef.current.eraser.onPointerDown(
+        docPos.x,
+        docPos.y,
+        activeLayer,
+        stylusPressure(e)
+      );
       useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
@@ -755,10 +782,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     if (store.activeTool === 'brush') {
-      toolsRef.current.brush.onPointerMove(docPos.x, docPos.y, activeLayer);
+      toolsRef.current.brush.onPointerMove(docPos.x, docPos.y, activeLayer, stylusPressure(e));
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'eraser') {
-      toolsRef.current.eraser.onPointerMove(docPos.x, docPos.y, activeLayer);
+      toolsRef.current.eraser.onPointerMove(docPos.x, docPos.y, activeLayer, stylusPressure(e));
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerMove(docPos.x, docPos.y, activeLayer);
@@ -1325,7 +1352,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             label: 'Refine Edge...',
             disabled: !hasSel,
             onClick: () => {
-              showToast('Refine Edge: Selection boundaries optimized.');
+              // Real refine pass instead of a placeholder: smooth the outline,
+              // then feather it so the edge is usable on a composite.
+              state.selectionMask.smooth(2, state.document.width, state.document.height);
+              state.selectionMask.feather(2, state.document.width, state.document.height);
+              useEditorStore.setState({ selectionMask: state.selectionMask });
+              state.pushHistory('Refine Edge (smooth 2px + feather 2px)');
+              showToast('Refined selection edges (smooth 2px, feather 2px)');
             },
           },
           { divider: true },
@@ -1333,10 +1366,40 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             label: 'Save Selection',
             disabled: !hasSel,
             onClick: () => {
-              showToast('Selection saved to document channels.');
-              state.pushHistory('Save Selection');
+              const saved = state.saveSelection();
+              if (saved) {
+                const count = useEditorStore.getState().savedSelections.length;
+                showToast(`Selection saved as channel #${count}`);
+              } else {
+                showToast('Nothing to save: make a selection first');
+              }
             },
           },
+          ...state.savedSelections.map((selection) => ({
+            label: `Load Selection: ${selection.name}`,
+            onClick: () => {
+              const loaded = state.loadSelection(selection.id);
+              showToast(
+                loaded
+                  ? `Loaded selection "${selection.name}"`
+                  : 'That selection belongs to a different document size'
+              );
+            },
+          })),
+          ...(state.savedSelections.length > 0
+            ? [
+                {
+                  label: 'Delete Saved Selection',
+                  submenu: state.savedSelections.map((selection) => ({
+                    label: selection.name,
+                    onClick: () => {
+                      state.deleteSavedSelection(selection.id);
+                      showToast(`Deleted saved selection "${selection.name}"`);
+                    },
+                  })),
+                },
+              ]
+            : []),
           {
             label: 'Make Work Path',
             disabled: !hasSel,

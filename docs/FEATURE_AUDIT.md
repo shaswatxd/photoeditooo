@@ -11,14 +11,14 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | :--- | :--- | :--- |
 | Layered raster editing (unlimited layers within memory) | ✅ | Canvas 2D per layer |
 | Opacity, fill opacity, visibility, locking (all / pixels / position / transparency) | ✅ | — |
-| 12 blend modes | ✅ | Hue/Saturation/Colour/Luminosity not available in Canvas 2D |
+| 12 blend modes | ✅ | Plus hue / saturation / colour / luminosity — 16 total, validated on load |
 | Groups, nested groups, group visibility | ✅ | Group opacity/blend stored but not composited |
 | Layer masks, clipping masks | ✅ | Vector masks missing |
 | Layer styles (shadow, inner shadow, outer glow, stroke, colour overlay, gradient overlay) | 🟡 | 6 of 10 Photoshop effects |
 | Adjustment layers | 🟡 | 9 types, recomputed each composite |
 | Layer colour labels, rename, duplicate, reorder, merge down, merge visible, flatten | ✅ | — |
 | Align layers | ✅ | Single active layer alignment |
-| Distribute layers | ⬜ | — |
+| Distribute layers | ✅ | Horizontal / vertical centres across all pixel layers (Edit menu) |
 | Layer search/filter | ⬜ | — |
 
 ## Selection
@@ -29,8 +29,8 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | Add / subtract / intersect modes + modifier keys | ✅ |
 | Feather, expand, contract, smooth, border | ✅ |
 | Select all, deselect, inverse, colour range | ✅ |
-| Save / load selection | ⬜ |
-| Quick selection, object selection, select subject, refine edge | ⬜ |
+| Save / load selection | ✅ | Named, document-sized mask channel; recall from the selection menu |
+| Quick selection, object selection, select subject, refine edge | 🟡 | Quick selection + select subject ✅; "Refine Edge" is a one-click smooth + feather, no docked workspace |
 | Selection history (undo/redo of selection geometry) | ⬜ |
 | Selection to mask (one click) | ⬜ |
 
@@ -42,7 +42,7 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | Editable vector shape layers (fill, stroke, corner radius) | ✅ | Rect & ellipse; lines/custom shapes still paint pixels; no boolean ops |
 | Curved text (circular arc) | ✅ | −100…100 curve value, saved in the project |
 | Clone stamp, spot healing, dodge/burn/sponge, blur/sharpen/smudge | ✅ |
-| Brush presets, flow, spacing, pressure, custom tips | ⬜ |
+| Brush presets, flow, spacing, pressure, custom tips | 🟡 | Stylus/touch pressure drives size + opacity, spacing adjustable; presets, flow and custom tips missing |
 | Patch tool, content-aware fill, red-eye, object removal | ⬜ |
 
 ## Transform
@@ -68,6 +68,8 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | Capability | Status |
 | :--- | :--- |
 | PNG / JPEG / WebP export with quality | ✅ |
+| TIFF export | ✅ | Baseline RGBA, 300 DPI tag, multi-strip; verified by decoding with Pillow |
+| PDF export | ✅ | Single page, 300 DPI page size, Flate-compressed image; structure and stream verified |
 | PSD import/export with groups, masks, clipping | ✅ |
 | PSD text, effects, smart objects | ⛔ (warned) |
 | `.photoeditooo` project v1.3 with masks, groups, adjustments, locks, shapes, curved text | ✅ |
@@ -89,4 +91,4 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | Responsive layout, touch gestures | 🟡 |
 | Accessibility (focus traps, ARIA on dialogs) | 🟡 |
 | Privacy: local processing, opt-in proxy, no telemetry | ✅ |
-| AI features | ⬜ none shipped, none advertised |
+| AI features | ✅ | On-device MediaPipe segmentation (select subject, remove background) and exemplar-diffusion content-aware fill — local, no upload |

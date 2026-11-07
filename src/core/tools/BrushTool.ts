@@ -6,14 +6,29 @@ export interface BrushOptions {
   color: string;
   opacity: number;
   hardness: number;
+  /** Dab spacing as a fraction of the brush diameter. */
+  spacing?: number;
+  /** Scale the dab size with stylus pressure (default on). */
+  pressureSize?: boolean;
+  /** Scale opacity with stylus pressure (default on). */
+  pressureOpacity?: boolean;
 }
 
+/**
+ * Round brush with pressure and spacing.
+ *
+ * Pressure comes from `PointerEvent.pressure` and is only supplied for pen and
+ * touch input: a mouse always reports 0.5 while a button is held, so passing it
+ * through would halve every mouse stroke. With no pressure the brush behaves
+ * exactly as before.
+ */
 export class BrushTool extends BaseTool {
   public readonly name = 'brush';
   public options: BrushOptions;
   private isDrawing: boolean = false;
   private lastX: number = 0;
   private lastY: number = 0;
+  private pressure: number = 1;
 
   constructor(options?: Partial<BrushOptions>) {
     super();
@@ -22,6 +37,9 @@ export class BrushTool extends BaseTool {
       color: options?.color ?? '#000000',
       opacity: options?.opacity ?? 1.0,
       hardness: options?.hardness ?? 0.9,
+      spacing: options?.spacing ?? 0.25,
+      pressureSize: options?.pressureSize ?? true,
+      pressureOpacity: options?.pressureOpacity ?? true,
     };
   }
 
@@ -59,30 +77,60 @@ export class BrushTool extends BaseTool {
     };
   }
 
-  public onPointerDown(x: number, y: number, layer: Layer): void {
+  /** Current stylus pressure, clamped to 0…1. */
+  public getPressure(): number {
+    return this.pressure;
+  }
+
+  /** Diameter actually stamped at the current pressure. */
+  public getEffectiveSize(): number {
+    const scaled = this.options.pressureSize === false ? 1 : 0.15 + 0.85 * this.pressure;
+    return Math.max(1, this.options.size * scaled);
+  }
+
+  private getEffectiveOpacity(): number {
+    const base = Math.max(0, Math.min(1, this.options.opacity));
+    if (this.options.pressureOpacity === false) return base;
+    return Math.max(0, Math.min(1, base * (0.25 + 0.75 * this.pressure)));
+  }
+
+  private getSpacing(): number {
+    const raw = this.options.spacing ?? 0.25;
+    return Math.max(0.05, Math.min(1, raw));
+  }
+
+  public onPointerDown(x: number, y: number, layer: Layer, pressure?: number): void {
     if (layer.locked) return;
     this.isDrawing = true;
     this.lastX = x;
     this.lastY = y;
+    if (pressure !== undefined) this.applyPressure(pressure);
 
     this.drawPoint(x, y, layer);
   }
 
-  public onPointerMove(x: number, y: number, layer: Layer): void {
+  public onPointerMove(x: number, y: number, layer: Layer, pressure?: number): void {
     if (!this.isDrawing || layer.locked) return;
+    if (pressure !== undefined) this.applyPressure(pressure);
 
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
     const dist = Math.hypot(x - this.lastX, y - this.lastY);
 
-    if (hardness < 0.95 && dist > 1) {
-      const radius = Math.max(1, this.options.size / 2);
-      const step = Math.max(1, radius * 0.25);
-      const numSteps = Math.ceil(dist / step);
+    // A pressured or soft stroke is stamped dab by dab so the width can change
+    // along the stroke; a mouse stroke on a hard brush keeps the cheap line path.
+    const needsDabs = hardness < 0.95 || this.pressure < 0.999;
+
+    if (needsDabs && dist > 0) {
+      const radius = this.getEffectiveSize() / 2;
+      const step = Math.max(0.5, radius * this.getSpacing());
+      const numSteps = Math.max(1, Math.ceil(dist / step));
       for (let s = 1; s <= numSteps; s++) {
         const t = s / numSteps;
-        const curX = this.lastX + (x - this.lastX) * t;
-        const curY = this.lastY + (y - this.lastY) * t;
-        this.drawPoint(curX, curY, layer);
+        this.drawPoint(
+          this.lastX + (x - this.lastX) * t,
+          this.lastY + (y - this.lastY) * t,
+          layer
+        );
       }
     } else {
       const { ctx, color } = this.getTarget(layer);
@@ -92,9 +140,9 @@ export class BrushTool extends BaseTool {
       }
 
       ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
+      ctx.globalAlpha = this.getEffectiveOpacity();
       ctx.strokeStyle = color;
-      ctx.lineWidth = Math.max(1, this.options.size);
+      ctx.lineWidth = this.getEffectiveSize();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
@@ -118,6 +166,12 @@ export class BrushTool extends BaseTool {
     this.isDrawing = false;
     this.lastX = 0;
     this.lastY = 0;
+    this.pressure = 1;
+  }
+
+  private applyPressure(pressure: number): void {
+    const value = Number.isFinite(pressure) ? pressure : 1;
+    this.pressure = Math.max(0, Math.min(1, value));
   }
 
   private drawPoint(x: number, y: number, layer: Layer): void {
@@ -128,9 +182,9 @@ export class BrushTool extends BaseTool {
     }
 
     ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
+    ctx.globalAlpha = this.getEffectiveOpacity();
 
-    const radius = Math.max(1, this.options.size / 2);
+    const radius = this.getEffectiveSize() / 2;
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
 
     if (hardness < 0.95 && typeof ctx.createRadialGradient === 'function') {
