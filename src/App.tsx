@@ -32,7 +32,7 @@ import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
 import { SvgExporter } from './core/io/SvgExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
-import { autosave } from './core/io/autosave';
+import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
@@ -146,6 +146,25 @@ export const App: React.FC = () => {
     };
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+
+  // Autosave failures used to reach console.warn only, so the user kept
+  // believing the document was protected. Surface them once per message.
+  useEffect(() => {
+    let lastMessage = '';
+    const handleAutosaveError = (event: Event) => {
+      const message = (event as CustomEvent<{ message?: string }>).detail?.message;
+      if (!message || message === lastMessage) return;
+      lastMessage = message;
+      notify(message, 'warn', 8000);
+    };
+    window.addEventListener(AUTOSAVE_ERROR_EVENT, handleAutosaveError);
+    return () => window.removeEventListener(AUTOSAVE_ERROR_EVENT, handleAutosaveError);
+  }, []);
+
+  // Ask the browser not to evict the recovery slot when storage gets tight.
+  useEffect(() => {
+    void navigator.storage?.persist?.().catch(() => undefined);
   }, []);
 
   const handleRecoverSession = useCallback(async () => {
@@ -391,8 +410,8 @@ export const App: React.FC = () => {
         await ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
       }
       store.setDirty(false);
-      // An explicit export means the work is safe: drop the crash-recovery slot.
-      void autosave.clear();
+      // Keep the crash-recovery slot: exporting is not a guarantee that the tab
+      // survives the next minute, and the snapshot is the only copy of unsaved work.
       notify(`Exported successfully as ${format.toUpperCase()}`, 'success');
     } catch (err: any) {
       console.error('Export error:', err);

@@ -1009,6 +1009,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.y = Math.round(centerY - bbH / 2);
       }
 
+      layer.invalidateRenderCache();
       set({
         transformState: defaultTransformState,
         layers: [...state.layers],
@@ -2221,6 +2222,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
               layer.maskCtx = mCtx;
             }
           }
+          layer.invalidateRenderCache();
         } else {
           layer.x -= minX;
           layer.y -= minY;
@@ -2559,6 +2561,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     undo: () => {
+      const outgoing = get().layers;
       const snapshot = history.undo();
       if (snapshot) {
         set((state) => ({
@@ -2571,10 +2574,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           activeLayerId: snapshot.activeLayerId,
           historyEntries: history.getEntries(),
         }));
+        // The replaced layers are unreachable: free their canvases instead of
+        // leaving them to WebKit's canvas holding area.
+        Layer.releaseCanvases(outgoing);
       }
     },
 
     redo: () => {
+      const outgoing = get().layers;
       const snapshot = history.redo();
       if (snapshot) {
         set((state) => ({
@@ -2587,10 +2594,12 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           activeLayerId: snapshot.activeLayerId,
           historyEntries: history.getEntries(),
         }));
+        Layer.releaseCanvases(outgoing);
       }
     },
 
     jumpToHistory: (index) => {
+      const outgoing = get().layers;
       const snapshot = history.jumpTo(index);
       if (snapshot) {
         set((state) => ({
@@ -2603,6 +2612,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           activeLayerId: snapshot.activeLayerId,
           historyEntries: history.getEntries(),
         }));
+        Layer.releaseCanvases(outgoing);
       }
     },
 

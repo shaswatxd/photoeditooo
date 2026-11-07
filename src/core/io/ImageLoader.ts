@@ -69,8 +69,9 @@ export class ImageLoader {
 
     // Fast path: use createImageBitmap if available in the browser environment
     if (typeof createImageBitmap === 'function') {
+      let bitmap: ImageBitmap | null = null;
       try {
-        const bitmap = await createImageBitmap(file);
+        bitmap = await createImageBitmap(file);
         const clamped = clampDimensions(bitmap.width, bitmap.height);
         const layer = new Layer({
           name: layerName,
@@ -78,10 +79,13 @@ export class ImageLoader {
           height: clamped.height,
         });
         layer.ctx.drawImage(bitmap, 0, 0, clamped.width, clamped.height);
-        bitmap.close();
         return layer;
       } catch {
         // Fallback to object URL / Image element if createImageBitmap fails
+      } finally {
+        // The decode buffer is a full-size copy of the image: release it even
+        // when layer creation throws (e.g. the canvas budget is exhausted).
+        bitmap?.close?.();
       }
     }
 

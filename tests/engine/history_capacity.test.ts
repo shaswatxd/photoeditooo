@@ -32,10 +32,14 @@ describe('History capacity (Settings → Undo steps)', () => {
     expect(manager.getCurrentIndex()).toBe(1);
   });
 
-  it('releases memory accounting when entries are trimmed', () => {
+  it('releases memory accounting when entries with distinct pixels are trimmed', () => {
     const manager = new HistoryManager(20);
     const layer = makeLayer();
-    for (let i = 0; i < 6; i++) manager.pushState(`s${i}`, [layer], layer.id);
+    for (let i = 0; i < 6; i++) {
+      // Every edit bumps contentVersion, so each snapshot owns its own pixels.
+      layer.invalidateRenderCache();
+      manager.pushState(`s${i}`, [layer], layer.id);
+    }
 
     const before = manager.getTotalMemoryBytes();
     manager.setMaxEntries(2);
@@ -43,6 +47,25 @@ describe('History capacity (Settings → Undo steps)', () => {
 
     expect(after).toBeLessThan(before);
     expect(after).toBeGreaterThan(0);
+  });
+
+  it('shares pixel buffers when only layer properties change', () => {
+    const manager = new HistoryManager(20);
+    const layer = makeLayer();
+
+    manager.pushState('open', [layer], layer.id);
+    layer.setOpacity(0.5);
+    manager.pushState('opacity', [layer], layer.id);
+    layer.setVisible(false);
+    manager.pushState('hide', [layer], layer.id);
+
+    const entries = manager.getEntries();
+    expect(entries.length).toBe(3);
+    // Property edits reuse the previous snapshot's canvas instead of copying it.
+    expect(entries[1].layers[0].canvas).toBe(entries[0].layers[0].canvas);
+    expect(entries[2].layers[0].canvas).toBe(entries[0].layers[0].canvas);
+    expect(entries[2].layers[0].visible).toBe(false);
+    expect(manager.getTotalMemoryBytes()).toBe(8 * 8 * 4);
   });
 
   it('can raise the depth again without corrupting the stack', () => {

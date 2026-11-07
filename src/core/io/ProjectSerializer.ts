@@ -1,6 +1,7 @@
 import { Layer } from '../Layer';
 import { BlendMode, LayerType, TextData, LayerStyles, LayerColorLabel, AdjustmentData, ShapeData } from '../../types/editor';
 import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
+import { yieldToMainThread } from '../../utils/scheduling';
 
 export interface SerializedLayer {
   id?: string;
@@ -67,6 +68,32 @@ const MAX_PROJECT_LAYERS = 100;
 const MAX_AGGREGATE_PIXELS = 64_000_000;
 const SUPPORTED_MAJOR_VERSION = 1;
 const MAX_TEXT_LENGTH = 20_000;
+
+/** Layer pixels (mask counted twice) an incremental autosave will encode. */
+export const AUTOSAVE_MAX_PIXELS = 32_000_000;
+
+/**
+ * Thrown before any encoding work when a document is too large to snapshot on
+ * the main thread. Callers surface this to the user instead of freezing first
+ * and discarding the result afterwards.
+ */
+export class ProjectSizeError extends Error {
+  public readonly estimatedPixels: number;
+  public readonly maxPixels: number;
+
+  constructor(estimatedPixels: number, maxPixels: number) {
+    const format = (pixels: number) =>
+      pixels >= 1_000_000
+        ? `${(pixels / 1_000_000).toFixed(1)} MP`
+        : `${Math.max(1, Math.round(pixels / 1000))}k px`;
+    super(
+      `Document is too large to autosave (${format(estimatedPixels)} of layer pixels, limit ${format(maxPixels)}). Export a project file to keep your work.`
+    );
+    this.name = 'ProjectSizeError';
+    this.estimatedPixels = estimatedPixels;
+    this.maxPixels = maxPixels;
+  }
+}
 
 export class ProjectSerializer {
   public static parseOpacity(val: unknown): number {
@@ -163,14 +190,80 @@ export class ProjectSerializer {
     }
   }
 
-  public static serialize(project: {
-    name: string;
-    width: number;
-    height: number;
-    layers: Layer[];
-    activeLayerId?: string;
-  }): string {
-    const serializedLayers: SerializedLayer[] = project.layers.map((layer) => ({
+  /**
+   * Encoded data URL per canvas, keyed on the layer's contentVersion. Autosave
+   * re-encodes only the layers that actually changed since the last snapshot,
+   * turning a full-document PNG encode into a single-layer encode.
+   */
+  private static encodedCanvasCache = new WeakMap<
+    HTMLCanvasElement,
+    { version: number; dataUrl: string | undefined }
+  >();
+
+  /**
+   * Async PNG encode. `toBlob` lets the browser perform the encode off the main
+   * thread, and the FileReader round-trip keeps the event loop free while the
+   * base64 string is produced.
+   */
+  private static canvasToDataUrlAsync(
+    canvas: HTMLCanvasElement | null
+  ): Promise<string | undefined> {
+    if (!canvas) return Promise.resolve(undefined);
+
+    const asyncCanvas = canvas as HTMLCanvasElement & {
+      toBlob?: (callback: (blob: Blob | null) => void, type?: string) => void;
+    };
+    if (typeof asyncCanvas.toBlob !== 'function' || typeof FileReader === 'undefined') {
+      return Promise.resolve(this.canvasToDataUrl(canvas));
+    }
+
+    return new Promise<string | undefined>((resolve) => {
+      let settled = false;
+      const finish = (value: string | undefined) => {
+        if (settled) return;
+        settled = true;
+        resolve(value);
+      };
+
+      try {
+        asyncCanvas.toBlob!((blob) => {
+          if (!blob) {
+            finish(this.canvasToDataUrl(canvas));
+            return;
+          }
+          try {
+            const reader = new FileReader();
+            reader.onload = () =>
+              finish(typeof reader.result === 'string' ? reader.result : undefined);
+            reader.onerror = () => finish(undefined);
+            reader.readAsDataURL(blob);
+          } catch {
+            finish(undefined);
+          }
+        }, 'image/png');
+      } catch {
+        finish(this.canvasToDataUrl(canvas));
+      }
+    });
+  }
+
+  private static encodeCanvasIncremental(
+    canvas: HTMLCanvasElement | null,
+    version: number
+  ): Promise<string | undefined> {
+    if (!canvas) return Promise.resolve(undefined);
+    const cached = this.encodedCanvasCache.get(canvas);
+    if (cached && cached.version === version) return Promise.resolve(cached.dataUrl);
+
+    return this.canvasToDataUrlAsync(canvas).then((dataUrl) => {
+      this.encodedCanvasCache.set(canvas, { version, dataUrl });
+      return dataUrl;
+    });
+  }
+
+  /** Layer metadata without pixel payloads, shared by the sync and async paths. */
+  private static serializeLayerProps(layer: Layer): SerializedLayer {
+    return {
       id: layer.id,
       name: layer.name,
       width: layer.width,
@@ -196,9 +289,79 @@ export class ProjectSerializer {
       expanded: layer.expanded,
       maskEnabled: layer.maskEnabled,
       adjustment: layer.adjustment ? JSON.parse(JSON.stringify(layer.adjustment)) : undefined,
+    };
+  }
+
+  public static serialize(project: {
+    name: string;
+    width: number;
+    height: number;
+    layers: Layer[];
+    activeLayerId?: string;
+  }): string {
+    const serializedLayers: SerializedLayer[] = project.layers.map((layer) => ({
+      ...this.serializeLayerProps(layer),
       dataUrl: this.canvasToDataUrl(layer.canvas),
       maskDataUrl: this.canvasToDataUrl(layer.maskCanvas),
     }));
+
+    const data: SerializedProject = {
+      name: sanitizeFilename(project.name, 'photoeditooo-canvas'),
+      width: project.width,
+      height: project.height,
+      activeLayerId: project.activeLayerId,
+      layers: serializedLayers,
+      version: PROJECT_FORMAT_VERSION,
+    };
+
+    return JSON.stringify(data);
+  }
+
+  /**
+   * Serializes for autosave: same project format, but encoded incrementally,
+   * asynchronously and with a pixel pre-flight so an oversized document is
+   * refused before the expensive work starts.
+   */
+  public static async serializeAsync(
+    project: {
+      name: string;
+      width: number;
+      height: number;
+      layers: Layer[];
+      activeLayerId?: string;
+    },
+    options: {
+      maxPixels?: number;
+      yieldToUi?: boolean;
+      onProgress?: (completed: number, total: number) => void;
+    } = {}
+  ): Promise<string> {
+    const maxPixels = options.maxPixels ?? AUTOSAVE_MAX_PIXELS;
+    const estimatedPixels = project.layers.reduce(
+      (sum, layer) =>
+        sum +
+        Math.max(1, layer.width) * Math.max(1, layer.height) * (layer.maskCanvas ? 2 : 1),
+      0
+    );
+    if (estimatedPixels > maxPixels) {
+      throw new ProjectSizeError(estimatedPixels, maxPixels);
+    }
+
+    const serializedLayers: SerializedLayer[] = [];
+    for (let i = 0; i < project.layers.length; i++) {
+      const layer = project.layers[i];
+      const serialized = this.serializeLayerProps(layer);
+      serialized.dataUrl = await this.encodeCanvasIncremental(layer.canvas, layer.contentVersion);
+      if (layer.maskCanvas) {
+        serialized.maskDataUrl = await this.encodeCanvasIncremental(
+          layer.maskCanvas,
+          layer.contentVersion
+        );
+      }
+      serializedLayers.push(serialized);
+      options.onProgress?.(i + 1, project.layers.length);
+      if (options.yieldToUi !== false) await yieldToMainThread();
+    }
 
     const data: SerializedProject = {
       name: sanitizeFilename(project.name, 'photoeditooo-canvas'),

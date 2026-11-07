@@ -11,6 +11,27 @@ export class Compositor {
     }
   >();
 
+  private static innerShadowCache = new WeakMap<
+    Layer,
+    {
+      canvas: HTMLCanvasElement;
+      key: string;
+    }
+  >();
+
+  /** One reusable document-sized buffer for clipping masks, per composite. */
+  private static clipBuffer: HTMLCanvasElement | null = null;
+  private static clipBufferKey = '';
+
+  private static getClipBuffer(width: number, height: number): HTMLCanvasElement {
+    const key = `${width}x${height}`;
+    if (!this.clipBuffer || this.clipBufferKey !== key) {
+      this.clipBuffer = createCanvas(width, height);
+      this.clipBufferKey = key;
+    }
+    return this.clipBuffer;
+  }
+
   /**
    * Clears cached stroke rendering for a specific layer.
    */
@@ -32,7 +53,9 @@ export class Compositor {
     const stroke = layer.styles.stroke;
     const size = Math.max(1, Math.min(50, Math.round(stroke.size)));
     const color = stroke.color || '#ff0000';
-    const key = `${layer.width}_${layer.height}_${size}_${color}`;
+    // The cached stroke depends on the layer's pixels, so the content version is
+    // part of the key: painting a layer can no longer serve a stale outline.
+    const key = `${layer.width}_${layer.height}_${size}_${color}_v${layer.contentVersion}`;
 
     if (!forceRefresh) {
       const cached = this.strokeCache.get(layer);
@@ -158,10 +181,12 @@ export class Compositor {
       const renderCanvas = layer.getRenderCanvas();
 
       if (layer.clippingMask && baseLayer && baseRenderCanvas) {
-        // Render into clipping buffer
-        const clipCanvas = createCanvas(docWidth, docHeight);
+        // Render into the shared clipping buffer instead of allocating a
+        // document-sized canvas per clipped layer per frame.
+        const clipCanvas = this.getClipBuffer(docWidth, docHeight);
         const clipCtx = clipCanvas.getContext('2d');
         if (clipCtx) {
+          clipCtx.clearRect(0, 0, docWidth, docHeight);
           this.renderSingleLayer(layer, renderCanvas, clipCtx);
 
           // Clip to base layer's alpha contour
@@ -273,23 +298,8 @@ export class Compositor {
       // Inner Shadow
       if (layer.styles?.innerShadow?.enabled) {
         const is = layer.styles.innerShadow;
-        const shadowCanvas = createCanvas(layer.width, layer.height);
-        const sctx = shadowCanvas.getContext('2d');
-        if (sctx) {
-          sctx.save();
-          sctx.drawImage(renderCanvas, 0, 0);
-          sctx.globalCompositeOperation = 'source-out';
-          sctx.fillStyle = '#000000';
-          sctx.fillRect(0, 0, layer.width, layer.height);
-
-          sctx.globalCompositeOperation = 'source-in';
-          sctx.shadowColor = is.color || '#000000';
-          sctx.shadowBlur = Math.max(1, is.blur ?? 8);
-          sctx.shadowOffsetX = is.offsetX ?? 3;
-          sctx.shadowOffsetY = is.offsetY ?? 3;
-          sctx.drawImage(renderCanvas, 0, 0);
-          sctx.restore();
-
+        const shadowCanvas = this.renderInnerShadow(layer, renderCanvas);
+        if (shadowCanvas) {
           ctx.save();
           ctx.globalCompositeOperation = 'source-atop';
           ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, is.opacity ?? 0.75));
@@ -315,6 +325,44 @@ export class Compositor {
     }
 
     ctx.restore();
+  }
+
+  /**
+   * Builds the inner-shadow buffer for a layer, cached until its pixels or the
+   * effect parameters change. Previously this allocated a layer-sized canvas
+   * and re-ran two composites on every animation frame.
+   */
+  private static renderInnerShadow(
+    layer: Layer,
+    renderCanvas: HTMLCanvasElement
+  ): HTMLCanvasElement | null {
+    const is = layer.styles?.innerShadow;
+    if (!is) return null;
+
+    const key = `${layer.width}x${layer.height}|v${layer.contentVersion}|${is.blur ?? 8}|${is.color || '#000000'}|${is.offsetX ?? 3}|${is.offsetY ?? 3}`;
+    const cached = this.innerShadowCache.get(layer);
+    if (cached && cached.key === key) return cached.canvas;
+
+    const shadowCanvas = createCanvas(layer.width, layer.height);
+    const sctx = shadowCanvas.getContext('2d');
+    if (!sctx) return null;
+
+    sctx.save();
+    sctx.drawImage(renderCanvas, 0, 0);
+    sctx.globalCompositeOperation = 'source-out';
+    sctx.fillStyle = '#000000';
+    sctx.fillRect(0, 0, layer.width, layer.height);
+
+    sctx.globalCompositeOperation = 'source-in';
+    sctx.shadowColor = is.color || '#000000';
+    sctx.shadowBlur = Math.max(1, is.blur ?? 8);
+    sctx.shadowOffsetX = is.offsetX ?? 3;
+    sctx.shadowOffsetY = is.offsetY ?? 3;
+    sctx.drawImage(renderCanvas, 0, 0);
+    sctx.restore();
+
+    this.innerShadowCache.set(layer, { canvas: shadowCanvas, key });
+    return shadowCanvas;
   }
 
   /**
@@ -416,6 +464,8 @@ export class Compositor {
     bottom.height = unionH;
     bottom.x = minX;
     bottom.y = minY;
+    // New pixels and bounds: invalidate cached stroke/render buffers.
+    bottom.invalidateRenderCache();
   }
 
   /**

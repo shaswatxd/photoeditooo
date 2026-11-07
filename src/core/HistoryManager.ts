@@ -8,15 +8,29 @@ export interface HistoryEntry {
   activeLayerId: string;
   docWidth?: number;
   docHeight?: number;
+  /**
+   * Bytes of new pixel storage this entry introduced. Layers whose pixels are
+   * shared with an earlier snapshot cost 0, which is what keeps a long undo
+   * stack affordable.
+   */
   estimatedBytes?: number;
 }
 
 export interface HistoryManagerOptions {
   maxEntries?: number;
   maxMemoryBytes?: number;
+  /** Retained for API compatibility; memory pressure can always trim to 2 entries. */
   minEntries?: number;
 }
 
+/**
+ * Undo/redo stack with copy-on-write pixel storage.
+ *
+ * Every entry describes the whole document structurally, but pixel buffers are
+ * only copied for layers whose `contentVersion` changed since the previous
+ * snapshot. A visibility toggle therefore costs one small object, and painting
+ * one layer costs one layer's pixels instead of the entire document.
+ */
 export class HistoryManager {
   private entries: HistoryEntry[] = [];
   private currentIndex: number = -1;
@@ -44,66 +58,132 @@ export class HistoryManager {
     docWidth?: number,
     docHeight?: number
   ): void {
-    // Clone layers while preserving IDs to create an independent snapshot
-    const clonedLayers = layers.map((l) => l.clone(l.name, l.id));
-
-    // Calculate approximate memory bytes for this snapshot (pixels + layer mask)
-    const estimatedBytes = clonedLayers.reduce((sum, l) => {
-      const pixels = Math.max(1, l.width) * Math.max(1, l.height) * 4;
-      return sum + pixels * (l.maskCanvas ? 2 : 1);
-    }, 0);
-
-    // If we've undone steps, actively prune and free GPU canvases of future redo branch
+    // Dropping the redo branch first frees its canvases before we allocate.
     if (this.currentIndex < this.entries.length - 1) {
-      const discarded = this.entries.slice(this.currentIndex + 1);
-      for (const d of discarded) {
-        this.destroyEntry(d);
-        this.totalMemoryBytes -= d.estimatedBytes || 0;
+      const discarded = this.entries.splice(this.currentIndex + 1);
+      for (const entry of discarded) {
+        this.releaseEntry(entry);
       }
-      this.entries = this.entries.slice(0, this.currentIndex + 1);
     }
+
+    const previous = this.entries[this.entries.length - 1] ?? null;
+    const previousById = new Map<string, Layer>();
+    if (previous) {
+      for (const layer of previous.layers) previousById.set(layer.id, layer);
+    }
+
+    let newBytes = 0;
+    const snapshotLayers = layers.map((layer) => {
+      const snapshot = layer.cloneForHistory(previousById.get(layer.id) ?? null);
+      if (snapshot.canvas !== (previousById.get(layer.id)?.canvas ?? null)) {
+        newBytes += Math.max(1, snapshot.width) * Math.max(1, snapshot.height) * 4;
+        if (snapshot.maskCanvas) {
+          newBytes += Math.max(1, snapshot.width) * Math.max(1, snapshot.height) * 4;
+        }
+      }
+      return snapshot;
+    });
 
     const entry: HistoryEntry = {
       id: 'hist_' + Math.random().toString(36).substring(2, 9),
       description,
       timestamp: Date.now(),
-      layers: clonedLayers,
+      layers: snapshotLayers,
       activeLayerId,
       docWidth,
       docHeight,
-      estimatedBytes,
+      estimatedBytes: newBytes,
     };
 
     this.entries.push(entry);
-    this.totalMemoryBytes += estimatedBytes;
+    this.currentIndex = this.entries.length - 1;
+    this.enforceLimits();
+  }
 
-    // Adaptive eviction: prune oldest entries when exceeding maxEntries OR maxMemoryBytes (keeping at least minEntries)
-    while (
-      (this.entries.length > this.maxEntries ||
-        (this.totalMemoryBytes > this.maxMemoryBytes && this.entries.length > this.minEntries)) &&
-      this.entries.length > 1
-    ) {
-      const oldest = this.entries.shift();
-      if (oldest) {
-        this.totalMemoryBytes -= oldest.estimatedBytes || 0;
-        this.destroyEntry(oldest);
+  /**
+   * Evicts oldest entries when the stack is too deep or the pixel budget is
+   * exceeded. Memory pressure can trim down to two entries (one undo step);
+   * if even that is over budget the manager reports it via `isOverBudget()`
+   * instead of silently growing.
+   */
+  private enforceLimits(): void {
+    while (this.entries.length > 1 && this.entries.length > this.maxEntries) {
+      this.dropOldest();
+    }
+
+    this.totalMemoryBytes = this.computeRetainedBytes();
+    const floor = Math.min(2, Math.max(1, this.minEntries));
+    while (this.entries.length > floor && this.totalMemoryBytes > this.maxMemoryBytes) {
+      this.dropOldest();
+      this.totalMemoryBytes = this.computeRetainedBytes();
+    }
+  }
+
+  private dropOldest(): void {
+    const removed = this.entries.shift();
+    if (!removed) return;
+    if (this.currentIndex > 0) this.currentIndex--;
+    this.releaseEntry(removed);
+  }
+
+  /** True when even the trimmed stack cannot fit the configured budget. */
+  public isOverBudget(): boolean {
+    return this.totalMemoryBytes > this.maxMemoryBytes;
+  }
+
+  /**
+   * Sums every distinct pixel buffer still referenced by the stack. Shared
+   * buffers are counted once, so the number matches real retained memory rather
+   * than the sum of per-entry estimates.
+   */
+  private computeRetainedBytes(): number {
+    const seen = new Set<HTMLCanvasElement>();
+    let total = 0;
+    for (const entry of this.entries) {
+      for (const layer of entry.layers) {
+        if (layer.canvas && !seen.has(layer.canvas)) {
+          seen.add(layer.canvas);
+          total += Math.max(1, layer.width) * Math.max(1, layer.height) * 4;
+        }
+        if (layer.maskCanvas && !seen.has(layer.maskCanvas)) {
+          seen.add(layer.maskCanvas);
+          total += Math.max(1, layer.width) * Math.max(1, layer.height) * 4;
+        }
+      }
+    }
+    return total;
+  }
+
+  /**
+   * Frees the pixel buffers of an entry that is no longer reachable. Buffers
+   * still shared with a surviving entry are kept alive.
+   */
+  private releaseEntry(entry: HistoryEntry): void {
+    const keep = new Set<HTMLCanvasElement>();
+    for (const other of this.entries) {
+      for (const layer of other.layers) {
+        if (layer.canvas) keep.add(layer.canvas);
+        if (layer.maskCanvas) keep.add(layer.maskCanvas);
       }
     }
 
-    this.currentIndex = this.entries.length - 1;
-  }
-
-  private destroyEntry(entry: HistoryEntry): void {
-    for (const l of entry.layers) {
-      try {
-        l.canvas.width = 0;
-        l.canvas.height = 0;
-        if (l.maskCanvas) {
-          l.maskCanvas.width = 0;
-          l.maskCanvas.height = 0;
+    for (const layer of entry.layers) {
+      layer.releaseRenderCaches();
+      if (layer.canvas && !keep.has(layer.canvas)) {
+        try {
+          layer.canvas.width = 0;
+          layer.canvas.height = 0;
+        } catch {
+          // Mock canvas in tests
         }
-      } catch {
-        // Ignore mock/headless error
+      }
+      if (layer.maskCanvas && !keep.has(layer.maskCanvas)) {
+        try {
+          layer.maskCanvas.width = 0;
+          layer.maskCanvas.height = 0;
+        } catch {
+          // Mock canvas in tests
+        }
       }
     }
   }
@@ -163,28 +243,24 @@ export class HistoryManager {
     this.maxEntries = target;
 
     while (this.entries.length > this.maxEntries && this.entries.length > 1) {
-      const removed = this.entries.shift();
-      if (removed) {
-        this.totalMemoryBytes -= removed.estimatedBytes || 0;
-        this.destroyEntry(removed);
-      }
-      if (this.currentIndex > 0) {
-        this.currentIndex--;
-      }
+      this.dropOldest();
     }
 
     if (this.currentIndex >= this.entries.length) {
       this.currentIndex = this.entries.length - 1;
     }
+
+    this.totalMemoryBytes = this.computeRetainedBytes();
   }
 
   public clear(): void {
-    for (const entry of this.entries) {
-      this.destroyEntry(entry);
-    }
+    const entries = this.entries;
     this.entries = [];
     this.totalMemoryBytes = 0;
     this.currentIndex = -1;
+    for (const entry of entries) {
+      this.releaseEntry(entry);
+    }
   }
 
   private cloneEntry(entry: HistoryEntry): HistoryEntry {

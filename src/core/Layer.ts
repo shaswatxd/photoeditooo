@@ -28,6 +28,11 @@ export interface LayerOptions {
   adjustment?: AdjustmentData;
   textData?: TextData;
   shapeData?: ShapeData;
+  /**
+   * History snapshots reuse the pixel buffers of an identical earlier snapshot
+   * instead of copying them. Only set by `cloneForHistory`.
+   */
+  sharedPixelsFrom?: Layer;
 }
 
 export class Layer {
@@ -69,9 +74,21 @@ export class Layer {
   public contentVersion = 0;
   private maskAlphaCanvas: HTMLCanvasElement | null = null;
   private maskAlphaVersion = -1;
+  /** Reused composite buffer for masked layers (never handed to callers to keep). */
+  private renderTarget: HTMLCanvasElement | null = null;
+  /**
+   * The canvas that `contentVersion` describes. When a code path swaps the
+   * canvas without invalidating the cache the two diverge, and history refuses
+   * to share pixels instead of trusting a stale version.
+   */
+  private contentCanvas: HTMLCanvasElement | null = null;
 
-  /** Documents above this size skip the alpha-mask cache to bound memory. */
-  private static readonly MASK_CACHE_MAX_PIXELS = 16_000_000;
+  /**
+   * Documents above this size skip the alpha-mask cache to bound memory. The
+   * threshold sits above 4096x4096 so the common large-document case is still
+   * cached instead of re-running a full luminance pass every animation frame.
+   */
+  private static readonly MASK_CACHE_MAX_PIXELS = 64_000_000;
 
   constructor(options: LayerOptions) {
     this.id = options.id || 'layer_' + Math.random().toString(36).substring(2, 9);
@@ -101,12 +118,38 @@ export class Layer {
     this.textData = options.textData ? JSON.parse(JSON.stringify(options.textData)) : undefined;
     this.shapeData = options.shapeData ? { ...options.shapeData } : undefined;
 
+    const shared = options.sharedPixelsFrom;
+    if (
+      shared &&
+      shared.canvas &&
+      shared.canvas.width === this.width &&
+      shared.canvas.height === this.height
+    ) {
+      // Adopt the identical pixel buffers. History snapshots are read-only, so
+      // sharing them keeps undo depth without duplicating every layer.
+      this.canvas = shared.canvas;
+      const sharedCtx = this.canvas.getContext('2d');
+      if (!sharedCtx) {
+        throw new Error('Failed to acquire 2D context for layer: ' + this.name);
+      }
+      this.ctx = sharedCtx;
+      if (shared.maskCanvas) {
+        this.maskCanvas = shared.maskCanvas;
+        this.maskCtx = shared.maskCanvas.getContext('2d');
+      }
+      this.maskEnabled = shared.maskEnabled;
+      this.contentVersion = shared.contentVersion;
+      this.contentCanvas = shared.canvas;
+      return;
+    }
+
     this.canvas = createCanvas(this.width, this.height);
     const ctx = this.canvas.getContext('2d');
     if (!ctx) {
       throw new Error('Failed to acquire 2D context for layer: ' + this.name);
     }
     this.ctx = ctx;
+    this.contentCanvas = this.canvas;
 
     if (this.type === 'text' && this.textData) {
       this.renderTextLayer();
@@ -167,6 +210,7 @@ export class Layer {
   /** Invalidates cached compositing buffers after any pixel or mask edit. */
   public invalidateRenderCache(): void {
     this.contentVersion++;
+    this.contentCanvas = this.canvas;
     this.maskAlphaCanvas = null;
     this.maskAlphaVersion = -1;
   }
@@ -227,16 +271,27 @@ export class Layer {
       return this.canvas;
     }
 
-    const outCanvas = createCanvas(this.width, this.height);
-    const outCtx = outCanvas.getContext('2d');
+    if (
+      !this.renderTarget ||
+      this.renderTarget.width !== this.width ||
+      this.renderTarget.height !== this.height
+    ) {
+      this.renderTarget = createCanvas(this.width, this.height);
+    }
+
+    const outCtx = this.renderTarget.getContext('2d');
     if (!outCtx) return this.canvas;
 
-    outCtx.drawImage(this.canvas, 0, 0);
+    // The buffer is reused across composites: clear it and re-apply the mask
+    // instead of allocating a new full-resolution canvas every animation frame.
+    outCtx.clearRect(0, 0, this.width, this.height);
     outCtx.save();
+    outCtx.globalCompositeOperation = 'source-over';
+    outCtx.drawImage(this.canvas, 0, 0);
     outCtx.globalCompositeOperation = 'destination-in';
     outCtx.drawImage(alphaMask, 0, 0);
     outCtx.restore();
-    return outCanvas;
+    return this.renderTarget;
   }
 
   /**
@@ -534,10 +589,10 @@ export class Layer {
     this.shapeData = undefined;
   }
 
-  public clone(newName?: string, id?: string): Layer {
-    const clone = new Layer({
+  private optionsForCopy(id: string | undefined, name: string): LayerOptions {
+    return {
       id: id || undefined,
-      name: newName || `${this.name} copy`,
+      name,
       width: this.width,
       height: this.height,
       type: this.type,
@@ -561,9 +616,14 @@ export class Layer {
       adjustment: this.adjustment ? JSON.parse(JSON.stringify(this.adjustment)) : undefined,
       textData: this.textData ? JSON.parse(JSON.stringify(this.textData)) : undefined,
       shapeData: this.shapeData ? { ...this.shapeData } : undefined,
-    });
+    };
+  }
+
+  public clone(newName?: string, id?: string): Layer {
+    const clone = new Layer(this.optionsForCopy(id, newName || `${this.name} copy`));
 
     clone.ctx.drawImage(this.canvas, 0, 0);
+    clone.contentVersion = this.contentVersion;
 
     if (this.maskCanvas && this.maskCtx) {
       clone.addMask(true);
@@ -571,9 +631,85 @@ export class Layer {
         clone.maskCtx.drawImage(this.maskCanvas, 0, 0);
         clone.maskEnabled = this.maskEnabled;
         clone.editingTarget = this.editingTarget;
+        clone.contentVersion = this.contentVersion;
       }
     }
 
     return clone;
+  }
+
+  /**
+   * Builds the history snapshot for this layer. When `sharedFrom` is an earlier
+   * snapshot of the same layer at the same contentVersion, its pixel buffers are
+   * adopted instead of copied — a property-only edit therefore costs no pixels,
+   * and a one-layer paint costs one layer instead of the whole document.
+   */
+  public cloneForHistory(sharedFrom?: Layer | null): Layer {
+    if (sharedFrom && this.canSharePixelsWith(sharedFrom)) {
+      return new Layer({
+        ...this.optionsForCopy(this.id, this.name),
+        sharedPixelsFrom: sharedFrom,
+      });
+    }
+    return this.clone(this.name, this.id);
+  }
+
+  private canSharePixelsWith(other: Layer): boolean {
+    return (
+      other !== this &&
+      !!other.canvas &&
+      other.width === this.width &&
+      other.height === this.height &&
+      other.canvas.width === this.width &&
+      other.canvas.height === this.height &&
+      other.contentVersion === this.contentVersion &&
+      // Both sides must still be describing their own current canvas.
+      this.contentCanvas === this.canvas &&
+      other.contentCanvas === other.canvas &&
+      !!other.maskCanvas === !!this.maskCanvas &&
+      other.maskEnabled === this.maskEnabled
+    );
+  }
+
+  /** Drops cached composite buffers (canvas memory) without touching live pixels. */
+  public releaseRenderCaches(): void {
+    if (this.maskAlphaCanvas) {
+      try {
+        this.maskAlphaCanvas.width = 0;
+        this.maskAlphaCanvas.height = 0;
+      } catch {
+        // Mock canvas in tests
+      }
+    }
+    this.maskAlphaCanvas = null;
+    this.maskAlphaVersion = -1;
+    this.renderTarget = null;
+  }
+
+  /**
+   * Releases the GPU/canvas memory held by layers that are about to be dropped.
+   * Setting the size to zero is the only reliable way to make WebKit free a
+   * canvas, so this is used when history snapshots or documents are discarded.
+   */
+  public static releaseCanvases(layers: readonly Layer[]): void {
+    for (const layer of layers) {
+      layer.releaseRenderCaches();
+      try {
+        if (layer.canvas && layer.canvas.width > 0) {
+          layer.canvas.width = 0;
+          layer.canvas.height = 0;
+        }
+      } catch {
+        // Mock canvas in tests
+      }
+      try {
+        if (layer.maskCanvas && layer.maskCanvas.width > 0) {
+          layer.maskCanvas.width = 0;
+          layer.maskCanvas.height = 0;
+        }
+      } catch {
+        // Mock canvas in tests
+      }
+    }
   }
 }

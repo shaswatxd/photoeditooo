@@ -108,6 +108,8 @@ export interface AutosaveOptions {
   intervalMs?: number;
   /** Refuse to persist snapshots larger than this (bytes) to protect quota. */
   maxBytes?: number;
+  /** Refuse to encode documents above this many layer pixels. */
+  maxPixels?: number;
   onError?: (error: Error) => void;
   onSaved?: (savedAt: number) => void;
   now?: () => number;
@@ -126,6 +128,7 @@ export class AutosaveManager {
   private saving = false;
   private getProject: (() => AutosaveProjectSource | null) | null = null;
   private lastSavedAt: number | null = null;
+  private lastError: Error | null = null;
   private intervalMs: number;
 
   constructor(storage: AutosaveStorage, options: AutosaveOptions = {}) {
@@ -187,6 +190,11 @@ export class AutosaveManager {
     return this.lastSavedAt;
   }
 
+  /** The most recent autosave failure, so the UI can keep showing it. */
+  public getLastError(): Error | null {
+    return this.lastError;
+  }
+
   public async saveIfDirty(): Promise<boolean> {
     if (!this.dirty || this.saving) return false;
     return this.saveNow();
@@ -198,20 +206,25 @@ export class AutosaveManager {
 
     this.saving = true;
     try {
-      const projectJson = ProjectSerializer.serialize({
-        name: source.name,
-        width: source.width,
-        height: source.height,
-        layers: source.layers,
-        activeLayerId: source.activeLayerId,
-      });
+      // Encodes incrementally (only changed layers), asynchronously, and refuses
+      // oversized documents before any PNG work starts.
+      const projectJson = await ProjectSerializer.serializeAsync(
+        {
+          name: source.name,
+          width: source.width,
+          height: source.height,
+          layers: source.layers,
+          activeLayerId: source.activeLayerId,
+        },
+        { maxPixels: this.options.maxPixels }
+      );
 
       if (projectJson.length > this.options.maxBytes) {
-        this.options.onError?.(
-          new Error(
-            `Document is too large to autosave (${Math.round(projectJson.length / (1024 * 1024))} MB). Export a project file to keep your work.`
-          )
+        const error = new Error(
+          `Document is too large to autosave (${Math.round(projectJson.length / (1024 * 1024))} MB). Export a project file to keep your work.`
         );
+        this.lastError = error;
+        this.options.onError?.(error);
         this.dirty = false;
         return false;
       }
@@ -225,11 +238,19 @@ export class AutosaveManager {
       });
 
       this.lastSavedAt = savedAt;
+      this.lastError = null;
       this.dirty = false;
       this.options.onSaved?.(savedAt);
       return true;
     } catch (err: any) {
-      this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
+      const error = err instanceof Error ? err : new Error(String(err));
+      this.lastError = error;
+      // Too-large documents will not shrink on their own: stop retrying every
+      // tick, but keep the toast/reason visible instead of silently giving up.
+      if (error.name === 'ProjectSizeError') {
+        this.dirty = false;
+      }
+      this.options.onError?.(error);
       return false;
     } finally {
       this.saving = false;
