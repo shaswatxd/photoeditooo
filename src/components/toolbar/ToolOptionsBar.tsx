@@ -90,6 +90,7 @@ export const ToolOptionsBar: React.FC = () => {
     updateTransform,
     selectSubject,
     removeBackground,
+    aiBusy,
   } = useEditorStore();
 
   if (transformState.active) {
@@ -335,29 +336,35 @@ export const ToolOptionsBar: React.FC = () => {
             <div className="flex items-center space-x-1.5 ml-2 pl-2 border-l border-pea-border">
               <button
                 type="button"
-                onClick={() => {
-                  const ok = selectSubject();
+                disabled={aiBusy}
+                onClick={async () => {
+                  if (aiBusy) return;
+                  notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+                  const ok = await selectSubject();
                   if (ok) notify('🎯 Subject selected automatically!', 'success');
                   else notify('Could not clearly isolate subject', 'warn');
                 }}
-                className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 hover:bg-sky-600/50 hover:text-white border border-sky-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors"
-                title="Automatically isolate primary subject using client-side AI saliency"
+                className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 hover:bg-sky-600/50 hover:text-white border border-sky-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors disabled:opacity-50 disabled:cursor-wait"
+                title="Isolate the primary subject with on-device MediaPipe AI"
               >
-                <Sparkles size={11} className="text-sky-300" />
-                <span>Select Subject</span>
+                <Sparkles size={11} className={aiBusy ? 'text-sky-300 animate-pulse' : 'text-sky-300'} />
+                <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  const ok = removeBackground();
+                disabled={aiBusy}
+                onClick={async () => {
+                  if (aiBusy) return;
+                  notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+                  const ok = await removeBackground();
                   if (ok) notify('✨ Background removed successfully!', 'success');
                   else notify('Could not remove background on active layer', 'warn');
                 }}
-                className="px-2 py-0.5 rounded bg-purple-600/30 text-purple-300 hover:bg-purple-600/50 hover:text-white border border-purple-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors"
-                title="1-click background removal (runs 100% offline in-browser)"
+                className="px-2 py-0.5 rounded bg-purple-600/30 text-purple-300 hover:bg-purple-600/50 hover:text-white border border-purple-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors disabled:opacity-50 disabled:cursor-wait"
+                title="1-click AI background removal (runs 100% offline in-browser)"
               >
-                <Scissors size={11} className="text-purple-300" />
-                <span>Remove BG</span>
+                <Scissors size={11} className={aiBusy ? 'text-purple-300 animate-pulse' : 'text-purple-300'} />
+                <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
               </button>
             </div>
           </div>

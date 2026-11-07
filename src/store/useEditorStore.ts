@@ -11,6 +11,11 @@ import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelper';
 import { loadGoogleFont } from '../utils/fontLoader';
 import { SmartSegmentation } from '../core/ai/SmartSegmentation';
+import {
+  computeSubjectMatte,
+  applySubjectMatte,
+  matteToDocumentMask,
+} from '../core/ai/SubjectMatte';
 
 export interface EditorStore {
   // Document state
@@ -232,8 +237,10 @@ export interface EditorStore {
   openModal: (modal: EditorStore['modalOpen']) => void;
 
   // AI & Smart Tools
-  selectSubject: () => boolean;
-  removeBackground: () => boolean;
+  /** True while an on-device model is loading or segmenting. */
+  aiBusy: boolean;
+  selectSubject: () => Promise<boolean>;
+  removeBackground: () => Promise<boolean>;
   contentAwareFill: () => boolean;
 }
 
@@ -305,6 +312,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
   return {
     document: defaultDoc,
     hasDocument: false,
+    aiBusy: false,
     isWelcomeScreen: true,
     isDirty: false,
     lastSavedAt: null,
@@ -2602,10 +2610,39 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     // z-150 and would otherwise cover the dialog it just launched.
     openModal: (modal) => set((state) => ({ modalOpen: modal, isSidebarOpen: modal ? false : state.isSidebarOpen })),
 
-    selectSubject: () => {
+    selectSubject: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || !state.document) return false;
+
+      set({ aiBusy: true });
+      try {
+        const matte = await computeSubjectMatte(activeLayer);
+        if (matte) {
+          const { mask, hasPixels } = matteToDocumentMask(
+            matte,
+            activeLayer.x,
+            activeLayer.y,
+            state.document.width,
+            state.document.height
+          );
+          if (hasPixels) {
+            const current = get();
+            current.selectionMask.syncFromMaskData(
+              mask,
+              current.document.width,
+              current.document.height
+            );
+            set({ selectionMask: current.selectionMask, isDirty: true });
+            get().pushHistory('Select Subject (AI)');
+            return true;
+          }
+        }
+      } catch {
+        // Model unavailable (offline / old browser) — use the saliency pass.
+      } finally {
+        set({ aiBusy: false });
+      }
 
       const res = SmartSegmentation.selectSubject(
         activeLayer,
@@ -2626,10 +2663,24 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       return true;
     },
 
-    removeBackground: () => {
+    removeBackground: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || activeLayer.locked || !state.document) return false;
+
+      set({ aiBusy: true });
+      try {
+        const matte = await computeSubjectMatte(activeLayer);
+        if (matte && applySubjectMatte(activeLayer, matte)) {
+          set({ layers: [...get().layers], isDirty: true });
+          get().pushHistory('Remove Background (AI)');
+          return true;
+        }
+      } catch {
+        // Model unavailable (offline / old browser) — use the saliency pass.
+      } finally {
+        set({ aiBusy: false });
+      }
 
       const success = SmartSegmentation.removeBackground(
         activeLayer,

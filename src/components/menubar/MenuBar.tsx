@@ -687,20 +687,24 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Select Subject (AI)',
       shortcut: 'Alt+Shift+S',
-      disabled: !store.hasDocument,
+      disabled: !store.hasDocument || store.aiBusy,
       onClick: () => {
-        const ok = store.selectSubject();
-        if (ok) notify('🎯 Subject selected automatically!', 'success');
-        else notify('Could not clearly isolate subject', 'warn');
+        notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+        void store.selectSubject().then((ok) => {
+          if (ok) notify('🎯 Subject selected automatically!', 'success');
+          else notify('Could not clearly isolate subject', 'warn');
+        });
       },
     },
     {
       label: 'Remove Background (AI)',
-      disabled: !store.hasDocument || isLayerLocked,
+      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
       onClick: () => {
-        const ok = store.removeBackground();
-        if (ok) notify('✨ Background removed successfully!', 'success');
-        else notify('Could not remove background on active layer', 'warn');
+        notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+        void store.removeBackground().then((ok) => {
+          if (ok) notify('✨ Background removed successfully!', 'success');
+          else notify('Could not remove background on active layer', 'warn');
+        });
       },
     },
     { divider: true },

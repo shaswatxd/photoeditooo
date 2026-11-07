@@ -1,5 +1,6 @@
 import { Layer } from '../Layer';
 import { clampDimensions, MAX_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
+import { normalizeUrlInput } from './urlInput';
 
 /**
  * Thrown when a remote image cannot be loaded directly because the host does not
@@ -13,7 +14,7 @@ export class ProxyConsentRequiredError extends Error {
 
   constructor(sourceUrl: string) {
     super(
-      `The image host does not allow direct browser access (CORS). Loading it requires the third-party proxy ${ProxyConsentRequiredError.PROXY_HOST}, which would receive this image URL.`
+      `Direct access, CORS fetch and PhotoEditooo's own image relay all failed for this URL. Loading it requires the third-party proxy ${ProxyConsentRequiredError.PROXY_HOST}, which would receive this image URL.`
     );
     this.name = 'ProxyConsentRequiredError';
     this.sourceUrl = sourceUrl;
@@ -32,6 +33,27 @@ export interface LoadUrlOptions {
 }
 
 export class ImageLoader {
+  /**
+   * Normalizes whatever the user pasted into a loadable URL.
+   * "example.com/cat.jpg" becomes "https://example.com/cat.jpg"; data URIs and
+   * blob URLs pass through untouched; anything else (ftp:, javascript:, file:)
+   * is rejected.
+   */
+  public static normalizeUrlInput(raw: string): string | null {
+    return normalizeUrlInput(raw);
+  }
+
+  /** Absolute URL of the same-origin image relay (/api/proxy), if available. */
+  private static relayEndpoint(): string | null {
+    if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return null;
+    const base = typeof document !== 'undefined' ? document.baseURI : location.href;
+    try {
+      return new URL('api/proxy', base).href;
+    } catch {
+      return null;
+    }
+  }
+
   /**
    * Loads an image file and converts it into a new Layer using memory-efficient object URLs / ImageBitmap.
    */
@@ -120,10 +142,11 @@ export class ImageLoader {
     name: string = 'Sample Layer',
     options: LoadUrlOptions = {}
   ): Promise<Layer> {
-    const trimmed = url.trim();
-    if (!/^(https?:|data:image\/|blob:)/i.test(trimmed)) {
+    const normalized = ImageLoader.normalizeUrlInput(url);
+    if (!normalized) {
       throw new Error('Untrusted image URL protocol: only HTTPS, Data URI, or Blob are supported');
     }
+    const trimmed = normalized;
 
     const tryLoad = (src: string, isCors = true): Promise<Layer> => {
       return new Promise((resolve, reject) => {
@@ -165,10 +188,53 @@ export class ImageLoader {
             }
           }
         } catch {
-          // Fall through to the consent decision below
+          // Fall through to the same-origin relay below
         }
 
-        // 3. Third-party proxy: opt-in only, never silent
+        // 3. Same-origin relay on our own domain (/api/proxy). The image URL
+        //    leaves the browser to our own server only — no third party.
+        const relay = ImageLoader.relayEndpoint();
+        if (relay) {
+          try {
+            const resp = await fetch(`${relay}?url=${encodeURIComponent(trimmed)}`, {
+              credentials: 'omit',
+            });
+            if (resp.ok) {
+              const blob = await resp.blob();
+              if (blob.size > MAX_FILE_SIZE_BYTES) {
+                throw new Error(
+                  `Image size (${(blob.size / (1024 * 1024)).toFixed(1)} MB) exceeds the 50 MB limit`
+                );
+              }
+              const objUrl = URL.createObjectURL(blob);
+              try {
+                return await tryLoad(objUrl, false);
+              } finally {
+                URL.revokeObjectURL(objUrl);
+              }
+            }
+
+            // Semantic failures (bad link, not an image, too big) cannot be
+            // rescued by any proxy — surface them instead of asking for consent.
+            if ([400, 404, 413, 415].includes(resp.status)) {
+              let message = '';
+              try {
+                const parsed = (await resp.json()) as { error?: string };
+                message = parsed?.error || '';
+              } catch {
+                message = '';
+              }
+              throw new Error(message || 'That URL is not a reachable image');
+            }
+          } catch (err) {
+            if (err instanceof Error && /not a reachable image|exceeds|web page|not an image/i.test(err.message)) {
+              throw err;
+            }
+            // Network / relay unavailable (e.g. static hosting) — keep going.
+          }
+        }
+
+        // 4. Third-party proxy: opt-in only, never silent
         if (!options.allowThirdPartyProxy) {
           throw new ProxyConsentRequiredError(trimmed);
         }

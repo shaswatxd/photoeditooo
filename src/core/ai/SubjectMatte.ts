@@ -1,0 +1,256 @@
+import { Layer } from '../Layer';
+import { segmentSubject, SegmentEngine, RawAlphaMask } from './MediaPipeSegmenter';
+
+export interface SubjectMatte {
+  /** Alpha 0..255 at layer resolution, one byte per pixel, row-major. */
+  alpha: Uint8ClampedArray;
+  width: number;
+  height: number;
+  engine: SegmentEngine;
+  /** Foreground share of the frame as reported by the model. */
+  coverage: number;
+}
+
+/** Model input is 256x256; anything above this only costs time. */
+const SEG_MAX_EDGE = 1024;
+/** Below this the model probably saw no real subject — try the next engine. */
+const MIN_USABLE_COVERAGE = 0.02;
+/** Below this there is essentially nothing to cut out. */
+const GIVE_UP_COVERAGE = 0.004;
+
+function preferredEngines(): SegmentEngine[] {
+  const nav = navigator as Navigator & {
+    deviceMemory?: number;
+    connection?: { saveData?: boolean };
+  };
+  const lowPower = nav.connection?.saveData === true || (nav.deviceMemory ?? 8) <= 2;
+  // The compact selfie model ships at 250 KB, the multiclass one at 16 MB.
+  return lowPower
+    ? ['selfie', 'deeplab', 'selfie-multiclass']
+    : ['selfie-multiclass', 'selfie', 'deeplab'];
+}
+
+function drawScaled(source: HTMLCanvasElement, width: number, height: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2d context unavailable');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  // Flatten transparency onto white: the models expect an opaque photo.
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, width, height);
+  ctx.drawImage(source, 0, 0, width, height);
+  return canvas;
+}
+
+function upsampleAlpha(
+  source: Float32Array,
+  sw: number,
+  sh: number,
+  dw: number,
+  dh: number
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(dw * dh);
+  const scaleX = sw / dw;
+  const scaleY = sh / dh;
+
+  for (let y = 0; y < dh; y++) {
+    const fy = Math.min(sh - 1, Math.max(0, (y + 0.5) * scaleY - 0.5));
+    const y0 = Math.floor(fy);
+    const y1 = Math.min(sh - 1, y0 + 1);
+    const wy = fy - y0;
+    const rowOffset = y * dw;
+
+    for (let x = 0; x < dw; x++) {
+      const fx = Math.min(sw - 1, Math.max(0, (x + 0.5) * scaleX - 0.5));
+      const x0 = Math.floor(fx);
+      const x1 = Math.min(sw - 1, x0 + 1);
+      const wx = fx - x0;
+
+      const topLeft = source[y0 * sw + x0];
+      const topRight = source[y0 * sw + x1];
+      const bottomLeft = source[y1 * sw + x0];
+      const bottomRight = source[y1 * sw + x1];
+
+      const top = topLeft + (topRight - topLeft) * wx;
+      const bottom = bottomLeft + (bottomRight - bottomLeft) * wx;
+      out[rowOffset + x] = Math.round((top + (bottom - top) * wy) * 255);
+    }
+  }
+  return out;
+}
+
+/** Separable box blur with clamped edges, radius 1-2 px. */
+function boxBlur(alpha: Uint8ClampedArray, width: number, height: number, radius: number): void {
+  if (radius <= 0) return;
+  const window = radius * 2 + 1;
+  const temp = new Uint8ClampedArray(alpha.length);
+
+  for (let y = 0; y < height; y++) {
+    const row = y * width;
+    for (let x = 0; x < width; x++) {
+      let sum = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const sx = Math.min(width - 1, Math.max(0, x + k));
+        sum += alpha[row + sx];
+      }
+      temp[row + x] = sum / window;
+    }
+  }
+
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) {
+      let sum = 0;
+      for (let k = -radius; k <= radius; k++) {
+        const sy = Math.min(height - 1, Math.max(0, y + k));
+        sum += temp[sy * width + x];
+      }
+      alpha[y * width + x] = sum / window;
+    }
+  }
+}
+
+/**
+ * A 256x256 model mask, stretched to a 4000px photo, would give a ~40px wide
+ * dinner-plate edge. Tightening the soft band first and then re-softening by a
+ * pixel keeps hair detail readable without the halo.
+ */
+function refineAlpha(alpha: Uint8ClampedArray, width: number, height: number, edge: number): void {
+  const lo = 0.32;
+  const hi = 0.68;
+
+  for (let i = 0; i < alpha.length; i++) {
+    const v = alpha[i] / 255;
+    const t = (v - lo) / (hi - lo);
+    const s = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t);
+    alpha[i] = Math.round(s * 255);
+  }
+
+  boxBlur(alpha, width, height, edge > 1200 ? 2 : 1);
+
+  for (let i = 0; i < alpha.length; i++) {
+    if (alpha[i] < 10) alpha[i] = 0;
+  }
+}
+
+function pickBest(candidates: RawAlphaMask[]): RawAlphaMask | null {
+  let best: RawAlphaMask | null = null;
+  for (const candidate of candidates) {
+    if (!best || candidate.coverage > best.coverage) best = candidate;
+  }
+  return best;
+}
+
+/**
+ * Computes a soft foreground matte for a layer using the first model that
+ * actually finds a subject. Returns null when nothing usable was detected so
+ * callers can fall back to the classical saliency pass.
+ */
+export async function computeSubjectMatte(layer: Layer): Promise<SubjectMatte | null> {
+  const width = layer.width;
+  const height = layer.height;
+  if (!width || !height) return null;
+
+  const edge = Math.max(width, height);
+  const scale = Math.min(1, SEG_MAX_EDGE / edge);
+  const segWidth = Math.max(32, Math.round(width * scale));
+  const segHeight = Math.max(32, Math.round(height * scale));
+
+  let source: HTMLCanvasElement;
+  try {
+    source = drawScaled(layer.canvas, segWidth, segHeight);
+  } catch {
+    return null;
+  }
+
+  const attempts: RawAlphaMask[] = [];
+  for (const engine of preferredEngines()) {
+    let mask: RawAlphaMask | null = null;
+    try {
+      mask = await segmentSubject(source, engine);
+    } catch {
+      mask = null;
+    }
+    if (!mask) continue;
+    attempts.push(mask);
+    if (mask.coverage >= MIN_USABLE_COVERAGE) break;
+  }
+
+  const best = pickBest(attempts);
+  if (!best || best.coverage < GIVE_UP_COVERAGE) return null;
+
+  const alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
+  refineAlpha(alpha, width, height, edge);
+
+  return {
+    alpha,
+    width,
+    height,
+    engine: best.engine,
+    coverage: best.coverage,
+  };
+}
+
+/** Multiplies the layer's existing alpha by the matte (non-destructive to colour). */
+export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
+  if (matte.width !== layer.width || matte.height !== layer.height) return false;
+
+  let imageData: ImageData;
+  try {
+    imageData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+  } catch {
+    return false;
+  }
+
+  const data = imageData.data;
+  let removed = 0;
+
+  for (let i = 0, offset = 3; i < matte.alpha.length; i++, offset += 4) {
+    const a = matte.alpha[i];
+    if (a >= 255) continue;
+    if (a === 0) {
+      if (data[offset] !== 0) {
+        data[offset] = 0;
+        removed++;
+      }
+      continue;
+    }
+    data[offset] = Math.round((data[offset] * a) / 255);
+  }
+
+  if (removed === 0 && matte.coverage >= 0.999) return false;
+
+  layer.ctx.putImageData(imageData, 0, 0);
+  return true;
+}
+
+/** Rasterises the matte into a document-space selection (50% cut). */
+export function matteToDocumentMask(
+  matte: SubjectMatte,
+  layerX: number,
+  layerY: number,
+  docWidth: number,
+  docHeight: number
+): { mask: Uint8Array; hasPixels: boolean } {
+  const mask = new Uint8Array(docWidth * docHeight);
+  let hasPixels = false;
+
+  for (let y = 0; y < matte.height; y++) {
+    const docY = y + layerY;
+    if (docY < 0 || docY >= docHeight) continue;
+    const row = y * matte.width;
+    const docRow = docY * docWidth;
+
+    for (let x = 0; x < matte.width; x++) {
+      if (matte.alpha[row + x] < 128) continue;
+      const docX = x + layerX;
+      if (docX < 0 || docX >= docWidth) continue;
+      mask[docRow + docX] = 255;
+      hasPixels = true;
+    }
+  }
+
+  return { mask, hasPixels };
+}

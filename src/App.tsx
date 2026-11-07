@@ -41,6 +41,9 @@ import { DEVELOPER_CREDIT } from './config/appInfo';
 export const App: React.FC = () => {
   const store = useEditorStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Lets the global paste listener reach the current URL handler without
+  // re-binding the listener on every render.
+  const openUrlRef = useRef<((url: string) => Promise<void>) | null>(null);
   const settings = useSettingsStore();
 
   const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
@@ -196,16 +199,28 @@ export const App: React.FC = () => {
       const items = e.clipboardData?.items;
       if (!items) return;
 
+      let handledImage = false;
       for (let i = 0; i < items.length; i++) {
         if (items[i].type.startsWith('image/')) {
           const file = items[i].getAsFile();
           if (file) {
             e.preventDefault();
             await processIncomingFile(file);
+            handledImage = true;
             break;
           }
         }
       }
+      if (handledImage) return;
+
+      // Clipboard held an image *address* (not pixels). Load it through the URL
+      // pipeline — hosts that block CORS are handled by our own relay.
+      const text = (e.clipboardData?.getData('text') || '').trim();
+      if (!text || /\s/.test(text) || !/^https?:/i.test(text)) return;
+      const asUrl = ImageLoader.normalizeUrlInput(text);
+      if (!asUrl) return;
+      e.preventDefault();
+      await openUrlRef.current?.(asUrl);
     };
 
     window.addEventListener('paste', handlePaste);
@@ -318,7 +333,7 @@ export const App: React.FC = () => {
             () => {
               void executeOpenUrl(true);
             },
-            `The host for this image blocks direct browser access (CORS). To continue, the image URL would be sent to the third-party image proxy ${ProxyConsentRequiredError.PROXY_HOST}, which fetches the image on your behalf. PhotoEditooo does not upload any local files; only this remote URL is shared, and only if you continue.`,
+            `Direct access, CORS fetch and PhotoEditooo's own image relay could not fetch this image. As a last resort the image URL would be sent to the third-party image proxy ${ProxyConsentRequiredError.PROXY_HOST}, which fetches it on your behalf. PhotoEditooo never uploads your local files — only this remote URL is shared, and only if you continue.`,
             'Third-Party Image Proxy',
             {
               confirmLabel: 'Use Proxy and Continue',
@@ -346,6 +361,7 @@ export const App: React.FC = () => {
       await executeOpenUrl(false);
     }
   };
+  openUrlRef.current = handleOpenUrl;
 
   // Handle Export / Save
   const handleSaveFile = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json') => {
@@ -434,7 +450,7 @@ export const App: React.FC = () => {
       {/* Bottom Status Bar */}
       <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
         <div className="flex items-center space-x-3 font-mono">
-          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo Pro v2.0'}</span>
+          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo Pro v2.1'}</span>
           <span className="text-pea-border">|</span>
           <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
           <span className="text-pea-border">|</span>

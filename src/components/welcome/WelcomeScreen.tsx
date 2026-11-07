@@ -142,7 +142,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
               <span className="text-pea-bright font-extrabold">Photo</span>
               <span className="text-sky-400 font-black">Editooo</span>
               <span className="ml-2.5 text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white shadow-md">
-                v2.0 Pro
+                v2.1 Pro
               </span>
             </span>
           </div>
@@ -256,7 +256,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
                 Drag &amp; drop files here, or click to browse
               </div>
               <div className="text-[11px] text-pea-text/60">
-                Images, PSD and PhotoEditooo projects · clipboard paste with Ctrl+V
+                Images, PSD and PhotoEditooo projects · paste image or image URL with Ctrl+V
               </div>
 
               <div className="flex flex-wrap items-center justify-center gap-1.5 pt-3 max-w-xl">
