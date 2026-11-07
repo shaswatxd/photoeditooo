@@ -1,11 +1,19 @@
 /**
  * Single-page PDF writer for print output.
  *
- * The composite is flattened to RGB over white and embedded as one
- * Flate-compressed image XObject at the document's pixel dimensions, with the
- * page sized from the requested DPI (300 by default, matching the resolution
- * stored in the TIFF export). No PDF library: the file is written directly so
- * the app keeps its zero-dependency export path.
+ * The composite is flattened to RGB over white and embedded as one image XObject
+ * at the document's pixel dimensions, with the page sized from the requested DPI
+ * (300 by default, matching the resolution stored in the TIFF export).
+ *
+ * Two encoders are used, in this order:
+ * 1. `CompressionStream('deflate')` → `/FlateDecode` (lossless, Chromium/Firefox
+ *    and Safari 16.4+).
+ * 2. A JPEG stream from the canvas → `/DCTDecode` on browsers without
+ *    `CompressionStream` (older iOS/iPadOS Safari), so a print PDF stays small
+ *    and allocatable instead of embedding tens of megabytes of raw pixels.
+ *
+ * No PDF library: the file is written directly so the app keeps its
+ * zero-dependency export path.
  */
 export interface PdfExportOptions {
   /** Pixels per inch used to size the page in points. */
@@ -14,6 +22,8 @@ export interface PdfExportOptions {
   software?: string;
   /** Fixed creation date, for deterministic tests. */
   createdAt?: Date;
+  /** JPEG quality used when the browser has no CompressionStream. */
+  jpegQuality?: number;
 }
 
 export interface PdfImageData {
@@ -36,6 +46,10 @@ const pdfDate = (date: Date): string => {
   )}${pad(date.getUTCMinutes())}${pad(date.getUTCSeconds())}Z`;
 };
 
+function hasCompressionStream(): boolean {
+  return typeof (globalThis as { CompressionStream?: unknown }).CompressionStream === 'function';
+}
+
 /** zlib-wrapped deflate, as required by /FlateDecode. */
 async function deflate(bytes: Uint8Array): Promise<Uint8Array | null> {
   const CompressionCtor = (globalThis as { CompressionStream?: typeof CompressionStream })
@@ -49,13 +63,39 @@ async function deflate(bytes: Uint8Array): Promise<Uint8Array | null> {
     void writer.close();
     const response = new Response(stream.readable);
     const buffer = await response.arrayBuffer();
-    const out = new Uint8Array(buffer);
-    // A deflate stream that is larger than the input means the source was
-    // incompressible; the caller decides whether to keep the filter.
-    return out;
+    return new Uint8Array(buffer);
   } catch {
     return null;
   }
+}
+
+/** JPEG bytes for the canvas, used where deflate is unavailable. */
+function canvasToJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Uint8Array | null> {
+  const withBlob = canvas as HTMLCanvasElement & {
+    toBlob?: (callback: (blob: Blob | null) => void, type?: string, quality?: number) => void;
+  };
+  if (typeof withBlob.toBlob !== 'function') return Promise.resolve(null);
+
+  return new Promise<Uint8Array | null>((resolve) => {
+    try {
+      withBlob.toBlob!(
+        (blob) => {
+          if (!blob) {
+            resolve(null);
+            return;
+          }
+          blob
+            .arrayBuffer()
+            .then((buffer) => resolve(new Uint8Array(buffer)))
+            .catch(() => resolve(null));
+        },
+        'image/jpeg',
+        quality
+      );
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 export class PdfExporter {
@@ -72,25 +112,20 @@ export class PdfExporter {
     return rgb;
   }
 
-  public static async encode(
-    image: PdfImageData,
-    options: PdfExportOptions = {}
-  ): Promise<Uint8Array> {
-    const { width, height } = image;
-    if (width <= 0 || height <= 0) {
-      throw new Error('PDF export needs a non-empty document');
-    }
-
-    const dpi = Math.max(1, Math.round(options.dpi ?? 300));
+  /** Assembles the PDF around an already-encoded image stream. */
+  private static assemble(params: {
+    width: number;
+    height: number;
+    dpi: number;
+    title: string;
+    software: string;
+    createdAt: Date;
+    streamData: Uint8Array;
+    filter: '' | '/FlateDecode' | '/DCTDecode';
+  }): Uint8Array {
+    const { width, height, dpi, streamData, filter } = params;
     const pageWidth = (width * 72) / dpi;
     const pageHeight = (height * 72) / dpi;
-    const title = options.title ?? 'Untitled';
-    const software = options.software ?? 'PhotoEditooo';
-
-    const rgb = this.toRgb(image);
-    const compressed = await deflate(rgb);
-    const useFilter = !!compressed && compressed.length < rgb.length;
-    const streamData = useFilter ? compressed! : rgb;
 
     const content = new TextEncoder().encode(
       `q\n${pageWidth.toFixed(2)} 0 0 ${pageHeight.toFixed(2)} 0 0 cm\n/Im0 Do\nQ\n`
@@ -130,7 +165,7 @@ export class PdfExporter {
     beginObject(4);
     push(
       `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB ` +
-        `/BitsPerComponent 8 ${useFilter ? '/Filter /FlateDecode ' : ''}/Length ${streamData.length} >>\nstream\n`
+        `/BitsPerComponent 8 ${filter ? `/Filter ${filter} ` : ''}/Length ${streamData.length} >>\nstream\n`
     );
     push(streamData);
     push('\nendstream\nendobj\n');
@@ -142,9 +177,9 @@ export class PdfExporter {
 
     beginObject(6);
     push(
-      `<< /Producer (${software}) /Creator (${software}) /Title (${new TextDecoder().decode(
-        ascii(title)
-      )}) /CreationDate (${pdfDate(options.createdAt ?? new Date())}) >>\nendobj\n`
+      `<< /Producer (${params.software}) /Creator (${params.software}) /Title (${new TextDecoder().decode(
+        ascii(params.title)
+      )}) /CreationDate (${pdfDate(params.createdAt)}) >>\nendobj\n`
     );
 
     const xrefOffset = length;
@@ -167,16 +202,58 @@ export class PdfExporter {
     return out;
   }
 
+  public static async encode(
+    image: PdfImageData,
+    options: PdfExportOptions = {}
+  ): Promise<Uint8Array> {
+    const { width, height } = image;
+    if (width <= 0 || height <= 0) {
+      throw new Error('PDF export needs a non-empty document');
+    }
+
+    const rgb = this.toRgb(image);
+    const compressed = await deflate(rgb);
+    const useFilter = !!compressed && compressed.length < rgb.length;
+
+    return this.assemble({
+      width,
+      height,
+      dpi: Math.max(1, Math.round(options.dpi ?? 300)),
+      title: options.title ?? 'Untitled',
+      software: options.software ?? 'PhotoEditooo',
+      createdAt: options.createdAt ?? new Date(),
+      streamData: useFilter ? compressed! : rgb,
+      filter: useFilter ? '/FlateDecode' : '',
+    });
+  }
+
   public static async encodeCanvas(
     canvas: HTMLCanvasElement,
     options: PdfExportOptions = {}
   ): Promise<Uint8Array> {
+    const { width, height } = canvas;
+
+    // Older iOS Safari has no CompressionStream: a JPEG stream keeps the file
+    // small enough to build and download on a phone.
+    if (!hasCompressionStream()) {
+      const jpeg = await canvasToJpeg(canvas, options.jpegQuality ?? 0.95);
+      if (jpeg && jpeg.length > 0) {
+        return this.assemble({
+          width,
+          height,
+          dpi: Math.max(1, Math.round(options.dpi ?? 300)),
+          title: options.title ?? 'Untitled',
+          software: options.software ?? 'PhotoEditooo',
+          createdAt: options.createdAt ?? new Date(),
+          streamData: jpeg,
+          filter: '/DCTDecode',
+        });
+      }
+    }
+
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('PDF export could not read the canvas');
-    const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    return this.encode(
-      { width: canvas.width, height: canvas.height, data: image.data },
-      options
-    );
+    const image = ctx.getImageData(0, 0, width, height);
+    return this.encode({ width, height, data: image.data }, options);
   }
 }

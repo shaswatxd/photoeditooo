@@ -27,6 +27,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Web Worker for filters and adjustments | ✅ | Transferables, cancel, fallback |
 | Linear-time selection morphology | ✅ | Distance transform + summed-area table |
 | Copy-on-write undo history | ✅ | Pixels copied only for layers whose `contentVersion` changed; byte budget counts distinct buffers |
+| Platform-aware canvas limits | ✅ | iOS/iPadOS 16.7 MP area cap and 4096 px per side, Android/desktop 67 MP; silent downscale is now reported |
 | Reusable composite buffers | ✅ | One clipping buffer per composite, cached inner-shadow and stroke buffers |
 | Per-stroke pixel-delta history | ⬜ | A paint step still stores a whole layer copy — next step, see `docs/research/2026-11-07-stability-audit.md` §9 |
 | Adjustment-layer result cache | ⬜ | Currently recomputed every composite |

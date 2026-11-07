@@ -36,7 +36,11 @@ import { TiffEncoder } from './core/io/TiffEncoder';
 import { PdfExporter } from './core/io/PdfExporter';
 import { downloadBytes } from './core/io/download';
 import { Compositor } from './core/Compositor';
-import { createCanvas } from './utils/canvasHelper';
+import {
+  createCanvas,
+  drainCanvasWarnings,
+  getCanvasLimits,
+} from './utils/canvasHelper';
 import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
@@ -54,6 +58,22 @@ export const App: React.FC = () => {
   const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
+
+  /** Surfaces any silent canvas downscale recorded during a load. */
+  const reportCanvasWarnings = useCallback(() => {
+    for (const warning of drainCanvasWarnings()) {
+      notify(warning, 'warn', 9000);
+    }
+  }, []);
+
+  // Diagnostic: what this browser will actually allow (useful in bug reports).
+  useEffect(() => {
+    const limits = getCanvasLimits();
+    console.info(
+      `[canvas] platform=${limits.platform} maxArea=${limits.maxArea}px ` +
+        `budget=${Math.round(limits.totalBudgetBytes / (1024 * 1024))}MB`
+    );
+  }, []);
 
   // Enable keyboard shortcuts
   useKeyboardShortcuts();
@@ -153,6 +173,30 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
   }, []);
 
+  // A canvas the browser refuses used to throw inside a click handler and vanish.
+  // Now it is explained, and the document is left untouched.
+  useEffect(() => {
+    const handleFailure = (event: ErrorEvent | PromiseRejectionEvent) => {
+      const reason =
+        'reason' in event ? (event as PromiseRejectionEvent).reason : (event as ErrorEvent).error;
+      const error = reason instanceof Error ? reason : null;
+      if (!error) return;
+      if (error.name === 'CanvasBudgetError') {
+        notify(error.message, 'error', 12000);
+        return;
+      }
+      if (/\(.*\bcanvas\b.*\)/i.test(error.message)) {
+        notify(error.message, 'error', 12000);
+      }
+    };
+    window.addEventListener('error', handleFailure);
+    window.addEventListener('unhandledrejection', handleFailure);
+    return () => {
+      window.removeEventListener('error', handleFailure);
+      window.removeEventListener('unhandledrejection', handleFailure);
+    };
+  }, []);
+
   // Autosave failures used to reach console.warn only, so the user kept
   // believing the document was protected. Surface them once per message.
   useEffect(() => {
@@ -187,6 +231,7 @@ export const App: React.FC = () => {
       });
       setRecoverySnapshot(null);
       notify('Recovered autosaved session', 'success');
+      reportCanvasWarnings();
     } catch (err: any) {
       setRecoveryError(err?.message || 'The autosave snapshot could not be restored.');
     } finally {
@@ -281,6 +326,7 @@ export const App: React.FC = () => {
           for (const warning of parsed.warnings) {
             notify(warning, 'warn', 7000);
           }
+          reportCanvasWarnings();
           return;
         }
 
@@ -297,6 +343,7 @@ export const App: React.FC = () => {
             activeLayerId: project.activeLayerId || project.layers[0]?.id,
           });
           notify(`Loaded Project: ${project.name}`, 'success');
+          reportCanvasWarnings();
           return;
         }
 
@@ -310,6 +357,7 @@ export const App: React.FC = () => {
           activeLayerId: layer.id,
         });
         notify(`Loaded Image: ${file.name}`, 'success');
+        reportCanvasWarnings();
       } catch (err: any) {
         console.error('Failed to load file:', err);
         notify('Could not open file: ' + (err?.message || 'Unsupported format'), 'error');
@@ -341,6 +389,7 @@ export const App: React.FC = () => {
         activeLayerId: layer.id,
       });
       notify(`Loaded image from URL: ${parsedName}`, 'success');
+      reportCanvasWarnings();
     };
 
     const executeOpenUrl = async (allowThirdPartyProxy: boolean) => {

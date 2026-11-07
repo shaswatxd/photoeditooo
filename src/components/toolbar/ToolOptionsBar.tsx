@@ -439,7 +439,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Brush dynamics: dab spacing and stylus pressure */}
         {activeTool === 'brush' && (
-          <div className="flex items-center space-x-3">
+          <div className="hidden sm:flex items-center space-x-3">
             <label className="flex items-center space-x-1.5">
               <span>Spacing:</span>
               <input

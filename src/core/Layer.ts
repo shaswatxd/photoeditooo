@@ -1,6 +1,6 @@
 import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, ShapeData } from '../types/editor';
 import { layoutCurvedText } from '../utils/textLayout';
-import { createCanvas, clampDimensions } from '../utils/canvasHelper';
+import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 
 export interface LayerOptions {
   id?: string;
@@ -130,7 +130,7 @@ export class Layer {
       this.canvas = shared.canvas;
       const sharedCtx = this.canvas.getContext('2d');
       if (!sharedCtx) {
-        throw new Error('Failed to acquire 2D context for layer: ' + this.name);
+        throw new CanvasBudgetError(this.width, this.height, getCanvasLimits().totalBudgetBytes, 'layer');
       }
       this.ctx = sharedCtx;
       if (shared.maskCanvas) {
@@ -146,7 +146,7 @@ export class Layer {
     this.canvas = createCanvas(this.width, this.height);
     const ctx = this.canvas.getContext('2d');
     if (!ctx) {
-      throw new Error('Failed to acquire 2D context for layer: ' + this.name);
+      throw new CanvasBudgetError(this.width, this.height, getCanvasLimits().totalBudgetBytes, 'layer');
     }
     this.ctx = ctx;
     this.contentCanvas = this.canvas;

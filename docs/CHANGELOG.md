@@ -7,6 +7,17 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+- **Platform-aware canvas limits.** The app now detects iOS/iPadOS, Android and desktop and applies the real
+  ceiling: iOS/iPadOS is capped at 16,777,216 px (4096 px per side), Android/desktop at 67 MP. Oversized imports,
+  PSDs and project files are still brought into range, but the resize is now reported as a warning instead of
+  happening silently.
+- **Readable failure instead of a dead button.** A refused canvas buffer raises `CanvasBudgetError`, which the app
+  shows as a toast (document size, buffer size and the browser's budget) instead of an exception lost in a click
+  handler.
+- **PDF export fallback for older iOS Safari.** Without `CompressionStream` the PDF embeds a JPEG stream
+  (`/DCTDecode`) instead of tens of megabytes of raw pixels; modern browsers keep the lossless `/FlateDecode`
+  path.
+
 - **TIFF export** (`File → Export as TIFF`) — baseline RGBA TIFF at 300 DPI, multi-strip so large documents
   do not become one allocation, alpha written as unassociated. Verified by decoding the output with Pillow
   (dimensions, DPI and every sampled pixel match).

@@ -82,6 +82,7 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | Capability | Status |
 | :--- | :--- |
 | Web Workers for heavy pixel work | ✅ |
+| Browser canvas limits (iOS / Android / desktop) | ✅ | Limits detected per platform (iOS 16.7 MP, 4096 px per side), oversized imports warned instead of silently resized |
 | WebGL / WebGPU / OffscreenCanvas | ⬜ |
 | Undo/redo with memory budget | ✅ |
 | Autosave, recovery, unload warning | ✅ |

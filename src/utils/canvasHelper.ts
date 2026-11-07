@@ -6,6 +6,119 @@ export interface CanvasBuffer {
 
 export const MAX_CANVAS_DIMENSION = 16384;
 export const MAX_CANVAS_AREA = 67108864; // ~67 Megapixels (~268MB raw buffer)
+export type CanvasPlatform = 'ios-webkit' | 'android' | 'desktop';
+
+export interface CanvasLimits {
+  platform: CanvasPlatform;
+  /** Largest single canvas dimension the browser will accept. */
+  maxDimension: number;
+  /** Largest canvas area (width × height) the browser will accept. */
+  maxArea: number;
+  /** Heuristic ceiling for the sum of all live canvas bytes. */
+  totalBudgetBytes: number;
+}
+
+/** Documented iOS Safari limit: a canvas above 16,777,216 px is rejected. */
+const IOS_WEBKIT_AREA = 16_777_216;
+const IOS_TOTAL_BUDGET = 256 * 1024 * 1024;
+const ANDROID_TOTAL_BUDGET = 512 * 1024 * 1024;
+const DESKTOP_TOTAL_BUDGET = 2 * 1024 * 1024 * 1024;
+
+/** Detects the runtime family that decides the canvas ceilings. */
+export function detectCanvasPlatform(): CanvasPlatform {
+  if (typeof navigator === 'undefined') return 'desktop';
+
+  const ua = navigator.userAgent || '';
+  const platform = (navigator as Navigator & { platform?: string }).platform ?? '';
+  const maxTouchPoints = navigator.maxTouchPoints ?? 0;
+
+  // iPadOS 13+ reports a desktop Mac user agent and only reveals itself through
+  // multi-touch support.
+  const isIOS = /iPad|iPhone|iPod/i.test(ua) || (platform === 'MacIntel' && maxTouchPoints > 1);
+  if (isIOS) return 'ios-webkit';
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+}
+
+function limitsFor(platform: CanvasPlatform): CanvasLimits {
+  if (platform === 'ios-webkit') {
+    return {
+      platform,
+      maxDimension: 4096,
+      maxArea: IOS_WEBKIT_AREA,
+      totalBudgetBytes: IOS_TOTAL_BUDGET,
+    };
+  }
+  return {
+    platform,
+    maxDimension: MAX_CANVAS_DIMENSION,
+    maxArea: MAX_CANVAS_AREA,
+    totalBudgetBytes: platform === 'android' ? ANDROID_TOTAL_BUDGET : DESKTOP_TOTAL_BUDGET,
+  };
+}
+
+let cachedLimits: CanvasLimits | null = null;
+
+/** Limits for the current runtime, cached after the first call. */
+export function getCanvasLimits(): CanvasLimits {
+  if (!cachedLimits) cachedLimits = limitsFor(detectCanvasPlatform());
+  return cachedLimits;
+}
+
+/** Test/embedding hook: forces the platform (pass null to re-detect). */
+export function setCanvasPlatformOverride(platform: CanvasPlatform | null): void {
+  cachedLimits = platform ? limitsFor(platform) : null;
+}
+
+/** Bytes one RGBA canvas of this size needs. */
+export function canvasBytes(width: number, height: number): number {
+  return Math.max(1, Math.floor(width)) * Math.max(1, Math.floor(height)) * 4;
+}
+
+/**
+ * Thrown when the browser refuses a canvas buffer. Callers surface it instead of
+ * leaving a half-applied action behind.
+ */
+export class CanvasBudgetError extends Error {
+  public readonly width: number;
+  public readonly height: number;
+  public readonly budgetBytes: number;
+
+  constructor(width: number, height: number, budgetBytes = 0, label = 'canvas') {
+    super(
+      `This browser cannot allocate a ${Math.round(width)}×${Math.round(height)} ${label} buffer ` +
+        `(${Math.round(canvasBytes(width, height) / (1024 * 1024))} MB). ` +
+        `${
+          budgetBytes > 0
+            ? `It only has about ${Math.round(budgetBytes / (1024 * 1024))} MB of canvas memory. `
+            : ''
+        }` +
+        `Reduce the document size or close some layers.`
+    );
+    this.name = 'CanvasBudgetError';
+    this.width = width;
+    this.height = height;
+    this.budgetBytes = budgetBytes;
+  }
+}
+
+/**
+ * Clamp notices. Import, PSD and project paths used to resize silently; they now
+ * leave a message here that the app surfaces as a warning toast.
+ */
+const canvasWarnings: string[] = [];
+
+export function noteCanvasWarning(message: string): void {
+  if (canvasWarnings.includes(message)) return;
+  if (canvasWarnings.length >= 20) return;
+  canvasWarnings.push(message);
+}
+
+/** Returns and clears the pending clamp/limit messages. */
+export function drainCanvasWarnings(): string[] {
+  return canvasWarnings.splice(0, canvasWarnings.length);
+}
+
 export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB raster / project limit
 export const MAX_PSD_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB PSD limit
 
@@ -13,16 +126,37 @@ export const MAX_PSD_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB PSD limit
  * Validates and clamps canvas dimensions to prevent browser memory crashes (OOM DOS).
  */
 export function clampDimensions(width: number, height: number): { width: number; height: number } {
-  const w = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.floor(Number(width) || 1)));
-  const h = Math.max(1, Math.min(MAX_CANVAS_DIMENSION, Math.floor(Number(height) || 1)));
+  const limits = getCanvasLimits();
+  const requestedW = Math.max(1, Math.floor(Number(width) || 1));
+  const requestedH = Math.max(1, Math.floor(Number(height) || 1));
 
-  if (w * h > MAX_CANVAS_AREA) {
-    const ratio = Math.sqrt(MAX_CANVAS_AREA / (w * h));
-    return {
+  let w = Math.min(limits.maxDimension, requestedW);
+  let h = Math.min(limits.maxDimension, requestedH);
+
+  if (w !== requestedW || h !== requestedH) {
+    noteCanvasWarning(
+      `${requestedW}×${requestedH} exceeds the ${limits.maxDimension}px per-side canvas limit on ` +
+        `${limits.platform}. Using ${w}×${h}.`
+    );
+  }
+
+  // The per-side cap alone can still leave an area above the limit (16384² on
+  // desktop, 4096² already equals the iOS cap), so both must be applied.
+  if (w * h > limits.maxArea) {
+    const ratio = Math.sqrt(limits.maxArea / (w * h));
+    const next = {
       width: Math.max(1, Math.floor(w * ratio)),
       height: Math.max(1, Math.floor(h * ratio)),
     };
+    noteCanvasWarning(
+      `${w}×${h} does not fit this browser's canvas limit ` +
+        `(${Math.round(limits.maxArea / 1_000_000)} MP on ${limits.platform}). ` +
+        `Resized to ${next.width}×${next.height}.`
+    );
+    w = next.width;
+    h = next.height;
   }
+
   return { width: w, height: h };
 }
 
