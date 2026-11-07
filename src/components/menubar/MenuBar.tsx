@@ -1173,6 +1173,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           </button>
         </div>
 
+        <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wider uppercase bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white shadow-xs select-none">
+          v2.0 Pro
+        </span>
+
         <button
           onClick={() => store.openModal('settings')}
           title="Settings (Ctrl+,) — Developed by ShaswatCrafts"

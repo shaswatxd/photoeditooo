@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { MenuBar } from './components/menubar/MenuBar';
-import { Settings as SettingsIcon } from 'lucide-react';
 import { ToolOptionsBar } from './components/toolbar/ToolOptionsBar';
 import { ToolDock } from './components/tooldock/ToolDock';
 import { RightSidebar } from './components/panels/RightSidebar';
@@ -413,65 +412,42 @@ export const App: React.FC = () => {
         className="hidden"
       />
 
-      {/* The start screen is a clean launcher: no editing chrome until a document exists. */}
-      {!store.hasDocument ? (
-        <>
-          <div className="absolute top-2 right-2 z-40 flex items-center space-x-1.5">
-            <button
-              type="button"
-              onClick={() => store.openModal('settings')}
-              title="Settings (Ctrl+,)"
-              aria-label="Open settings"
-              className="flex items-center justify-center h-7 w-7 rounded-full bg-pea-darker/90 border border-pea-border text-pea-text hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer shadow-lg"
-            >
-              <SettingsIcon size={14} />
-            </button>
-          </div>
-          <DocumentViewport
-            onOpenFile={() => fileInputRef.current?.click()}
-            onOpenUrl={handleOpenUrl}
-          />
-        </>
-      ) : (
-        <>
-          {/* Top Menu Bar */}
-          <MenuBar
-            onOpenFile={() => fileInputRef.current?.click()}
-            onSaveFile={handleSaveFile}
-          />
+      {/* Top Menu Bar */}
+      <MenuBar
+        onOpenFile={() => fileInputRef.current?.click()}
+        onSaveFile={handleSaveFile}
+      />
 
-          {/* Contextual Tool Options Bar */}
-          <ToolOptionsBar />
+      {/* Contextual Tool Options Bar */}
+      <ToolOptionsBar />
 
-          {/* Main Workspace: Left Tool Dock, Central Canvas, Right Panels */}
-          <div className="flex-1 flex overflow-hidden relative">
-            <ToolDock />
-            <DocumentViewport
-              onOpenFile={() => fileInputRef.current?.click()}
-              onOpenUrl={handleOpenUrl}
-            />
-            <RightSidebar />
-          </div>
+      {/* Main Workspace: Left Tool Dock, Central Canvas / Welcome Screen, Right Panels */}
+      <div className="flex-1 flex overflow-hidden relative">
+        <ToolDock />
+        <DocumentViewport
+          onOpenFile={() => fileInputRef.current?.click()}
+          onOpenUrl={handleOpenUrl}
+        />
+        <RightSidebar />
+      </div>
 
-          {/* Bottom Status Bar */}
-          <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
-            <div className="flex items-center space-x-3 font-mono">
-              <span>{`${store.document.width} × ${store.document.height} px`}</span>
-              <span className="text-pea-border">|</span>
-              <span>{`${Math.round(store.zoom * 100)}%`}</span>
-              <span className="text-pea-border">|</span>
-              <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
-            </div>
-            <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
-              <span>Space + Drag to Pan</span>
-              <span>•</span>
-              <span>Scroll to Zoom</span>
-              <span>•</span>
-              <span>{DEVELOPER_CREDIT}</span>
-            </div>
-          </div>
-        </>
-      )}
+      {/* Bottom Status Bar */}
+      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
+        <div className="flex items-center space-x-3 font-mono">
+          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo Pro v2.0'}</span>
+          <span className="text-pea-border">|</span>
+          <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
+          <span className="text-pea-border">|</span>
+          <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
+        </div>
+        <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
+          <span>Space + Drag to Pan</span>
+          <span>•</span>
+          <span>Scroll to Zoom</span>
+          <span>•</span>
+          <span>{DEVELOPER_CREDIT}</span>
+        </div>
+      </div>
 
       {/* Floating Dialog Modals */}
       <NewDocumentModal />
