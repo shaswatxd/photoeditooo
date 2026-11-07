@@ -1,0 +1,154 @@
+# Changelog
+
+All notable changes to PhotoEditooo. The project follows a semantic-ish scheme: major for incompatible
+project-format changes, minor for feature sets, patch for fixes.
+
+## [1.3.0] — 2026-11-07
+
+### Added
+
+- **Editable vector shape layers** — the rectangle and ellipse tools now create `shape` layers that keep their
+  geometry (`kind`, fill, stroke, stroke width, corner radius) instead of baking pixels. Every property is editable
+  from the Info panel and re-renders from the vector definition, so edges stay sharp at any size;
+  **Rasterize shape** converts the layer to pixels when a destructive edit is wanted.
+- **Real SVG export** (`File → Export → SVG`) — shape layers become `<rect>` / `<ellipse>`, text layers become
+  `<text>` with font family, size, weight, style, alignment and multi-line `<tspan>`s. Raster layers are embedded as
+  PNG, layer masks become SVG `<mask>` elements, clipping masks are pre-clipped against their base layer, group
+  nesting is preserved, and layer opacity / blend modes map to SVG attributes and CSS `mix-blend-mode`.
+  Anything SVG cannot express (adjustment layers, curved text) is embedded as an image and reported in the
+  warning list returned with the export.
+- **Curved text** — text layers take a curve value from −100 to 100, exposed as a slider in the text editor. Glyphs
+  are laid out along a circular arc with per-glyph rotation, and the value is stored in the project file.
+- **Shape Properties** section in the Info panel: live fill, stroke, stroke width and corner radius editing, layer
+  position readout, and a rasterize action.
+
+### Changed
+
+- The Info panel now shows shape properties *first* when a vector shape is selected — that is what the panel is
+  opened for — instead of burying them under the document and layer blocks.
+- Project format is now 1.3.0: `shapeData` and the text `curve` value are persisted. Files written by older 1.x
+  builds still load, and shape layers without a valid `shapeData` payload degrade to raster layers instead of
+  producing empty geometry.
+- `npm test` now covers vector shapes, curved-text layout and the SVG exporter (270 tests across 45 suites).
+
+### Fixed (phones, tablets and short screens)
+
+- **Filter Gallery on a phone** was unusable: the fixed 760 px dialog pushed the filter list out of the clipped box,
+  leaving only the preview. The dialog now stacks (preview above categories/parameters), fits 360 px wide and
+  360 px tall landscape, and starts at 50% preview zoom so the whole layer is visible.
+- **Layer Styles** opened behind the mobile panel drawer; opening any dialog now closes the drawer first. The dialog
+  itself is responsive (94vw, stacked styles list, scrollable body) and keeps Cancel/OK visible on short screens.
+- **Command palette** was unreachable on a touch-only device (Ctrl+K / F1 only). It now opens from a top-bar search
+  button and from *More → All Commands*, scrolls, and fits short screens. Image Size, Trim, Flatten, Merge Visible,
+  Merge Down and the four Arrange commands were added so the palette covers more of the menus.
+- **Menus** no longer run off the screen: dropdowns scroll inside the viewport (dvh-based height), submenus expand
+  inline below 1024 px instead of flying out to the right, and on <520 px phones *More* now contains the complete
+  Image and Layer menus as inline submenus instead of five hand-picked entries.
+- **App shell height** uses `100dvh` (with a `100vh` fallback) so the status bar is not hidden behind the iOS/Android
+  address bar.
+- Color Range, Curves, Levels and the typography dialog got max-height + internal scrolling, so their action buttons
+  stay reachable in landscape.
+- Notch/scrollbar notes: menus and dialogs cap themselves to the visual viewport, and the canvas keeps
+  `touch-action: none` so pinch-zoom drives the document zoom instead of the page.
+
+### Notes
+
+- Boolean path operations (union / subtract / intersect) are intentionally **not** implemented. They need a robust
+  path-geometry engine; shipping an approximation would silently corrupt shapes. The plan is to add a real engine
+  before exposing the feature.
+- SVG export writes the layer stack. Work paths from the Pen tool are editing aids, not document content, so they
+  are not written to the file.
+
+## [1.2.0] — 2026-11-07
+
+### Added
+
+- **Settings panel** (`Ctrl+,`, the gear in the top bar, More → Settings, or the command palette) with five sections
+  and working preferences: workspace toggles, undo depth, background-worker switch, autosave interval, proxy consent
+  and data cleanup.
+- **Developer credit** — “Developed by ShaswatCrafts” is shown in Settings → About & Credits, the About dialog, the
+  welcome screen footer, the status bar and the page metadata (`<meta name="author">`).
+- `FilterRunner.setWorkerEnabled()` so the worker preference can be turned off at runtime without breaking filters.
+- `HistoryManager.setMaxEntries()` and `AutosaveManager.setIntervalMs()` to apply settings live.
+
+### Changed
+
+- The start screen is now a clean launcher: menu bar, tool options, tool dock, right panels, document tabs and the
+  status bar stay hidden until a document exists. A single Settings gear remains available in the corner.
+- On touch devices the start screen has **one** open action (“Open From Device”); the second “tap to choose” drop
+  zone was replaced with a read-only supported-files card. Desktop keeps the drag & drop zone.
+- The start screen now states what “graphic editor” covers (layers & masks, shapes & pen paths, editable
+  typography, PSD import/export) instead of leaving the claim unexplained.
+- Settings are persisted in `localStorage` and sanitised on load, so corrupt or stale values fall back to defaults.
+- Workspace toggles (rulers, grid, snapping) are now remembered per device and stay in sync with the View menu.
+- The standing image-proxy consent from Settings is respected by the URL importer (the per-request dialog still applies
+  when the setting is off).
+- README, test report and feature audit updated for the new version.
+
+## [1.1.0] — 2026-11-07
+
+### Added
+
+- **Selection modes** — Add (`Shift`), Subtract (`Alt`) and Intersect (`Shift+Alt`) for the rectangular and
+  elliptical marquee, lasso and magic wand, plus a mode picker in the tool options bar. New selections now
+  combine with the existing one instead of silently replacing it.
+- **Autosave and crash recovery** — the live document is serialized into IndexedDB every 20 s while dirty, with
+  a recovery dialog on the next launch, a size guard, and a native unload warning for unsaved work.
+- **Web Worker filter pipeline** — Filter Gallery and the Adjustments preview run full-resolution pixel work in
+  a module worker with transferable buffers, progress state, cancel, and a synchronous fallback.
+- **Motion Blur** and **Posterize** in the Filter Gallery (both backed by existing kernels).
+- **PSD group, mask and clipping preservation** on both import and export, with explicit warnings for anything
+  that cannot be represented.
+- **Third-party proxy consent dialog** for remote URL imports that need a CORS workaround.
+- New documentation set: `docs/ARCHITECTURE.md`, `docs/PERFORMANCE.md`, `docs/PSD_COMPATIBILITY.md`,
+  `docs/AI_FEATURES.md`, `docs/TEST_REPORT.md`, `docs/ROADMAP.md`, `docs/FEATURE_AUDIT.md`,
+  `docs/audit/FEATURE_AUDIT.md`, `docs/audit/ARCHITECTURE_AUDIT.md`.
+
+### Fixed
+
+- Project files (`.photoeditooo`) no longer lose masks, groups, adjustment layers, clipping masks, fill opacity,
+  locks, colour labels or the active layer. Layer ids are now serialized, which is required for group links to
+  survive a reload.
+- Expanding or contracting a lasso / magic-wand selection no longer collapses it into its bounding rectangle.
+- Cropping a document now crops layer masks with the same region instead of leaving them misaligned.
+- Masked layers no longer round-trip two full-resolution `getImageData` calls (and a JS pixel loop) per frame;
+  the result is visually identical and ~95× faster on a 6 MP document.
+- The viewport no longer composites once per pointer event; paints are coalesced to one per animation frame.
+- `Selection → Border` and `Selection → Smooth` are now O(area) instead of O(area × radius²), removing a
+  multi-second freeze on large documents.
+- Remote URL import no longer silently forwards the URL to `images.weserv.nl`.
+- Google Font loading now reports failures instead of caching them as successes, and the CSP allows the font
+  hosts so the advertised font library actually loads in production.
+- History memory accounting includes layer masks and releases them on eviction.
+- The discard-confirmation dialog can now be reused as a generic confirmation (`alwaysPrompt`, custom labels,
+  warning tone) instead of firing its callback immediately on a clean document.
+- PSD import no longer silently truncates at 100 layers — the truncation is reported.
+
+### Changed
+
+- Filter Gallery apply is asynchronous: the dialog shows an applying state, the measured duration, errors, and
+  a working Cancel that leaves the layer untouched.
+- Adjustments preview is debounced (60 ms) and stale results are discarded.
+- Project files are written as compact JSON (v1.1.0) instead of pretty-printed JSON.
+- PSD export of text layers is raster-only, and adjustment layers are omitted with a warning rather than
+  exported as empty layers.
+
+### Performance
+
+- Masked-layer compositing: 95 ms → 1 ms steady state on a 6.0 MP layer (measured in Chromium).
+- 12 MP Gaussian Blur via the worker: median frame gap 7 ms, worst 71 ms during the operation.
+- One composite per animation frame instead of one per pointer event.
+
+### Privacy
+
+- README and SECURITY.md now describe actual behaviour: local files never leave the browser, remote URLs are
+  fetched directly, the CORS proxy is opt-in, Google Fonts is requested only for non-system fonts, and autosave
+  data stays in IndexedDB on the device.
+
+## [1.0.0]
+
+- Initial public feature set: layered Canvas 2D editor, 12 blend modes, layer styles, masks, clipping, brush /
+  eraser / clone / healing / dodge / burn / sponge / blur / sharpen / smudge, marquee / lasso / magic wand,
+  crop, free transform, text, shapes, pen paths, gradient, paint bucket, levels, curves, camera-raw style
+  adjustments, filter gallery, PSD import/export, PNG/JPEG/WebP export, `.photoeditooo` projects, guides,
+  rulers, snapping, command palette, keyboard shortcuts, responsive dark UI.

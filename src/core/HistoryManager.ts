@@ -20,7 +20,7 @@ export interface HistoryManagerOptions {
 export class HistoryManager {
   private entries: HistoryEntry[] = [];
   private currentIndex: number = -1;
-  private readonly maxEntries: number;
+  private maxEntries: number;
   private readonly maxMemoryBytes: number;
   private readonly minEntries: number;
   private totalMemoryBytes: number = 0;
@@ -47,11 +47,11 @@ export class HistoryManager {
     // Clone layers while preserving IDs to create an independent snapshot
     const clonedLayers = layers.map((l) => l.clone(l.name, l.id));
 
-    // Calculate approximate memory bytes for this snapshot
-    const estimatedBytes = clonedLayers.reduce(
-      (sum, l) => sum + Math.max(1, l.width) * Math.max(1, l.height) * 4,
-      0
-    );
+    // Calculate approximate memory bytes for this snapshot (pixels + layer mask)
+    const estimatedBytes = clonedLayers.reduce((sum, l) => {
+      const pixels = Math.max(1, l.width) * Math.max(1, l.height) * 4;
+      return sum + pixels * (l.maskCanvas ? 2 : 1);
+    }, 0);
 
     // If we've undone steps, actively prune and free GPU canvases of future redo branch
     if (this.currentIndex < this.entries.length - 1) {
@@ -98,6 +98,10 @@ export class HistoryManager {
       try {
         l.canvas.width = 0;
         l.canvas.height = 0;
+        if (l.maskCanvas) {
+          l.maskCanvas.width = 0;
+          l.maskCanvas.height = 0;
+        }
       } catch {
         // Ignore mock/headless error
       }
@@ -144,6 +148,34 @@ export class HistoryManager {
 
   public getMaxMemoryBytes(): number {
     return this.maxMemoryBytes;
+  }
+
+  public getMaxEntries(): number {
+    return this.maxEntries;
+  }
+
+  /**
+   * Changes the undo depth at runtime (Settings → History steps). Oldest
+   * entries beyond the new limit are released immediately.
+   */
+  public setMaxEntries(maxEntries: number): void {
+    const target = Math.max(1, Math.min(500, Math.floor(maxEntries) || 1));
+    this.maxEntries = target;
+
+    while (this.entries.length > this.maxEntries && this.entries.length > 1) {
+      const removed = this.entries.shift();
+      if (removed) {
+        this.totalMemoryBytes -= removed.estimatedBytes || 0;
+        this.destroyEntry(removed);
+      }
+      if (this.currentIndex > 0) {
+        this.currentIndex--;
+      }
+    }
+
+    if (this.currentIndex >= this.entries.length) {
+      this.currentIndex = this.entries.length - 1;
+    }
   }
 
   public clear(): void {

@@ -77,6 +77,7 @@ export class BlurSharpenTool extends BaseTool {
     const startX = Math.max(0, Math.min(layer.width - diam, lx - r));
     const startY = Math.max(0, Math.min(layer.height - diam, ly - r));
     const imgData = layer.ctx.getImageData(startX, startY, diam, diam);
+    layer.invalidateRenderCache();
     const data = imgData.data;
 
     for (let i = 0; i < data.length; i += 4) {

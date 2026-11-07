@@ -59,13 +59,24 @@ export class CropTool extends BaseTool {
         layer.height = 1;
         layer.x = 0;
         layer.y = 0;
+        if (layer.maskCanvas) {
+          const maskCanvas = createCanvas(1, 1);
+          const maskCtx = maskCanvas.getContext('2d');
+          if (maskCtx) {
+            maskCtx.fillStyle = '#ffffff';
+            maskCtx.fillRect(0, 0, 1, 1);
+          }
+          layer.maskCanvas = maskCanvas;
+          layer.maskCtx = maskCtx;
+        }
+        layer.invalidateRenderCache();
       } else {
         // Intersecting region: allocate new trimmed canvas and copy retained pixels
         const newCanvas = createCanvas(interW, interH);
         const newCtx = newCanvas.getContext('2d');
+        const srcX = interLeft - layerLeft;
+        const srcY = interTop - layerTop;
         if (newCtx) {
-          const srcX = interLeft - layerLeft;
-          const srcY = interTop - layerTop;
           newCtx.drawImage(
             layer.canvas,
             srcX,
@@ -87,11 +98,34 @@ export class CropTool extends BaseTool {
 
         layer.canvas = newCanvas;
         layer.ctx = newCtx!;
+
+        // Keep the layer mask aligned with the cropped pixels
+        if (layer.maskCanvas) {
+          const newMask = createCanvas(interW, interH);
+          const newMaskCtx = newMask.getContext('2d');
+          if (newMaskCtx) {
+            newMaskCtx.drawImage(
+              layer.maskCanvas,
+              srcX,
+              srcY,
+              interW,
+              interH,
+              0,
+              0,
+              interW,
+              interH
+            );
+          }
+          layer.maskCanvas = newMask;
+          layer.maskCtx = newMaskCtx;
+        }
+
         layer.width = interW;
         layer.height = interH;
         // Position relative to the new document origin
         layer.x = interLeft - rx;
         layer.y = interTop - ry;
+        layer.invalidateRenderCache();
       }
     }
 

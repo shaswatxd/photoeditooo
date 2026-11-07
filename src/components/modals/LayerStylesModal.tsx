@@ -190,7 +190,7 @@ export const LayerStylesModal: React.FC = () => {
         if (e.key === 'Enter') handleApply();
       }}
     >
-      <div className="bg-pea-panel border border-pea-border rounded shadow-2xl w-[520px] flex flex-col overflow-hidden text-pea-text animate-in fade-in zoom-in-95 duration-100">
+      <div className="bg-pea-panel border border-pea-border rounded shadow-2xl w-[94vw] max-w-[520px] max-h-[92dvh] flex flex-col overflow-hidden text-pea-text animate-in fade-in zoom-in-95 duration-100">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
           <span className="text-xs font-semibold text-pea-bright">
@@ -205,9 +205,9 @@ export const LayerStylesModal: React.FC = () => {
         </div>
 
         {/* Body */}
-        <div className="flex h-72">
+        <div className="flex flex-col sm:flex-row flex-1 min-h-0 overflow-y-auto sm:overflow-hidden">
           {/* Left: Styles Checklist */}
-          <div className="w-44 bg-pea-darkest border-r border-pea-border p-2 space-y-1">
+          <div className="w-full sm:w-44 shrink-0 bg-pea-darkest border-b sm:border-b-0 sm:border-r border-pea-border p-2 space-y-1">
             <div className="text-[10px] uppercase font-semibold text-pea-text/50 px-2 py-1">
               Styles
             </div>
@@ -340,7 +340,7 @@ export const LayerStylesModal: React.FC = () => {
           </div>
 
           {/* Right: Style Parameters */}
-          <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-pea-panel text-xs">
+          <div className="p-4 space-y-3 bg-pea-panel text-xs sm:flex-1 sm:overflow-y-auto">
             {activeTab === 'dropShadow' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">

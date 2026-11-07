@@ -67,7 +67,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100vh-2.5rem)] overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain lg:overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
@@ -121,7 +121,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                 {/* Nested Submenu Flyout */}
                 {hasSub && isSubOpen && (
                   <div
-                    className="absolute left-full top-0 ml-0.5 w-56 bg-pea-panel border border-pea-border shadow-2xl z-[110] py-1 text-pea-text rounded-xs"
+                    className="static w-full pl-2 lg:absolute lg:left-full lg:top-0 lg:ml-0.5 lg:w-56 lg:pl-0 bg-pea-darker lg:bg-pea-panel border-l border-pea-border/50 lg:border-l-0 lg:border lg:border-pea-border lg:shadow-2xl z-[110] py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain lg:max-h-[60vh]"
                     style={{ minWidth: '13rem' }}
                   >
                     {item.submenu!.map((sub, sIdx) => {

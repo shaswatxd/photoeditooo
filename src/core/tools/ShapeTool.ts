@@ -51,6 +51,7 @@ export class ShapeTool extends BaseTool {
 
   public drawShape(x: number, y: number, width: number, height: number, layer: Layer): void {
     const ctx = layer.ctx;
+    layer.invalidateRenderCache();
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);

@@ -165,6 +165,7 @@ export class PenTool extends BaseTool {
   ): void {
     if (layer.locked || anchors.length < 2) return;
     const ctx = layer.ctx;
+    layer.invalidateRenderCache();
     ctx.save();
     ctx.fillStyle = color;
     PenTool.tracePath(ctx, anchors, closed, layer.x, layer.y);
@@ -185,6 +186,7 @@ export class PenTool extends BaseTool {
   ): void {
     if (layer.locked || anchors.length < 2) return;
     const ctx = layer.ctx;
+    layer.invalidateRenderCache();
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = lineWidth;

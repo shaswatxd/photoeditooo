@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LayersPanel } from './LayersPanel';
 import { ChannelsPanel } from './ChannelsPanel';
@@ -12,6 +12,17 @@ import { Layers, History, Palette, Sliders, X, Eye, Spline } from 'lucide-react'
 export const RightSidebar: React.FC = () => {
   const { rightSidebarTab, setRightSidebarTab, isSidebarOpen, setSidebarOpen } = useEditorStore();
   const [secondaryTab, setSecondaryTab] = useState<'history' | 'color' | 'properties'>('history');
+  const activeLayerId = useEditorStore((state) => state.activeLayerId);
+  const activeLayerType = useEditorStore(
+    (state) => state.layers.find((layer) => layer.id === state.activeLayerId)?.type
+  );
+
+  // Selecting a vector shape opens its editable properties automatically.
+  useEffect(() => {
+    if (activeLayerType === 'shape') {
+      setSecondaryTab('properties');
+    }
+  }, [activeLayerId, activeLayerType]);
 
   const sidebarContent = (
     <div className="flex flex-col h-full bg-pea-panel select-none">

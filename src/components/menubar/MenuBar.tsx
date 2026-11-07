@@ -5,11 +5,11 @@ import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { notify } from '../common/ToastContainer';
-import { Layers } from 'lucide-react';
+import { Layers, Settings, Search } from 'lucide-react';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
-  onSaveFile?: (format: 'png' | 'jpeg' | 'webp' | 'psd' | 'json') => void;
+  onSaveFile?: (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json') => void;
 }
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
@@ -247,6 +247,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Export as WEBP',
       disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('webp'),
+    },
+    {
+      label: 'Export as SVG (vector shapes & text)',
+      disabled: !store.hasDocument,
+      onClick: () => onSaveFile?.('svg'),
     },
     {
       label: 'Export as PSD',
@@ -741,7 +746,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               confirmText: 'Contract',
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
-                store.selectionMask.contract(px);
+                store.selectionMask.contract(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask });
                 store.pushHistory(`Contract Selection (${px}px)`);
               },
@@ -985,6 +990,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 9. More Menu
   const moreItems: MenuItem[] = [
     {
+      label: 'All Commands (Command Palette)...',
+      shortcut: 'Ctrl+K',
+      onClick: () => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette')),
+    },
+    { divider: true },
+    {
+      label: 'Settings...',
+      shortcut: 'Ctrl+,',
+      onClick: () => {
+        store.openModal('settings');
+      },
+    },
+    {
       label: 'Keyboard Shortcuts Reference...',
       shortcut: 'F1',
       onClick: () => {
@@ -1011,30 +1029,28 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
   ];
 
+  // Nested submenus are flattened for the phone menu: a fly-out does not fit on a
+  // 360 px screen, and the inline renderer only expands one level.
+  const flattenSubmenus = (items: MenuItem[]): MenuItem[] =>
+    items.flatMap((item) => (item.submenu && item.submenu.length > 0 ? flattenSubmenus(item.submenu) : [item]));
+
   // On mobile screens (<768px), combine secondary menus into More so top bar never overflows or collides with Panels button
   const mobileMoreItems: MenuItem[] = [
-    // 1. Image Actions (for < 520px screens where Image is collapsed)
+    // 1. Full Image and Layer menus (they are collapsed into More below 520 px)
     ...(viewportWidth < 520
       ? [
-          { label: 'Brightness / Contrast...', onClick: () => store.openModal('adjustments') },
-          { label: 'Levels...', onClick: () => store.openModal('levels') },
-          { label: 'Curves...', onClick: () => store.openModal('curves') },
-          { label: 'Canvas Size...', onClick: () => store.openModal('canvas-size') },
+          { label: 'Image \u25b8', submenu: flattenSubmenus(imageItems) },
+          { label: 'Layer \u25b8', submenu: flattenSubmenus(layerItems) },
           { divider: true },
         ]
       : []),
 
-    // 2. Layer Actions (for < 520px screens where Layer is collapsed)
-    ...(viewportWidth < 520
-      ? [
-          { label: 'New Layer', shortcut: 'Ctrl+Shift+N', onClick: () => store.addLayer() },
-          { label: 'Duplicate Layer', shortcut: 'Ctrl+J', onClick: () => store.duplicateLayer(store.activeLayerId) },
-          { label: 'Delete Layer', onClick: () => store.deleteLayer(store.activeLayerId) },
-          { label: 'Merge Down', shortcut: 'Ctrl+E', onClick: () => store.mergeDown(store.activeLayerId) },
-          { label: 'Layer Styles...', onClick: () => store.openModal('layer-styles') },
-          { divider: true },
-        ]
-      : []),
+    // 2. Command palette — the only way to reach every command on a touch device
+    {
+      label: 'All Commands (Command Palette)...',
+      onClick: () => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette')),
+    },
+    { divider: true },
 
     // 3. Selection
     { label: 'Select All', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
@@ -1114,21 +1130,45 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         ))}
       </div>
 
-      {/* 3. Mobile Right Sidebar Toggle Button */}
-      <div className="flex items-center md:hidden ml-auto pl-1 shrink-0 z-10 bg-pea-darkest">
+      {/* Right-side utility buttons */}
+      <div className="flex items-center ml-auto pl-1 shrink-0 z-10 bg-pea-darkest space-x-1">
+        {/* Command palette trigger — Ctrl+K exists, but a visible button is the only way on touch */}
+        <div className="flex items-center">
+          <button
+            onClick={() => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette'))}
+            title="All Commands (Command Palette)"
+            aria-label="Open command palette"
+            className="flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+          >
+            <Search size={13} />
+          </button>
+        </div>
+
         <button
-          onClick={store.toggleSidebar}
-          title="Toggle Layers & Panels"
-          aria-label="Toggle Layers & Panels"
-          className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-[11px] cursor-pointer transition-colors ${
-            store.isSidebarOpen
-              ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-xs'
-              : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
-          }`}
+          onClick={() => store.openModal('settings')}
+          title="Settings (Ctrl+,) — Developed by ShaswatCrafts"
+          aria-label="Open settings"
+          className="flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
         >
-          <Layers size={12} />
-          <span>Panels</span>
+          <Settings size={13} />
         </button>
+
+        {/* Mobile right sidebar toggle */}
+        <div className="flex items-center md:hidden">
+          <button
+            onClick={store.toggleSidebar}
+            title="Toggle Layers & Panels"
+            aria-label="Toggle Layers & Panels"
+            className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-[11px] cursor-pointer transition-colors ${
+              store.isSidebarOpen
+                ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-xs'
+                : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
+            }`}
+          >
+            <Layers size={12} />
+            <span>Panels</span>
+          </button>
+        </div>
       </div>
     </div>
   );

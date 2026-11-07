@@ -144,7 +144,7 @@ describe('Phase 5: PSD Import/Export Interoperability', () => {
     expect(parsed.layers[2].visible).toBe(false);
   });
 
-  it('recursively flattens PSD group hierarchies into nested layer names', async () => {
+  it('preserves PSD group hierarchy as real layer groups', async () => {
     const psdWithGroups: Psd = {
       width: 200,
       height: 200,
@@ -181,10 +181,77 @@ describe('Phase 5: PSD Import/Export Interoperability', () => {
     const buffer = writePsd(psdWithGroups);
     const parsed = await PsdHandler.parsePsd(buffer);
 
+    expect(parsed.layers.length).toBe(4);
+
+    const [heroFolder, character, subGroup, weaponFx] = parsed.layers;
+
+    // Groups survive as group layers instead of being flattened away
+    expect(heroFolder.name).toBe('Hero Art Folder');
+    expect(heroFolder.isGroup).toBe(true);
+    expect(heroFolder.groupId).toBeNull();
+
+    // Children keep their own names and point at their parent group
+    expect(character.name).toBe('Character');
+    expect(character.groupId).toBe(heroFolder.id);
+    expect(character.blendMode).toBe('source-over');
+
+    expect(subGroup.name).toBe('SubGroup');
+    expect(subGroup.isGroup).toBe(true);
+    expect(subGroup.groupId).toBe(heroFolder.id);
+
+    expect(weaponFx.name).toBe('Weapon FX');
+    expect(weaponFx.groupId).toBe(subGroup.id);
+    expect(weaponFx.blendMode).toBe('screen');
+  });
+
+  it('round-trips groups, layer masks and clipping masks through PSD export', async () => {
+    const group = new Layer({
+      name: 'Folder',
+      width: 64,
+      height: 64,
+      type: 'group',
+      isGroup: true,
+      opacity: 0.5,
+      blendMode: 'multiply',
+    });
+    const child = new Layer({
+      name: 'Masked',
+      width: 64,
+      height: 64,
+      groupId: group.id,
+      clippingMask: true,
+    });
+    child.addMask(true);
+
+    const { blob, warnings } = PsdHandler.exportToBlob(64, 64, [group, child]);
+    const buffer = await blob.arrayBuffer();
+    const parsed = await PsdHandler.parsePsd(buffer);
+
+    expect(warnings).toEqual([]);
     expect(parsed.layers.length).toBe(2);
-    expect(parsed.layers[0].name).toBe('Hero Art Folder / Character');
-    expect(parsed.layers[0].blendMode).toBe('source-over');
-    expect(parsed.layers[1].name).toBe('Hero Art Folder / SubGroup / Weapon FX');
-    expect(parsed.layers[1].blendMode).toBe('screen');
+    expect(parsed.layers[0].isGroup).toBe(true);
+    expect(parsed.layers[0].name).toBe('Folder');
+    expect(parsed.layers[0].opacity).toBeCloseTo(0.5, 1);
+    expect(parsed.layers[1].groupId).toBe(parsed.layers[0].id);
+    expect(parsed.layers[1].clippingMask).toBe(true);
+    expect(parsed.layers[1].maskCanvas).not.toBeNull();
+  });
+
+  it('reports adjustment and styled layers that cannot be represented in PSD', () => {
+    const adjustment = new Layer({
+      name: 'Levels 1',
+      width: 32,
+      height: 32,
+      type: 'adjustment',
+      adjustment: { type: 'levels', params: {} } as any,
+    });
+    const styled = new Layer({ name: 'Styled', width: 32, height: 32 });
+    styled.styles = { dropShadow: { enabled: true } } as any;
+
+    const { warnings } = PsdHandler.exportToBlob(32, 32, [styled, adjustment]);
+
+    expect(warnings.length).toBe(2);
+    expect(warnings[0]).toContain('adjustment layer');
+    expect(warnings[1]).toContain('layer styles');
   });
 });

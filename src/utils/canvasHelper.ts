@@ -170,6 +170,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     putImageData: () => {},
     setTransform: () => {},
     resetTransform: () => {},
+    rotate: () => {},
     scale: () => {},
     translate: () => {},
     clip: () => {},

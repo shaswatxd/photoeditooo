@@ -1,25 +1,112 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 1.0.x   | :white_check_mark: |
+| Version | Supported |
+| :--- | :--- |
+| 1.1.x | ✅ |
+| 1.0.x | ⚠️ security fixes only |
 
-## Security Model & Data Privacy
+## Data-handling model
 
-`photoeditooo` is a 100% client-side raster and vector photo editing workstation.
+PhotoEditooo is a static client-side application. There is no backend, no account system and no telemetry.
 
-1. **Zero Server Storage**: All image processing, layer rendering, filtering, history snapshots, and PSD parsing are executed entirely in-memory inside the user's browser sandbox using high-performance HTML5 Canvas 2D buffers. No images or documents are ever uploaded to any third-party server or cloud backend. (Dedicated Web Workers and WebAssembly acceleration are planned on the future performance roadmap).
-2. **Hardened Content Security Policy (CSP)**: The application strictly enforces frame ancestor protection (`frame-ancestors 'none'`) to prevent clickjacking attacks, restricts script execution strictly to `'self'` (no `'unsafe-inline'` or `'wasm-unsafe-eval'`), permits network fetch only to safe image sources (`connect-src 'self' blob: data: https:`), and disallows dangerous browser permission capabilities (camera, microphone, geolocation, browsing-topics, payment).
-3. **No External Trackers**: The application contains no analytics telemetry, advertising SDKs, or fingerprinting trackers.
-4. **Offline Capability & PWA Roadmap**: While fully functional client-side without internet connectivity once loaded, service-worker based PWA offline asset caching is tracked as a future roadmap feature.
+### 1. Local files never leave the browser
 
-## Reporting a Vulnerability
+Opening an image, PSD or `.photoeditooo` file decodes it in memory with `createImageBitmap`, object URLs or
+`FileReader`. No upload endpoint exists in the codebase.
 
-If you discover any security vulnerabilities or concerns in `photoeditooo`, please report them responsibly:
+### 2. Remote URL import is direct-first and proxy-opt-in
 
-- **Email**: `security@photoeditooo.com` (or submit a confidential security advisory through GitHub).
-- Please do not disclose vulnerabilities publicly in issues or pull requests until they have been reviewed and addressed.
-- Include detailed reproduction steps, browser version, and proof of concept if applicable.
-- We aim to acknowledge reports within 24 hours and release security patches promptly.
+`ImageLoader.loadUrlToLayer` performs, in order:
+
+1. a direct `<img crossOrigin="anonymous">` request to the image host;
+2. a direct `fetch(..., { mode: 'cors', credentials: 'omit' })` against the same host and a local object-URL
+   decode;
+3. **only if both fail**, and **only after the user confirms a dialog**, a request through the third-party
+   proxy `images.weserv.nl`.
+
+The consent dialog states that the remote URL — not any local file — will be shared with that host. Declining
+aborts the import; the document is untouched. No local image data is ever sent to the proxy, because only remote
+URLs reach this code path.
+
+### 3. Google Fonts
+
+When a font family that is neither a system font nor already loaded is selected, the app adds a stylesheet link
+to `fonts.googleapis.com` (and the font files come from `fonts.gstatic.com`). This discloses the font name and
+the user's IP to Google, in the same way as any web page using Google Fonts. No image or document data is
+included. System fonts and bundled fallbacks require no network access.
+
+### 4. Autosave stays on the device
+
+Autosave writes the serialized current document into IndexedDB (`photoeditooo` → `autosave` → `current`) on the
+user's machine. It is cleared on a successful export and can be discarded from the recovery dialog. It is never
+transmitted.
+
+### 5. Web Worker
+
+Filter and adjustment jobs run in a same-origin module worker created from a bundled asset. Pixel buffers are
+transferred, not copied to any network destination.
+
+### 6. Content Security Policy
+
+The deployed headers (`vercel.json`) set:
+
+```
+default-src 'self';
+script-src 'self';
+worker-src 'self' blob:;
+style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+img-src 'self' data: blob: https:;
+font-src 'self' data: https://fonts.gstatic.com;
+connect-src 'self' blob: data: https:;
+frame-ancestors 'none'; base-uri 'self'; form-action 'self';
+```
+
+Notes:
+
+- `script-src 'self'` means no inline scripts and no third-party script execution.
+- `'unsafe-inline'` is required for `style-src` because the editor positions panels with inline styles.
+- `img-src … https:` allows loading remote images once the user requests them.
+- `connect-src … https:` is required for the direct CORS fetch and the optional proxy.
+- `frame-ancestors 'none'` plus `X-Frame-Options: DENY` prevents clickjacking.
+
+Other headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
+`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
+`Permissions-Policy` disabling camera, microphone, geolocation, browsing-topics and payment, and HSTS.
+
+## Input validation
+
+| Surface | Validation |
+| :--- | :--- |
+| Raster / PSD file size | 50 MB (raster), 100 MB (PSD) |
+| Canvas dimensions | clamped to 16384 px per edge and ~67 MP total, aspect preserved |
+| Project file | JSON schema check, version gate (major ≤ 1), ≤ 100 layers, ≤ 64 M pixels including masks |
+| Project pixel payloads | base64 PNG/JPEG/WebP data URLs only; `blob:` and malformed payloads rejected |
+| Layer masks in projects | same data-URL allowlist as layer pixels |
+| Layer ids in projects | `[A-Za-z0-9_-]{1,64}`, duplicates rejected, dangling group ids cleared |
+| Text metadata | length/size clamps, control characters not interpreted |
+| PSD | `8BPS` signature, size cap, truncation checks, layer cap, `ag-psd` parse errors surfaced |
+| Remote URLs | `https:`, `data:image/`, `blob:` only; other protocols rejected before any request |
+| Download filenames | path separators and illegal characters stripped, length capped |
+
+SVG files are decoded through the image pipeline (rasterised), so embedded scripts do not execute.
+
+## Threat model notes
+
+- A malicious **PSD** can still exhaust memory within the documented limits; the caps above exist to bound that.
+- A malicious **image host** can serve content that fails to decode; the app reports the error and keeps the
+  current document.
+- Third-party proxy use is the only case where a URL leaves the browser without the user having typed it into
+  a file picker, and it is gated behind explicit consent.
+
+## Reporting a vulnerability
+
+Please report privately before public disclosure:
+
+- Open a confidential security advisory on the repository, or
+- Email `security@photoeditooo.com`.
+
+Include reproduction steps, browser version and a proof of concept if possible. We aim to acknowledge within
+48 hours and to ship a fix or mitigation promptly. Please do not include real personal photos in reports; a
+synthetic file that triggers the issue is enough.

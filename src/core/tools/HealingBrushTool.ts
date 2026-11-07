@@ -88,6 +88,7 @@ export class HealingBrushTool extends BaseTool {
     if (bbW <= 0 || bbH <= 0) return;
 
     const imgData = layer.ctx.getImageData(bbX, bbY, bbW, bbH);
+    layer.invalidateRenderCache();
     const data = imgData.data;
 
     // 3. Identify target mask pixels and sample up to 36 boundary anchors

@@ -55,9 +55,11 @@ export const ConfirmDiscardModal: React.FC = () => {
             {discardConfirmation.message ||
               'You have unsaved changes in this project. Discarding will permanently lose your recent edits.'}
           </p>
-          <p className="text-[11px] text-pea-text/60">
-            Export your project (PSD / Project file / PNG) before closing if you want to keep your work.
-          </p>
+          {(discardConfirmation.tone ?? 'danger') === 'danger' && (
+            <p className="text-[11px] text-pea-text/60">
+              Export your project (PSD / Project file / PNG) before closing if you want to keep your work.
+            </p>
+          )}
         </div>
 
         {/* Actions */}
@@ -67,14 +69,18 @@ export const ConfirmDiscardModal: React.FC = () => {
             onClick={cancelDiscardConfirmation}
             className="px-3 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-xs transition-colors cursor-pointer font-medium"
           >
-            Keep Editing
+            {discardConfirmation.cancelLabel || 'Keep Editing'}
           </button>
           <button
             type="button"
             onClick={discardConfirmation.onConfirm}
-            className="px-3 py-1.5 rounded-xs bg-red-600 hover:bg-red-700 text-white text-xs transition-colors cursor-pointer font-medium shadow-xs"
+            className={`px-3 py-1.5 rounded-xs text-white text-xs transition-colors cursor-pointer font-medium shadow-xs ${
+              (discardConfirmation.tone ?? 'danger') === 'danger'
+                ? 'bg-red-600 hover:bg-red-700'
+                : 'bg-amber-600 hover:bg-amber-700'
+            }`}
           >
-            Discard Changes
+            {discardConfirmation.confirmLabel || 'Discard Changes'}
           </button>
         </div>
       </div>

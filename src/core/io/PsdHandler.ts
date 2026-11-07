@@ -10,6 +10,19 @@ try {
 
 const MAX_PSD_LAYERS = 100;
 
+export interface PsdImportResult {
+  width: number;
+  height: number;
+  layers: Layer[];
+  /** Human readable limitations of the import (nothing is dropped silently). */
+  warnings: string[];
+}
+
+export interface PsdExportResult {
+  blob: Blob;
+  warnings: string[];
+}
+
 /**
  * Converts internal Canvas 2D blendMode string into Photoshop/ag-psd compatible blend mode.
  */
@@ -69,73 +82,137 @@ export function psdToCanvasBlendMode(mode?: string): BlendMode {
 }
 
 /**
- * Recursively extracts and flattens nested group hierarchies into editor raster layers.
+ * Recursively converts a PSD layer tree into editor layers, preserving groups,
+ * layer masks and clipping masks instead of flattening them.
  */
 function extractLayersRecursive(
   children: AgPsdLayer[],
   docW: number,
   docH: number,
-  prefix = ''
+  parentGroupId: string | null,
+  warnings: string[],
+  depth = 0
 ): Layer[] {
   const result: Layer[] = [];
 
   for (const child of children) {
-    if (result.length >= MAX_PSD_LAYERS) break;
+    if (result.length >= MAX_PSD_LAYERS) {
+      warnings.push(`Layer limit reached (${MAX_PSD_LAYERS}); remaining PSD layers were skipped.`);
+      break;
+    }
 
-    const fullName = prefix
-      ? `${prefix} / ${child.name || 'Layer'}`
-      : child.name || 'PSD Layer';
+    const name = (child.name || 'PSD Layer').slice(0, 100);
 
-    // If layer has nested child layers (Layer Group / Folder)
+    // Nested child layers => real editor group, so visibility and ordering survive.
     if (child.children && child.children.length > 0) {
-      const nested = extractLayersRecursive(child.children, docW, docH, fullName);
-      result.push(...nested);
-    } else {
-      // Normal raster layer
-      const rawW =
-        child.right !== undefined && child.left !== undefined
-          ? child.right - child.left
-          : docW;
-      const rawH =
-        child.bottom !== undefined && child.top !== undefined
-          ? child.bottom - child.top
-          : docH;
-      const { width: layerWidth, height: layerHeight } = clampDimensions(rawW, rawH);
-
-      const layer = new Layer({
-        name: fullName.slice(0, 100),
-        width: layerWidth,
-        height: layerHeight,
-        x: Math.max(-16384, Math.min(16384, child.left || 0)),
-        y: Math.max(-16384, Math.min(16384, child.top || 0)),
+      const group = new Layer({
+        name,
+        width: docW,
+        height: docH,
+        type: 'group',
+        isGroup: true,
+        groupId: parentGroupId,
         visible: !child.hidden,
         opacity:
           typeof child.opacity === 'number' && Number.isFinite(child.opacity)
             ? Math.max(0, Math.min(1, child.opacity))
             : 1.0,
         blendMode: psdToCanvasBlendMode(child.blendMode),
+        expanded: child.opened ?? true,
       });
+      result.push(group);
 
-      if (child.text && typeof child.text.text === 'string') {
-        layer.type = 'text';
-        layer.textData = {
-          text: child.text.text,
-          fontSize: 36,
-          fontFamily: 'Arial, sans-serif',
-          color: '#ffffff',
-        };
+      if (group.opacity < 1 || group.blendMode !== 'source-over') {
+        warnings.push(
+          `Group "${name}" has opacity/blend settings that are preserved in the layer tree but not applied by the compositor yet.`
+        );
       }
 
-      if (child.canvas) {
-        try {
-          layer.ctx.drawImage(child.canvas as any, 0, 0);
-        } catch {
-          // Fallback in headless environments
-        }
-      }
-
-      result.push(layer);
+      const nested = extractLayersRecursive(
+        child.children,
+        docW,
+        docH,
+        group.id,
+        warnings,
+        depth + 1
+      );
+      result.push(...nested);
+      continue;
     }
+
+    const rawW =
+      child.right !== undefined && child.left !== undefined ? child.right - child.left : docW;
+    const rawH =
+      child.bottom !== undefined && child.top !== undefined ? child.bottom - child.top : docH;
+    const { width: layerWidth, height: layerHeight } = clampDimensions(rawW, rawH);
+
+    const layer = new Layer({
+      name,
+      width: layerWidth,
+      height: layerHeight,
+      x: Math.max(-16384, Math.min(16384, child.left || 0)),
+      y: Math.max(-16384, Math.min(16384, child.top || 0)),
+      visible: !child.hidden,
+      opacity:
+        typeof child.opacity === 'number' && Number.isFinite(child.opacity)
+          ? Math.max(0, Math.min(1, child.opacity))
+          : 1.0,
+      blendMode: psdToCanvasBlendMode(child.blendMode),
+      groupId: parentGroupId,
+      clippingMask: Boolean(child.clipping),
+    });
+
+    if (child.text) {
+      warnings.push(
+        `Text layer "${name}" was rasterized on import; its editable text metadata is not preserved.`
+      );
+    }
+
+    if (child.adjustment) {
+      warnings.push(
+        `Adjustment layer "${name}" was flattened into raster pixels on import.`
+      );
+    }
+
+    if (child.effects) {
+      warnings.push(`Layer effects on "${name}" are not imported; the raster pixels are used as-is.`);
+    }
+
+    if (child.canvas) {
+      try {
+        layer.ctx.drawImage(child.canvas as any, 0, 0);
+      } catch {
+        // Fallback in headless environments
+      }
+    }
+
+    // Layer mask (raster user mask)
+    const mask = child.mask;
+    if (mask?.canvas && !mask.fromVectorData) {
+      try {
+        layer.addMask(false);
+        if (layer.maskCtx) {
+          layer.maskCtx.clearRect(0, 0, layer.width, layer.height);
+          const maskOffsetX = (mask.left ?? child.left ?? 0) - (child.left ?? 0);
+          const maskOffsetY = (mask.top ?? child.top ?? 0) - (child.top ?? 0);
+          layer.maskCtx.drawImage(
+            mask.canvas as any,
+            maskOffsetX,
+            maskOffsetY,
+            mask.canvas.width,
+            mask.canvas.height
+          );
+          layer.maskEnabled = !mask.disabled;
+          layer.editingTarget = 'layer';
+        }
+      } catch {
+        warnings.push(`Layer mask on "${name}" could not be decoded and was skipped.`);
+      }
+    } else if (mask?.fromVectorData) {
+      warnings.push(`Vector mask on "${name}" is not supported and was skipped.`);
+    }
+
+    result.push(layer);
   }
 
   return result;
@@ -144,10 +221,12 @@ function extractLayersRecursive(
 export class PsdHandler {
   /**
    * Imports a PSD ArrayBuffer and produces document dimensions and Layer instances.
+   * Groups, layer masks and clipping masks are preserved; every limitation is
+   * reported in `warnings` so the UI can tell the user what changed.
    */
   public static async parsePsd(
     input: ArrayBuffer | ArrayBufferView
-  ): Promise<{ width: number; height: number; layers: Layer[] }> {
+  ): Promise<PsdImportResult> {
     const buffer = ArrayBuffer.isView(input)
       ? (input.buffer.slice(input.byteOffset, input.byteOffset + input.byteLength) as ArrayBuffer)
       : input;
@@ -182,10 +261,11 @@ export class PsdHandler {
     }
 
     const { width, height } = clampDimensions(psd.width || 1280, psd.height || 720);
+    const warnings: string[] = [];
     let layers: Layer[] = [];
 
     if (psd.children && psd.children.length > 0) {
-      layers = extractLayersRecursive(psd.children, width, height);
+      layers = extractLayersRecursive(psd.children, width, height, null, warnings);
     } else if (psd.canvas) {
       // Single flattened composite layer fallback
       const layer = new Layer({
@@ -199,11 +279,134 @@ export class PsdHandler {
       layers.push(layer);
     }
 
+    if (layers.length === 0) {
+      warnings.push('No editable layers were found; an empty background layer was created.');
+    }
+
     return {
       width,
       height,
       layers: layers.length > 0 ? layers : [new Layer({ name: 'Background', width, height })],
+      warnings,
     };
+  }
+
+  /**
+   * Builds the ag-psd layer tree for the editor's flat layer list, preserving
+   * group hierarchy, layer masks and clipping masks.
+   */
+  public static buildPsdLayerTree(
+    layers: Layer[]
+  ): { children: AgPsdLayer[]; warnings: string[] } {
+    const warnings: string[] = [];
+    const groupNodes = new Map<string, AgPsdLayer>();
+    const roots: AgPsdLayer[] = [];
+
+    let adjustmentCount = 0;
+    let styledCount = 0;
+    let textCount = 0;
+
+    for (const layer of layers) {
+      if (layer.type === 'adjustment' && layer.adjustment) {
+        // Adjustment layers cannot be reconstructed from our simplified model,
+        // and exporting them as empty pixels would misrepresent the document.
+        adjustmentCount++;
+        continue;
+      }
+
+      const hasStyles =
+        layer.styles &&
+        Object.values(layer.styles).some((style: any) => style && style.enabled);
+      if (hasStyles) styledCount++;
+      if (layer.type === 'text') textCount++;
+
+      const node: AgPsdLayer = layer.isGroup
+        ? {
+            name: layer.name,
+            children: [],
+            opacity: layer.opacity,
+            hidden: !layer.visible,
+            blendMode: canvasToPsdBlendMode(layer.blendMode),
+            opened: layer.expanded,
+          }
+        : {
+            name: layer.name,
+            left: layer.x,
+            top: layer.y,
+            right: layer.x + layer.width,
+            bottom: layer.y + layer.height,
+            opacity: layer.opacity,
+            hidden: !layer.visible,
+            blendMode: canvasToPsdBlendMode(layer.blendMode),
+            canvas: layer.canvas as any,
+            clipping: layer.clippingMask || undefined,
+          };
+
+      if (!layer.isGroup && layer.maskCanvas) {
+        node.mask = {
+          top: layer.y,
+          left: layer.x,
+          bottom: layer.y + layer.height,
+          right: layer.x + layer.width,
+          defaultColor: 0,
+          disabled: !layer.maskEnabled,
+          positionRelativeToLayer: true,
+          canvas: layer.maskCanvas as any,
+        };
+      }
+
+      if (layer.groupId && groupNodes.has(layer.groupId)) {
+        const parent = groupNodes.get(layer.groupId)!;
+        parent.children!.push(node);
+      } else {
+        roots.push(node);
+      }
+
+      if (layer.isGroup) {
+        groupNodes.set(layer.id, node);
+      }
+    }
+
+    if (adjustmentCount > 0) {
+      warnings.push(
+        `${adjustmentCount} adjustment layer${adjustmentCount === 1 ? '' : 's'} cannot be represented in PSD and ${
+          adjustmentCount === 1 ? 'was' : 'were'
+        } omitted. Flatten the document first if you need an exact visual match.`
+      );
+    }
+    if (styledCount > 0) {
+      warnings.push(
+        `${styledCount} layer${styledCount === 1 ? '' : 's'} with layer styles exported without live effects (pixels only).`
+      );
+    }
+    if (textCount > 0) {
+      warnings.push(
+        `${textCount} text layer${textCount === 1 ? '' : 's'} exported as raster pixels; editable type is not preserved.`
+      );
+    }
+
+    return { children: roots, warnings };
+  }
+
+  /**
+   * Serializes the document to a PSD Blob. Warnings describe anything that
+   * could not be represented so callers can surface it to the user.
+   */
+  public static exportToBlob(
+    width: number,
+    height: number,
+    layers: Layer[]
+  ): PsdExportResult {
+    const { children, warnings } = this.buildPsdLayerTree(layers);
+    const psd: Psd = {
+      width,
+      height,
+      children,
+    };
+
+    const buffer = writePsd(psd);
+    const blob = new Blob([buffer], { type: 'image/vnd.adobe.photoshop' });
+    return { blob, warnings };
   }
 
   /**
@@ -214,28 +417,8 @@ export class PsdHandler {
     width: number,
     height: number,
     layers: Layer[]
-  ): void {
-    const psdChildren: AgPsdLayer[] = layers.map((layer) => ({
-      name: layer.name,
-      left: layer.x,
-      top: layer.y,
-      right: layer.x + layer.width,
-      bottom: layer.y + layer.height,
-      opacity: layer.opacity,
-      hidden: !layer.visible,
-      blendMode: canvasToPsdBlendMode(layer.blendMode),
-      canvas: layer.canvas as any,
-      text: layer.type === 'text' && layer.textData ? { text: layer.textData.text } : undefined,
-    }));
-
-    const psd: Psd = {
-      width,
-      height,
-      children: psdChildren,
-    };
-
-    const buffer = writePsd(psd);
-    const blob = new Blob([buffer], { type: 'image/vnd.adobe.photoshop' });
+  ): string[] {
+    const { blob, warnings } = this.exportToBlob(width, height, layers);
     const url = URL.createObjectURL(blob);
     const safeName = sanitizeFilename(name, 'photoeditooo-export');
     const link = document.createElement('a');
@@ -245,5 +428,6 @@ export class PsdHandler {
     link.click();
     document.body.removeChild(link);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return warnings;
   }
 }

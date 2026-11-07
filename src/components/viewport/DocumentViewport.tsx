@@ -4,7 +4,7 @@ import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
 import { CanvasRenderer } from './CanvasRenderer';
 import { OverlayCanvas } from './OverlayCanvas';
-import { Point, Rect, ContextMenuItem } from '../../types/editor';
+import { Point, Rect, ContextMenuItem, SelectionMode } from '../../types/editor';
 import { BrushTool } from '../../core/tools/BrushTool';
 import { EraserTool } from '../../core/tools/EraserTool';
 import { PaintBucketTool } from '../../core/tools/PaintBucketTool';
@@ -20,6 +20,7 @@ import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { GradientTool } from '../../core/tools/GradientTool';
 import { BlurSharpenTool } from '../../core/tools/BlurSharpenTool';
 import { PenTool } from '../../core/tools/PenTool';
+import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
 
@@ -379,13 +380,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         tolerance: store.toolOptions.wandTolerance ?? 32,
         contiguous: store.toolOptions.wandContiguous ?? true,
       };
+      const draft = new SelectionMask();
       const selBox = toolsRef.current.magicWand.select(
         docPos.x,
         docPos.y,
         activeLayer,
-        store.selectionMask
+        draft
       );
       if (selBox) {
+        store.selectionMask.combine(
+          draft,
+          resolveSelectionMode(e),
+          store.document.width,
+          store.document.height
+        );
+        useEditorStore.setState({ selectionMask: store.selectionMask });
         showToast(`Selected ${selBox.width}×${selBox.height}px region (Press Del to clear)`);
       } else {
         showToast('No matching color region found');
@@ -800,6 +809,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   };
 
   // Handle pointer up
+  const resolveSelectionMode = (e: React.PointerEvent): SelectionMode => {
+    if (e.shiftKey && e.altKey) return 'intersect';
+    if (e.shiftKey) return 'add';
+    if (e.altKey) return 'subtract';
+    return store.toolOptions.selectionMode ?? 'new';
+  };
+
   const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -894,23 +910,47 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.pen.onPointerUp(activeLayer);
       store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
     } else if (store.activeTool === 'marquee-rect' && dragSelectionRect) {
-      store.selectionMask.setRect(
+      const draft = new SelectionMask();
+      draft.setRect(
         dragSelectionRect.x,
         dragSelectionRect.y,
         dragSelectionRect.width,
         dragSelectionRect.height
       );
+      store.selectionMask.combine(
+        draft,
+        resolveSelectionMode(e),
+        store.document.width,
+        store.document.height
+      );
+      useEditorStore.setState({ selectionMask: store.selectionMask });
       setDragSelectionRect(null);
     } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
-      store.selectionMask.setEllipse(
+      const draft = new SelectionMask();
+      draft.setEllipse(
         dragSelectionRect.x,
         dragSelectionRect.y,
         dragSelectionRect.width,
         dragSelectionRect.height
       );
+      store.selectionMask.combine(
+        draft,
+        resolveSelectionMode(e),
+        store.document.width,
+        store.document.height
+      );
+      useEditorStore.setState({ selectionMask: store.selectionMask });
       setDragSelectionRect(null);
     } else if (store.activeTool === 'lasso' && lassoPoints.length >= 3) {
-      store.selectionMask.setLasso(lassoPoints);
+      const draft = new SelectionMask();
+      draft.setLasso(lassoPoints);
+      store.selectionMask.combine(
+        draft,
+        resolveSelectionMode(e),
+        store.document.width,
+        store.document.height
+      );
+      useEditorStore.setState({ selectionMask: store.selectionMask });
       setLassoPoints([]);
     } else if (store.activeTool.startsWith('shape-') && (dragSelectionRect || startPoint)) {
       const shapeType: ShapeType =
@@ -931,24 +971,6 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       };
       toolsRef.current.shape.setSelectionMask(store.selectionMask);
 
-      if (shapeType === 'line' && startPoint) {
-        toolsRef.current.shape.drawShape(
-          startPoint.x,
-          startPoint.y,
-          docPos.x - startPoint.x,
-          docPos.y - startPoint.y,
-          activeLayer
-        );
-      } else if (dragSelectionRect) {
-        toolsRef.current.shape.drawShape(
-          dragSelectionRect.x,
-          dragSelectionRect.y,
-          dragSelectionRect.width,
-          dragSelectionRect.height,
-          activeLayer
-        );
-      }
-      setDragSelectionRect(null);
       const label =
         shapeType === 'line'
           ? 'Line'
@@ -957,8 +979,50 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           : shapeType === 'custom'
           ? `Custom Shape (${store.toolOptions.customShapeId || 'Shape'})`
           : 'Rectangle';
-      store.pushHistory(`Draw ${label}`);
-      useEditorStore.setState({ layers: [...store.layers] });
+
+      // Rectangles and ellipses can be created as editable vector layers.
+      const canCreateVector =
+        store.toolOptions.vectorShapes !== false &&
+        (shapeType === 'rect' || shapeType === 'ellipse') &&
+        !!dragSelectionRect &&
+        Math.abs(dragSelectionRect.width) >= 2 &&
+        Math.abs(dragSelectionRect.height) >= 2;
+
+      if (canCreateVector && dragSelectionRect) {
+        store.addShapeLayer({
+          kind: shapeType === 'ellipse' ? 'ellipse' : 'rect',
+          x: dragSelectionRect.x,
+          y: dragSelectionRect.y,
+          width: dragSelectionRect.width,
+          height: dragSelectionRect.height,
+          fill: store.toolOptions.shapeFillColor,
+          stroke: store.toolOptions.shapeStrokeColor,
+          strokeWidth: store.toolOptions.shapeStrokeWidth,
+          cornerRadius: shapeType === 'rect' ? store.toolOptions.shapeCornerRadius ?? 0 : 0,
+        });
+      } else {
+        if (shapeType === 'line' && startPoint) {
+          toolsRef.current.shape.drawShape(
+            startPoint.x,
+            startPoint.y,
+            docPos.x - startPoint.x,
+            docPos.y - startPoint.y,
+            activeLayer
+          );
+        } else if (dragSelectionRect) {
+          toolsRef.current.shape.drawShape(
+            dragSelectionRect.x,
+            dragSelectionRect.y,
+            dragSelectionRect.width,
+            dragSelectionRect.height,
+            activeLayer
+          );
+        }
+        store.pushHistory(`Draw ${label}`);
+        useEditorStore.setState({ layers: [...store.layers] });
+      }
+
+      setDragSelectionRect(null);
     }
 
     if (preStrokeSnapshotRef.current) {
@@ -1192,7 +1256,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Contract',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
-                      state.selectionMask.contract(px);
+                      state.selectionMask.contract(px, state.document.width, state.document.height);
                       useEditorStore.setState({ selectionMask: state.selectionMask });
                       state.pushHistory(`Contract Selection (${px}px)`);
                     },
@@ -1495,7 +1559,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
   return (
     <div className="flex-1 flex flex-col bg-pea-darkest relative overflow-hidden select-none">
-      <DocumentTabs />
+      {store.hasDocument && <DocumentTabs />}
 
       {!store.hasDocument || store.isWelcomeScreen ? (
         <WelcomeScreen onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} />

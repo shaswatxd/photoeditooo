@@ -1,7 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { MenuBar } from './components/menubar/MenuBar';
+import { Settings as SettingsIcon } from 'lucide-react';
 import { ToolOptionsBar } from './components/toolbar/ToolOptionsBar';
 import { ToolDock } from './components/tooldock/ToolDock';
 import { RightSidebar } from './components/panels/RightSidebar';
@@ -20,22 +21,157 @@ import { FilterGalleryModal } from './components/modals/FilterGalleryModal';
 import { ColorRangeModal } from './components/modals/ColorRangeModal';
 import { TextEditorModal } from './components/modals/TextEditorModal';
 import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
+import { RecoveryModal } from './components/modals/RecoveryModal';
+import { SettingsModal } from './components/modals/SettingsModal';
 import { PromptModal } from './components/modals/PromptModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
-import { ImageLoader } from './core/io/ImageLoader';
+import { ImageLoader, ProxyConsentRequiredError } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
+import { SvgExporter } from './core/io/SvgExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
+import { autosave } from './core/io/autosave';
+import { AutosaveSnapshot } from './core/io/AutosaveManager';
+import { useSettingsStore } from './store/useSettingsStore';
+import { filterRunner } from './core/workers/FilterRunner';
+import { DEVELOPER_CREDIT } from './config/appInfo';
 
 export const App: React.FC = () => {
   const store = useEditorStore();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const settings = useSettingsStore();
+
+  const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
   // Enable keyboard shortcuts
   useKeyboardShortcuts();
+
+  // Look for an autosaved session left behind by a crash or a closed tab.
+  useEffect(() => {
+    let cancelled = false;
+    void autosave.readSnapshot().then((snapshot) => {
+      if (!cancelled && snapshot) setRecoverySnapshot(snapshot);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Restore saved workspace preferences once, then keep them in sync when the
+  // same toggles are used from the View menu.
+  useEffect(() => {
+    const saved = useSettingsStore.getState();
+    useEditorStore.setState({
+      rulerVisible: saved.rulerVisible,
+      gridVisible: saved.gridVisible,
+      snapToGuides: saved.snapToGuides,
+    });
+
+    return useEditorStore.subscribe((state, previous) => {
+      if (
+        state.rulerVisible !== previous.rulerVisible ||
+        state.gridVisible !== previous.gridVisible ||
+        state.snapToGuides !== previous.snapToGuides
+      ) {
+        useSettingsStore.getState().update({
+          rulerVisible: state.rulerVisible,
+          gridVisible: state.gridVisible,
+          snapToGuides: state.snapToGuides,
+        });
+      }
+    });
+  }, []);
+
+  // Apply runtime-affecting preferences.
+  useEffect(() => {
+    filterRunner.setWorkerEnabled(settings.useWorkerForFilters);
+  }, [settings.useWorkerForFilters]);
+
+  useEffect(() => {
+    const history = useEditorStore.getState().history;
+    history.setMaxEntries(settings.historySteps);
+    useEditorStore.setState({ historyEntries: history.getEntries() });
+  }, [settings.historySteps]);
+
+  // Autosave the live document locally (never uploaded) while it is dirty.
+  useEffect(() => {
+    autosave.setIntervalMs(settings.autosaveIntervalMs);
+
+    if (!settings.autosaveEnabled) {
+      autosave.stop();
+    } else {
+      autosave.start(() => {
+        const state = useEditorStore.getState();
+        if (!state.hasDocument || state.layers.length === 0) return null;
+        return {
+          name: state.document.name,
+          width: state.document.width,
+          height: state.document.height,
+          layers: state.layers,
+          activeLayerId: state.activeLayerId,
+        };
+      });
+    }
+
+    const unsubscribe = useEditorStore.subscribe((state, previous) => {
+      const documentChanged =
+        state.layers !== previous.layers ||
+        state.document.width !== previous.document.width ||
+        state.document.height !== previous.document.height ||
+        state.document.name !== previous.document.name;
+      if (documentChanged && state.hasDocument) {
+        autosave.markDirty();
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      autosave.stop();
+    };
+  }, [settings.autosaveEnabled, settings.autosaveIntervalMs]);
+
+  // Native warning when closing the tab with unsaved work.
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (!useEditorStore.getState().isDirty) return;
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, []);
+
+  const handleRecoverSession = useCallback(async () => {
+    if (!recoverySnapshot) return;
+    setIsRecovering(true);
+    setRecoveryError(null);
+    try {
+      const project = await ProjectSerializer.deserialize(recoverySnapshot.projectJson);
+      useEditorStore.getState().openDocumentSafe({
+        name: project.name,
+        width: project.width,
+        height: project.height,
+        layers: project.layers,
+        activeLayerId: project.activeLayerId || project.layers[0]?.id,
+      });
+      setRecoverySnapshot(null);
+      notify('Recovered autosaved session', 'success');
+    } catch (err: any) {
+      setRecoveryError(err?.message || 'The autosave snapshot could not be restored.');
+    } finally {
+      setIsRecovering(false);
+    }
+  }, [recoverySnapshot]);
+
+  const handleDiscardRecovery = useCallback(() => {
+    void autosave.clear();
+    setRecoverySnapshot(null);
+  }, []);
 
   // Suppress native browser context menu globally (Photopea desktop standard)
   useEffect(() => {
@@ -104,6 +240,9 @@ export const App: React.FC = () => {
             activeLayerId: parsed.layers[0]?.id,
           });
           notify(`Loaded PSD: ${file.name}`, 'success');
+          for (const warning of parsed.warnings) {
+            notify(warning, 'warn', 7000);
+          }
           return;
         }
 
@@ -117,7 +256,7 @@ export const App: React.FC = () => {
             width: project.width,
             height: project.height,
             layers: project.layers,
-            activeLayerId: project.layers[0]?.id,
+            activeLayerId: project.activeLayerId || project.layers[0]?.id,
           });
           notify(`Loaded Project: ${project.name}`, 'success');
           return;
@@ -153,20 +292,44 @@ export const App: React.FC = () => {
   };
 
   const handleOpenUrl = async (url: string) => {
-    const executeOpenUrl = async () => {
-      try {
-        const parsedName = url.split('/').pop()?.split('?')[0] || 'url-image';
-        const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
+    const parsedName = url.split('/').pop()?.split('?')[0] || 'url-image';
 
-        store.openDocumentSafe({
-          name: parsedName,
-          width: layer.width,
-          height: layer.height,
-          layers: [layer],
-          activeLayerId: layer.id,
+    const applyLayer = (layer: Awaited<ReturnType<typeof ImageLoader.loadUrlToLayer>>) => {
+      store.openDocumentSafe({
+        name: parsedName,
+        width: layer.width,
+        height: layer.height,
+        layers: [layer],
+        activeLayerId: layer.id,
+      });
+      notify(`Loaded image from URL: ${parsedName}`, 'success');
+    };
+
+    const executeOpenUrl = async (allowThirdPartyProxy: boolean) => {
+      const standingConsent = useSettingsStore.getState().allowImageProxy;
+      try {
+        const layer = await ImageLoader.loadUrlToLayer(url, parsedName, {
+          allowThirdPartyProxy: allowThirdPartyProxy || standingConsent,
         });
-        notify(`Loaded image from URL: ${parsedName}`, 'success');
+        applyLayer(layer);
       } catch (err: any) {
+        if (err instanceof ProxyConsentRequiredError) {
+          // Explicit opt-in: the URL leaves the browser only after this confirmation.
+          store.requestDiscardConfirmation(
+            () => {
+              void executeOpenUrl(true);
+            },
+            `The host for this image blocks direct browser access (CORS). To continue, the image URL would be sent to the third-party image proxy ${ProxyConsentRequiredError.PROXY_HOST}, which fetches the image on your behalf. PhotoEditooo does not upload any local files; only this remote URL is shared, and only if you continue.`,
+            'Third-Party Image Proxy',
+            {
+              confirmLabel: 'Use Proxy and Continue',
+              cancelLabel: 'Cancel',
+              tone: 'warning',
+              alwaysPrompt: true,
+            }
+          );
+          return;
+        }
         console.error('Failed to load URL image:', err);
         notify('Could not load image from URL: ' + (err.message || 'CORS or network error'), 'error');
       }
@@ -175,35 +338,46 @@ export const App: React.FC = () => {
     if (store.hasDocument && store.isDirty) {
       store.requestDiscardConfirmation(
         () => {
-          executeOpenUrl();
+          void executeOpenUrl(false);
         },
         `Document "${store.document.name}" has unsaved changes. Opening from URL will replace your current workspace.`,
         'Open Image from URL'
       );
     } else {
-      await executeOpenUrl();
+      await executeOpenUrl(false);
     }
   };
 
   // Handle Export / Save
-  const handleSaveFile = async (format: 'png' | 'jpeg' | 'webp' | 'psd' | 'json') => {
+  const handleSaveFile = async (format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json') => {
     const { document: doc, layers } = store;
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
 
     try {
       if (format === 'psd') {
-        PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
+        const warnings = PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
+        for (const warning of warnings) {
+          notify(warning, 'warn', 7000);
+        }
+      } else if (format === 'svg') {
+        const warnings = SvgExporter.download(layers, doc.width, doc.height, baseName);
+        for (const warning of warnings) {
+          notify(warning, 'warn', 7000);
+        }
       } else if (format === 'json') {
         ProjectSerializer.downloadProject({
           name: baseName,
           width: doc.width,
           height: doc.height,
           layers,
+          activeLayerId: store.activeLayerId,
         });
       } else {
         await ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
       }
       store.setDirty(false);
+      // An explicit export means the work is safe: drop the crash-recovery slot.
+      void autosave.clear();
       notify(`Exported successfully as ${format.toUpperCase()}`, 'success');
     } catch (err: any) {
       console.error('Export error:', err);
@@ -228,7 +402,7 @@ export const App: React.FC = () => {
     <div
       onDragOver={handleDragOver}
       onDrop={handleDrop}
-      className="flex flex-col h-screen w-screen overflow-hidden bg-pea-darkest select-none font-sans"
+      className="flex flex-col app-shell w-screen overflow-hidden bg-pea-darkest select-none font-sans"
     >
       {/* Hidden file input for open menu */}
       <input
@@ -239,42 +413,65 @@ export const App: React.FC = () => {
         className="hidden"
       />
 
-      {/* Top Menu Bar */}
-      <MenuBar
-        onOpenFile={() => fileInputRef.current?.click()}
-        onSaveFile={handleSaveFile}
-      />
+      {/* The start screen is a clean launcher: no editing chrome until a document exists. */}
+      {!store.hasDocument ? (
+        <>
+          <div className="absolute top-2 right-2 z-40 flex items-center space-x-1.5">
+            <button
+              type="button"
+              onClick={() => store.openModal('settings')}
+              title="Settings (Ctrl+,)"
+              aria-label="Open settings"
+              className="flex items-center justify-center h-7 w-7 rounded-full bg-pea-darker/90 border border-pea-border text-pea-text hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer shadow-lg"
+            >
+              <SettingsIcon size={14} />
+            </button>
+          </div>
+          <DocumentViewport
+            onOpenFile={() => fileInputRef.current?.click()}
+            onOpenUrl={handleOpenUrl}
+          />
+        </>
+      ) : (
+        <>
+          {/* Top Menu Bar */}
+          <MenuBar
+            onOpenFile={() => fileInputRef.current?.click()}
+            onSaveFile={handleSaveFile}
+          />
 
-      {/* Contextual Tool Options Bar */}
-      <ToolOptionsBar />
+          {/* Contextual Tool Options Bar */}
+          <ToolOptionsBar />
 
-      {/* Main Workspace: Left Tool Dock, Central Canvas, Right Panels */}
-      <div className="flex-1 flex overflow-hidden relative">
-        <ToolDock />
-        <DocumentViewport
-          onOpenFile={() => fileInputRef.current?.click()}
-          onOpenUrl={handleOpenUrl}
-        />
-        <RightSidebar />
-      </div>
+          {/* Main Workspace: Left Tool Dock, Central Canvas, Right Panels */}
+          <div className="flex-1 flex overflow-hidden relative">
+            <ToolDock />
+            <DocumentViewport
+              onOpenFile={() => fileInputRef.current?.click()}
+              onOpenUrl={handleOpenUrl}
+            />
+            <RightSidebar />
+          </div>
 
-      {/* Bottom Status Bar */}
-      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
-        <div className="flex items-center space-x-3 font-mono">
-          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo'}</span>
-          <span className="text-pea-border">|</span>
-          <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
-          <span className="text-pea-border">|</span>
-          <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
-        </div>
-        <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
-          <span>Space + Drag to Pan</span>
-          <span>•</span>
-          <span>Scroll to Zoom</span>
-          <span>•</span>
-          <span>Ctrl+Z to Undo</span>
-        </div>
-      </div>
+          {/* Bottom Status Bar */}
+          <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
+            <div className="flex items-center space-x-3 font-mono">
+              <span>{`${store.document.width} × ${store.document.height} px`}</span>
+              <span className="text-pea-border">|</span>
+              <span>{`${Math.round(store.zoom * 100)}%`}</span>
+              <span className="text-pea-border">|</span>
+              <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
+            </div>
+            <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
+              <span>Space + Drag to Pan</span>
+              <span>•</span>
+              <span>Scroll to Zoom</span>
+              <span>•</span>
+              <span>{DEVELOPER_CREDIT}</span>
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Floating Dialog Modals */}
       <NewDocumentModal />
@@ -293,6 +490,14 @@ export const App: React.FC = () => {
       <ConfirmDiscardModal />
       <PromptModal />
       <AboutModal />
+      <RecoveryModal
+        snapshot={recoverySnapshot}
+        isRecovering={isRecovering}
+        error={recoveryError}
+        onRecover={() => void handleRecoverSession()}
+        onDiscard={handleDiscardRecovery}
+      />
+      <SettingsModal />
       <GlobalContextMenu />
       <CommandPalette />
       <ToastContainer />

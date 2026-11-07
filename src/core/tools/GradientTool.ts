@@ -69,6 +69,7 @@ export class GradientTool extends BaseTool {
     const localEndY = end.y - layer.y;
 
     const isMask = layer.editingTarget === 'mask' && !!layer.maskCtx;
+    layer.invalidateRenderCache();
     const ctx = isMask && layer.maskCtx ? layer.maskCtx : layer.ctx;
     ctx.save();
 

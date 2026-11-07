@@ -202,7 +202,7 @@ export const LevelsModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[440px] shadow-2xl text-pea-text text-xs rounded-xs animate-fade-in">
+      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[440px] max-h-[92dvh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs animate-fade-in">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
           <span className="font-semibold text-pea-bright text-xs">Levels (Ctrl+L)</span>

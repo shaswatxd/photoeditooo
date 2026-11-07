@@ -27,6 +27,8 @@ export type ToolType =
   | 'hand'
   | 'zoom';
 
+export type SelectionMode = 'new' | 'add' | 'subtract' | 'intersect';
+
 export type BlendMode =
   | 'source-over'
   | 'multiply'
@@ -142,6 +144,20 @@ export interface TextData {
   align?: 'left' | 'center' | 'right';
   lineHeight?: number;
   letterSpacing?: number;
+  /** Curved text: -100..100. 0 = straight, positive arches up, negative down. */
+  curve?: number;
+}
+
+export type ShapeKind = 'rect' | 'ellipse';
+
+/** Vector definition of a shape layer. Geometry lives in layer-local coordinates. */
+export interface ShapeData {
+  kind: ShapeKind;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  /** Rounded rectangle corner radius (rect only). */
+  cornerRadius?: number;
 }
 
 export interface LayerData {
@@ -192,6 +208,7 @@ export interface ToolOptions {
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand
   wandContiguous: boolean; // For magic wand
+  selectionMode?: SelectionMode; // Marquee / lasso / wand combine mode
   healingSize: number; // For Spot Healing Brush
   dodgeBurnRange: 'shadows' | 'midtones' | 'highlights';
   dodgeBurnExposure: number; // 0.05 to 1.0 (5% to 100%)
@@ -206,6 +223,10 @@ export interface ToolOptions {
   shapeFillColor: string;
   shapeStrokeColor: string;
   shapeStrokeWidth: number;
+  /** Create shape layers as editable vector data instead of raster pixels. */
+  vectorShapes?: boolean;
+  /** Rounded rectangle radius for a vector rectangle. */
+  shapeCornerRadius?: number;
   customShapeId?: string;
   cropAspect: 'free' | '1:1' | '16:9' | '4:3';
   gradientType: 'linear' | 'radial' | 'angle' | 'reflected' | 'diamond';
@@ -271,6 +292,9 @@ export interface DiscardConfirmationState {
   title?: string;
   message?: string;
   onConfirm: () => void;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  tone?: 'danger' | 'warning';
 }
 
 export interface PromptModalState {

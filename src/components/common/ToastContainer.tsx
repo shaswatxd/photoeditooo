@@ -4,7 +4,7 @@ import { CheckCircle2, AlertCircle, Info, X } from 'lucide-react';
 export interface ToastItem {
   id: string;
   message: string;
-  type: 'info' | 'success' | 'error';
+  type: 'info' | 'success' | 'error' | 'warn';
 }
 
 type ToastListener = (toasts: ToastItem[]) => void;
@@ -14,7 +14,7 @@ const listeners: Set<ToastListener> = new Set();
 
 export const notify = (
   message: string,
-  type: 'info' | 'success' | 'error' = 'info',
+  type: 'info' | 'success' | 'error' | 'warn' = 'info',
   duration = 3200
 ) => {
   const id = 'toast_' + Math.random().toString(36).substring(2, 9);
@@ -46,6 +46,7 @@ export const ToastContainer: React.FC = () => {
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';
+        const isWarn = toast.type === 'warn';
 
         return (
           <div
@@ -55,12 +56,15 @@ export const ToastContainer: React.FC = () => {
                 ? 'bg-pea-panel border-emerald-500/50 text-emerald-200'
                 : isError
                 ? 'bg-pea-panel border-red-500/50 text-red-200'
+                : isWarn
+                ? 'bg-pea-panel border-amber-500/50 text-amber-200'
                 : 'bg-pea-panel border-pea-accent/50 text-pea-bright'
             }`}
           >
             {isSuccess && <CheckCircle2 size={15} className="text-emerald-400 shrink-0" />}
             {isError && <AlertCircle size={15} className="text-red-400 shrink-0" />}
-            {!isSuccess && !isError && <Info size={15} className="text-pea-accent shrink-0" />}
+            {isWarn && <AlertCircle size={15} className="text-amber-400 shrink-0" />}
+            {!isSuccess && !isError && !isWarn && <Info size={15} className="text-pea-accent shrink-0" />}
 
             <span className="flex-1 font-sans">{toast.message}</span>
 

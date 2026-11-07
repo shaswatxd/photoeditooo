@@ -18,10 +18,52 @@ import {
   AlignCenter,
   AlignRight,
   Type,
+  Square,
+  Plus,
+  Minus,
 } from 'lucide-react';
+import { SelectionMode } from '../../types/editor';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { FONT_FAMILIES, loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
+
+const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
+  { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
+  { id: 'add', label: 'Add to selection', hint: 'Shift + drag', icon: <Plus size={12} /> },
+  { id: 'subtract', label: 'Subtract from selection', hint: 'Alt + drag', icon: <Minus size={12} /> },
+  { id: 'intersect', label: 'Intersect with selection', hint: 'Shift + Alt + drag', icon: <X size={12} /> },
+];
+
+const SelectionModePicker: React.FC<{
+  value: SelectionMode;
+  onChange: (mode: SelectionMode) => void;
+}> = ({ value, onChange }) => (
+  <div
+    className="flex items-center rounded-xs border border-pea-border overflow-hidden"
+    role="group"
+    aria-label="Selection mode"
+  >
+    {SELECTION_MODES.map((mode) => {
+      const active = value === mode.id;
+      return (
+        <button
+          key={mode.id}
+          type="button"
+          onClick={() => onChange(mode.id)}
+          aria-pressed={active}
+          title={`${mode.label} (${mode.hint})`}
+          className={`px-1.5 py-1 transition-colors ${
+            active
+              ? 'bg-pea-accent/25 text-pea-bright'
+              : 'bg-pea-darker text-pea-text/70 hover:bg-pea-hover hover:text-pea-bright'
+          }`}
+        >
+          {mode.icon}
+        </button>
+      );
+    })}
+  </div>
+);
 
 export const ToolOptionsBar: React.FC = () => {
   const {
@@ -257,6 +299,19 @@ export const ToolOptionsBar: React.FC = () => {
                 <AlignEndHorizontal size={13} />
               </button>
             </div>
+          </div>
+        )}
+
+        {(activeTool === 'marquee-rect' ||
+          activeTool === 'marquee-ellipse' ||
+          activeTool === 'lasso' ||
+          activeTool === 'magic-wand') && (
+          <div className="flex items-center space-x-1.5">
+            <span>Mode:</span>
+            <SelectionModePicker
+              value={toolOptions.selectionMode ?? 'new'}
+              onChange={(selectionMode) => setToolOptions({ selectionMode })}
+            />
           </div>
         )}
 
@@ -618,6 +673,36 @@ export const ToolOptionsBar: React.FC = () => {
                 className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
               />
             </label>
+
+            {(activeTool === 'shape-rect' || activeTool === 'shape-ellipse') && (
+              <label className="flex items-center space-x-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={toolOptions.vectorShapes !== false}
+                  onChange={(e) => setToolOptions({ vectorShapes: e.target.checked })}
+                  className="accent-pea-accent cursor-pointer"
+                />
+                <span className="text-pea-bright" title="Create an editable vector shape layer instead of painted pixels">
+                  Editable
+                </span>
+              </label>
+            )}
+
+            {activeTool === 'shape-rect' && toolOptions.vectorShapes !== false && (
+              <label className="flex items-center space-x-1.5">
+                <span>Radius:</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="500"
+                  value={toolOptions.shapeCornerRadius ?? 0}
+                  onChange={(e) =>
+                    setToolOptions({ shapeCornerRadius: Math.max(0, Number(e.target.value)) })
+                  }
+                  className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
+                />
+              </label>
+            )}
           </div>
         )}
 

@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { X, Check, Bold, Italic, AlignLeft, AlignCenter, AlignRight, Type } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { FONT_FAMILIES, loadGoogleFont } from '../../utils/fontLoader';
+import { layoutCurvedText } from '../../utils/textLayout';
 
 export const TextEditorModal: React.FC = () => {
   const { modalOpen, openModal, layers, editingTextLayerId, activeLayerId, updateTextLayer } = useEditorStore();
@@ -17,6 +18,7 @@ export const TextEditorModal: React.FC = () => {
   const [italic, setItalic] = useState(false);
   const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
   const [lineHeight, setLineHeight] = useState(45);
+  const [curve, setCurve] = useState(0);
   const [renderTrigger, setRenderTrigger] = useState(0);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -39,6 +41,7 @@ export const TextEditorModal: React.FC = () => {
         italic: false,
         align: 'left',
         lineHeight: 45,
+        curve: 0,
       };
       setText(td.text || '');
       setFontFamily(td.fontFamily || 'Arial, sans-serif');
@@ -48,6 +51,7 @@ export const TextEditorModal: React.FC = () => {
       setItalic(Boolean(td.italic));
       setAlign(td.align || 'left');
       setLineHeight(td.lineHeight || Math.round((td.fontSize || 36) * 1.25));
+      setCurve(td.curve ?? 0);
     }
   }, [modalOpen, targetLayer]);
 
@@ -82,19 +86,43 @@ export const TextEditorModal: React.FC = () => {
     const lines = (text || 'Sample Text').split('\n');
     const lh = lineHeight || fontSize * 1.25;
 
-    let startX = 16 / scale;
-    if (align === 'center') {
-      startX = (canvas.width / 2) / scale;
-    } else if (align === 'right') {
-      startX = (canvas.width - 16) / scale;
-    }
-
     const startY = 16 / scale;
-    for (let i = 0; i < lines.length; i++) {
-      ctx.fillText(lines[i], startX, startY + i * lh);
+
+    if (curve !== 0) {
+      const curvedText = (text || 'Sample Text').replace(/\n/g, ' ');
+      const chars = Array.from(curvedText);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      const glyphs = layoutCurvedText(
+        chars,
+        widths,
+        curve,
+        canvas.width / 2 / scale,
+        startY + fontSize * 0.5
+      );
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      for (const glyph of glyphs) {
+        ctx.save();
+        ctx.translate(glyph.x, glyph.y);
+        ctx.rotate(glyph.rotation);
+        ctx.fillText(glyph.char, -glyph.width / 2, 0);
+        ctx.restore();
+      }
+    } else {
+      let startX = 16 / scale;
+      if (align === 'center') {
+        startX = (canvas.width / 2) / scale;
+      } else if (align === 'right') {
+        startX = (canvas.width - 16) / scale;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        ctx.fillText(lines[i], startX, startY + i * lh);
+      }
     }
     ctx.restore();
-  }, [text, fontFamily, fontSize, color, bold, italic, align, lineHeight, renderTrigger]);
+  }, [text, fontFamily, fontSize, color, bold, italic, align, lineHeight, curve, renderTrigger]);
 
   if (modalOpen !== 'text-editor' || !targetLayer) return null;
 
@@ -108,6 +136,7 @@ export const TextEditorModal: React.FC = () => {
       italic,
       align,
       lineHeight,
+      curve,
     });
     openModal(null);
   };
@@ -126,7 +155,7 @@ export const TextEditorModal: React.FC = () => {
       className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
       onKeyDown={handleKeyDown}
     >
-      <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl text-pea-text overflow-hidden flex flex-col">
+      <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -142,7 +171,7 @@ export const TextEditorModal: React.FC = () => {
         </div>
 
         {/* Content Body */}
-        <div className="p-4 space-y-4">
+        <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto">
           {/* Textarea */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-pea-text/80 flex items-center justify-between">
@@ -304,6 +333,29 @@ export const TextEditorModal: React.FC = () => {
                   />
                   <span className="text-[10px] text-pea-text/50">px</span>
                 </div>
+              </div>
+
+              {/* Curved text */}
+              <div className="flex items-center space-x-2 pt-1">
+                <span className="text-[10px] text-pea-text/60 w-10">Curve:</span>
+                <input
+                  type="range"
+                  min={-100}
+                  max={100}
+                  step={1}
+                  value={curve}
+                  onChange={(e) => setCurve(Number(e.target.value))}
+                  aria-label="Text curve"
+                  className="flex-1 accent-pea-accent cursor-pointer"
+                />
+                <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{curve}</span>
+                <button
+                  type="button"
+                  onClick={() => setCurve(0)}
+                  className="text-[10px] px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
+                >
+                  Reset
+                </button>
               </div>
             </div>
           </div>

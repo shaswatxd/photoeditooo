@@ -1,7 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
-import { X, Sun, Palette, RotateCcw } from 'lucide-react';
+import { filterRunner } from '../../core/workers/FilterRunner';
+import { ProAdjustmentParams } from '../../core/workers/filterJob';
+import { X, Sun, Palette, RotateCcw, Loader2 } from 'lucide-react';
 
 export const AdjustmentsModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
@@ -24,9 +26,12 @@ export const AdjustmentsModal: React.FC = () => {
   const [hue, setHue] = useState(0);
 
   const [preview, setPreview] = useState(true);
+  const [isRendering, setIsRendering] = useState(false);
+  const [renderError, setRenderError] = useState<string | null>(null);
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
   const origDataRef = useRef<ImageData | null>(null);
+  const renderSeqRef = useRef(0);
 
   // Backup original layer pixels when modal opens
   useEffect(() => {
@@ -51,20 +56,32 @@ export const AdjustmentsModal: React.FC = () => {
     }
   }, [modalOpen, activeLayerId]);
 
-  // Live real-time single-pass preview on canvas
+  // Live preview: debounced and computed off the main thread so dragging a
+  // slider never freezes the editor on large images.
   useEffect(() => {
     if (!activeLayer || !origDataRef.current || modalOpen !== 'adjustments') return;
 
-    if (!preview) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
+    const orig = origDataRef.current;
+    const seq = ++renderSeqRef.current;
+
+    const commit = (pixels: Uint8ClampedArray) => {
+      if (seq !== renderSeqRef.current) return;
+      activeLayer.ctx.putImageData(
+        new ImageData(new Uint8ClampedArray(pixels), orig.width, orig.height),
+        0,
+        0
+      );
+      activeLayer.invalidateRenderCache();
       useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    };
+
+    if (!preview) {
+      commit(orig.data);
+      setIsRendering(false);
       return;
     }
 
-    const orig = origDataRef.current;
-    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-
-    Adjustments.applyProAdjustments(working, {
+    const adjustmentParams: ProAdjustmentParams = {
       exposure,
       contrast,
       highlights,
@@ -75,10 +92,40 @@ export const AdjustmentsModal: React.FC = () => {
       vibrance,
       saturation,
       hue,
-    });
+    };
 
-    activeLayer.ctx.putImageData(working, 0, 0);
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    setIsRendering(true);
+    const timer = setTimeout(() => {
+      void filterRunner
+        .run(orig.data, orig.width, orig.height, {
+          kind: 'adjustments',
+          adjustments: adjustmentParams,
+        })
+        .then((result) => {
+          setRenderError(null);
+          commit(result.pixels);
+        })
+        .catch((err: any) => {
+          if (err?.message === 'Filter cancelled') return;
+          // Last-resort fallback: apply on the main thread rather than failing.
+          try {
+            const copy = new Uint8ClampedArray(orig.data);
+            Adjustments.applyProAdjustments(
+              new ImageData(copy, orig.width, orig.height),
+              adjustmentParams as any
+            );
+            commit(copy);
+            setRenderError(null);
+          } catch (fallbackErr: any) {
+            setRenderError(fallbackErr?.message || 'Preview failed');
+          }
+        })
+        .finally(() => {
+          if (seq === renderSeqRef.current) setIsRendering(false);
+        });
+    }, 60);
+
+    return () => clearTimeout(timer);
   }, [
     exposure,
     contrast,
@@ -107,8 +154,11 @@ export const AdjustmentsModal: React.FC = () => {
   if (modalOpen !== 'adjustments') return null;
 
   const handleCancel = () => {
+    renderSeqRef.current++;
+    setIsRendering(false);
     if (activeLayer && origDataRef.current) {
       activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
+      activeLayer.invalidateRenderCache();
       useEditorStore.setState({ layers: [...layers] });
     }
     openModal(null);
@@ -116,8 +166,13 @@ export const AdjustmentsModal: React.FC = () => {
 
   const handleApply = () => {
     if (!activeLayer) return;
+    // Invalidate any in-flight preview so a late worker result cannot overwrite
+    // the committed image.
+    renderSeqRef.current++;
+    setIsRendering(false);
     pushHistory('Apply Adjustments');
     origDataRef.current = null;
+    setRenderError(null);
     openModal(null);
   };
 
@@ -389,7 +444,18 @@ export const AdjustmentsModal: React.FC = () => {
               />
               <span className="text-[11px] text-pea-bright font-medium">Live Canvas Preview</span>
             </label>
+            {isRendering && (
+              <span className="flex items-center space-x-1 text-[10px] text-pea-text/50 font-mono">
+                <Loader2 size={10} className="animate-spin" />
+                <span>rendering</span>
+              </span>
+            )}
           </div>
+          {renderError && (
+            <p role="alert" className="mt-1.5 text-[10px] text-red-300 bg-red-950/40 border border-red-900/60 rounded px-2 py-1">
+              {renderError}
+            </p>
+          )}
         </div>
 
         {/* Action Buttons */}

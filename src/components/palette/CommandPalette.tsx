@@ -7,7 +7,7 @@ import { Adjustments } from '../../core/filters/Adjustments';
 interface PaletteCommand {
   id: string;
   title: string;
-  category: 'Tools' | 'File' | 'Edit' | 'Image & Filters' | 'Layers' | 'Select' | 'View';
+  category: 'Tools' | 'File' | 'Edit' | 'Image & Filters' | 'Layers' | 'Select' | 'View' | 'Settings';
   shortcut?: string;
   action: () => void;
 }
@@ -140,8 +140,23 @@ export const CommandPalette: React.FC = () => {
     // View
     { id: 'view-fit', title: 'Fit on Screen', category: 'View', shortcut: 'Ctrl+0', action: () => store.fitToScreen() },
     { id: 'view-100', title: 'Actual Pixels (100%)', category: 'View', shortcut: 'Ctrl+1', action: () => store.setZoom(1.0) },
+
+    // Image & layer structure — kept here so every command is reachable on touch
+    { id: 'image-size', title: 'Image Size...', category: 'Image & Filters', action: () => store.openModal('image-size') },
+    { id: 'image-trim', title: 'Trim Transparent Borders', category: 'Image & Filters', action: () => store.trimDocument('transparent') },
+    { id: 'layer-flatten', title: 'Flatten Image', category: 'Layers', action: () => store.flattenImage() },
+    { id: 'layer-merge-visible', title: 'Merge Visible', category: 'Layers', action: () => store.mergeVisibleLayers() },
+    { id: 'layer-merge-down', title: 'Merge Down', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeDown(store.activeLayerId) },
+    { id: 'layer-front', title: 'Bring to Front', category: 'Layers', action: () => store.bringToFront() },
+    { id: 'layer-forward', title: 'Bring Forward', category: 'Layers', action: () => store.bringForward() },
+    { id: 'layer-backward', title: 'Send Backward', category: 'Layers', action: () => store.sendBackward() },
+    { id: 'layer-back', title: 'Send to Back', category: 'Layers', action: () => store.sendToBack() },
     { id: 'view-grid', title: 'Toggle Pixel Grid', category: 'View', action: () => store.toggleGrid() },
     { id: 'view-rulers', title: 'Toggle Rulers', category: 'View', shortcut: 'Ctrl+R', action: () => store.toggleRuler() },
+
+    // Settings & credits
+    { id: 'app-settings', title: 'Settings (autosave, performance, privacy)...', category: 'Settings', shortcut: 'Ctrl+,', action: () => store.openModal('settings') },
+    { id: 'app-about', title: 'About PhotoEditooo — Developed by ShaswatCrafts', category: 'Settings', action: () => store.openModal('about') },
   ], [store]);
 
   const filteredCommands = useMemo(() => {
@@ -155,8 +170,14 @@ export const CommandPalette: React.FC = () => {
     );
   }, [commands, query]);
 
-  // Open with Ctrl+K or F1
+  // Open with Ctrl+K or F1, or from the mobile command button / More menu
   useEffect(() => {
+    const openPalette = () => {
+      setIsOpen(true);
+      setQuery('');
+      setSelectedIndex(0);
+    };
+
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey && (e.key === 'k' || e.key === 'K')) || e.key === 'F1') {
         e.preventDefault();
@@ -169,7 +190,11 @@ export const CommandPalette: React.FC = () => {
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('photoeditooo:open-command-palette', openPalette);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('photoeditooo:open-command-palette', openPalette);
+    };
   }, [isOpen]);
 
   useEffect(() => {
@@ -204,11 +229,11 @@ export const CommandPalette: React.FC = () => {
   return (
     <div
       onClick={() => setIsOpen(false)}
-      className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-start justify-center pt-24 px-4 select-none"
+      className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-start justify-center pt-4 sm:pt-24 px-3 sm:px-4 select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-[580px] max-w-full bg-pea-panel border border-pea-border shadow-2xl rounded-sm overflow-hidden flex flex-col text-pea-text"
+        className="w-[580px] max-w-full max-h-[92dvh] bg-pea-panel border border-pea-border shadow-2xl rounded-sm overflow-hidden flex flex-col text-pea-text"
       >
         {/* Search Input Box */}
         <div className="flex items-center px-3.5 py-2.5 bg-pea-darkest border-b border-pea-border">
@@ -231,7 +256,7 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Results List */}
-        <div ref={listRef} className="max-h-80 overflow-y-auto divide-y divide-pea-border/20 py-1">
+        <div ref={listRef} className="max-h-80 overflow-y-auto overscroll-contain divide-y divide-pea-border/20 py-1" style={{ maxHeight: 'min(20rem, calc(92dvh - 4.5rem))' }}>
           {filteredCommands.length === 0 ? (
             <div className="p-6 text-center text-xs text-pea-text/50">
               No matching commands found

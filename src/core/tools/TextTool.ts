@@ -34,6 +34,7 @@ export class TextTool extends BaseTool {
     if (layer.locked) return;
 
     const ctx = layer.ctx;
+    layer.invalidateRenderCache();
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);

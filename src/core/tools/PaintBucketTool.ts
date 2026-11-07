@@ -34,6 +34,7 @@ export class PaintBucketTool extends BaseTool {
     if (this.selectionMask?.hasSelection() && !this.selectionMask.isInside(startX, startY)) return;
 
     const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+    layer.invalidateRenderCache();
     const data = imgData.data;
     const width = layer.width;
     const height = layer.height;

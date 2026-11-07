@@ -70,20 +70,30 @@ export function loadGoogleFont(fontFamilyName: string): Promise<boolean> {
     return Promise.resolve(true);
   }
 
-  loadedFonts.add(cleanName);
-
   return new Promise((resolve) => {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(cleanName)}:ital,wght@0,400;0,700;1,400;1,700&display=swap`;
     link.onload = () => {
       if ('fonts' in document) {
-        document.fonts.ready.then(() => resolve(true)).catch(() => resolve(true));
+        document.fonts.ready
+          .then(() => {
+            loadedFonts.add(cleanName);
+            resolve(true);
+          })
+          .catch(() => resolve(false));
       } else {
+        loadedFonts.add(cleanName);
         resolve(true);
       }
     };
-    link.onerror = () => resolve(false);
+    link.onerror = () => {
+      // Offline or blocked by CSP: do not claim the font is available, and allow
+      // a later retry (for example after reconnecting).
+      loadedFonts.delete(cleanName);
+      link.remove();
+      resolve(false);
+    };
     document.head.appendChild(link);
   });
 }

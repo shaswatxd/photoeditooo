@@ -1,4 +1,5 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData } from '../types/editor';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, ShapeData } from '../types/editor';
+import { layoutCurvedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions } from '../utils/canvasHelper';
 
 export interface LayerOptions {
@@ -26,6 +27,7 @@ export interface LayerOptions {
   maskEnabled?: boolean;
   adjustment?: AdjustmentData;
   textData?: TextData;
+  shapeData?: ShapeData;
 }
 
 export class Layer {
@@ -56,8 +58,20 @@ export class Layer {
   public editingTarget: 'layer' | 'mask' = 'layer';
   public adjustment?: AdjustmentData;
   public textData?: TextData;
+  public shapeData?: ShapeData;
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
+
+  /**
+   * Bumped whenever pixel or mask content changes. Cached render buffers are
+   * keyed on this value so a stale mask can never be reused after an edit.
+   */
+  public contentVersion = 0;
+  private maskAlphaCanvas: HTMLCanvasElement | null = null;
+  private maskAlphaVersion = -1;
+
+  /** Documents above this size skip the alpha-mask cache to bound memory. */
+  private static readonly MASK_CACHE_MAX_PIXELS = 16_000_000;
 
   constructor(options: LayerOptions) {
     this.id = options.id || 'layer_' + Math.random().toString(36).substring(2, 9);
@@ -85,6 +99,7 @@ export class Layer {
     this.maskEnabled = options.maskEnabled ?? true;
     this.adjustment = options.adjustment ? JSON.parse(JSON.stringify(options.adjustment)) : undefined;
     this.textData = options.textData ? JSON.parse(JSON.stringify(options.textData)) : undefined;
+    this.shapeData = options.shapeData ? { ...options.shapeData } : undefined;
 
     this.canvas = createCanvas(this.width, this.height);
     const ctx = this.canvas.getContext('2d');
@@ -95,6 +110,8 @@ export class Layer {
 
     if (this.type === 'text' && this.textData) {
       this.renderTextLayer();
+    } else if (this.type === 'shape' && this.shapeData) {
+      this.renderShapeLayer();
     }
   }
 
@@ -147,6 +164,13 @@ export class Layer {
     this.editingTarget = target;
   }
 
+  /** Invalidates cached compositing buffers after any pixel or mask edit. */
+  public invalidateRenderCache(): void {
+    this.contentVersion++;
+    this.maskAlphaCanvas = null;
+    this.maskAlphaVersion = -1;
+  }
+
   public addMask(fillWhite: boolean = true): void {
     this.maskCanvas = createCanvas(this.width, this.height);
     const mctx = this.maskCanvas.getContext('2d');
@@ -156,6 +180,7 @@ export class Layer {
     this.editingTarget = 'mask';
     mctx.fillStyle = fillWhite ? '#ffffff' : '#000000';
     mctx.fillRect(0, 0, this.width, this.height);
+    this.invalidateRenderCache();
   }
 
   public removeMask(): void {
@@ -163,10 +188,12 @@ export class Layer {
     this.maskCtx = null;
     this.maskEnabled = false;
     this.editingTarget = 'layer';
+    this.invalidateRenderCache();
   }
 
   public setMaskEnabled(enabled: boolean): void {
     this.maskEnabled = enabled;
+    this.invalidateRenderCache();
   }
 
   public invertMask(): void {
@@ -179,39 +206,92 @@ export class Layer {
       d[i + 2] = 255 - d[i + 2];
     }
     this.maskCtx.putImageData(imgData, 0, 0);
+    this.invalidateRenderCache();
   }
 
   /**
    * Renders the layer's pixel content with its mask applied into an output canvas.
    * If no mask exists or mask is disabled, returns layer.canvas directly.
+   *
+   * The mask is converted once into an alpha-only canvas (cached until the next
+   * edit) and applied with `destination-in`, which avoids two full-resolution
+   * ImageData round-trips on every composite.
    */
   public getRenderCanvas(): HTMLCanvasElement {
     if (!this.maskCanvas || !this.maskEnabled) {
       return this.canvas;
     }
+
+    const alphaMask = this.getMaskAlphaCanvas();
+    if (!alphaMask) {
+      return this.canvas;
+    }
+
     const outCanvas = createCanvas(this.width, this.height);
     const outCtx = outCanvas.getContext('2d');
     if (!outCtx) return this.canvas;
 
     outCtx.drawImage(this.canvas, 0, 0);
+    outCtx.save();
+    outCtx.globalCompositeOperation = 'destination-in';
+    outCtx.drawImage(alphaMask, 0, 0);
+    outCtx.restore();
+    return outCanvas;
+  }
 
-    try {
-      const maskData = this.maskCtx?.getImageData(0, 0, this.width, this.height);
-      if (maskData) {
-        const targetData = outCtx.getImageData(0, 0, this.width, this.height);
-        const td = targetData.data;
-        const md = maskData.data;
-        for (let i = 0; i < td.length; i += 4) {
-          const maskLum = (md[i] * 0.299 + md[i + 1] * 0.587 + md[i + 2] * 0.114) / 255;
-          td[i + 3] = Math.round(td[i + 3] * maskLum);
-        }
-        outCtx.putImageData(targetData, 0, 0);
-      }
-    } catch {
-      // Fallback
+  /**
+   * Builds (and caches) a canvas whose alpha channel is the mask luminance.
+   * Mask painting is black/white/grey on an opaque canvas, so luminance is the
+   * only usable channel for clipping.
+   */
+  private getMaskAlphaCanvas(): HTMLCanvasElement | null {
+    if (!this.maskCanvas || !this.maskCtx) return null;
+    if (
+      this.maskAlphaCanvas &&
+      this.maskAlphaVersion === this.contentVersion &&
+      this.maskAlphaCanvas.width === this.width &&
+      this.maskAlphaCanvas.height === this.height
+    ) {
+      return this.maskAlphaCanvas;
     }
 
-    return outCanvas;
+    if (this.width * this.height > Layer.MASK_CACHE_MAX_PIXELS) {
+      return this.buildMaskAlphaCanvas();
+    }
+
+    const built = this.buildMaskAlphaCanvas();
+    if (built) {
+      this.maskAlphaCanvas = built;
+      this.maskAlphaVersion = this.contentVersion;
+    }
+    return built;
+  }
+
+  private buildMaskAlphaCanvas(): HTMLCanvasElement | null {
+    if (!this.maskCtx) return null;
+    const alphaCanvas = createCanvas(this.width, this.height);
+    const alphaCtx = alphaCanvas.getContext('2d');
+    if (!alphaCtx) return null;
+
+    try {
+      const maskData = this.maskCtx.getImageData(0, 0, this.width, this.height);
+      const out = alphaCtx.createImageData(this.width, this.height);
+      const src = maskData.data;
+      const dst = out.data;
+
+      for (let i = 0; i < src.length; i += 4) {
+        const luminance = src[i] * 0.299 + src[i + 1] * 0.587 + src[i + 2] * 0.114;
+        dst[i] = 0;
+        dst[i + 1] = 0;
+        dst[i + 2] = 0;
+        dst[i + 3] = Math.round(luminance * (src[i + 3] / 255));
+      }
+
+      alphaCtx.putImageData(out, 0, 0);
+      return alphaCanvas;
+    } catch {
+      return null;
+    }
   }
 
   public resize(newWidth: number, newHeight: number): void {
@@ -228,6 +308,7 @@ export class Layer {
       this.ctx = newCtx;
       this.width = clamped.width;
       this.height = clamped.height;
+      this.invalidateRenderCache();
     }
 
     if (this.maskCanvas) {
@@ -265,6 +346,7 @@ export class Layer {
       this.ctx = newCtx;
       this.width = clamped.width;
       this.height = clamped.height;
+      this.invalidateRenderCache();
     }
 
     if (this.maskCanvas) {
@@ -289,6 +371,73 @@ export class Layer {
 
   public clear(): void {
     this.ctx.clearRect(0, 0, this.width, this.height);
+    this.invalidateRenderCache();
+  }
+
+  /**
+   * Updates a vector shape definition and re-renders it at full resolution.
+   */
+  public setShapeData(patch: Partial<ShapeData>): void {
+    if (!this.shapeData) return;
+    this.shapeData = { ...this.shapeData, ...patch };
+    this.type = 'shape';
+    this.renderShapeLayer();
+  }
+
+  /**
+   * Re-draws a vector shape layer from its geometry. Because the definition is
+   * kept as data, editing fill/stroke/radius stays crisp at any size instead of
+   * degrading raster pixels.
+   */
+  public renderShapeLayer(): void {
+    if (this.type !== 'shape' || !this.shapeData) return;
+    const ctx = this.ctx;
+    const { kind, fill, stroke, strokeWidth, cornerRadius } = this.shapeData;
+
+    ctx.clearRect(0, 0, this.width, this.height);
+
+    const inset = Math.max(0, (strokeWidth || 0) / 2);
+    const x = inset;
+    const y = inset;
+    const w = this.width - inset * 2;
+    const h = this.height - inset * 2;
+    if (w <= 0 || h <= 0) return;
+
+    ctx.save();
+    ctx.beginPath();
+
+    if (kind === 'ellipse') {
+      ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    } else {
+      const radius = Math.max(0, Math.min(cornerRadius ?? 0, Math.min(w, h) / 2));
+      if (radius > 0) {
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      } else {
+        ctx.rect(x, y, w, h);
+      }
+    }
+
+    if (fill && fill !== 'transparent') {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (strokeWidth > 0 && stroke && stroke !== 'transparent') {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = strokeWidth;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+    this.invalidateRenderCache();
   }
 
   /**
@@ -312,6 +461,14 @@ export class Layer {
     const lines = (td.text || '').split('\n');
     const lh = td.lineHeight || td.fontSize * 1.25;
 
+    const curve = Math.max(-100, Math.min(100, td.curve ?? 0));
+    if (curve !== 0 && lines.length > 0) {
+      this.renderCurvedText(ctx, lines.join(' '), curve);
+      ctx.restore();
+      this.invalidateRenderCache();
+      return;
+    }
+
     let startX = 0;
     if (td.align === 'center') {
       startX = this.width / 2;
@@ -324,6 +481,31 @@ export class Layer {
     }
 
     ctx.restore();
+    this.invalidateRenderCache();
+  }
+
+  /** Lays out glyphs along a circular arc (curved text). */
+  private renderCurvedText(ctx: CanvasRenderingContext2D, text: string, curve: number): void {
+    const td = this.textData;
+    if (!td) return;
+
+    const chars = Array.from(text);
+    if (chars.length === 0) return;
+
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const glyphs = layoutCurvedText(chars, widths, curve, this.width / 2, this.height / 2);
+    if (glyphs.length === 0) return;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    for (const glyph of glyphs) {
+      ctx.save();
+      ctx.translate(glyph.x, glyph.y);
+      ctx.rotate(glyph.rotation);
+      ctx.fillText(glyph.char, -glyph.width / 2, 0);
+      ctx.restore();
+    }
   }
 
   /**
@@ -349,6 +531,7 @@ export class Layer {
   public rasterize(): void {
     this.type = 'raster';
     this.textData = undefined;
+    this.shapeData = undefined;
   }
 
   public clone(newName?: string, id?: string): Layer {
@@ -377,6 +560,7 @@ export class Layer {
       maskEnabled: this.maskEnabled,
       adjustment: this.adjustment ? JSON.parse(JSON.stringify(this.adjustment)) : undefined,
       textData: this.textData ? JSON.parse(JSON.stringify(this.textData)) : undefined,
+      shapeData: this.shapeData ? { ...this.shapeData } : undefined,
     });
 
     clone.ctx.drawImage(this.canvas, 0, 0);

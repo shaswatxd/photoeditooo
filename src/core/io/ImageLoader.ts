@@ -1,6 +1,36 @@
 import { Layer } from '../Layer';
 import { clampDimensions, MAX_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 
+/**
+ * Thrown when a remote image cannot be loaded directly because the host does not
+ * send CORS headers. The caller must explicitly ask the user before retrying
+ * through a third-party image proxy, because that sends the URL to another host.
+ */
+export class ProxyConsentRequiredError extends Error {
+  public readonly code = 'PROXY_CONSENT_REQUIRED';
+  public readonly sourceUrl: string;
+  public readonly proxyHost = 'images.weserv.nl';
+
+  constructor(sourceUrl: string) {
+    super(
+      `The image host does not allow direct browser access (CORS). Loading it requires the third-party proxy ${ProxyConsentRequiredError.PROXY_HOST}, which would receive this image URL.`
+    );
+    this.name = 'ProxyConsentRequiredError';
+    this.sourceUrl = sourceUrl;
+  }
+
+  public static readonly PROXY_HOST = 'images.weserv.nl';
+}
+
+export interface LoadUrlOptions {
+  /**
+   * Opt-in switch for the third-party image proxy. Defaults to false: local
+   * files and direct downloads never leave the browser, and remote URLs are
+   * never forwarded to a third party without explicit consent.
+   */
+  allowThirdPartyProxy?: boolean;
+}
+
 export class ImageLoader {
   /**
    * Loads an image file and converts it into a new Layer using memory-efficient object URLs / ImageBitmap.
@@ -79,9 +109,17 @@ export class ImageLoader {
   }
 
   /**
-   * Loads an image from a URL, Data URI, or Blob string with automatic CORS proxy fallback.
+   * Loads an image from a URL, Data URI, or Blob string.
+   *
+   * Privacy model: the browser first requests the URL directly from its host.
+   * If the host blocks CORS, a same-origin `fetch` is attempted. Only when both
+   * fail do we consider the third-party proxy, and only with explicit opt-in.
    */
-  public static async loadUrlToLayer(url: string, name: string = 'Sample Layer'): Promise<Layer> {
+  public static async loadUrlToLayer(
+    url: string,
+    name: string = 'Sample Layer',
+    options: LoadUrlOptions = {}
+  ): Promise<Layer> {
     const trimmed = url.trim();
     if (!/^(https?:|data:image\/|blob:)/i.test(trimmed)) {
       throw new Error('Untrusted image URL protocol: only HTTPS, Data URI, or Blob are supported');
@@ -109,37 +147,44 @@ export class ImageLoader {
       });
     };
 
-    // 1. Direct attempt
+    // 1. Direct attempt (browser -> image host, no third party involved)
     try {
       return await tryLoad(trimmed, true);
     } catch {
-      // 2. If direct load failed and it's HTTP/HTTPS, route through Cloudflare image proxy (strips CORS)
+      // 2. Direct fetch from the origin host
       if (/^https?:/i.test(trimmed)) {
         try {
+          const resp = await fetch(trimmed, { mode: 'cors', credentials: 'omit' });
+          if (resp.ok) {
+            const blob = await resp.blob();
+            const objUrl = URL.createObjectURL(blob);
+            try {
+              return await tryLoad(objUrl, false);
+            } finally {
+              URL.revokeObjectURL(objUrl);
+            }
+          }
+        } catch {
+          // Fall through to the consent decision below
+        }
+
+        // 3. Third-party proxy: opt-in only, never silent
+        if (!options.allowThirdPartyProxy) {
+          throw new ProxyConsentRequiredError(trimmed);
+        }
+
+        try {
           const clean = trimmed.replace(/^https?:\/\//i, '');
-          const proxyUrl = `https://images.weserv.nl/?url=${encodeURIComponent(clean)}`;
+          const proxyUrl = `https://${ProxyConsentRequiredError.PROXY_HOST}/?url=${encodeURIComponent(clean)}`;
           return await tryLoad(proxyUrl, true);
         } catch {
-          // 3. Last fallback: try fetch blob
-          try {
-            const resp = await fetch(trimmed, { mode: 'cors' });
-            if (resp.ok) {
-              const blob = await resp.blob();
-              const objUrl = URL.createObjectURL(blob);
-              try {
-                const layer = await tryLoad(objUrl, false);
-                return layer;
-              } finally {
-                URL.revokeObjectURL(objUrl);
-              }
-            }
-          } catch {
-            // Ignore and fall through to clear user error
-          }
+          throw new Error('Could not load image through the proxy: the host rejected the request.');
         }
       }
 
-      throw new Error('Could not load image: Host blocked access (CORS policy). You can copy the image and paste it directly with Ctrl+V, or save it and use "Open from Computer".');
+      throw new Error(
+        'Could not load image: the host blocked access (CORS policy). You can copy the image and paste it with Ctrl+V, or save it and use "Open from Computer".'
+      );
     }
   }
 }

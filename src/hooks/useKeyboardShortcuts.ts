@@ -33,6 +33,13 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Settings (Ctrl+,) — same convention as most desktop editors
+      if (isCtrl && e.key === ',') {
+        e.preventDefault();
+        store.openModal('settings');
+        return;
+      }
+
       // Close Document (Ctrl+W)
       if (isCtrl && (e.key === 'w' || e.key === 'W')) {
         if (store.hasDocument) {

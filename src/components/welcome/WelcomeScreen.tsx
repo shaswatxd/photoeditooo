@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
+import { DEVELOPER_CREDIT } from '../../config/appInfo';
 import {
   PlusCircle,
   FolderOpen,
@@ -11,6 +12,7 @@ import {
   Monitor,
   Share2,
   Printer,
+  Heart,
 } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -144,6 +146,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
           <p className="text-xs sm:text-sm text-pea-muted font-medium tracking-wide mt-2.5">
             Professional In-Browser Photo &amp; Graphic Editor
           </p>
+          {/* What "graphic editor" means here — the actual vector/type features */}
+          <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
+            {['Layers & masks', 'Shapes & pen paths', 'Editable typography', 'PSD import / export'].map(
+              (feature) => (
+                <span
+                  key={feature}
+                  className="px-2 py-0.5 rounded-full border border-pea-border/70 bg-pea-darker/60 text-[10px] text-pea-text/75"
+                >
+                  {feature}
+                </span>
+              )
+            )}
+          </div>
         </div>
 
         {/* 2. Main Action Buttons (Photopea Style) */}
@@ -187,34 +202,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
           </button>
         </div>
 
-        {/* 3. Drag & Drop Zone */}
-        <div
-          onClick={onOpenFile}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={() => {
-            setIsDragging(false);
-          }}
-          className={`border-2 border-dashed rounded-xs p-6 text-center transition-all cursor-pointer ${
-            isDragging
-              ? 'border-blue-500 bg-blue-500/10 scale-[1.01]'
-              : 'border-pea-border/80 bg-pea-darkest/50 hover:border-pea-accent/50'
-          }`}
-        >
-          <div className="flex flex-col items-center space-y-2 pointer-events-none">
-            <UploadCloud size={32} className={isDragging ? 'text-blue-400 animate-bounce' : 'text-pea-text/50'} />
-            <div className="text-xs sm:text-sm font-medium text-pea-bright">
-              {isMobile ? 'Tap to choose image / photo from device' : 'Drop any files here or paste from clipboard (Ctrl+V)'}
+        {/* 3. Drop zone on desktop / supported-format reference on touch devices.
+            On mobile the "Open From Device" button above is the single open action. */}
+        {isMobile ? (
+          <div className="border border-pea-border/60 rounded-xs p-3 text-center bg-pea-darkest/40">
+            <div className="text-[11px] font-medium text-pea-bright">Supported files</div>
+            <div className="text-[10px] text-pea-text/60 mt-0.5">
+              Images, PSD and PhotoEditooo projects open as layers
             </div>
-            <div className="text-[11px] text-pea-text/60">
-              Supports opening PSD, images, or previous PhotoEditooo project files
-            </div>
-
-            {/* Supported formats pills */}
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-3 max-w-xl">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2 max-w-xl mx-auto">
               {SUPPORTED_FORMATS.map((fmt) => (
                 <span
                   key={fmt.name}
@@ -226,7 +222,49 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
               ))}
             </div>
           </div>
-        </div>
+        ) : (
+          <div
+            onClick={onOpenFile}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={() => {
+              setIsDragging(false);
+            }}
+            className={`border-2 border-dashed rounded-xs p-6 text-center transition-all cursor-pointer ${
+              isDragging
+                ? 'border-blue-500 bg-blue-500/10 scale-[1.01]'
+                : 'border-pea-border/80 bg-pea-darkest/50 hover:border-pea-accent/50'
+            }`}
+          >
+            <div className="flex flex-col items-center space-y-2 pointer-events-none">
+              <UploadCloud
+                size={32}
+                className={isDragging ? 'text-blue-400 animate-bounce' : 'text-pea-text/50'}
+              />
+              <div className="text-xs sm:text-sm font-medium text-pea-bright">
+                Drag &amp; drop files here, or click to browse
+              </div>
+              <div className="text-[11px] text-pea-text/60">
+                Images, PSD and PhotoEditooo projects · clipboard paste with Ctrl+V
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-3 max-w-xl">
+                {SUPPORTED_FORMATS.map((fmt) => (
+                  <span
+                    key={fmt.name}
+                    title={fmt.desc}
+                    className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-[10px] font-mono text-pea-text/80 rounded-2xs"
+                  >
+                    {fmt.name}
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* 4. One-Click Quick Presets Grid */}
         <div className="space-y-3">
@@ -261,6 +299,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
               </div>
             ))}
           </div>
+        </div>
+
+        {/* Footer credit */}
+        <div className="text-center pb-1 text-[11px] text-pea-text/60">
+          <span className="inline-flex items-center space-x-1.5">
+            <Heart size={11} className="text-pink-400" />
+            <span>{DEVELOPER_CREDIT}</span>
+          </span>
         </div>
 
       </div>

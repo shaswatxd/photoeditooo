@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -43,7 +43,18 @@ export interface EditorStore {
 
   // Discard Confirmation state
   discardConfirmation: DiscardConfirmationState | null;
-  requestDiscardConfirmation: (onConfirm: () => void, message?: string, title?: string) => void;
+  requestDiscardConfirmation: (
+    onConfirm: () => void,
+    message?: string,
+    title?: string,
+    options?: {
+      confirmLabel?: string;
+      cancelLabel?: string;
+      tone?: 'danger' | 'warning';
+      /** Always show the dialog, even when the document has no unsaved changes. */
+      alwaysPrompt?: boolean;
+    }
+  ) => void;
   cancelDiscardConfirmation: () => void;
 
   // In-App Prompt Modal state
@@ -101,12 +112,25 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | null;
   editingTextLayerId: string | null;
   openTextEditor: (layerId?: string) => void;
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
   updateTextLayer: (layerId: string, updates: Partial<TextData>) => void;
   rasterizeLayer: (layerId: string) => void;
+  addShapeLayer: (params: {
+    kind: ShapeKind;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    fill?: string;
+    stroke?: string;
+    strokeWidth?: number;
+    cornerRadius?: number;
+  }) => Layer | null;
+  updateShapeLayer: (layerId: string, patch: Partial<ShapeData>) => void;
+  commitShapeLayer: (layerId: string, label?: string) => void;
 
   // Mobile & Sidebar state
   isSidebarOpen: boolean;
@@ -240,6 +264,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     shapeFillColor: '#3b82f6',
     shapeStrokeColor: '#1d4ed8',
     shapeStrokeWidth: 2,
+    vectorShapes: true,
+    shapeCornerRadius: 0,
     customShapeId: 'heart',
     cropAspect: 'free',
     gradientType: 'linear',
@@ -279,9 +305,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     setDirty: (dirty: boolean) => set({ isDirty: dirty }),
 
     discardConfirmation: null,
-    requestDiscardConfirmation: (onConfirm: () => void, message?: string, title?: string) => {
+    requestDiscardConfirmation: (onConfirm, message, title, options) => {
       const state = get();
-      if (!state.hasDocument || !state.isDirty) {
+      if (!options?.alwaysPrompt && (!state.hasDocument || !state.isDirty)) {
         onConfirm();
         return;
       }
@@ -292,6 +318,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           message:
             message ||
             `Document "${state.document.name}" has unsaved changes. Discarding will permanently lose your edits.`,
+          confirmLabel: options?.confirmLabel,
+          cancelLabel: options?.cancelLabel,
+          tone: options?.tone ?? 'danger',
           onConfirm: () => {
             set({ discardConfirmation: null });
             onConfirm();
@@ -2379,6 +2408,67 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       });
     },
 
+    addShapeLayer: (params) => {
+      const state = get();
+      const w = Math.max(1, Math.round(Math.abs(params.width)));
+      const h = Math.max(1, Math.round(Math.abs(params.height)));
+      const x = Math.round(params.width < 0 ? params.x + params.width : params.x);
+      const y = Math.round(params.height < 0 ? params.y + params.height : params.y);
+
+      const baseName = params.kind === 'ellipse' ? 'Ellipse' : 'Rectangle';
+      const count =
+        state.layers.filter((l) => l.type === 'shape' && l.name.startsWith(baseName)).length + 1;
+
+      const layer = new Layer({
+        name: `${baseName} ${count}`,
+        width: w,
+        height: h,
+        x,
+        y,
+        type: 'shape',
+        shapeData: {
+          kind: params.kind,
+          fill: params.fill ?? state.foregroundColor,
+          stroke: params.stroke ?? 'transparent',
+          strokeWidth: Math.max(0, params.strokeWidth ?? 0),
+          cornerRadius: Math.max(0, params.cornerRadius ?? 0),
+        },
+      });
+
+      const activeIndex = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      const newLayers = [...state.layers];
+      newLayers.splice(activeIndex !== -1 ? activeIndex + 1 : newLayers.length, 0, layer);
+
+      history.pushState(`New Shape: ${layer.name}`, newLayers, layer.id);
+
+      set({
+        layers: newLayers,
+        activeLayerId: layer.id,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+
+      return layer;
+    },
+
+    updateShapeLayer: (layerId, patch) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked || !layer.shapeData) return;
+
+      layer.setShapeData(patch);
+      set({ layers: [...state.layers], isDirty: true });
+    },
+
+    commitShapeLayer: (layerId, label) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer) return;
+
+      history.pushState(label ?? `Edit Shape (${layer.name})`, state.layers, layerId);
+      set({ historyEntries: history.getEntries(), isDirty: true });
+    },
+
     rasterizeLayer: (layerId: string) => {
       const state = get();
       const layer = state.layers.find((l) => l.id === layerId);
@@ -2502,7 +2592,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
     },
 
-    openModal: (modal) => set({ modalOpen: modal }),
+    // Opening any dialog closes the mobile panel drawer first: the drawer sits at
+    // z-150 and would otherwise cover the dialog it just launched.
+    openModal: (modal) => set((state) => ({ modalOpen: modal, isSidebarOpen: modal ? false : state.isSidebarOpen })),
   };
 });
 

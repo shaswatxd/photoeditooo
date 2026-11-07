@@ -46,6 +46,7 @@ export class BrushTool extends BaseTool {
   }
 
   private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; color: string } {
+    layer.invalidateRenderCache();
     if (layer.editingTarget === 'mask' && layer.maskCtx) {
       return {
         ctx: layer.maskCtx,

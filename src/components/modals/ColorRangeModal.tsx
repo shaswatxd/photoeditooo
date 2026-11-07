@@ -216,7 +216,7 @@ export const ColorRangeModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 select-none">
-      <div className="w-[380px] bg-pea-darker border border-pea-border rounded-xs shadow-2xl flex flex-col overflow-hidden text-pea-text text-xs">
+      <div className="w-[94vw] max-w-[380px] max-h-[92dvh] bg-pea-darker border border-pea-border rounded-xs shadow-2xl flex flex-col overflow-y-auto text-pea-text text-xs">
         {/* Header */}
         <div className="h-8 bg-pea-darkest px-3 flex items-center justify-between border-b border-pea-border">
           <span className="font-semibold text-pea-bright flex items-center gap-1.5">

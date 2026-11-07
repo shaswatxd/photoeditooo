@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
 import { createCanvas } from '../../utils/canvasHelper';
@@ -42,6 +42,11 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
   onContextMenu,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef = useRef<number | null>(null);
+
+  // These selectors only decide *when* to repaint. The paint itself reads the
+  // latest store snapshot, so several mutations inside one frame collapse into
+  // a single composite instead of one full redraw per pointer event.
   const doc = useEditorStore((state) => state.document);
   const layers = useEditorStore((state) => state.layers);
   const zoom = useEditorStore((state) => state.zoom);
@@ -79,12 +84,21 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
     return () => observer.disconnect();
   }, []);
 
-  useEffect(() => {
+  const paint = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
+
+    const state = useEditorStore.getState();
+    const doc = state.document;
+    const layers = state.layers;
+    const zoom = state.zoom;
+    const pan = state.pan;
+    const gridVisible = state.gridVisible;
+    const transformState = state.transformState;
+    const activeChannel = state.activeChannel;
 
     const dpr = window.devicePixelRatio || 1;
 
@@ -273,7 +287,37 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
     ctx.strokeRect(0, 0, doc.width, doc.height);
 
     ctx.restore();
-  }, [doc.width, doc.height, layers, zoom, pan, gridVisible, canvasSize, transformState, activeChannel]);
+  }, []);
+
+  // Coalesce every state change into at most one composite per animation frame.
+  useEffect(() => {
+    if (frameRef.current !== null) return;
+    frameRef.current = window.requestAnimationFrame(() => {
+      frameRef.current = null;
+      paint();
+    });
+  }, [
+    paint,
+    doc.width,
+    doc.height,
+    layers,
+    zoom,
+    pan,
+    gridVisible,
+    canvasSize,
+    transformState,
+    activeChannel,
+  ]);
+
+  useEffect(
+    () => () => {
+      if (frameRef.current !== null) {
+        window.cancelAnimationFrame(frameRef.current);
+        frameRef.current = null;
+      }
+    },
+    []
+  );
 
   return (
     <canvas

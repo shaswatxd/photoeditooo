@@ -16,6 +16,21 @@ describe('Phase 8: UI/UX, Modals, and Accessibility Polish', () => {
     expect(useEditorStore.getState().modalOpen).toBeNull();
   });
 
+  it('closes the mobile panel drawer when a dialog opens', () => {
+    const store = useEditorStore.getState();
+    store.setSidebarOpen(true);
+    expect(useEditorStore.getState().isSidebarOpen).toBe(true);
+
+    store.openModal('settings');
+
+    expect(useEditorStore.getState().modalOpen).toBe('settings');
+    // The drawer sits above dialogs on mobile, so it must step aside.
+    expect(useEditorStore.getState().isSidebarOpen).toBe(false);
+
+    store.openModal(null);
+    expect(useEditorStore.getState().modalOpen).toBeNull();
+  });
+
   it('ToolType does not contain orphan gradient tool', () => {
     // Type check verify: valid tool types
     const validTools: ToolType[] = [

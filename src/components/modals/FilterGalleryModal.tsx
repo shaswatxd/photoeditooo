@@ -1,24 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { Convolution } from '../../core/filters/Convolution';
-import { Adjustments } from '../../core/filters/Adjustments';
-import { X, ZoomIn, ZoomOut, Maximize2, Sliders } from 'lucide-react';
-
-type FilterType =
-  | 'gaussian-blur'
-  | 'box-blur'
-  | 'sharpen'
-  | 'high-pass'
-  | 'noise'
-  | 'mosaic'
-  | 'edge-detect'
-  | 'emboss'
-  | 'solarize'
-  | 'vignette';
+import {
+  applyFilterToPixels,
+  FilterId,
+  FilterParams,
+} from '../../core/workers/filterJob';
+import { filterRunner } from '../../core/workers/FilterRunner';
+import { notify } from '../common/ToastContainer';
+import { X, ZoomIn, ZoomOut, Maximize2, Sliders, Loader2 } from 'lucide-react';
 
 interface FilterCategory {
   name: string;
-  filters: { id: FilterType; label: string }[];
+  filters: { id: FilterId; label: string }[];
 }
 
 const CATEGORIES: FilterCategory[] = [
@@ -27,6 +20,7 @@ const CATEGORIES: FilterCategory[] = [
     filters: [
       { id: 'gaussian-blur', label: 'Gaussian Blur' },
       { id: 'box-blur', label: 'Box Blur' },
+      { id: 'motion-blur', label: 'Motion Blur' },
     ],
   },
   {
@@ -41,6 +35,7 @@ const CATEGORIES: FilterCategory[] = [
     filters: [
       { id: 'noise', label: 'Add Noise' },
       { id: 'mosaic', label: 'Pixelate / Mosaic' },
+      { id: 'posterize', label: 'Posterize' },
     ],
   },
   {
@@ -55,143 +50,150 @@ const CATEGORIES: FilterCategory[] = [
 ];
 
 export const FilterGalleryModal: React.FC = () => {
-  const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
+  const modalOpen = useEditorStore((state) => state.modalOpen);
+  const openModal = useEditorStore((state) => state.openModal);
+  const layers = useEditorStore((state) => state.layers);
+  const activeLayerId = useEditorStore((state) => state.activeLayerId);
+  const pushHistory = useEditorStore((state) => state.pushHistory);
+
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
-  const [selectedFilter, setSelectedFilter] = useState<FilterType>('gaussian-blur');
-  const [params, setParams] = useState({
+  const [selectedFilter, setSelectedFilter] = useState<FilterId>('gaussian-blur');
+  const [params, setParams] = useState<FilterParams>({
     blurRadius: 4,
+    motionAngle: 0,
+    motionDistance: 12,
     noiseAmount: 30,
     mosaicSize: 10,
+    posterizeLevels: 4,
     solarizeThreshold: 128,
     vignetteStrength: 0.6,
   });
 
-  const [zoom, setZoom] = useState(1);
+  const [zoom, setZoom] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 0.5 : 1
+  );
+  const [isApplying, setIsApplying] = useState(false);
+  const [applyError, setApplyError] = useState<string | null>(null);
+  const [lastDuration, setLastDuration] = useState<number | null>(null);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    if (modalOpen !== 'filter-gallery' || !activeLayer || !previewCanvasRef.current) return;
+    if (modalOpen !== 'filter-gallery') {
+      setApplyError(null);
+      setLastDuration(null);
+      return;
+    }
+    if (!activeLayer || !previewCanvasRef.current) return;
 
     const canvas = previewCanvasRef.current;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Use a reasonable preview size (max 480x360) preserving aspect ratio
-    const aspect = activeLayer.width / activeLayer.height;
-    let pw = 480;
-    let ph = Math.round(pw / aspect);
-    if (ph > 360) {
-      ph = 360;
-      pw = Math.round(ph * aspect);
-    }
-
-    canvas.width = pw;
-    canvas.height = ph;
-
-    // Draw active layer thumbnail into preview
-    ctx.drawImage(activeLayer.canvas, 0, 0, pw, ph);
-
-    try {
-      const imgData = ctx.getImageData(0, 0, pw, ph);
-
-      switch (selectedFilter) {
-        case 'gaussian-blur':
-          Convolution.applyGaussianBlur(imgData);
-          break;
-        case 'box-blur':
-          Convolution.applyBoxBlur(imgData, params.blurRadius);
-          break;
-        case 'sharpen':
-          Convolution.applySharpen(imgData);
-          break;
-        case 'high-pass':
-          Convolution.applyHighPass(imgData);
-          break;
-        case 'noise':
-          Convolution.applyNoise(imgData, params.noiseAmount);
-          break;
-        case 'mosaic':
-          Convolution.applyMosaic(imgData, Math.max(2, Math.round(params.mosaicSize * (pw / activeLayer.width))));
-          break;
-        case 'edge-detect':
-          Convolution.applyEdgeDetect(imgData);
-          break;
-        case 'emboss':
-          Convolution.applyEmboss(imgData);
-          break;
-        case 'solarize':
-          Adjustments.applySolarize(imgData, params.solarizeThreshold);
-          break;
-        case 'vignette':
-          Convolution.applyVignette(imgData, params.vignetteStrength);
-          break;
+    // Preview is computed at a reduced size so slider drags stay responsive;
+    // Apply always runs at full resolution.
+    let timer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
+      const aspect = activeLayer.width / activeLayer.height;
+      let pw = 480;
+      let ph = Math.round(pw / aspect);
+      if (ph > 360) {
+        ph = 360;
+        pw = Math.round(ph * aspect);
       }
 
-      ctx.putImageData(imgData, 0, 0);
-    } catch {
-      // Fallback
-    }
+      canvas.width = Math.max(1, pw);
+      canvas.height = Math.max(1, ph);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(activeLayer.canvas, 0, 0, canvas.width, canvas.height);
+
+      try {
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const scale = canvas.width / Math.max(1, activeLayer.width);
+        const scaledParams: FilterParams = {
+          ...params,
+          mosaicSize: Math.max(2, Math.round((params.mosaicSize ?? 10) * scale)),
+        };
+        applyFilterToPixels(
+          imgData.data,
+          canvas.width,
+          canvas.height,
+          selectedFilter,
+          scaledParams
+        );
+        ctx.putImageData(imgData, 0, 0);
+      } catch {
+        // Fallback: keep the unfiltered thumbnail
+      }
+    }, 40);
+
+    return () => {
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
+      }
+    };
   }, [modalOpen, activeLayer, selectedFilter, params]);
 
   if (modalOpen !== 'filter-gallery') return null;
 
-  const handleApply = () => {
-    if (!activeLayer || activeLayer.locked) {
+  const handleApply = async () => {
+    if (!activeLayer || activeLayer.locked || isApplying) return;
+
+    setIsApplying(true);
+    setApplyError(null);
+
+    try {
+      const width = activeLayer.width;
+      const height = activeLayer.height;
+      const imgData = activeLayer.ctx.getImageData(0, 0, width, height);
+
+      const result = await filterRunner.run(imgData.data, width, height, {
+        kind: 'filter',
+        filter: selectedFilter,
+        params,
+      });
+
+      const output = new ImageData(new Uint8ClampedArray(result.pixels), width, height);
+      activeLayer.ctx.putImageData(output, 0, 0);
+      activeLayer.invalidateRenderCache();
+
+      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+      pushHistory(`Filter Gallery (${selectedFilter})`);
+
+      setLastDuration(result.durationMs);
+      notify(
+        `${selectedFilter.replace(/-/g, ' ')} applied in ${result.durationMs} ms${
+          result.usedWorker ? '' : ' (main thread fallback)'
+        }`,
+        'success'
+      );
       openModal(null);
+    } catch (err: any) {
+      if (err?.message === 'Filter cancelled') {
+        setApplyError('Cancelled. The layer was not modified.');
+      } else {
+        setApplyError(err?.message || 'The filter could not be applied.');
+        notify(`Filter failed: ${err?.message || 'Unknown error'}`, 'error');
+      }
+    } finally {
+      setIsApplying(false);
+    }
+  };
+
+  const handleCancel = () => {
+    if (isApplying) {
+      filterRunner.cancel();
+      setIsApplying(false);
+      setApplyError('Cancelled. The layer was not modified.');
       return;
     }
-
-    const ctx = activeLayer.ctx;
-    try {
-      const imgData = ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-
-      switch (selectedFilter) {
-        case 'gaussian-blur':
-          Convolution.applyGaussianBlur(imgData);
-          break;
-        case 'box-blur':
-          Convolution.applyBoxBlur(imgData, params.blurRadius);
-          break;
-        case 'sharpen':
-          Convolution.applySharpen(imgData);
-          break;
-        case 'high-pass':
-          Convolution.applyHighPass(imgData);
-          break;
-        case 'noise':
-          Convolution.applyNoise(imgData, params.noiseAmount);
-          break;
-        case 'mosaic':
-          Convolution.applyMosaic(imgData, params.mosaicSize);
-          break;
-        case 'edge-detect':
-          Convolution.applyEdgeDetect(imgData);
-          break;
-        case 'emboss':
-          Convolution.applyEmboss(imgData);
-          break;
-        case 'solarize':
-          Adjustments.applySolarize(imgData, params.solarizeThreshold);
-          break;
-        case 'vignette':
-          Convolution.applyVignette(imgData, params.vignetteStrength);
-          break;
-      }
-
-      ctx.putImageData(imgData, 0, 0);
-      useEditorStore.setState({ layers: [...layers] });
-      pushHistory(`Filter Gallery (${selectedFilter})`);
-    } catch (e) {
-      console.error('Filter execution failed:', e);
-    }
-
     openModal(null);
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
-      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] flex flex-col text-pea-text overflow-hidden">
+      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[520px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -199,9 +201,13 @@ export const FilterGalleryModal: React.FC = () => {
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
               Filter Gallery
             </span>
+            {filterRunner.isUsingWorker() && (
+              <span className="text-[10px] text-pea-text/40 font-mono">worker</span>
+            )}
           </div>
           <button
             onClick={() => openModal(null)}
+            aria-label="Close filter gallery"
             className="text-pea-text/60 hover:text-pea-bright p-1"
           >
             <X size={15} />
@@ -209,9 +215,9 @@ export const FilterGalleryModal: React.FC = () => {
         </div>
 
         {/* Modal Body: Left Preview, Right Filters & Parameters */}
-        <div className="flex flex-1 h-[440px] overflow-hidden">
+        <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
           {/* Left: Interactive Preview Canvas */}
-          <div className="flex-1 bg-pea-darkest flex flex-col items-center justify-center relative p-3 border-r border-pea-border">
+          <div className="h-52 md:h-auto md:flex-1 shrink-0 bg-pea-darkest flex flex-col items-center justify-center relative p-3 border-b md:border-b-0 md:border-r border-pea-border">
             <div className="overflow-auto max-w-full max-h-full flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}
@@ -248,7 +254,7 @@ export const FilterGalleryModal: React.FC = () => {
           </div>
 
           {/* Right: Category List & Parameter Sliders */}
-          <div className="w-72 flex flex-col bg-pea-panel">
+          <div className="w-full md:w-72 flex flex-col flex-1 md:flex-none min-h-0 bg-pea-panel">
             {/* Filter Categories Accordion */}
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {CATEGORIES.map((cat) => (
@@ -263,7 +269,8 @@ export const FilterGalleryModal: React.FC = () => {
                         <button
                           key={f.id}
                           onClick={() => setSelectedFilter(f.id)}
-                          className={`px-2 py-1.5 text-xs text-left rounded-xs transition-colors truncate border ${
+                          disabled={isApplying}
+                          className={`px-2 py-1.5 text-xs text-left rounded-xs transition-colors truncate border disabled:opacity-50 ${
                             isSel
                               ? 'bg-pea-accent/20 border-pea-accent text-pea-bright font-medium'
                               : 'bg-pea-darker border-pea-border/50 hover:bg-pea-hover text-pea-text'
@@ -300,6 +307,45 @@ export const FilterGalleryModal: React.FC = () => {
                       className="accent-pea-accent cursor-pointer"
                     />
                   </label>
+                )}
+
+                {selectedFilter === 'motion-blur' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Distance:</span>
+                        <span className="font-mono text-pea-bright">
+                          {params.motionDistance} px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={60}
+                        value={params.motionDistance}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, motionDistance: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Angle:</span>
+                        <span className="font-mono text-pea-bright">{params.motionAngle}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={360}
+                        value={params.motionAngle}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, motionAngle: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
                 )}
 
                 {selectedFilter === 'noise' && (
@@ -340,6 +386,25 @@ export const FilterGalleryModal: React.FC = () => {
                   </label>
                 )}
 
+                {selectedFilter === 'posterize' && (
+                  <label className="flex flex-col space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Levels:</span>
+                      <span className="font-mono text-pea-bright">{params.posterizeLevels}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={2}
+                      max={32}
+                      value={params.posterizeLevels}
+                      onChange={(e) =>
+                        setParams((p) => ({ ...p, posterizeLevels: Number(e.target.value) }))
+                      }
+                      className="accent-pea-accent cursor-pointer"
+                    />
+                  </label>
+                )}
+
                 {selectedFilter === 'solarize' && (
                   <label className="flex flex-col space-y-1 text-xs">
                     <div className="flex justify-between">
@@ -364,7 +429,7 @@ export const FilterGalleryModal: React.FC = () => {
                     <div className="flex justify-between">
                       <span>Strength:</span>
                       <span className="font-mono text-pea-bright">
-                        {Math.round(params.vignetteStrength * 100)}%
+                        {Math.round((params.vignetteStrength ?? 0) * 100)}%
                       </span>
                     </div>
                     <input
@@ -390,22 +455,35 @@ export const FilterGalleryModal: React.FC = () => {
                     Preset convolution matrix optimized for crisp studio output.
                   </p>
                 )}
+
+                {lastDuration !== null && (
+                  <p className="text-[11px] text-emerald-300/80 font-mono">
+                    Last apply: {lastDuration} ms
+                  </p>
+                )}
+                {applyError && (
+                  <p role="alert" className="text-[11px] text-red-300 bg-red-950/40 border border-red-900/60 rounded-xs px-2 py-1.5">
+                    {applyError}
+                  </p>
+                )}
               </div>
             </div>
 
             {/* Modal Footer Controls */}
             <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-end space-x-2">
               <button
-                onClick={() => openModal(null)}
+                onClick={handleCancel}
                 className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text text-xs rounded-xs"
               >
-                Cancel
+                {isApplying ? 'Cancel' : 'Close'}
               </button>
               <button
-                onClick={handleApply}
-                className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 text-white font-medium text-xs rounded-xs shadow-xs"
+                onClick={() => void handleApply()}
+                disabled={isApplying || !activeLayer || activeLayer.locked}
+                className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5"
               >
-                Apply Filter
+                {isApplying && <Loader2 size={12} className="animate-spin" />}
+                <span>{isApplying ? 'Applying…' : 'Apply Filter'}</span>
               </button>
             </div>
           </div>

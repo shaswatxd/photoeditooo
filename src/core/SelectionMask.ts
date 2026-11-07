@@ -1,7 +1,10 @@
-import { Rect, Point } from '../types/editor';
+import { Rect, Point, SelectionMode } from '../types/editor';
 import { createCanvas } from '../utils/canvasHelper';
 
 export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
+
+/** How a new selection shape combines with the existing one (Photoshop selection modes). */
+export type { SelectionMode };
 
 export class SelectionMask {
   public type: SelectionType | null = null;
@@ -32,32 +35,131 @@ export class SelectionMask {
     this.setRect(0, 0, width, height);
   }
 
-  public expand(amount: number, docWidth: number, docHeight: number): void {
-    if (!this.rect || !this.hasSelection()) return;
-    const nx = Math.max(0, this.rect.x - amount);
-    const ny = Math.max(0, this.rect.y - amount);
-    const nw = Math.min(docWidth - nx, this.rect.width + amount * 2);
-    const nh = Math.min(docHeight - ny, this.rect.height + amount * 2);
+  /**
+   * Grows the selection by `amount` pixels.
+   * Rectangular and elliptical marquees keep their analytic shape; irregular
+   * selections (lasso, magic wand, imported mask) are dilated with a circular
+   * structuring element so their outline is preserved instead of turning into
+   * its bounding box.
+   */
+  public expand(amount: number, docWidth?: number, docHeight?: number): void {
+    if (!this.hasSelection() || amount === 0) return;
+    const radius = Math.max(0, Math.round(amount));
 
-    if (this.type === 'ellipse') {
-      this.setEllipse(nx, ny, nw, nh);
-    } else {
-      this.setRect(nx, ny, nw, nh);
+    if (this.isAnalyticShape()) {
+      if (!this.rect) return;
+      const nx = Math.max(0, this.rect.x - radius);
+      const ny = Math.max(0, this.rect.y - radius);
+      const nw = Math.min(docWidth ?? this.rect.x + this.rect.width + radius, this.rect.x + this.rect.width + radius) - nx;
+      const nh = Math.min(docHeight ?? this.rect.y + this.rect.height + radius, this.rect.y + this.rect.height + radius) - ny;
+      if (nw <= 0 || nh <= 0) return;
+
+      if (this.type === 'ellipse') {
+        this.setEllipse(nx, ny, nw, nh);
+      } else {
+        this.setRect(nx, ny, nw, nh);
+      }
+      return;
     }
+
+    this.applyMorphology(radius, docWidth, docHeight, 'dilate');
   }
 
-  public contract(amount: number): void {
-    if (!this.rect || !this.hasSelection()) return;
-    const nx = this.rect.x + amount;
-    const ny = this.rect.y + amount;
-    const nw = Math.max(1, this.rect.width - amount * 2);
-    const nh = Math.max(1, this.rect.height - amount * 2);
+  /**
+   * Shrinks the selection by `amount` pixels without changing its topology.
+   */
+  public contract(amount: number, docWidth?: number, docHeight?: number): void {
+    if (!this.hasSelection() || amount === 0) return;
+    const radius = Math.max(0, Math.round(amount));
 
-    if (this.type === 'ellipse') {
-      this.setEllipse(nx, ny, nw, nh);
-    } else {
-      this.setRect(nx, ny, nw, nh);
+    if (this.isAnalyticShape()) {
+      if (!this.rect) return;
+      const nx = this.rect.x + radius;
+      const ny = this.rect.y + radius;
+      const nw = this.rect.width - radius * 2;
+      const nh = this.rect.height - radius * 2;
+
+      // A selection can never shrink to nothing; clamp to one pixel.
+      if (nw < 1 || nh < 1) {
+        if (this.type === 'ellipse') {
+          this.setEllipse(
+            this.rect.x + this.rect.width / 2 - 0.5,
+            this.rect.y + this.rect.height / 2 - 0.5,
+            1,
+            1
+          );
+        } else {
+          this.setRect(this.rect.x + this.rect.width / 2 - 0.5, this.rect.y + this.rect.height / 2 - 0.5, 1, 1);
+        }
+        return;
+      }
+
+      if (this.type === 'ellipse') {
+        this.setEllipse(nx, ny, nw, nh);
+      } else {
+        this.setRect(nx, ny, nw, nh);
+      }
+      return;
     }
+
+    this.applyMorphology(radius, docWidth, docHeight, 'erode');
+  }
+
+  /** True when the selection is described by an analytic rect/ellipse primitive. */
+  private isAnalyticShape(): boolean {
+    return (this.type === 'rect' || this.type === 'ellipse') && !this.maskData;
+  }
+
+  /**
+   * Combines a freshly drawn selection (`draft`) with the current one using a
+   * Photoshop selection mode. Used by the marquee, lasso and magic wand tools.
+   */
+  public combine(
+    draft: SelectionMask,
+    mode: SelectionMode,
+    docWidth: number,
+    docHeight: number
+  ): void {
+    if (!draft.hasSelection()) {
+      if (mode === 'new') this.clear();
+      return;
+    }
+
+    if (mode === 'new') {
+      this.adopt(draft);
+      return;
+    }
+
+    if (!this.hasSelection()) {
+      // Adding to an empty selection yields the new shape; subtracting or
+      // intersecting with nothing leaves nothing selected.
+      if (mode === 'add') this.adopt(draft);
+      return;
+    }
+
+    const base = this.getMaskData(docWidth, docHeight);
+    const incoming = draft.getMaskData(docWidth, docHeight);
+    const out = new Uint8Array(base.length);
+
+    for (let i = 0; i < base.length; i++) {
+      const a = base[i];
+      const b = incoming[i];
+      if (mode === 'add') out[i] = Math.max(a, b);
+      else if (mode === 'subtract') out[i] = Math.max(0, a - b);
+      else out[i] = Math.min(a, b);
+    }
+
+    this.syncFromMaskData(out, docWidth, docHeight);
+  }
+
+  /** Copies another selection's geometry into this instance. */
+  public adopt(source: SelectionMask): void {
+    this.type = source.type;
+    this.rect = source.rect ? { ...source.rect } : null;
+    this.points = [...source.points];
+    this.active = source.active;
+    this.maskData = source.maskData ? new Uint8Array(source.maskData) : null;
+    this.maskCanvas = source.maskCanvas;
   }
 
   public invert(docWidth: number, docHeight: number): void {
@@ -81,9 +183,24 @@ export class SelectionMask {
   }
 
   /**
-   * Generates a full document mask buffer (values 0 or 255) from the current selection.
+   * Generates a full document mask buffer from the current selection.
+   * Values are 0..255; feathered selections keep their partial alpha.
    */
   public getMaskData(docWidth: number, docHeight: number): Uint8Array {
+    // Fast path: an already rasterized document-sized mask can be copied directly.
+    if (
+      this.type === 'mask' &&
+      this.maskData &&
+      this.rect &&
+      this.rect.x === 0 &&
+      this.rect.y === 0 &&
+      this.rect.width === docWidth &&
+      this.rect.height === docHeight &&
+      this.maskData.length === docWidth * docHeight
+    ) {
+      return new Uint8Array(this.maskData);
+    }
+
     const data = new Uint8Array(docWidth * docHeight);
     if (!this.hasSelection()) return data;
 
@@ -146,44 +263,43 @@ export class SelectionMask {
   }
 
   /**
-   * Modifies selection into a border band of specified pixel width.
-   * Uses morphological gradient (dilation minus erosion).
+   * Replaces the selection with a border band of `width` pixels centred on the
+   * existing edge. Uses Euclidean distance transforms, so cost is linear in the
+   * selected area instead of O(area x radius^2).
    */
   public border(width: number, docWidth: number, docHeight: number): void {
     if (!this.hasSelection()) return;
-    const currentMask = this.getMaskData(docWidth, docHeight);
-    const borderData = new Uint8Array(docWidth * docHeight);
-    const r = Math.max(1, Math.round(width / 2));
+    const band = Math.max(0, Math.round(width));
+    if (band === 0) return;
 
-    for (let y = 0; y < docHeight; y++) {
-      for (let x = 0; x < docWidth; x++) {
-        let hasInside = false;
-        let hasOutside = false;
+    const outerR = Math.ceil(band / 2);
+    const innerR = Math.floor(band / 2);
 
-        const yMin = Math.max(0, y - r);
-        const yMax = Math.min(docHeight - 1, y + r);
-        const xMin = Math.max(0, x - r);
-        const xMax = Math.min(docWidth - 1, x + r);
+    const raster = this.getMaskData(docWidth, docHeight);
+    const region = this.computeActiveRegion(raster, docWidth, docHeight, outerR + 1);
+    if (!region) {
+      this.clear();
+      return;
+    }
 
-        for (let ny = yMin; ny <= yMax; ny++) {
-          for (let nx = xMin; nx <= xMax; nx++) {
-            if ((nx - x) * (nx - x) + (ny - y) * (ny - y) <= r * r) {
-              const val = currentMask[ny * docWidth + nx];
-              if (val > 128) hasInside = true;
-              else hasOutside = true;
-              if (hasInside && hasOutside) break;
-            }
-          }
-          if (hasInside && hasOutside) break;
-        }
+    const distIn = SelectionMask.distanceTransform(region.data, region.width, region.height, 1);
+    const distOut = SelectionMask.distanceTransform(region.data, region.width, region.height, 0);
+    const out = new Uint8Array(docWidth * docHeight);
+    const outerR2 = outerR * outerR;
+    const innerR2 = innerR * innerR;
 
-        if (hasInside && hasOutside) {
-          borderData[y * docWidth + x] = 255;
+    for (let y = 0; y < region.height; y++) {
+      for (let x = 0; x < region.width; x++) {
+        const i = y * region.width + x;
+        const withinOuter = distIn[i] <= outerR2;
+        const insideCore = distOut[i] > innerR2;
+        if (withinOuter && !insideCore) {
+          out[(region.y + y) * docWidth + (region.x + x)] = 255;
         }
       }
     }
 
-    this.syncFromMaskData(borderData, docWidth, docHeight);
+    this.syncFromMaskData(out, docWidth, docHeight);
   }
 
   /**
@@ -255,37 +371,211 @@ export class SelectionMask {
   }
 
   /**
-   * Smooths the selection by removing single-pixel spikes and jagged edges.
+   * Smooths the selection edge with a majority (median-like) filter over a
+   * square window, using a summed-area table so the cost does not depend on
+   * the radius.
    */
   public smooth(radius: number, docWidth: number, docHeight: number): void {
     if (!this.hasSelection()) return;
+    const r = Math.max(1, Math.min(50, Math.round(radius)));
     const currentMask = this.getMaskData(docWidth, docHeight);
-    const r = Math.max(1, Math.min(5, Math.round(radius)));
-    const smoothed = new Uint8Array(docWidth * docHeight);
 
+    // Integral image of the binary mask.
+    const stride = docWidth + 1;
+    const integral = new Int32Array(stride * (docHeight + 1));
     for (let y = 0; y < docHeight; y++) {
+      let rowSum = 0;
       for (let x = 0; x < docWidth; x++) {
-        let insideCount = 0;
-        let totalCount = 0;
-        const yMin = Math.max(0, y - r);
-        const yMax = Math.min(docHeight - 1, y + r);
+        rowSum += currentMask[y * docWidth + x] > 128 ? 1 : 0;
+        integral[(y + 1) * stride + (x + 1)] = integral[y * stride + (x + 1)] + rowSum;
+      }
+    }
+
+    const smoothed = new Uint8Array(docWidth * docHeight);
+    for (let y = 0; y < docHeight; y++) {
+      const yMin = Math.max(0, y - r);
+      const yMax = Math.min(docHeight - 1, y + r);
+      for (let x = 0; x < docWidth; x++) {
         const xMin = Math.max(0, x - r);
         const xMax = Math.min(docWidth - 1, x + r);
+        const area = (xMax - xMin + 1) * (yMax - yMin + 1);
+        const inside =
+          integral[(yMax + 1) * stride + (xMax + 1)] -
+          integral[yMin * stride + (xMax + 1)] -
+          integral[(yMax + 1) * stride + xMin] +
+          integral[yMin * stride + xMin];
 
-        for (let ny = yMin; ny <= yMax; ny++) {
-          for (let nx = xMin; nx <= xMax; nx++) {
-            totalCount++;
-            if (currentMask[ny * docWidth + nx] > 128) {
-              insideCount++;
-            }
-          }
-        }
-
-        smoothed[y * docWidth + x] = insideCount >= totalCount / 2 ? 255 : 0;
+        smoothed[y * docWidth + x] = inside * 2 >= area ? 255 : 0;
       }
     }
 
     this.syncFromMaskData(smoothed, docWidth, docHeight);
+  }
+
+  /** Bounding region of the active pixels, padded and clamped to the document. */
+  private computeActiveRegion(
+    raster: Uint8Array,
+    docWidth: number,
+    docHeight: number,
+    padding: number
+  ): { x: number; y: number; width: number; height: number; data: Uint8Array } | null {
+    let minX = docWidth;
+    let minY = docHeight;
+    let maxX = -1;
+    let maxY = -1;
+
+    for (let y = 0; y < docHeight; y++) {
+      const row = y * docWidth;
+      for (let x = 0; x < docWidth; x++) {
+        if (raster[row + x] > 127) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX < minX || maxY < minY) return null;
+
+    const x0 = Math.max(0, minX - padding);
+    const y0 = Math.max(0, minY - padding);
+    const x1 = Math.min(docWidth - 1, maxX + padding);
+    const y1 = Math.min(docHeight - 1, maxY + padding);
+    const width = x1 - x0 + 1;
+    const height = y1 - y0 + 1;
+    const data = new Uint8Array(width * height);
+
+    for (let y = 0; y < height; y++) {
+      const srcRow = (y0 + y) * docWidth + x0;
+      const dstRow = y * width;
+      for (let x = 0; x < width; x++) {
+        data[dstRow + x] = raster[srcRow + x];
+      }
+    }
+
+    return { x: x0, y: y0, width, height, data };
+  }
+
+  /**
+   * Dilation / erosion with a circular structuring element, backed by an exact
+   * squared Euclidean distance transform (Felzenszwalb & Huttenlocher).
+   */
+  private applyMorphology(
+    radius: number,
+    docWidth?: number,
+    docHeight?: number,
+    mode: 'dilate' | 'erode' = 'dilate'
+  ): void {
+    const bounds = this.rect;
+    const docW = docWidth ?? Math.max(1, Math.ceil((bounds?.x ?? 0) + (bounds?.width ?? 1)));
+    const docH = docHeight ?? Math.max(1, Math.ceil((bounds?.y ?? 0) + (bounds?.height ?? 1)));
+    const raster = this.getMaskData(docW, docH);
+    const region = this.computeActiveRegion(raster, docW, docH, radius + 1);
+    if (!region) {
+      this.clear();
+      return;
+    }
+
+    const dist = SelectionMask.distanceTransform(
+      region.data,
+      region.width,
+      region.height,
+      mode === 'dilate' ? 1 : 0
+    );
+    const r2 = radius * radius;
+    const out = new Uint8Array(docW * docH);
+
+    for (let y = 0; y < region.height; y++) {
+      const row = y * region.width;
+      for (let x = 0; x < region.width; x++) {
+        const d = dist[row + x];
+        const keep = mode === 'dilate' ? d <= r2 : d > r2;
+        if (keep) {
+          out[(region.y + y) * docW + (region.x + x)] = 255;
+        }
+      }
+    }
+
+    this.syncFromMaskData(out, docW, docH);
+  }
+
+  /**
+   * Exact squared Euclidean distance (in pixels^2) from every pixel to the
+   * nearest pixel whose binary value equals `seedValue`.
+   */
+  private static distanceTransform(
+    binary: Uint8Array,
+    width: number,
+    height: number,
+    seedValue: 0 | 1
+  ): Float32Array {
+    const n = width * height;
+    const INF = 1e20;
+    const grid = new Float32Array(n);
+
+    for (let i = 0; i < n; i++) {
+      const isSeed = (binary[i] > 127 ? 1 : 0) === seedValue;
+      grid[i] = isSeed ? 0 : INF;
+    }
+
+    const maxDim = Math.max(width, height);
+    const f = new Float64Array(maxDim);
+    const d = new Float64Array(maxDim);
+    const v = new Int32Array(maxDim);
+    const z = new Float64Array(maxDim + 1);
+
+    // Column pass (distance along y for every x)
+    for (let x = 0; x < width; x++) {
+      for (let y = 0; y < height; y++) f[y] = grid[y * width + x];
+      SelectionMask.distanceTransform1D(f, d, v, z, height, INF);
+      for (let y = 0; y < height; y++) grid[y * width + x] = d[y];
+    }
+
+    // Row pass (distance along x for every y)
+    for (let y = 0; y < height; y++) {
+      const row = y * width;
+      for (let x = 0; x < width; x++) f[x] = grid[row + x];
+      SelectionMask.distanceTransform1D(f, d, v, z, width, INF);
+      for (let x = 0; x < width; x++) grid[row + x] = d[x];
+    }
+
+    return grid;
+  }
+
+  /** One-dimensional squared distance transform of a sampled parabola envelope. */
+  private static distanceTransform1D(
+    f: Float64Array,
+    d: Float64Array,
+    v: Int32Array,
+    z: Float64Array,
+    n: number,
+    INF: number
+  ): void {
+    let k = 0;
+    v[0] = 0;
+    z[0] = -INF;
+    z[1] = INF;
+
+    for (let q = 1; q < n; q++) {
+      let s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      while (s <= z[k]) {
+        k--;
+        s = (f[q] + q * q - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+      }
+      k++;
+      v[k] = q;
+      z[k] = s;
+      z[k + 1] = INF;
+    }
+
+    k = 0;
+    for (let q = 0; q < n; q++) {
+      while (z[k + 1] < q) k++;
+      const dq = q - v[k];
+      const val = dq * dq + f[v[k]];
+      d[q] = val > INF ? INF : val;
+    }
   }
 
   public setEllipse(x: number, y: number, width: number, height: number): void {

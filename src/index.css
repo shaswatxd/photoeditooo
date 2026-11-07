@@ -35,3 +35,10 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: #505050;
 }
+
+/* Full-height shell: 100vh is the fallback, 100dvh tracks the mobile browser chrome
+   so the status bar is not hidden behind the iOS/Android address bar. */
+.app-shell {
+  height: 100vh;
+  height: 100dvh;
+}
