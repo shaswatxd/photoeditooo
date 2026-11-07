@@ -999,12 +999,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'GitHub Repository',
-      onClick: () => {
-        window.open('https://github.com/shaswatxd/photoeditooo', '_blank', 'noopener,noreferrer');
-      },
-    },
-    {
       label: 'Toggle Fullscreen',
       shortcut: 'F11',
       onClick: () => {
