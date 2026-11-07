@@ -553,6 +553,9 @@ export class Adjustments {
             params.gLut,
             params.bLut
           );
+        } else if (Array.isArray(params.points) && params.points.length > 0) {
+          // Curves imported from a PSD carry control points rather than a LUT.
+          this.applyCurves(imageData, this.createCurveLut(params.points));
         }
         break;
     }

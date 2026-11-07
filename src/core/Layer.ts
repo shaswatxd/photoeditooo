@@ -50,6 +50,37 @@ export interface DirtyRegion {
   target: 'layer' | 'mask';
 }
 
+/**
+ * Copies adjustment parameters without destroying typed arrays.
+ *
+ * `JSON.parse(JSON.stringify(...))` turns a curve LUT (`Uint8Array`) into a
+ * `{"0":…}` object, which silently turned an exported curve into the identity
+ * curve. Plain objects and arrays are still copied deeply; byte tables are
+ * copied as bytes.
+ */
+export function cloneAdjustmentData(adjustment?: AdjustmentData): AdjustmentData | undefined {
+  if (!adjustment) return undefined;
+
+  const params: Record<string, any> = {};
+  for (const [key, value] of Object.entries(adjustment.params || {})) {
+    if (value instanceof Uint8Array) {
+      params[key] = new Uint8Array(value);
+    } else if (value instanceof Uint8ClampedArray) {
+      params[key] = new Uint8ClampedArray(value);
+    } else if (Array.isArray(value)) {
+      params[key] = value.map((entry) =>
+        entry && typeof entry === 'object' ? { ...(entry as Record<string, unknown>) } : entry
+      );
+    } else if (value && typeof value === 'object') {
+      params[key] = { ...(value as Record<string, unknown>) };
+    } else {
+      params[key] = value;
+    }
+  }
+
+  return { type: adjustment.type, params };
+}
+
 export class Layer {
   public readonly id: string;
   public name: string;
@@ -134,7 +165,7 @@ export class Layer {
     this.clippingMask = options.clippingMask ?? false;
     this.colorLabel = options.colorLabel ?? 'none';
     this.maskEnabled = options.maskEnabled ?? true;
-    this.adjustment = options.adjustment ? JSON.parse(JSON.stringify(options.adjustment)) : undefined;
+    this.adjustment = cloneAdjustmentData(options.adjustment);
     this.textData = options.textData ? JSON.parse(JSON.stringify(options.textData)) : undefined;
     this.shapeData = options.shapeData ? { ...options.shapeData } : undefined;
     this.filters = options.filters ? options.filters.map((filter) => ({ ...filter })) : [];
@@ -800,7 +831,7 @@ export class Layer {
       clippingMask: this.clippingMask,
       colorLabel: this.colorLabel,
       maskEnabled: this.maskEnabled,
-      adjustment: this.adjustment ? JSON.parse(JSON.stringify(this.adjustment)) : undefined,
+      adjustment: cloneAdjustmentData(this.adjustment),
       textData: this.textData ? JSON.parse(JSON.stringify(this.textData)) : undefined,
       shapeData: this.shapeData ? { ...this.shapeData } : undefined,
       filters: this.filters.map((filter) => ({ ...filter, params: { ...filter.params } })),

@@ -2,6 +2,7 @@ import { readPsd, writePsd, Psd, Layer as AgPsdLayer, BlendMode as AgBlendMode, 
 import { Layer } from '../Layer';
 import { BlendMode } from '../../types/editor';
 import { clampDimensions, sanitizeFilename, createCanvas, MAX_PSD_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
+import { toPsdAdjustment, fromPsdAdjustment } from './psdAdjustments';
 
 // Initialize ag-psd canvas factory for headless environments
 try {
@@ -90,6 +91,37 @@ export function psdToCanvasBlendMode(mode?: string): BlendMode {
 }
 
 /**
+ * Applies a PSD raster layer mask onto an editor layer, reporting anything that
+ * could not be represented.
+ */
+function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name: string): void {
+  const mask = child.mask;
+  if (mask?.canvas && !mask.fromVectorData) {
+    try {
+      layer.addMask(false);
+      if (layer.maskCtx) {
+        layer.maskCtx.clearRect(0, 0, layer.width, layer.height);
+        const maskOffsetX = (mask.left ?? child.left ?? 0) - (child.left ?? 0);
+        const maskOffsetY = (mask.top ?? child.top ?? 0) - (child.top ?? 0);
+        layer.maskCtx.drawImage(
+          mask.canvas as any,
+          maskOffsetX,
+          maskOffsetY,
+          mask.canvas.width,
+          mask.canvas.height
+        );
+        layer.maskEnabled = !mask.disabled;
+        layer.editingTarget = 'layer';
+      }
+    } catch {
+      warnings.push(`Layer mask on "${name}" could not be decoded and was skipped.`);
+    }
+  } else if (mask?.fromVectorData) {
+    warnings.push(`Vector mask on "${name}" is not supported and was skipped.`);
+  }
+}
+
+/**
  * Recursively converts a PSD layer tree into editor layers, preserving groups,
  * layer masks and clipping masks instead of flattening them.
  */
@@ -110,6 +142,35 @@ function extractLayersRecursive(
     }
 
     const name = (child.name || 'PSD Layer').slice(0, 100);
+
+    // A PSD adjustment layer is a real, editable layer: bring it in as one
+    // instead of flattening it into pixels (or dropping it).
+    if (child.adjustment) {
+      const converted = fromPsdAdjustment(child.adjustment);
+      if (converted.data) {
+        const adjustmentLayer = new Layer({
+          name,
+          width: docW,
+          height: docH,
+          type: 'adjustment',
+          adjustment: converted.data,
+          visible: !child.hidden,
+          opacity:
+            typeof child.opacity === 'number' && Number.isFinite(child.opacity)
+              ? Math.max(0, Math.min(1, child.opacity))
+              : 1.0,
+          blendMode: psdToCanvasBlendMode(child.blendMode),
+          groupId: parentGroupId,
+          clippingMask: Boolean(child.clipping),
+        });
+        if (converted.warning) warnings.push(`Adjustment layer "${name}": ${converted.warning}`);
+        applyPsdMask(adjustmentLayer, child, warnings, name);
+        result.push(adjustmentLayer);
+        continue;
+      }
+      warnings.push(`Adjustment layer "${name}": ${converted.warning ?? 'not supported'}`);
+      // Fall through: if Photoshop stored pixels for it, keep them as raster.
+    }
 
     // Nested child layers => real editor group, so visibility and ordering survive.
     if (child.children && child.children.length > 0) {
@@ -176,12 +237,6 @@ function extractLayersRecursive(
       );
     }
 
-    if (child.adjustment) {
-      warnings.push(
-        `Adjustment layer "${name}" was flattened into raster pixels on import.`
-      );
-    }
-
     if (child.effects) {
       warnings.push(`Layer effects on "${name}" are not imported; the raster pixels are used as-is.`);
     }
@@ -195,30 +250,7 @@ function extractLayersRecursive(
     }
 
     // Layer mask (raster user mask)
-    const mask = child.mask;
-    if (mask?.canvas && !mask.fromVectorData) {
-      try {
-        layer.addMask(false);
-        if (layer.maskCtx) {
-          layer.maskCtx.clearRect(0, 0, layer.width, layer.height);
-          const maskOffsetX = (mask.left ?? child.left ?? 0) - (child.left ?? 0);
-          const maskOffsetY = (mask.top ?? child.top ?? 0) - (child.top ?? 0);
-          layer.maskCtx.drawImage(
-            mask.canvas as any,
-            maskOffsetX,
-            maskOffsetY,
-            mask.canvas.width,
-            mask.canvas.height
-          );
-          layer.maskEnabled = !mask.disabled;
-          layer.editingTarget = 'layer';
-        }
-      } catch {
-        warnings.push(`Layer mask on "${name}" could not be decoded and was skipped.`);
-      }
-    } else if (mask?.fromVectorData) {
-      warnings.push(`Vector mask on "${name}" is not supported and was skipped.`);
-    }
+    applyPsdMask(layer, child, warnings, name);
 
     result.push(layer);
   }
@@ -311,15 +343,26 @@ export class PsdHandler {
     const roots: AgPsdLayer[] = [];
 
     let adjustmentCount = 0;
+    let unsupportedAdjustmentCount = 0;
     let styledCount = 0;
     let textCount = 0;
+    let smartFilterLayers = 0;
+    const smartFilterNames = new Set<string>();
 
     for (const layer of layers) {
+      // Adjustment layers are written as real Photoshop adjustment layers, so
+      // they stay editable instead of being dropped or baked.
+      let psdAdjustment: ReturnType<typeof toPsdAdjustment> | null = null;
       if (layer.type === 'adjustment' && layer.adjustment) {
-        // Adjustment layers cannot be reconstructed from our simplified model,
-        // and exporting them as empty pixels would misrepresent the document.
-        adjustmentCount++;
-        continue;
+        psdAdjustment = toPsdAdjustment(layer.adjustment);
+        if (psdAdjustment.adjustment) {
+          adjustmentCount++;
+          if (psdAdjustment.warning) warnings.push(`${layer.name}: ${psdAdjustment.warning}`);
+        } else {
+          unsupportedAdjustmentCount++;
+          if (psdAdjustment.warning) warnings.push(`${layer.name}: ${psdAdjustment.warning}`);
+          continue;
+        }
       }
 
       const hasStyles =
@@ -327,6 +370,10 @@ export class PsdHandler {
         Object.values(layer.styles).some((style: any) => style && style.enabled);
       if (hasStyles) styledCount++;
       if (layer.type === 'text') textCount++;
+      if (!layer.isGroup && layer.filters && layer.filters.length > 0) {
+        smartFilterLayers++;
+        for (const filter of layer.filters) smartFilterNames.add(filter.name || filter.filter);
+      }
 
       const node: AgPsdLayer = layer.isGroup
         ? {
@@ -346,7 +393,10 @@ export class PsdHandler {
             opacity: layer.opacity,
             hidden: !layer.visible,
             blendMode: canvasToPsdBlendMode(layer.blendMode),
-            canvas: layer.canvas as any,
+            // An adjustment layer has no pixels of its own; ag-psd writes it
+            // with empty channels and the "pixel data irrelevant" flag.
+            canvas: psdAdjustment ? undefined : (layer.canvas as any),
+            adjustment: psdAdjustment?.adjustment ?? undefined,
             clipping: layer.clippingMask || undefined,
           };
 
@@ -377,9 +427,14 @@ export class PsdHandler {
 
     if (adjustmentCount > 0) {
       warnings.push(
-        `${adjustmentCount} adjustment layer${adjustmentCount === 1 ? '' : 's'} cannot be represented in PSD and ${
-          adjustmentCount === 1 ? 'was' : 'were'
-        } omitted. Flatten the document first if you need an exact visual match.`
+        `${adjustmentCount} adjustment layer${adjustmentCount === 1 ? '' : 's'} written as editable Photoshop adjustment layers.`
+      );
+    }
+    if (unsupportedAdjustmentCount > 0) {
+      warnings.push(
+        `${unsupportedAdjustmentCount} adjustment layer${
+          unsupportedAdjustmentCount === 1 ? '' : 's'
+        } could not be written to the PSD (see the per-layer messages).`
       );
     }
     if (styledCount > 0) {
@@ -390,6 +445,15 @@ export class PsdHandler {
     if (textCount > 0) {
       warnings.push(
         `${textCount} text layer${textCount === 1 ? '' : 's'} exported as raster pixels; editable type is not preserved.`
+      );
+    }
+    if (smartFilterLayers > 0) {
+      // Photoshop keeps smart filters inside a smart object, and this writer
+      // cannot create smart objects. Bake them, but never silently.
+      warnings.push(
+        `${smartFilterLayers} layer${smartFilterLayers === 1 ? '' : 's'} with smart filters (${Array.from(
+          smartFilterNames
+        ).join(', ')}) exported with the filters baked into the pixels: PSD smart filters live inside a smart object, which this exporter cannot create.`
       );
     }
 

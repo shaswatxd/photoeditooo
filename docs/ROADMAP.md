@@ -67,7 +67,8 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Selection history (undo/redo of selection geometry) | ⬜ | Selection changes are not part of the snapshot stack, so the modify commands create history entries that only restore layers |
 | Selection to mask | 🟡 | Available via layer mask + fill; no one-click command |
 | PSD group/mask/clipping round-trip | ✅ | With warnings for lossy constructs |
-| PSD text / effects / smart objects | ⛔ | Model mismatch; documented and warned |
+| PSD adjustment layers (non-destructive) | ✅ | 8 of 9 types written as real Photoshop adjustment layers and read back as editable layers; sepia has no equivalent and is reported |
+| PSD text / effects / smart objects | ⛔ | Model mismatch; documented and warned. Smart filters are baked and named in the export warning, because Photoshop keeps them inside a smart object this writer cannot create |
 
 ## P4 — Brush, transform, retouching
 

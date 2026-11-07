@@ -71,7 +71,8 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | TIFF export | ✅ | Baseline RGBA, 300 DPI tag, multi-strip; verified by decoding with Pillow |
 | PDF export | ✅ | Single page, 300 DPI page size, Flate-compressed image; structure and stream verified |
 | PSD import/export with groups, masks, clipping | ✅ |
-| PSD text, effects, smart objects | ⛔ (warned) |
+| PSD adjustment layers | ✅ | 8 of 9 types round-trip as editable Photoshop adjustment layers |
+| PSD text, effects, smart objects | ⛔ (warned) | Smart filters are baked and named in the warning |
 | `.photoeditooo` project v1.3 with masks, groups, adjustments, locks, shapes, curved text | ✅ |
 | Autosave + crash recovery | ✅ |
 | Multi-document workspace, recent projects, Save As, batch export | ⬜ |

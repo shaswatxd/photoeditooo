@@ -7,6 +7,17 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+- **PSD adjustment layers are non-destructive in both directions.** Brightness/Contrast, Levels, Curves,
+  Hue/Saturation, Invert, Black & White, Threshold and Posterize are now written as real Photoshop adjustment
+  layers (no pixels, appearance flag set) instead of being dropped, and a PSD that contains them is imported as
+  editable adjustment layers with their parameters intact instead of being flattened to raster. Curves travel as
+  control points sampled from the layer's LUT. Sepia has no Photoshop adjustment-layer equivalent, so it is
+  reported instead of being written as something that looks different; Black & White is written with the default
+  mix and says so.
+- **Smart filters are no longer lost silently on PSD export.** They still have to be baked — Photoshop keeps
+  smart filters inside a smart object, and this writer cannot create smart objects — but the export warning now
+  names every filter and says the result was baked into the pixels.
+
 - **Group compositing**: layer groups now render through an offscreen buffer per nesting level, so group opacity,
   group blend mode and group masks actually apply. Verified in Chromium: a 50% group over red composites to
   `127,0,128`, a multiply group produces the exact product, and a masked group is transparent on the masked side.
@@ -69,6 +80,9 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- Adjustment parameters survive a copy: `Layer` used to deep-copy them through JSON, which turned a curve's
+  `Uint8Array` LUT into a `{"0": …}` object and silently exported an identity curve. Typed arrays are now copied
+  as bytes.
 - A cancelled stroke now rolls back the buffer it actually painted into: painting on a layer mask used to
   restore the layer's own pixels and leave the half-finished mask stroke behind.
 - Compositing no longer allocates full-size canvases per frame: masked layers draw into a reusable per-layer
