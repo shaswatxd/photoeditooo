@@ -12,7 +12,7 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | Layered raster editing (unlimited layers within memory) | ✅ | Canvas 2D per layer |
 | Opacity, fill opacity, visibility, locking (all / pixels / position / transparency) | ✅ | — |
 | 12 blend modes | ✅ | Plus hue / saturation / colour / luminosity — 16 total, validated on load |
-| Groups, nested groups, group visibility | ✅ | Group opacity/blend stored but not composited |
+| Groups, nested groups, group visibility | ✅ | Group opacity/blend/mask are now composited through an offscreen buffer |
 | Layer masks, clipping masks | ✅ | Vector masks missing |
 | Layer styles (shadow, inner shadow, outer glow, stroke, colour overlay, gradient overlay) | 🟡 | 6 of 10 Photoshop effects |
 | Adjustment layers | 🟡 | 9 types, recomputed each composite |
@@ -59,7 +59,7 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | :--- | :--- |
 | 12 gallery filters (worker-backed, cancelable) + menu filters (ripple, twirl, halftone, clouds) | ✅ |
 | Levels, curves, camera-raw style adjustments, auto contrast, invert, desaturate, sepia, threshold, posterize | ✅ |
-| Smart filters | ⬜ |
+| Smart filters | ✅ | Filter Gallery can apply non-destructively; stack is toggleable, removable and saved in the project (1.4) |
 | Histogram panel | 🟡 |
 | Gradient map, colour lookup, channel mixer, selective colour | ⬜ |
 

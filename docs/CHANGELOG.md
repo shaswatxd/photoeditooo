@@ -7,6 +7,13 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+- **Group compositing**: layer groups now render through an offscreen buffer per nesting level, so group opacity,
+  group blend mode and group masks actually apply. Verified in Chromium: a 50% group over red composites to
+  `127,0,128`, a multiply group produces the exact product, and a masked group is transparent on the masked side.
+- **Smart filters (non-destructive)**: Filter Gallery has a *Smart filter* option that records the filter on the
+  layer instead of baking pixels. The stack renders at composite time, is cached on `contentVersion` + the stack,
+  survived by the project file (format 1.4), and can be toggled or removed from the layer menu (`sf n` badge).
+
 - **Platform-aware canvas limits.** The app now detects iOS/iPadOS, Android and desktop and applies the real
   ceiling: iOS/iPadOS is capped at 16,777,216 px (4096 px per side), Android/desktop at 67 MP. Oversized imports,
   PSDs and project files are still brought into range, but the resize is now reported as a warning instead of

@@ -55,6 +55,7 @@ export const FilterGalleryModal: React.FC = () => {
   const layers = useEditorStore((state) => state.layers);
   const activeLayerId = useEditorStore((state) => state.activeLayerId);
   const pushHistory = useEditorStore((state) => state.pushHistory);
+  const addSmartFilter = useEditorStore((state) => state.addSmartFilter);
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
@@ -76,6 +77,7 @@ export const FilterGalleryModal: React.FC = () => {
   const [isApplying, setIsApplying] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [lastDuration, setLastDuration] = useState<number | null>(null);
+  const [asSmartFilter, setAsSmartFilter] = useState(false);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -139,6 +141,26 @@ export const FilterGalleryModal: React.FC = () => {
 
   const handleApply = async () => {
     if (!activeLayer || activeLayer.locked || isApplying) return;
+
+    // Non-destructive path: record the filter on the layer and let the
+    // compositor run it, so it can be disabled or removed later.
+    if (asSmartFilter) {
+      const added = addSmartFilter(
+        activeLayer.id,
+        selectedFilter,
+        params as Record<string, number | undefined>
+      );
+      if (added) {
+        notify(
+          `${selectedFilter.replace(/-/g, ' ')} added as a smart filter`,
+          'success'
+        );
+        openModal(null);
+      } else {
+        setApplyError('Could not add the smart filter to this layer.');
+      }
+      return;
+    }
 
     setIsApplying(true);
     setApplyError(null);
@@ -470,21 +492,32 @@ export const FilterGalleryModal: React.FC = () => {
             </div>
 
             {/* Modal Footer Controls */}
-            <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-end space-x-2">
-              <button
-                onClick={handleCancel}
-                className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text text-xs rounded-xs"
-              >
-                {isApplying ? 'Cancel' : 'Close'}
-              </button>
-              <button
-                onClick={() => void handleApply()}
-                disabled={isApplying || !activeLayer || activeLayer.locked}
-                className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5"
-              >
-                {isApplying && <Loader2 size={12} className="animate-spin" />}
-                <span>{isApplying ? 'Applying…' : 'Apply Filter'}</span>
-              </button>
+            <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
+              <label className="flex items-center space-x-2 text-[11px] text-pea-muted cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={asSmartFilter}
+                  onChange={(e) => setAsSmartFilter(e.target.checked)}
+                  className="accent-pea-accent cursor-pointer"
+                />
+                <span>Smart filter (non-destructive)</span>
+              </label>
+              <div className="flex items-center space-x-2">
+                <button
+                  onClick={handleCancel}
+                  className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text text-xs rounded-xs"
+                >
+                  {isApplying ? 'Cancel' : 'Close'}
+                </button>
+                <button
+                  onClick={() => void handleApply()}
+                  disabled={isApplying || !activeLayer || activeLayer.locked}
+                  className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5"
+                >
+                  {isApplying && <Loader2 size={12} className="animate-spin" />}
+                  <span>{isApplying ? 'Applying…' : asSmartFilter ? 'Add Smart Filter' : 'Apply Filter'}</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>

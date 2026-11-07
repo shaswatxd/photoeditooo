@@ -124,6 +124,20 @@ export interface GradientOverlayStyle {
   opacity: number;
 }
 
+/**
+ * One non-destructive filter step applied when a layer is composited. The
+ * gallery writes these instead of baking pixels, so a filter can be disabled or
+ * removed later without losing the original pixels.
+ */
+export interface SmartFilter {
+  id: string;
+  /** Gallery filter id; validated against the supported list when a project loads. */
+  filter: string;
+  params: Record<string, number | undefined>;
+  enabled: boolean;
+  name?: string;
+}
+
 export interface LayerStyles {
   dropShadow?: DropShadowStyle;
   stroke?: StrokeStyle;

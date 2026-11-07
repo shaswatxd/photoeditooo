@@ -56,7 +56,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Item | State | Notes |
 | :--- | :--- | :--- |
 | Groups with nesting | ✅ | Structure + visibility |
-| Group opacity / group blend mode | ⬜ | Stored but not composited — highest-value layer gap |
+| Group opacity / group blend mode | ✅ | Offscreen group buffer per nesting level; opacity, blend mode and group masks are composited (verified in Chromium: 50% group over red → 127,0,128; multiply → exact product) |
 | Layer masks + clipping masks | ✅ | Paint, invert, enable, crop, PSD round-trip |
 | Vector masks | ⬜ | Paths exist but cannot mask |
 | Layer effects: inner glow, bevel/emboss, satin, pattern overlay | ⬜ | Six of ten effects implemented |
@@ -87,7 +87,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Item | State | Notes |
 | :--- | :--- | :--- |
 | Filter gallery with worker + cancel | ✅ | 12 filters |
-| Smart filters (non-destructive) | ⬜ | Filters are destructive |
+| Smart filters (non-destructive) | 🟡 | Gallery can add a filter to a layer's stack (`sf n` badge), toggle or remove it; stack survives the project file (format 1.4). No re-edit dialog yet |
 | Lens/surface blur, smart sharpen, reduce noise, median, dust & scratches | ⬜ | — |
 | Oil paint, watercolour, sketch, cartoon, halftone colour | ⬜ | Halftone (mono) exists |
 | Film grain, glow, chromatic aberration, lens distortion | ⬜ | — |

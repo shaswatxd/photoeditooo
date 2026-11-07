@@ -2,6 +2,8 @@ import { Layer } from '../Layer';
 import { BlendMode, LayerType, TextData, LayerStyles, LayerColorLabel, AdjustmentData, ShapeData } from '../../types/editor';
 import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 import { yieldToMainThread } from '../../utils/scheduling';
+import { FILTER_IDS } from '../workers/filterJob';
+import type { SmartFilter } from '../../types/editor';
 
 export interface SerializedLayer {
   id?: string;
@@ -29,6 +31,14 @@ export interface SerializedLayer {
   expanded?: boolean;
   maskEnabled?: boolean;
   adjustment?: AdjustmentData;
+  /** Non-destructive filter stack (project format 1.4+). */
+  filters?: Array<{
+    id?: string;
+    filter: string;
+    params?: Record<string, number | undefined>;
+    enabled?: boolean;
+    name?: string;
+  }>;
   dataUrl?: string;
   maskDataUrl?: string;
 }
@@ -61,7 +71,7 @@ export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'luminosity',
 ];
 
-export const PROJECT_FORMAT_VERSION = '1.3.0';
+export const PROJECT_FORMAT_VERSION = '1.4.0';
 
 const SAFE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PROJECT_LAYERS = 100;
@@ -261,6 +271,41 @@ export class ProjectSerializer {
     });
   }
 
+  /** Validates a smart-filter stack from a project file. */
+  private static sanitizeFilters(value: unknown): SmartFilter[] {
+    if (!Array.isArray(value)) return [];
+
+    const out: SmartFilter[] = [];
+    for (const raw of value.slice(0, 8)) {
+      if (!raw || typeof raw !== 'object') continue;
+      const entry = raw as Record<string, unknown>;
+      if (typeof entry.filter !== 'string') continue;
+      if (!(FILTER_IDS as readonly string[]).includes(entry.filter)) continue;
+
+      const params: Record<string, number | undefined> = {};
+      if (entry.params && typeof entry.params === 'object') {
+        for (const [key, val] of Object.entries(entry.params as Record<string, unknown>)) {
+          if (key.length > 40) continue;
+          if (typeof val === 'number' && Number.isFinite(val)) {
+            params[key] = Math.max(-100_000, Math.min(100_000, val));
+          }
+        }
+      }
+
+      out.push({
+        id:
+          typeof entry.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(entry.id)
+            ? entry.id
+            : `fx_${out.length}_${Math.random().toString(36).substring(2, 7)}`,
+        filter: entry.filter,
+        params,
+        enabled: entry.enabled !== false,
+        name: typeof entry.name === 'string' ? entry.name.slice(0, 60) : undefined,
+      });
+    }
+    return out;
+  }
+
   /** Layer metadata without pixel payloads, shared by the sync and async paths. */
   private static serializeLayerProps(layer: Layer): SerializedLayer {
     return {
@@ -289,6 +334,15 @@ export class ProjectSerializer {
       expanded: layer.expanded,
       maskEnabled: layer.maskEnabled,
       adjustment: layer.adjustment ? JSON.parse(JSON.stringify(layer.adjustment)) : undefined,
+      filters: layer.filters.length
+        ? layer.filters.map((filter) => ({
+            id: filter.id,
+            filter: filter.filter,
+            params: { ...filter.params },
+            enabled: filter.enabled,
+            name: filter.name,
+          }))
+        : undefined,
     };
   }
 
@@ -465,6 +519,7 @@ export class ProjectSerializer {
         expanded: sLayer.expanded ?? true,
         maskEnabled: sLayer.maskEnabled ?? true,
         adjustment: sLayer.adjustment,
+        filters: this.sanitizeFilters(sLayer.filters),
       });
 
       // Strictly allow ONLY verified base64 raster data URIs; reject session blob: URLs

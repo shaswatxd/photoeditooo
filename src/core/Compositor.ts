@@ -22,6 +22,17 @@ export class Compositor {
   /** One reusable document-sized buffer for clipping masks, per composite. */
   private static clipBuffer: HTMLCanvasElement | null = null;
   private static clipBufferKey = '';
+  /** One reusable offscreen buffer per nesting level for group compositing. */
+  private static groupBuffers: HTMLCanvasElement[] = [];
+
+  private static getGroupBuffer(depth: number, width: number, height: number): HTMLCanvasElement {
+    let buffer = this.groupBuffers[depth];
+    if (!buffer || buffer.width !== width || buffer.height !== height) {
+      buffer = createCanvas(width, height);
+      this.groupBuffers[depth] = buffer;
+    }
+    return buffer;
+  }
 
   private static getClipBuffer(width: number, height: number): HTMLCanvasElement {
     const key = `${width}x${height}`;
@@ -111,30 +122,61 @@ export class Compositor {
       layersById.set(l.id, l);
     }
 
-    const isLayerHiddenByParent = (l: Layer): boolean => {
-      let gid = l.groupId;
-      while (gid) {
-        const parent = layersById.get(gid);
-        if (!parent) break;
-        if (!parent.visible) return true;
-        gid = parent.groupId;
-      }
-      return false;
-    };
+    this.renderSequence(layers, layers, layersById, targetCtx, docWidth, docHeight, 0);
 
+    targetCtx.restore();
+  }
+
+  /** True when any ancestor group is hidden. */
+  private static isHiddenByParent(layer: Layer, layersById: Map<string, Layer>): boolean {
+    let gid = layer.groupId;
+    while (gid) {
+      const parent = layersById.get(gid);
+      if (!parent) break;
+      if (!parent.visible) return true;
+      gid = parent.groupId;
+    }
+    return false;
+  }
+
+  /**
+   * Renders one ordered list of layers onto `ctx`. Group nodes render their own
+   * children into an offscreen buffer first, which is what makes group opacity,
+   * group blend mode and group masks possible (they used to be ignored).
+   */
+  private static renderSequence(
+    list: Layer[],
+    allLayers: Layer[],
+    layersById: Map<string, Layer>,
+    ctx: CanvasRenderingContext2D,
+    docWidth: number,
+    docHeight: number,
+    depth: number
+  ): void {
     let baseLayer: Layer | null = null;
     let baseRenderCanvas: HTMLCanvasElement | null = null;
+    const idsInList = new Set(list.map((layer) => layer.id));
 
-    for (const layer of layers) {
-      if (!layer.visible || isLayerHiddenByParent(layer)) continue;
+    for (const layer of list) {
+      if (!layer.visible || this.isHiddenByParent(layer, layersById)) continue;
 
-      // Group folders do not render pixel data directly
-      if (layer.isGroup || layer.type === 'group') continue;
+      // A layer is skipped only when its parent group is part of *this* list:
+      // the parent will render it. Inside a group's own buffer the parent is not
+      // in the list, so its children render normally.
+      if (layer.groupId && idsInList.has(layer.groupId)) continue;
+
+      if (layer.isGroup || layer.type === 'group') {
+        this.renderGroup(layer, allLayers, layersById, ctx, docWidth, docHeight, depth);
+        // A clipping mask above a group has no single base layer to clip to.
+        baseLayer = null;
+        baseRenderCanvas = null;
+        continue;
+      }
 
       // 1. Non-destructive Adjustment Layer Execution
       if (layer.type === 'adjustment' && layer.adjustment) {
         try {
-          const imgData = targetCtx.getImageData(0, 0, docWidth, docHeight);
+          const imgData = ctx.getImageData(0, 0, docWidth, docHeight);
           const originalData = new Uint8ClampedArray(imgData.data);
           Adjustments.applyAdjustmentData(imgData, layer.adjustment);
 
@@ -170,7 +212,7 @@ export class Compositor {
             }
           }
 
-          targetCtx.putImageData(imgData, 0, 0);
+          ctx.putImageData(imgData, 0, 0);
         } catch {
           // Fallback if cross-origin tainted
         }
@@ -196,21 +238,70 @@ export class Compositor {
           clipCtx.restore();
 
           // Draw clipped result to target
-          targetCtx.save();
-          targetCtx.globalAlpha = layer.opacity;
-          targetCtx.globalCompositeOperation = layer.blendMode;
-          targetCtx.drawImage(clipCanvas, 0, 0);
-          targetCtx.restore();
+          ctx.save();
+          ctx.globalAlpha = layer.opacity;
+          ctx.globalCompositeOperation = layer.blendMode;
+          ctx.drawImage(clipCanvas, 0, 0);
+          ctx.restore();
         }
       } else {
-        // Direct layer rendering onto targetCtx
-        this.renderSingleLayer(layer, renderCanvas, targetCtx);
+        // Direct layer rendering onto the target context
+        this.renderSingleLayer(layer, renderCanvas, ctx);
         baseLayer = layer;
         baseRenderCanvas = renderCanvas;
       }
     }
+  }
 
-    targetCtx.restore();
+  /**
+   * Composites a group's children into an offscreen document-sized buffer, then
+   * draws that buffer with the group's own opacity, blend mode and mask.
+   */
+  private static renderGroup(
+    group: Layer,
+    allLayers: Layer[],
+    layersById: Map<string, Layer>,
+    ctx: CanvasRenderingContext2D,
+    docWidth: number,
+    docHeight: number,
+    depth: number
+  ): void {
+    const children = allLayers.filter((layer) => layer.groupId === group.id);
+    if (children.length === 0) return;
+
+    const masked = !!group.maskCanvas && group.maskEnabled;
+    const opacity = Math.max(0, Math.min(1, group.opacity));
+    const plainDraw = opacity >= 1 && !masked && group.blendMode === 'source-over';
+
+    // Fast path: a fully opaque, unmasked, normal group with no nested groups is
+    // exactly the same as drawing its children inline.
+    const hasNestedGroup = children.some((layer) => layer.isGroup || layer.type === 'group');
+    if (plainDraw && !hasNestedGroup && depth < 2) {
+      // Still routed through the buffer when nested, to keep ordering identical.
+      this.renderSequence(children, allLayers, layersById, ctx, docWidth, docHeight, depth + 1);
+      return;
+    }
+
+    const buffer = this.getGroupBuffer(depth, docWidth, docHeight);
+    const bufferCtx = buffer.getContext('2d');
+    if (!bufferCtx) return;
+
+    bufferCtx.clearRect(0, 0, docWidth, docHeight);
+    this.renderSequence(children, allLayers, layersById, bufferCtx, docWidth, docHeight, depth + 1);
+
+    const mask = group.getMaskAlphaMask();
+    if (mask) {
+      bufferCtx.save();
+      bufferCtx.globalCompositeOperation = 'destination-in';
+      bufferCtx.drawImage(mask, 0, 0);
+      bufferCtx.restore();
+    }
+
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    ctx.globalCompositeOperation = group.blendMode;
+    ctx.drawImage(buffer, 0, 0);
+    ctx.restore();
   }
 
   /**

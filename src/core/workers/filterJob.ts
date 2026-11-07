@@ -15,6 +15,21 @@ export type FilterId =
   | 'solarize'
   | 'vignette';
 
+export const FILTER_IDS: readonly FilterId[] = [
+  'gaussian-blur',
+  'box-blur',
+  'motion-blur',
+  'sharpen',
+  'high-pass',
+  'noise',
+  'mosaic',
+  'edge-detect',
+  'emboss',
+  'posterize',
+  'solarize',
+  'vignette',
+];
+
 export interface FilterParams {
   blurRadius?: number;
   motionAngle?: number;

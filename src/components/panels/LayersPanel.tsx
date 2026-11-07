@@ -254,6 +254,25 @@ export const LayersPanel: React.FC = () => {
           label: 'Layer Styles (Drop Shadow, Stroke)...',
           onClick: () => store.openModal('layer-styles'),
         },
+        ...(layer.filters.length > 0
+          ? [
+              {
+                label: `Smart Filters (${layer.filters.length})`,
+                submenu: [
+                  ...layer.filters.map((filter) => ({
+                    label: `${filter.enabled ? '✓' : '✗'} ${filter.name ?? filter.filter}`,
+                    onClick: () =>
+                      store.setSmartFilterEnabled(layer.id, filter.id, !filter.enabled),
+                  })),
+                  { divider: true },
+                  {
+                    label: 'Remove All Smart Filters',
+                    onClick: () => store.removeSmartFilters(layer.id),
+                  },
+                ],
+              },
+            ]
+          : []),
         { divider: true },
         {
           label: layer.maskCanvas ? 'Delete Layer Mask' : 'Add Layer Mask',
@@ -635,6 +654,16 @@ export const LayersPanel: React.FC = () => {
                   title="Active Layer Styles"
                 >
                   fx
+                </span>
+              )}
+              {layer.filters.length > 0 && (
+                <span
+                  className="text-[10px] font-bold text-emerald-300 px-1 bg-pea-darkest rounded border border-emerald-500/40 mr-1"
+                  title={`Smart filters: ${layer.filters
+                    .map((filter) => `${filter.enabled ? '' : 'off '}${filter.name ?? filter.filter}`)
+                    .join(', ')}`}
+                >
+                  sf {layer.filters.length}
                 </span>
               )}
             </div>

@@ -1,6 +1,7 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, ShapeData } from '../types/editor';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, ShapeData, SmartFilter } from '../types/editor';
 import { layoutCurvedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
+import { applyFilterToPixels, type FilterId } from './workers/filterJob';
 
 export interface LayerOptions {
   id?: string;
@@ -28,6 +29,8 @@ export interface LayerOptions {
   adjustment?: AdjustmentData;
   textData?: TextData;
   shapeData?: ShapeData;
+  /** Non-destructive filter stack, applied when the layer is composited. */
+  filters?: SmartFilter[];
   /**
    * History snapshots reuse the pixel buffers of an identical earlier snapshot
    * instead of copying them. Only set by `cloneForHistory`.
@@ -64,6 +67,8 @@ export class Layer {
   public adjustment?: AdjustmentData;
   public textData?: TextData;
   public shapeData?: ShapeData;
+  /** Non-destructive filter stack, applied in order before the layer mask. */
+  public filters: SmartFilter[] = [];
   public canvas: HTMLCanvasElement;
   public ctx: CanvasRenderingContext2D;
 
@@ -76,6 +81,9 @@ export class Layer {
   private maskAlphaVersion = -1;
   /** Reused composite buffer for masked layers (never handed to callers to keep). */
   private renderTarget: HTMLCanvasElement | null = null;
+  /** Cached result of the smart-filter stack, keyed on contentVersion + stack. */
+  private filteredCanvas: HTMLCanvasElement | null = null;
+  private filteredKey = '';
   /**
    * The canvas that `contentVersion` describes. When a code path swaps the
    * canvas without invalidating the cache the two diverge, and history refuses
@@ -117,6 +125,7 @@ export class Layer {
     this.adjustment = options.adjustment ? JSON.parse(JSON.stringify(options.adjustment)) : undefined;
     this.textData = options.textData ? JSON.parse(JSON.stringify(options.textData)) : undefined;
     this.shapeData = options.shapeData ? { ...options.shapeData } : undefined;
+    this.filters = options.filters ? options.filters.map((filter) => ({ ...filter })) : [];
 
     const shared = options.sharedPixelsFrom;
     if (
@@ -254,16 +263,96 @@ export class Layer {
   }
 
   /**
-   * Renders the layer's pixel content with its mask applied into an output canvas.
-   * If no mask exists or mask is disabled, returns layer.canvas directly.
+   * Applies the enabled smart filters to a copy of the layer pixels, cached on
+   * `contentVersion` + the stack definition. Returns the raw canvas when the
+   * stack is empty, so the unfiltered path costs nothing.
+   */
+  public getFilteredCanvas(): HTMLCanvasElement {
+    const active = this.filters.filter((filter) => filter.enabled);
+    if (active.length === 0) return this.canvas;
+
+    const key = `${this.contentVersion}|${active
+      .map((filter) => `${filter.filter}:${JSON.stringify(filter.params)}`)
+      .join(';')}`;
+    if (
+      this.filteredCanvas &&
+      this.filteredKey === key &&
+      this.filteredCanvas.width === this.width &&
+      this.filteredCanvas.height === this.height
+    ) {
+      return this.filteredCanvas;
+    }
+
+    const canvas = createCanvas(this.width, this.height);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return this.canvas;
+
+    ctx.drawImage(this.canvas, 0, 0);
+
+    try {
+      const imageData = ctx.getImageData(0, 0, this.width, this.height);
+      for (const filter of active) {
+        applyFilterToPixels(
+          imageData.data,
+          this.width,
+          this.height,
+          filter.filter as FilterId,
+          filter.params
+        );
+      }
+      ctx.putImageData(imageData, 0, 0);
+    } catch {
+      // Tainted or headless canvas: show the unfiltered pixels rather than nothing.
+      return this.canvas;
+    }
+
+    this.filteredCanvas = canvas;
+    this.filteredKey = key;
+    return canvas;
+  }
+
+  /** Replaces the smart-filter stack and invalidates cached composites. */
+  public setFilters(filters: SmartFilter[]): void {
+    this.filters = filters.map((filter) => ({ ...filter, params: { ...filter.params } }));
+    // A stack change does not touch the layer's own pixels, so contentVersion is
+    // deliberately left alone: history can keep sharing the pixel buffer.
+    this.filteredCanvas = null;
+    this.filteredKey = '';
+  }
+
+  public addFilter(filter: SmartFilter): void {
+    this.setFilters([...this.filters, filter]);
+  }
+
+  public setFilterEnabled(filterId: string, enabled: boolean): void {
+    this.setFilters(
+      this.filters.map((filter) => (filter.id === filterId ? { ...filter, enabled } : filter))
+    );
+  }
+
+  public clearFilters(): void {
+    this.setFilters([]);
+  }
+
+  /** The cached alpha mask used for masking, exposed for group compositing. */
+  public getMaskAlphaMask(): HTMLCanvasElement | null {
+    if (!this.maskCanvas || !this.maskEnabled) return null;
+    return this.getMaskAlphaCanvas();
+  }
+
+  /**
+   * Renders the layer's pixel content with its smart filters and mask applied.
+   * If neither exists, returns layer.canvas directly.
    *
    * The mask is converted once into an alpha-only canvas (cached until the next
    * edit) and applied with `destination-in`, which avoids two full-resolution
    * ImageData round-trips on every composite.
    */
   public getRenderCanvas(): HTMLCanvasElement {
+    const source = this.getFilteredCanvas();
+
     if (!this.maskCanvas || !this.maskEnabled) {
-      return this.canvas;
+      return source;
     }
 
     const alphaMask = this.getMaskAlphaCanvas();
@@ -280,14 +369,14 @@ export class Layer {
     }
 
     const outCtx = this.renderTarget.getContext('2d');
-    if (!outCtx) return this.canvas;
+    if (!outCtx) return source;
 
     // The buffer is reused across composites: clear it and re-apply the mask
     // instead of allocating a new full-resolution canvas every animation frame.
     outCtx.clearRect(0, 0, this.width, this.height);
     outCtx.save();
     outCtx.globalCompositeOperation = 'source-over';
-    outCtx.drawImage(this.canvas, 0, 0);
+    outCtx.drawImage(source, 0, 0);
     outCtx.globalCompositeOperation = 'destination-in';
     outCtx.drawImage(alphaMask, 0, 0);
     outCtx.restore();
@@ -616,6 +705,7 @@ export class Layer {
       adjustment: this.adjustment ? JSON.parse(JSON.stringify(this.adjustment)) : undefined,
       textData: this.textData ? JSON.parse(JSON.stringify(this.textData)) : undefined,
       shapeData: this.shapeData ? { ...this.shapeData } : undefined,
+      filters: this.filters.map((filter) => ({ ...filter, params: { ...filter.params } })),
     };
   }
 
@@ -684,6 +774,8 @@ export class Layer {
     this.maskAlphaCanvas = null;
     this.maskAlphaVersion = -1;
     this.renderTarget = null;
+    this.filteredCanvas = null;
+    this.filteredKey = '';
   }
 
   /**

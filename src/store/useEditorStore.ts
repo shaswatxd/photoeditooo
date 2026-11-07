@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -205,6 +205,16 @@ export interface EditorStore {
   saveSelection: (name?: string) => boolean;
   loadSelection: (id: string) => boolean;
   deleteSavedSelection: (id: string) => void;
+
+  // Smart filters (non-destructive, applied at composite time)
+  addSmartFilter: (
+    layerId: string,
+    filter: string,
+    params?: Record<string, number | undefined>,
+    name?: string
+  ) => boolean;
+  setSmartFilterEnabled: (layerId: string, filterId: string, enabled: boolean) => void;
+  removeSmartFilters: (layerId: string) => void;
   createGradientFillLayer: () => void;
   addLayerMask: (layerId?: string, fillWhite?: boolean) => void;
   removeLayerMask: (layerId?: string) => void;
@@ -1561,6 +1571,45 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set((state) => ({
         savedSelections: state.savedSelections.filter((selection) => selection.id !== id),
       }));
+    },
+
+    addSmartFilter: (layerId, filter, params = {}, name) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked) return false;
+
+      const entry: SmartFilter = {
+        id: 'fx_' + Math.random().toString(36).substring(2, 9),
+        filter,
+        params: { ...params },
+        enabled: true,
+        name: name ?? filter.replace(/-/g, ' '),
+      };
+      layer.addFilter(entry);
+
+      set({ layers: [...state.layers], isDirty: true });
+      state.pushHistory(`Smart Filter (${entry.name})`);
+      return true;
+    },
+
+    setSmartFilterEnabled: (layerId, filterId, enabled) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked) return;
+
+      layer.setFilterEnabled(filterId, enabled);
+      set({ layers: [...state.layers], isDirty: true });
+      state.pushHistory(`${enabled ? 'Enable' : 'Disable'} Smart Filter`);
+    },
+
+    removeSmartFilters: (layerId) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked || layer.filters.length === 0) return;
+
+      layer.clearFilters();
+      set({ layers: [...state.layers], isDirty: true });
+      state.pushHistory('Remove Smart Filters');
     },
 
     createGradientFillLayer: () => {
