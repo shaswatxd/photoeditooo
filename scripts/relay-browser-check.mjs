@@ -37,6 +37,10 @@ let id = 1;
 const pending = new Map();
 ws.addEventListener('message', (event) => {
   const msg = JSON.parse(event.data);
+  if (msg.method === 'Page.javascriptDialogOpening') {
+    send('Page.handleJavaScriptDialog', { accept: true }).catch(() => undefined);
+    return;
+  }
   if (msg.id && pending.has(msg.id)) {
     const { resolve, reject } = pending.get(msg.id);
     pending.delete(msg.id);

@@ -1178,7 +1178,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         </div>
 
         <span className="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold tracking-wider uppercase bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white shadow-xs select-none">
-          v2.0 Pro
+          v2.1 Pro
         </span>
 
         <button
