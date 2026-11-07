@@ -49,6 +49,10 @@ const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Soft Light', value: 'soft-light' },
   { label: 'Difference', value: 'difference' },
   { label: 'Exclusion', value: 'exclusion' },
+  { label: 'Hue', value: 'hue' },
+  { label: 'Saturation', value: 'saturation' },
+  { label: 'Color', value: 'color' },
+  { label: 'Luminosity', value: 'luminosity' },
 ];
 
 // Live mini-canvas thumbnail of the actual layer raster buffer

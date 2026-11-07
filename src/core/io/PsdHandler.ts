@@ -45,6 +45,10 @@ export function canvasToPsdBlendMode(mode: BlendMode): AgBlendMode {
     case 'lighten':
     case 'difference':
     case 'exclusion':
+    case 'hue':
+    case 'saturation':
+    case 'color':
+    case 'luminosity':
       return mode;
     default:
       return 'normal';
@@ -75,6 +79,10 @@ export function psdToCanvasBlendMode(mode?: string): BlendMode {
     case 'lighten':
     case 'difference':
     case 'exclusion':
+    case 'hue':
+    case 'saturation':
+    case 'color':
+    case 'luminosity':
       return mode;
     default:
       return 'source-over';

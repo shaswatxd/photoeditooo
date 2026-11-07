@@ -10,6 +10,7 @@ import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelper';
 import { loadGoogleFont } from '../utils/fontLoader';
+import { SmartSegmentation } from '../core/ai/SmartSegmentation';
 
 export interface EditorStore {
   // Document state
@@ -229,6 +230,11 @@ export interface EditorStore {
 
   // Modal actions
   openModal: (modal: EditorStore['modalOpen']) => void;
+
+  // AI & Smart Tools
+  selectSubject: () => boolean;
+  removeBackground: () => boolean;
+  contentAwareFill: () => boolean;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
@@ -2595,6 +2601,71 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     // Opening any dialog closes the mobile panel drawer first: the drawer sits at
     // z-150 and would otherwise cover the dialog it just launched.
     openModal: (modal) => set((state) => ({ modalOpen: modal, isSidebarOpen: modal ? false : state.isSidebarOpen })),
+
+    selectSubject: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || !state.document) return false;
+
+      const res = SmartSegmentation.selectSubject(
+        activeLayer,
+        state.document.width,
+        state.document.height
+      );
+      if (!res || res.bounds.width === 0 || res.bounds.height === 0) {
+        return false;
+      }
+
+      state.selectionMask.syncFromMaskData(
+        res.maskData,
+        state.document.width,
+        state.document.height
+      );
+      set({ selectionMask: state.selectionMask, isDirty: true });
+      get().pushHistory('Select Subject');
+      return true;
+    },
+
+    removeBackground: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.document) return false;
+
+      const success = SmartSegmentation.removeBackground(
+        activeLayer,
+        state.document.width,
+        state.document.height
+      );
+      if (success) {
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Remove Background');
+      }
+      return success;
+    },
+
+    contentAwareFill: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.document || !state.selectionMask.hasSelection()) {
+        return false;
+      }
+
+      const maskData = state.selectionMask.getMaskData(
+        state.document.width,
+        state.document.height
+      );
+      const success = SmartSegmentation.contentAwareFill(
+        activeLayer,
+        maskData,
+        state.document.width,
+        state.document.height
+      );
+      if (success) {
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Content-Aware Fill');
+      }
+      return success;
+    },
   };
 });
 

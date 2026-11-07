@@ -141,23 +141,31 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
             <span className="font-black text-2xl sm:text-3xl tracking-tight select-none flex items-center">
               <span className="text-pea-bright font-extrabold">Photo</span>
               <span className="text-sky-400 font-black">Editooo</span>
+              <span className="ml-2.5 text-[10px] font-bold tracking-wider uppercase px-2.5 py-0.5 rounded-full bg-gradient-to-r from-sky-500 via-indigo-500 to-purple-500 text-white shadow-md">
+                v2.0 Pro
+              </span>
             </span>
           </div>
           <p className="text-xs sm:text-sm text-pea-muted font-medium tracking-wide mt-2.5">
-            Professional In-Browser Photo &amp; Graphic Editor
+            Professional In-Browser Photo &amp; Graphic Workstation
           </p>
-          {/* What "graphic editor" means here — the actual vector/type features */}
           <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
-            {['Layers & masks', 'Shapes & pen paths', 'Editable typography', 'PSD import / export'].map(
-              (feature) => (
-                <span
-                  key={feature}
-                  className="px-2 py-0.5 rounded-full border border-pea-border/70 bg-pea-darker/60 text-[10px] text-pea-text/75"
-                >
-                  {feature}
-                </span>
-              )
-            )}
+            {[
+              '✨ AI Remove BG',
+              '🎯 Select Subject',
+              '🪄 Content-Aware Fill',
+              '🎨 16 Blend Modes',
+              '📐 Vector Shapes',
+              '⚡ Worker Filters',
+              '📁 Full PSD Support',
+            ].map((feature) => (
+              <span
+                key={feature}
+                className="px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-950/40 text-[11px] text-sky-200 font-medium shadow-xs"
+              >
+                {feature}
+              </span>
+            ))}
           </div>
         </div>
 

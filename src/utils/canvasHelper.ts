@@ -162,12 +162,51 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
       height: h,
       data: new Uint8ClampedArray(w * h * 4),
     }),
-    getImageData: (_x: number, _y: number, w: number, h: number) => ({
-      width: w,
-      height: h,
-      data: buf,
-    }),
-    putImageData: () => {},
+    getImageData: (sx: number, sy: number, sw: number, sh: number) => {
+      const copy = new Uint8ClampedArray(sw * sh * 4);
+      const x0 = Math.max(0, Math.floor(sx));
+      const y0 = Math.max(0, Math.floor(sy));
+      for (let r = 0; r < sh; r++) {
+        const tr = y0 + r;
+        if (tr < 0 || tr >= clamped.height) continue;
+        for (let c = 0; c < sw; c++) {
+          const tc = x0 + c;
+          if (tc < 0 || tc >= clamped.width) continue;
+          const sIdx = (tr * clamped.width + tc) * 4;
+          const tIdx = (r * sw + c) * 4;
+          copy[tIdx] = buf[sIdx];
+          copy[tIdx + 1] = buf[sIdx + 1];
+          copy[tIdx + 2] = buf[sIdx + 2];
+          copy[tIdx + 3] = buf[sIdx + 3];
+        }
+      }
+      return {
+        width: sw,
+        height: sh,
+        data: copy,
+      };
+    },
+    putImageData: (imgData: any, dx: number = 0, dy: number = 0) => {
+      if (imgData && imgData.data) {
+        const srcData = imgData.data;
+        const sw = imgData.width || clamped.width;
+        const sh = imgData.height || clamped.height;
+        for (let r = 0; r < sh; r++) {
+          const tr = dy + r;
+          if (tr < 0 || tr >= clamped.height) continue;
+          for (let c = 0; c < sw; c++) {
+            const tc = dx + c;
+            if (tc < 0 || tc >= clamped.width) continue;
+            const sIdx = (r * sw + c) * 4;
+            const tIdx = (tr * clamped.width + tc) * 4;
+            buf[tIdx] = srcData[sIdx];
+            buf[tIdx + 1] = srcData[sIdx + 1];
+            buf[tIdx + 2] = srcData[sIdx + 2];
+            buf[tIdx + 3] = srcData[sIdx + 3];
+          }
+        }
+      }
+    },
     setTransform: () => {},
     resetTransform: () => {},
     rotate: () => {},

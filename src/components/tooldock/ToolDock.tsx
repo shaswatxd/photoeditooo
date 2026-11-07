@@ -54,7 +54,13 @@ export const ToolDock: React.FC = () => {
     { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={15} /> },
     { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={15} />, hasSubTools: true },
     { id: 'lasso', label: 'Lasso Selection', hotkey: 'L', icon: <Lasso size={15} /> },
-    { id: 'magic-wand', label: 'Magic Wand Tool', hotkey: 'W', icon: <Wand2 size={15} /> },
+    {
+      id: activeTool === 'quick-selection' ? 'quick-selection' : 'magic-wand',
+      label: activeTool === 'quick-selection' ? 'Quick Selection Tool' : 'Magic Wand Tool',
+      hotkey: 'W',
+      icon: <Wand2 size={15} />,
+      hasSubTools: true,
+    },
     { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={15} /> },
     { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={15} /> },
     { id: 'healing', label: 'Spot Healing Brush', hotkey: 'J', icon: <Bandage size={15} /> },
@@ -157,6 +163,11 @@ export const ToolDock: React.FC = () => {
             label: 'Magic Wand Tool',
             shortcut: 'W',
             onClick: () => store.setActiveTool('magic-wand'),
+          },
+          {
+            label: 'Quick Selection Tool',
+            shortcut: 'W',
+            onClick: () => store.setActiveTool('quick-selection'),
           },
         ],
       });

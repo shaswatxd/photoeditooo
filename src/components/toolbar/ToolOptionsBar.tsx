@@ -21,7 +21,10 @@ import {
   Square,
   Plus,
   Minus,
+  Sparkles,
+  Scissors,
 } from 'lucide-react';
+import { notify } from '../common/ToastContainer';
 import { SelectionMode } from '../../types/editor';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { FONT_FAMILIES, loadGoogleFont } from '../../utils/fontLoader';
@@ -85,6 +88,8 @@ export const ToolOptionsBar: React.FC = () => {
     commitTransform,
     cancelTransform,
     updateTransform,
+    selectSubject,
+    removeBackground,
   } = useEditorStore();
 
   if (transformState.active) {
@@ -305,13 +310,56 @@ export const ToolOptionsBar: React.FC = () => {
         {(activeTool === 'marquee-rect' ||
           activeTool === 'marquee-ellipse' ||
           activeTool === 'lasso' ||
-          activeTool === 'magic-wand') && (
-          <div className="flex items-center space-x-1.5">
+          activeTool === 'magic-wand' ||
+          activeTool === 'quick-selection') && (
+          <div className="flex items-center space-x-2">
             <span>Mode:</span>
             <SelectionModePicker
               value={toolOptions.selectionMode ?? 'new'}
               onChange={(selectionMode) => setToolOptions({ selectionMode })}
             />
+            {activeTool === 'quick-selection' && (
+              <div className="flex items-center space-x-1.5 ml-2">
+                <span>Size:</span>
+                <input
+                  type="range"
+                  min="5"
+                  max="80"
+                  value={toolOptions.brushSize || 20}
+                  onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
+                  className="w-16 h-1 bg-pea-darkest accent-pea-accent cursor-pointer"
+                />
+                <span className="w-7 text-[10px] text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
+              </div>
+            )}
+            <div className="flex items-center space-x-1.5 ml-2 pl-2 border-l border-pea-border">
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = selectSubject();
+                  if (ok) notify('🎯 Subject selected automatically!', 'success');
+                  else notify('Could not clearly isolate subject', 'warn');
+                }}
+                className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 hover:bg-sky-600/50 hover:text-white border border-sky-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors"
+                title="Automatically isolate primary subject using client-side AI saliency"
+              >
+                <Sparkles size={11} className="text-sky-300" />
+                <span>Select Subject</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = removeBackground();
+                  if (ok) notify('✨ Background removed successfully!', 'success');
+                  else notify('Could not remove background on active layer', 'warn');
+                }}
+                className="px-2 py-0.5 rounded bg-purple-600/30 text-purple-300 hover:bg-purple-600/50 hover:text-white border border-purple-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors"
+                title="1-click background removal (runs 100% offline in-browser)"
+              >
+                <Scissors size={11} className="text-purple-300" />
+                <span>Remove BG</span>
+              </button>
+            </div>
           </div>
         )}
 

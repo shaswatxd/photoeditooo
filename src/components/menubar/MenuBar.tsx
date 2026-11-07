@@ -307,6 +307,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       onClick: () => store.openModal('fill'),
     },
+    {
+      label: 'Content-Aware Fill...',
+      disabled: isLayerLocked || !store.selectionMask.hasSelection(),
+      onClick: () => {
+        const ok = store.contentAwareFill();
+        if (ok) notify('✨ Content-Aware Fill applied seamlessly!', 'success');
+        else notify('Could not perform Content-Aware Fill on empty selection', 'warn');
+      },
+    },
     { divider: true },
     {
       label: 'Free Transform',
@@ -675,6 +684,26 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         store.pushHistory('Inverse Selection');
       },
     },
+    {
+      label: 'Select Subject (AI)',
+      shortcut: 'Alt+Shift+S',
+      disabled: !store.hasDocument,
+      onClick: () => {
+        const ok = store.selectSubject();
+        if (ok) notify('🎯 Subject selected automatically!', 'success');
+        else notify('Could not clearly isolate subject', 'warn');
+      },
+    },
+    {
+      label: 'Remove Background (AI)',
+      disabled: !store.hasDocument || isLayerLocked,
+      onClick: () => {
+        const ok = store.removeBackground();
+        if (ok) notify('✨ Background removed successfully!', 'success');
+        else notify('Could not remove background on active layer', 'warn');
+      },
+    },
+    { divider: true },
     {
       label: 'Color Range...',
       disabled: !store.hasDocument,

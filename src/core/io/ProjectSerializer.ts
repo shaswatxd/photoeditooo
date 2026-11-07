@@ -54,6 +54,10 @@ export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'soft-light',
   'difference',
   'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
 ];
 
 export const PROJECT_FORMAT_VERSION = '1.3.0';

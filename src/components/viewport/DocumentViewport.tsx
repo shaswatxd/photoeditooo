@@ -20,6 +20,7 @@ import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { GradientTool } from '../../core/tools/GradientTool';
 import { BlurSharpenTool } from '../../core/tools/BlurSharpenTool';
 import { PenTool } from '../../core/tools/PenTool';
+import { QuickSelectionTool } from '../../core/tools/QuickSelectionTool';
 import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
@@ -71,6 +72,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     dodgeBurn: new DodgeBurnTool(),
     blurSharpen: new BlurSharpenTool(),
     pen: new PenTool(),
+    quickSelection: new QuickSelectionTool(),
   });
 
   const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
@@ -409,6 +411,23 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Quick Selection tool
+    if (store.activeTool === 'quick-selection') {
+      toolsRef.current.quickSelection.quickSelectDown(
+        docPos,
+        activeLayer,
+        {
+          ...store.toolOptions,
+          selectionMode: resolveSelectionMode(e),
+        },
+        store.selectionMask,
+        store.document.width,
+        store.document.height
+      );
+      useEditorStore.setState({ selectionMask: store.selectionMask });
+      return;
+    }
+
     // Dodge, Burn & Sponge Tools
     if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.options = {
@@ -743,6 +762,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerMove(docPos.x, docPos.y, activeLayer);
+    } else if (store.activeTool === 'quick-selection') {
+      toolsRef.current.quickSelection.quickSelectMove(
+        docPos,
+        activeLayer,
+        {
+          ...store.toolOptions,
+          selectionMode: resolveSelectionMode(e),
+        },
+        store.selectionMask
+      );
+      useEditorStore.setState({ selectionMask: store.selectionMask });
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
@@ -870,6 +900,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.healing.onPointerUp(activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
       store.pushHistory('Spot Healing Brush');
+    } else if (store.activeTool === 'quick-selection') {
+      toolsRef.current.quickSelection.quickSelectUp(
+        docPos,
+        activeLayer,
+        store.toolOptions,
+        store.selectionMask
+      );
+      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.pushHistory('Quick Selection');
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
       const label =

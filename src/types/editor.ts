@@ -1,6 +1,7 @@
 export type ToolType =
   | 'move'
   | 'magic-wand'
+  | 'quick-selection'
   | 'marquee-rect'
   | 'marquee-ellipse'
   | 'lasso'
@@ -41,7 +42,11 @@ export type BlendMode =
   | 'hard-light'
   | 'soft-light'
   | 'difference'
-  | 'exclusion';
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
 
 export interface Point {
   x: number;
