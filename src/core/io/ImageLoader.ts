@@ -3,35 +3,14 @@ import { clampDimensions, MAX_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { normalizeUrlInput } from './urlInput';
 
 /**
- * Thrown when a remote image cannot be loaded directly because the host does not
- * send CORS headers. The caller must explicitly ask the user before retrying
- * through a third-party image proxy, because that sends the URL to another host.
+ * Loads a remote image without ever forwarding its URL to a third party.
+ *
+ * The browser is asked for the URL directly, then through a CORS `fetch`, and
+ * finally through the editor's own same-origin relay (`/api/proxy`) when the
+ * deployment provides one. There is no third-party image proxy: if a host
+ * blocks every one of those, the user is told so and can paste the image or
+ * open the saved file instead.
  */
-export class ProxyConsentRequiredError extends Error {
-  public readonly code = 'PROXY_CONSENT_REQUIRED';
-  public readonly sourceUrl: string;
-  public readonly proxyHost = 'images.weserv.nl';
-
-  constructor(sourceUrl: string) {
-    super(
-      `Direct access, CORS fetch and PhotoEditooo's own image relay all failed for this URL. Loading it requires the third-party proxy ${ProxyConsentRequiredError.PROXY_HOST}, which would receive this image URL.`
-    );
-    this.name = 'ProxyConsentRequiredError';
-    this.sourceUrl = sourceUrl;
-  }
-
-  public static readonly PROXY_HOST = 'images.weserv.nl';
-}
-
-export interface LoadUrlOptions {
-  /**
-   * Opt-in switch for the third-party image proxy. Defaults to false: local
-   * files and direct downloads never leave the browser, and remote URLs are
-   * never forwarded to a third party without explicit consent.
-   */
-  allowThirdPartyProxy?: boolean;
-}
-
 export class ImageLoader {
   /**
    * Normalizes whatever the user pasted into a loadable URL.
@@ -138,13 +117,12 @@ export class ImageLoader {
    * Loads an image from a URL, Data URI, or Blob string.
    *
    * Privacy model: the browser first requests the URL directly from its host.
-   * If the host blocks CORS, a same-origin `fetch` is attempted. Only when both
-   * fail do we consider the third-party proxy, and only with explicit opt-in.
+   * If the host blocks CORS, a same-origin `fetch` is attempted, then the
+   * editor's own relay. The URL never leaves this origin.
    */
   public static async loadUrlToLayer(
     url: string,
-    name: string = 'Sample Layer',
-    options: LoadUrlOptions = {}
+    name: string = 'Sample Layer'
   ): Promise<Layer> {
     const normalized = ImageLoader.normalizeUrlInput(url);
     if (!normalized) {
@@ -246,28 +224,12 @@ export class ImageLoader {
           }
         }
 
-        // 4. Third-party proxy: opt-in only, never silent
-        if (!options.allowThirdPartyProxy) {
-          throw new ProxyConsentRequiredError(trimmed);
-        }
-
-        const clean = trimmed.replace(/^https?:\/\//i, '');
-        const proxyUrl = `https://${ProxyConsentRequiredError.PROXY_HOST}/?url=${encodeURIComponent(clean)}`;
-        try {
-          return await tryLoad(proxyUrl, true);
-        } catch {
-          // The proxy can also transcode, which rescues formats the browser
-          // itself cannot decode (HEIC, some AVIF) and awkward colour profiles.
-          try {
-            return await tryLoad(`${proxyUrl}&output=jpg&q=92`, true);
-          } catch {
-            throw new Error('Could not load image through the proxy: the host rejected the request.');
-          }
-        }
+        // No third-party fallback exists: the URL stays between the browser and
+        // hosts this app controls.
       }
 
       throw new Error(
-        'Could not load image: the host blocked access (CORS policy). You can copy the image and paste it with Ctrl+V, or save it and use "Open from Computer".'
+        'Could not load image: the host blocked access (CORS policy). Copy the image and paste it with Ctrl+V, save it and use "Open from Computer", or use a direct image URL that the browser can open on its own.'
       );
     }
   }

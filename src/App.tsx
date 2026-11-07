@@ -27,7 +27,7 @@ import { AboutModal } from './components/modals/AboutModal';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
-import { ImageLoader, ProxyConsentRequiredError } from './core/io/ImageLoader';
+import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { PsdHandler } from './core/io/PsdHandler';
 import { SvgExporter } from './core/io/SvgExporter';
@@ -392,31 +392,11 @@ export const App: React.FC = () => {
       reportCanvasWarnings();
     };
 
-    const executeOpenUrl = async (allowThirdPartyProxy: boolean) => {
-      const standingConsent = useSettingsStore.getState().allowImageProxy;
+    const executeOpenUrl = async () => {
       try {
-        const layer = await ImageLoader.loadUrlToLayer(url, parsedName, {
-          allowThirdPartyProxy: allowThirdPartyProxy || standingConsent,
-        });
+        const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
         applyLayer(layer);
       } catch (err: any) {
-        if (err instanceof ProxyConsentRequiredError) {
-          // Explicit opt-in: the URL leaves the browser only after this confirmation.
-          store.requestDiscardConfirmation(
-            () => {
-              void executeOpenUrl(true);
-            },
-            `Direct access, CORS fetch and PhotoEditooo's own image relay could not fetch this image. As a last resort the image URL would be sent to the third-party image proxy ${ProxyConsentRequiredError.PROXY_HOST}, which fetches it on your behalf. PhotoEditooo never uploads your local files — only this remote URL is shared, and only if you continue.`,
-            'Third-Party Image Proxy',
-            {
-              confirmLabel: 'Use Proxy and Continue',
-              cancelLabel: 'Cancel',
-              tone: 'warning',
-              alwaysPrompt: true,
-            }
-          );
-          return;
-        }
         console.error('Failed to load URL image:', err);
         notify('Could not load image from URL: ' + (err.message || 'CORS or network error'), 'error');
       }
@@ -425,13 +405,13 @@ export const App: React.FC = () => {
     if (store.hasDocument && store.isDirty) {
       store.requestDiscardConfirmation(
         () => {
-          void executeOpenUrl(false);
+          void executeOpenUrl();
         },
         `Document "${store.document.name}" has unsaved changes. Opening from URL will replace your current workspace.`,
         'Open Image from URL'
       );
     } else {
-      await executeOpenUrl(false);
+      await executeOpenUrl();
     }
   };
   openUrlRef.current = handleOpenUrl;

@@ -62,8 +62,8 @@ Last updated: 2026-11-07
 | `src/core/io/PsdHandler.ts` | `ag-psd` import/export that preserves groups, masks and clipping, and reports everything it cannot preserve. |
 | `src/core/io/SvgExporter.ts` | Layer stack → SVG: shapes as `<rect>`/`<ellipse>`, text as `<text>`, raster layers embedded as PNG, masks as `<mask>`, clipping pre-clipped, warnings for adjustment layers and curved text. |
 | `src/utils/textLayout.ts` | Glyph placement along a circular arc for curved text (used by the canvas renderer; the SVG exporter warns because it cannot match the canvas arc exactly). |
-| `src/core/io/ImageLoader.ts` | Local file decoding (ImageBitmap → object URL → data URL) and remote loading with an opt-in third-party proxy. |
-| `src/store/useSettingsStore.ts` | Device-local preferences (workspace, history depth, worker, autosave, proxy consent) persisted in `localStorage` and clamped on load. |
+| `src/core/io/ImageLoader.ts` | Local file decoding (ImageBitmap → object URL → data URL) and remote loading: direct, CORS fetch, then the same-origin relay. No third-party proxy. |
+| `src/store/useSettingsStore.ts` | Device-local preferences (workspace, history depth, worker, autosave) persisted in `localStorage` and clamped on load. |
 | `src/components/modals/SettingsModal.tsx` | Settings UI: workspace, performance, autosave, privacy, about/credits. |
 | `src/config/appInfo.ts` | Product identity: name, version, developer credit (`ShaswatCrafts`), license. |
 
@@ -105,8 +105,8 @@ Last updated: 2026-11-07
   same-origin relay (`/api/proxy`). The relay fetches on the server, trusts the image's magic bytes rather
   than the declared content type, follows a page link to the photo it advertises (`og:image`,
   `twitter:image`, `image_src`, JSON-LD), and retries behind hotlink protection by varying Referer and
-  User-Agent. Only if all of that fails, and only after the user confirms, the URL is sent to
-  `images.weserv.nl` (which is also asked to transcode to JPEG when the browser cannot decode a format).
+  User-Agent. There is no third-party proxy: the URL never leaves the browser or this deployment, and a
+  fully blocked host reports an actionable error instead.
 - Google Fonts stylesheets/font files are requested only when a non-system font family is selected.
 - No analytics, telemetry or third-party scripts.
 

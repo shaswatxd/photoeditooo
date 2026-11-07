@@ -414,21 +414,10 @@ export const SettingsModal: React.FC = () => {
                   </p>
                   <p>
                     Non-system fonts are fetched from Google Fonts when selected. Remote image URLs are requested
-                    directly first.
+                    directly first; if a host blocks that, PhotoEditooo retries through its own relay on this domain.
+                    Image URLs are never sent to a third party.
                   </p>
                 </div>
-
-                <SettingRow
-                  title="Allow third-party image proxy"
-                  description="If a host blocks direct browser access (CORS), PhotoEditooo can ask images.weserv.nl to fetch the image. Disabled by default; enabling it shares remote URLs with that host."
-                  icon={<ShieldCheck size={14} />}
-                >
-                  <Toggle
-                    checked={settings.allowImageProxy}
-                    onChange={(next) => updateSetting({ allowImageProxy: next })}
-                    label="Toggle third-party image proxy"
-                  />
-                </SettingRow>
 
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button

@@ -30,7 +30,7 @@ pixels, keeps an undo history, reads and writes layered PSD files, and never upl
 ## What's new in 1.2
 
 - **Settings panel** (`Ctrl+,` or the gear in the top bar) with real, working preferences: workspace toggles, undo depth,
-  background-worker switch, autosave interval, and third-party proxy consent.
+  background-worker switch and autosave interval.
 - **Clean start screen** — menus, tool options, tool dock, panels, tabs and the status bar stay hidden until a
   document exists, so the launcher shows only New / Open / Sample / Presets and a Settings gear.
 - **Developer credit**: “Developed by ShaswatCrafts” in Settings → About & Credits, the About dialog, the welcome screen,
@@ -121,7 +121,7 @@ Open with the gear in the top bar or `Ctrl+,`. Preferences are stored on this de
 | General | Rulers, pixel grid, snap to guides, reset workspace, fit on screen |
 | Performance | Background worker for filters (with automatic main-thread fallback), undo history steps (5–100) |
 | Autosave | Enable/disable, interval (10/20/30/60 s), last snapshot time, delete autosave data |
-| Privacy & Data | Third-party image proxy consent (off by default), delete snapshot, reset all settings |
+| Privacy & Data | What stays on the device, delete snapshot, reset all settings |
 | About & Credits | Version, license, feature list, **Developed by ShaswatCrafts** |
 
 ---
@@ -172,9 +172,9 @@ Open with the gear in the top bar or `Ctrl+,`. Preferences are stored on this de
 - **Local by default.** Files you open are decoded in the browser. Nothing is uploaded, and there is no
   account, analytics, telemetry or third-party script.
 - **Remote URL import**: the browser requests the image directly from its host, then tries a direct CORS
-  `fetch`. If the host blocks both, PhotoEditooo asks for permission before sending the URL to the third-party
-  proxy `images.weserv.nl`. You can also pre-approve this in Settings → Privacy & Data (off by default);
-  declining leaves the document untouched.
+  `fetch`, then the editor's own same-origin relay (`/api/proxy`) when the deployment has one. The image URL is
+  never sent to a third party; if a host blocks every route, the import fails with a message that offers
+  copy-paste or "Open from Computer" instead.
 - **Autosave stays on your device** (IndexedDB). It holds the current document so a crash or closed tab can be
   recovered locally.
 - **Fonts**: choosing a non-system font fetches that font family from Google Fonts. System fonts and

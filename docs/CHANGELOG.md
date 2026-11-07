@@ -52,6 +52,14 @@ project-format changes, minor for feature sets, patch for fixes.
 - **Real Refine Edge** — the selection-menu command now runs a smooth + feather pass instead of a placeholder
   toast.
 
+### Removed
+
+- **The third-party image proxy is gone.** Settings → Privacy & Data no longer offers an "Allow third-party image
+  proxy" switch, and the consent dialog it triggered is removed with it. A remote image is now loaded directly,
+  through a CORS `fetch`, or through the editor's own same-origin relay (`/api/proxy`) — the URL never leaves the
+  browser or this deployment. A host that blocks all three fails with an actionable message (paste the image, or
+  save it and use "Open from Computer") instead of offering a detour through someone else's server.
+
 ### Changed
 
 - **Brush strokes no longer cost a whole-layer copy in undo history.** A painting tool now reports the

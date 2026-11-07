@@ -16,19 +16,18 @@ PhotoEditooo is a static client-side application. There is no backend, no accoun
 Opening an image, PSD or `.photoeditooo` file decodes it in memory with `createImageBitmap`, object URLs or
 `FileReader`. No upload endpoint exists in the codebase.
 
-### 2. Remote URL import is direct-first and proxy-opt-in
+### 2. Remote URL import never leaves this origin
 
 `ImageLoader.loadUrlToLayer` performs, in order:
 
 1. a direct `<img crossOrigin="anonymous">` request to the image host;
 2. a direct `fetch(..., { mode: 'cors', credentials: 'omit' })` against the same host and a local object-URL
    decode;
-3. **only if both fail**, and **only after the user confirms a dialog**, a request through the third-party
-   proxy `images.weserv.nl`.
+3. the editor's own same-origin relay (`/api/proxy`) where the deployment provides one.
 
-The consent dialog states that the remote URL — not any local file — will be shared with that host. Declining
-aborts the import; the document is untouched. No local image data is ever sent to the proxy, because only remote
-URLs reach this code path.
+There is no third-party image proxy. If a host blocks all three routes the import fails with an actionable
+message (paste the image, or open the saved file); nothing about the URL ever leaves the browser or this
+deployment.
 
 ### 3. Google Fonts
 

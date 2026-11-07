@@ -1,8 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import {
-  ImageLoader,
-  ProxyConsentRequiredError,
-} from '../../src/core/io/ImageLoader';
+import { ImageLoader } from '../../src/core/io/ImageLoader';
 
 class FakeImage {
   public static instances: FakeImage[] = [];
@@ -18,8 +15,7 @@ class FakeImage {
   set src(value: string) {
     this.source = value;
     Promise.resolve().then(() => {
-      // Every request fails, simulating a host that blocks CORS and a proxy
-      // that cannot fetch the image either.
+      // Every request fails, simulating a host that blocks direct access.
       this.onerror?.();
     });
   }
@@ -51,34 +47,35 @@ describe('Remote image loading privacy', () => {
     expect(FakeImage.instances.length).toBe(0);
   });
 
-  it('never contacts a third-party proxy without explicit consent', async () => {
-    const error = await ImageLoader.loadUrlToLayer('https://example.com/photo.jpg').catch(
-      (e) => e
-    );
-
-    expect(error).toBeInstanceOf(ProxyConsentRequiredError);
-    expect(error.sourceUrl).toBe('https://example.com/photo.jpg');
-
-    const requestedUrls = FakeImage.instances.map((img) => img.src);
-    expect(requestedUrls.every((url) => !url.includes('images.weserv.nl'))).toBe(true);
-    expect(requestedUrls).toContain('https://example.com/photo.jpg');
-  });
-
-  it('uses the proxy only after the caller opts in, and reports failure honestly', async () => {
-    const error = await ImageLoader.loadUrlToLayer('https://example.com/photo.jpg', 'photo', {
-      allowThirdPartyProxy: true,
-    }).catch((e) => e);
+  it('never forwards the URL to a third-party host when the host blocks access', async () => {
+    const error = await ImageLoader.loadUrlToLayer('https://example.com/photo.jpg').catch((e) => e);
 
     expect(error).toBeInstanceOf(Error);
-    expect(error.message).toContain('through the proxy');
+    expect(error.message).toContain('blocked access');
+    // Actionable next steps instead of a dead end.
+    expect(error.message).toContain('Ctrl+V');
+    expect(error.message).toContain('Open from Computer');
 
     const requestedUrls = FakeImage.instances.map((img) => img.src);
+    expect(requestedUrls).toContain('https://example.com/photo.jpg');
+    expect(requestedUrls.every((url) => !url.includes('images.weserv.nl'))).toBe(true);
+
+    // The only network calls are the direct one and our own same-origin relay
+    // (the relay is skipped in headless runs, where there is no location).
+    const calls = (globalThis.fetch as any).mock.calls.map((args: unknown[]) => String(args[0]));
+    expect(calls.every((url: string) => !url.includes('images.weserv.nl'))).toBe(true);
     expect(
-      requestedUrls.some((url) => url.includes('images.weserv.nl') && url.includes('photo.jpg'))
+      calls.every((url: string) => url.includes('example.com') || url.includes('/api/proxy'))
     ).toBe(true);
   });
 
-  it('does not attempt the proxy for data URLs', async () => {
+  it('has no third-party proxy entry point left in the API', () => {
+    // The old consent flag is gone; passing it must not reach the network.
+    expect((ImageLoader as any).PROXY_HOST).toBeUndefined();
+    expect(ImageLoader.loadUrlToLayer.length).toBeLessThan(3);
+  });
+
+  it('does not attempt any proxy for data URLs', async () => {
     const error = await ImageLoader.loadUrlToLayer(
       'data:image/png;base64,iVBORw0KGgo=',
       'inline'

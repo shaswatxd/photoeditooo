@@ -18,7 +18,6 @@ describe('Settings store', () => {
     expect(state.autosaveIntervalMs).toBe(20_000);
     expect(state.historySteps).toBe(25);
     expect(state.useWorkerForFilters).toBe(true);
-    expect(state.allowImageProxy).toBe(false);
     expect(state.snapToGuides).toBe(true);
   });
 
@@ -41,11 +40,11 @@ describe('Settings store', () => {
   });
 
   it('keeps unrelated settings when one value changes', () => {
-    useSettingsStore.getState().update({ allowImageProxy: true });
+    useSettingsStore.getState().update({ useWorkerForFilters: false });
     useSettingsStore.getState().update({ rulerVisible: true });
 
     const state = useSettingsStore.getState();
-    expect(state.allowImageProxy).toBe(true);
+    expect(state.useWorkerForFilters).toBe(false);
     expect(state.rulerVisible).toBe(true);
     expect(state.autosaveEnabled).toBe(true);
   });
@@ -53,7 +52,7 @@ describe('Settings store', () => {
   it('resets every value back to defaults', () => {
     useSettingsStore.getState().update({
       autosaveEnabled: false,
-      allowImageProxy: true,
+      useWorkerForFilters: false,
       gridVisible: true,
       historySteps: 90,
     });
@@ -62,7 +61,7 @@ describe('Settings store', () => {
 
     const state = useSettingsStore.getState();
     expect(state.autosaveEnabled).toBe(DEFAULT_SETTINGS.autosaveEnabled);
-    expect(state.allowImageProxy).toBe(DEFAULT_SETTINGS.allowImageProxy);
+    expect(state.useWorkerForFilters).toBe(DEFAULT_SETTINGS.useWorkerForFilters);
     expect(state.gridVisible).toBe(DEFAULT_SETTINGS.gridVisible);
     expect(state.historySteps).toBe(DEFAULT_SETTINGS.historySteps);
   });
@@ -72,12 +71,12 @@ describe('Settings store', () => {
       historySteps: Number.NaN,
       autosaveIntervalMs: -5,
       autosaveEnabled: 0 as unknown as boolean,
-      allowImageProxy: 'yes' as unknown as boolean,
+      useWorkerForFilters: 'yes' as unknown as boolean,
     });
 
     expect(sanitized.historySteps).toBe(DEFAULT_SETTINGS.historySteps);
     expect(sanitized.autosaveIntervalMs).toBe(DEFAULT_SETTINGS.autosaveIntervalMs);
     expect(sanitized.autosaveEnabled).toBe(false);
-    expect(sanitized.allowImageProxy).toBe(true);
+    expect(sanitized.useWorkerForFilters).toBe(true);
   });
 });

@@ -37,7 +37,7 @@ change (see §4).
 | `tests/engine/selection_modes_and_morphology.test.ts` | 10 | Euclidean disk dilation (exact pixel count), erosion, lasso topology preservation, analytic clamping, border band, spike removal, add/subtract/intersect accounting, replace mode, empty-draft handling |
 | `tests/io/autosave_manager.test.ts` | 8 | snapshot write/read, dirty gating, interval scheduling, size guard, storage failure handling, clear, stop, IndexedDB fallback |
 | `tests/io/project_fidelity.test.ts` | 5 | v1.1 schema fields, group/mask/adjustment/lock restore, dangling `groupId` cleanup, malformed mask rejection, text metadata sanitisation |
-| `tests/io/image_loader_privacy.test.ts` | 4 | protocol validation, no third-party proxy without consent, opt-in proxy attempt, data-URL handling |
+| `tests/io/image_loader_privacy.test.ts` | 4 | protocol validation, no third-party host is ever contacted, URL stays on direct + own relay, data-URL handling |
 | `tests/engine/filter_worker_pipeline.test.ts` | 10 | posterize/solarize/mosaic kernels, unknown filter error, worker request execution, adjustment jobs, fallback runner, input-buffer immutability |
 | `tests/io/psd_interoperability.test.ts` | +2 | group structure preservation (rewritten), groups + masks + clipping round-trip, warning generation |
 | `tests/store/settings_store.test.ts` | 6 | defaults, undo-depth clamping, interval validation, partial updates, reset, sanitisation of corrupt persisted data |
