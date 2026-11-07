@@ -23,9 +23,12 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Item | State | Notes |
 | :--- | :--- | :--- |
 | Frame-coalesced rendering | ✅ | One composite per animation frame |
-| Cached masked-layer buffers | ✅ | Alpha-mask cache keyed on `contentVersion` |
+| Cached masked-layer buffers | ✅ | Alpha-mask cache keyed on `contentVersion`; per-layer render target reused instead of allocating per frame |
 | Web Worker for filters and adjustments | ✅ | Transferables, cancel, fallback |
 | Linear-time selection morphology | ✅ | Distance transform + summed-area table |
+| Copy-on-write undo history | ✅ | Pixels copied only for layers whose `contentVersion` changed; byte budget counts distinct buffers |
+| Reusable composite buffers | ✅ | One clipping buffer per composite, cached inner-shadow and stroke buffers |
+| Per-stroke pixel-delta history | ⬜ | A paint step still stores a whole layer copy — next step, see `docs/research/2026-11-07-stability-audit.md` §9 |
 | Adjustment-layer result cache | ⬜ | Currently recomputed every composite |
 | Dirty-region rendering | ⬜ | Full-viewport redraw today |
 | WebGL / WebGPU compositor | ⬜ | Canvas 2D only |
@@ -37,7 +40,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 
 | Item | State | Notes |
 | :--- | :--- | :--- |
-| Autosave + crash recovery | ✅ | IndexedDB, 20 s, recovery dialog |
+| Autosave + crash recovery | ✅ | IndexedDB, 20 s, recovery dialog; incremental per-layer encoding (`contentVersion` cache), async `toBlob`, pixel pre-flight and a visible failure toast |
 | Unload warning with unsaved work | ✅ | `beforeunload` |
 | Save / Save As / recent projects / thumbnails | 🟡 | Save + export exist; “Save As”, recents and thumbnails do not |
 | Multiple open documents / tabs | ⬜ | One document; tabs are a shell |

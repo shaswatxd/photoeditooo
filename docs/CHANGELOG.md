@@ -7,12 +7,36 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Changed
 
+- **Undo history no longer copies the whole document on every step.** Snapshots are copy-on-write: a layer's
+  pixels are copied only when its `contentVersion` changed since the previous snapshot, snapshots are
+  read-only, and the byte budget now counts distinct pixel buffers instead of summing per-entry estimates.
+  Measured in Chromium on a 400×400 layer (640 kB): ten property edits added **0 bytes** (previously 10 full
+  clones), and painting one layer added one layer.
+- History memory pressure can now trim down to two entries even when `minEntries` asks for more, and
+  `isOverBudget()` reports the case where even two entries are too large instead of growing silently.
+- Autosave encodes **incrementally and asynchronously**: each layer's PNG is produced with `toBlob` and cached
+  on `contentVersion`, so only changed layers are re-encoded (measured 1 → 0 → 1 encodes across an unchanged
+  save and a single-layer edit). Bytes are pre-flighted against a 32 MP budget before any encoding starts.
+- The masked-layer alpha cache threshold moved from 16 MP to 64 MP, so a 4096×4096 document is cached instead
+  of being rebuilt on every frame.
 - The version number now lives only in **Settings** (header, About tab and footer). It no longer appears on the
   menu bar, the Start screen badge or the status bar, and `APP_VERSION` finally matches `package.json`
   (2.1.0 instead of the stale 1.3.0 project-format number).
 
 ### Fixed
 
+- Compositing no longer allocates full-size canvases per frame: masked layers draw into a reusable per-layer
+  render target, clipping masks share one document-sized buffer per composite, and the inner-shadow style is
+  cached per layer keyed on `contentVersion` + parameters.
+- Undo, redo and jump-to-history release the replaced document canvases (`width = 0`), which is the only
+  reliable way to make WebKit free them; snapshot eviction keeps buffers that a surviving entry still shares.
+- A styled layer no longer renders a stale outline after painting: the stroke cache key includes
+  `contentVersion`, and transform/trim/merge commits invalidate the layer cache.
+- Autosave failures now reach the user as a toast (`photoeditooo:autosave-error`) with a persistent
+  `getLastError()`, instead of a `console.warn` nobody reads; an oversized document is refused before the
+  expensive encode and does not retry on every tick.
+- Exporting no longer deletes the autosave recovery slot.
+- `ImageLoader` always closes the `ImageBitmap` decode buffer, including when layer creation throws.
 - **Any image URL now opens.** The same-origin relay (`/api/proxy`) no longer trusts the upstream
   `Content-Type`: it sniffs magic bytes, so CDNs that serve JPEG/PNG as `application/octet-stream` or
   `text/plain` work instead of failing on a `nosniff` mismatch.
