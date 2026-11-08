@@ -1358,6 +1358,33 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
+            label: 'Expand / Contract...',
+            disabled: !hasSel,
+            onClick: () => {
+              state.openPromptModal({
+                title: 'Expand or Contract Selection',
+                label: 'Enter pixels (e.g. 5 to Expand, -5 to Contract):',
+                defaultValue: '5',
+                confirmText: 'Apply',
+                onConfirm: (val) => {
+                  const px = parseInt(val, 10);
+                  if (isNaN(px) || px === 0) return;
+                  const cur = useEditorStore.getState();
+                  if (px > 0) {
+                    const clamped = Math.min(100, px);
+                    cur.selectionMask.expand(clamped, cur.document.width, cur.document.height);
+                    cur.pushHistory(`Expand Selection (${clamped}px)`);
+                  } else {
+                    const clamped = Math.min(100, Math.abs(px));
+                    cur.selectionMask.contract(clamped, cur.document.width, cur.document.height);
+                    cur.pushHistory(`Contract Selection (${clamped}px)`);
+                  }
+                  useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
+                },
+              });
+            },
+          },
+          {
             label: 'Modify',
             disabled: !hasSel,
             submenu: [

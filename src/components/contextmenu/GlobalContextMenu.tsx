@@ -89,7 +89,7 @@ export const GlobalContextMenu: React.FC = () => {
     <div
       ref={menuRef}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto sm:overflow-visible overscroll-contain"
+      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] sm:max-h-none overflow-y-auto sm:overflow-visible overscroll-contain"
     >
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
@@ -240,7 +240,7 @@ export const GlobalContextMenu: React.FC = () => {
                   onClick={(e) => {
                     e.stopPropagation();
                     if (hasSubmenu) {
-                      setActiveSubmenu((prev) => (prev === idx ? null : idx));
+                      handleSubmenuEnter(idx);
                     } else if (!item.disabled && item.onClick) {
                       item.onClick();
                       closeContextMenu();
@@ -268,11 +268,19 @@ export const GlobalContextMenu: React.FC = () => {
                     onMouseEnter={() => handleSubmenuEnter(idx)}
                     onMouseLeave={() => handleSubmenuLeave()}
                     className={`static w-full pl-2 sm:absolute ${
-                      openSubmenuLeft ? 'sm:right-[98%] sm:left-auto' : 'sm:left-[98%] sm:right-auto'
+                      openSubmenuLeft
+                        ? 'sm:right-full sm:left-auto sm:-mr-1'
+                        : 'sm:left-full sm:right-auto sm:-ml-1'
                     } ${
                       isNearBottom ? 'sm:bottom-0 sm:top-auto' : 'sm:top-0 sm:bottom-auto'
                     } sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
                   >
+                    {/* Hover Bridge to ensure zero mouse drop between item and submenu */}
+                    <div
+                      className={`hidden sm:block absolute inset-y-0 w-3 pointer-events-auto ${
+                        openSubmenuLeft ? '-right-2' : '-left-2'
+                      }`}
+                    />
                     {item.submenu!.map((subItem, sIdx) => {
                       if (subItem.divider) {
                         return <div key={sIdx} className="my-1 border-t border-pea-border/70" />;
