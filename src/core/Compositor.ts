@@ -1,6 +1,7 @@
 import { Layer } from './Layer';
 import { createCanvas } from '../utils/canvasHelper';
 import { Adjustments } from './filters/Adjustments';
+import { Rect } from '../types/editor';
 
 export class Compositor {
   private static strokeCache = new WeakMap<
@@ -104,17 +105,35 @@ export class Compositor {
   /**
    * Composites layers onto target rendering context in order from bottom to top,
    * supporting Layer Masks, Clipping Masks, Layer Groups, and Non-Destructive Adjustment Layers.
+   * If dirtyRect is specified, rendering and adjustment calculation is accelerated by bounding to that region.
    */
   public static compositeLayers(
     layers: Layer[],
     targetCtx: CanvasRenderingContext2D,
     docWidth: number,
     docHeight: number,
-    clearFirst: boolean = true
+    clearFirst: boolean = true,
+    dirtyRect?: Rect | null
   ): void {
     targetCtx.save();
     if (clearFirst) {
-      targetCtx.clearRect(0, 0, docWidth, docHeight);
+      if (dirtyRect) {
+        const rx = Math.max(0, Math.floor(dirtyRect.x));
+        const ry = Math.max(0, Math.floor(dirtyRect.y));
+        const rw = Math.min(docWidth - rx, Math.ceil(dirtyRect.width));
+        const rh = Math.min(docHeight - ry, Math.ceil(dirtyRect.height));
+        if (rw > 0 && rh > 0) {
+          targetCtx.clearRect(rx, ry, rw, rh);
+        }
+      } else {
+        targetCtx.clearRect(0, 0, docWidth, docHeight);
+      }
+    }
+
+    if (dirtyRect) {
+      targetCtx.beginPath();
+      targetCtx.rect(dirtyRect.x, dirtyRect.y, dirtyRect.width, dirtyRect.height);
+      targetCtx.clip();
     }
 
     const layersById = new Map<string, Layer>();
@@ -122,7 +141,7 @@ export class Compositor {
       layersById.set(l.id, l);
     }
 
-    this.renderSequence(layers, layers, layersById, targetCtx, docWidth, docHeight, 0);
+    this.renderSequence(layers, layers, layersById, targetCtx, docWidth, docHeight, 0, dirtyRect);
 
     targetCtx.restore();
   }
@@ -151,7 +170,8 @@ export class Compositor {
     ctx: CanvasRenderingContext2D,
     docWidth: number,
     docHeight: number,
-    depth: number
+    depth: number,
+    dirtyRect?: Rect | null
   ): void {
     let baseLayer: Layer | null = null;
     let baseRenderCanvas: HTMLCanvasElement | null = null;
@@ -166,17 +186,48 @@ export class Compositor {
       if (layer.groupId && idsInList.has(layer.groupId)) continue;
 
       if (layer.isGroup || layer.type === 'group') {
-        this.renderGroup(layer, allLayers, layersById, ctx, docWidth, docHeight, depth);
+        this.renderGroup(layer, allLayers, layersById, ctx, docWidth, docHeight, depth, dirtyRect);
         // A clipping mask above a group has no single base layer to clip to.
         baseLayer = null;
         baseRenderCanvas = null;
         continue;
       }
 
+      // Fast-cull layers strictly outside dirtyRect when painting bounded strokes
+      if (dirtyRect && layer.type !== 'adjustment' && !layer.clippingMask) {
+        const strokePad = layer.styles?.stroke?.enabled ? (layer.styles.stroke.size || 0) : 0;
+        const shadowPad = layer.styles?.dropShadow?.enabled
+          ? ((layer.styles.dropShadow.blur || 0) * 2 + Math.abs(layer.styles.dropShadow.offsetX || 0) + Math.abs(layer.styles.dropShadow.offsetY || 0))
+          : 0;
+        const pad = strokePad + shadowPad;
+        const lx1 = layer.x - pad;
+        const ly1 = layer.y - pad;
+        const lx2 = layer.x + layer.width + pad;
+        const ly2 = layer.y + layer.height + pad;
+
+        const dx1 = dirtyRect.x;
+        const dy1 = dirtyRect.y;
+        const dx2 = dirtyRect.x + dirtyRect.width;
+        const dy2 = dirtyRect.y + dirtyRect.height;
+
+        if (lx2 < dx1 || lx1 > dx2 || ly2 < dy1 || ly1 > dy2) {
+          baseLayer = layer;
+          baseRenderCanvas = null;
+          continue;
+        }
+      }
+
       // 1. Non-destructive Adjustment Layer Execution
       if (layer.type === 'adjustment' && layer.adjustment) {
         try {
-          const imgData = ctx.getImageData(0, 0, docWidth, docHeight);
+          const rx = dirtyRect ? Math.max(0, Math.floor(dirtyRect.x)) : 0;
+          const ry = dirtyRect ? Math.max(0, Math.floor(dirtyRect.y)) : 0;
+          const rw = dirtyRect ? Math.min(docWidth - rx, Math.ceil(dirtyRect.width)) : docWidth;
+          const rh = dirtyRect ? Math.min(docHeight - ry, Math.ceil(dirtyRect.height)) : docHeight;
+
+          if (rw <= 0 || rh <= 0) continue;
+
+          const imgData = ctx.getImageData(rx, ry, rw, rh);
           const originalData = new Uint8ClampedArray(imgData.data);
           Adjustments.applyAdjustmentData(imgData, layer.adjustment);
 
@@ -191,8 +242,10 @@ export class Compositor {
           for (let i = 0; i < d.length; i += 4) {
             let blendFactor = op;
             if (maskData) {
-              const px = (i / 4) % docWidth;
-              const py = Math.floor(i / 4 / docWidth);
+              const localX = (i / 4) % rw;
+              const localY = Math.floor(i / 4 / rw);
+              const px = rx + localX;
+              const py = ry + localY;
               const lx = px - layer.x;
               const ly = py - layer.y;
               if (lx >= 0 && lx < layer.width && ly >= 0 && ly < layer.height) {
@@ -212,7 +265,7 @@ export class Compositor {
             }
           }
 
-          ctx.putImageData(imgData, 0, 0);
+          ctx.putImageData(imgData, rx, ry);
         } catch {
           // Fallback if cross-origin tainted
         }
@@ -264,7 +317,8 @@ export class Compositor {
     ctx: CanvasRenderingContext2D,
     docWidth: number,
     docHeight: number,
-    depth: number
+    depth: number,
+    dirtyRect?: Rect | null
   ): void {
     const children = allLayers.filter((layer) => layer.groupId === group.id);
     if (children.length === 0) return;
@@ -278,7 +332,7 @@ export class Compositor {
     const hasNestedGroup = children.some((layer) => layer.isGroup || layer.type === 'group');
     if (plainDraw && !hasNestedGroup && depth < 2) {
       // Still routed through the buffer when nested, to keep ordering identical.
-      this.renderSequence(children, allLayers, layersById, ctx, docWidth, docHeight, depth + 1);
+      this.renderSequence(children, allLayers, layersById, ctx, docWidth, docHeight, depth + 1, dirtyRect);
       return;
     }
 
@@ -287,7 +341,7 @@ export class Compositor {
     if (!bufferCtx) return;
 
     bufferCtx.clearRect(0, 0, docWidth, docHeight);
-    this.renderSequence(children, allLayers, layersById, bufferCtx, docWidth, docHeight, depth + 1);
+    this.renderSequence(children, allLayers, layersById, bufferCtx, docWidth, docHeight, depth + 1, dirtyRect);
 
     const mask = group.getMaskAlphaMask();
     if (mask) {

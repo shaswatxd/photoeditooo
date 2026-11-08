@@ -24,6 +24,7 @@ import { RecoveryModal } from './components/modals/RecoveryModal';
 import { SettingsModal } from './components/modals/SettingsModal';
 import { PromptModal } from './components/modals/PromptModal';
 import { AboutModal } from './components/modals/AboutModal';
+import { StockPhotosModal } from './components/modals/StockPhotosModal';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
@@ -557,6 +558,7 @@ export const App: React.FC = () => {
       <ConfirmDiscardModal />
       <PromptModal />
       <AboutModal />
+      <StockPhotosModal />
       <RecoveryModal
         snapshot={recoverySnapshot}
         isRecovering={isRecovering}

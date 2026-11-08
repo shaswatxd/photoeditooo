@@ -283,6 +283,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
       },
     },
     {
+      label: 'Search Stock Photos...',
+      onClick: () => {
+        store.openModal('stock-photos');
+      },
+    },
+    {
       label: 'Sample Artwork Template',
       onClick: () => {
         store.loadSampleProject();

@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -57,6 +57,15 @@ export interface EditorStore {
     activeLayerId?: string;
   }) => void;
   resetDocumentState: () => void;
+
+  // Multi-Document Tabs
+  documents: DocumentSession[];
+  activeDocumentId: string | null;
+  switchDocument: (id: string) => void;
+  closeDocumentTab: (id: string) => void;
+  createNewDocumentTab: (params: { name?: string; width: number; height: number; fillWhite?: boolean }) => void;
+  duplicateDocumentTab: (id: string) => void;
+
   layers: Layer[];
   activeLayerId: string;
   history: HistoryManager;
@@ -139,7 +148,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | null;
   editingTextLayerId: string | null;
   openTextEditor: (layerId?: string) => void;
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
@@ -193,7 +202,7 @@ export interface EditorStore {
   resetColors: () => void;
 
   // Layer actions
-  addLayer: (name?: string) => Layer;
+  addLayer: (nameOrLayer?: string | Layer) => Layer;
   duplicateLayer: (id: string) => void;
   deleteLayer: (id: string) => void;
   selectLayer: (id: string) => void;
@@ -289,7 +298,37 @@ export interface EditorStore {
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
-  const history = new HistoryManager(25);
+  let history = new HistoryManager(25);
+
+  const syncCurrentSession = (state: EditorStore): DocumentSession[] => {
+    if (!state.hasDocument || !state.document?.id) {
+      return state.documents || [];
+    }
+    const currentSession: DocumentSession = {
+      id: state.document.id,
+      name: state.document.name,
+      width: state.document.width,
+      height: state.document.height,
+      zoom: state.zoom,
+      pan: state.pan,
+      layers: state.layers,
+      activeLayerId: state.activeLayerId,
+      isDirty: state.isDirty,
+      history,
+      historyEntries: state.historyEntries,
+      guides: state.guides || [],
+      lastSavedAt: state.lastSavedAt,
+    };
+    const list = state.documents ? [...state.documents] : [];
+    const idx = list.findIndex((d) => d.id === state.document.id);
+    if (idx >= 0) {
+      list[idx] = currentSession;
+    } else {
+      list.push(currentSession);
+    }
+    return list;
+  };
+
   const selectionMask = new SelectionMask();
 
   const defaultDoc: DocumentState = {
@@ -429,9 +468,202 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     setWelcomeScreen: (show: boolean) => set({ isWelcomeScreen: show }),
 
+    switchDocument: (id: string) => {
+      const state = get();
+      if (state.document.id === id) {
+        set({ isWelcomeScreen: false });
+        return;
+      }
+      const currentDocs = syncCurrentSession(state);
+      const target = currentDocs.find((d) => d.id === id);
+      if (!target) return;
+
+      state.resetDocumentState();
+      history = target.history || new HistoryManager(25);
+
+      set({
+        documents: currentDocs,
+        activeDocumentId: target.id,
+        document: {
+          id: target.id,
+          name: target.name,
+          width: target.width,
+          height: target.height,
+          zoom: target.zoom,
+          pan: target.pan,
+          activeLayerId: target.activeLayerId,
+        },
+        zoom: target.zoom,
+        pan: target.pan,
+        layers: target.layers,
+        activeLayerId: target.activeLayerId,
+        history,
+        historyEntries: target.historyEntries || (target.history ? target.history.getEntries() : []),
+        guides: target.guides || [],
+        isDirty: target.isDirty ?? false,
+        lastSavedAt: target.lastSavedAt ?? Date.now(),
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
+      });
+    },
+
+    closeDocumentTab: (id: string) => {
+      const state = get();
+      const currentDocs = syncCurrentSession(state);
+      const target = currentDocs.find((d) => d.id === id);
+      if (!target) return;
+
+      const performClose = () => {
+        const remaining = currentDocs.filter((d) => d.id !== id);
+        // Release layer canvases of closed document
+        Layer.releaseCanvases(target.layers);
+
+        if (state.document.id === id) {
+          // Closed the currently active tab
+          if (remaining.length > 0) {
+            const nextSession = remaining[remaining.length - 1];
+            state.resetDocumentState();
+            history = nextSession.history || new HistoryManager(25);
+            set({
+              documents: remaining,
+              activeDocumentId: nextSession.id,
+              document: {
+                id: nextSession.id,
+                name: nextSession.name,
+                width: nextSession.width,
+                height: nextSession.height,
+                zoom: nextSession.zoom,
+                pan: nextSession.pan,
+                activeLayerId: nextSession.activeLayerId,
+              },
+              zoom: nextSession.zoom,
+              pan: nextSession.pan,
+              layers: nextSession.layers,
+              activeLayerId: nextSession.activeLayerId,
+              history,
+              historyEntries: nextSession.historyEntries || (nextSession.history ? nextSession.history.getEntries() : []),
+              guides: nextSession.guides || [],
+              isDirty: nextSession.isDirty ?? false,
+              lastSavedAt: nextSession.lastSavedAt ?? Date.now(),
+              hasDocument: true,
+              isWelcomeScreen: false,
+              activeTool: 'move',
+            });
+          } else {
+            get().resetDocumentState();
+            history = new HistoryManager(25);
+            set({
+              documents: [],
+              activeDocumentId: null,
+              layers: [],
+              activeLayerId: '',
+              historyEntries: [],
+              hasDocument: false,
+              isWelcomeScreen: true,
+              activeTool: 'move',
+              guides: [],
+              isDirty: false,
+              discardConfirmation: null,
+            });
+          }
+        } else {
+          // Closed a background tab
+          set({ documents: remaining });
+        }
+      };
+
+      if (target.isDirty || (state.document.id === id && state.isDirty)) {
+        state.requestDiscardConfirmation(
+          performClose,
+          `Document "${target.name}" has unsaved changes. Discarding will permanently lose your recent edits.`,
+          'Close Tab'
+        );
+      } else {
+        performClose();
+      }
+    },
+
+    createNewDocumentTab: (params) => {
+      get().initDocument(params);
+    },
+
+    duplicateDocumentTab: (id: string) => {
+      const state = get();
+      const currentDocs = syncCurrentSession(state);
+      const source = currentDocs.find((d) => d.id === id) || (state.document.id === id ? {
+        id: state.document.id,
+        name: state.document.name,
+        width: state.document.width,
+        height: state.document.height,
+        zoom: state.zoom,
+        pan: state.pan,
+        layers: state.layers,
+        activeLayerId: state.activeLayerId,
+        isDirty: state.isDirty,
+        guides: state.guides,
+      } : null);
+
+      if (!source) return;
+
+      const clonedLayers = source.layers.map((l: Layer) => l.clone(l.name));
+      const targetActiveId = clonedLayers[0]?.id || '';
+      const docHistory = new HistoryManager(25);
+      docHistory.pushState(`Duplicate ${source.name}`, clonedLayers, targetActiveId, source.width, source.height);
+      history = docHistory;
+
+      const newId = 'doc_' + Date.now();
+      const copyName = `${source.name} copy`;
+      const newSession: DocumentSession = {
+        id: newId,
+        name: copyName,
+        width: source.width,
+        height: source.height,
+        zoom: source.zoom,
+        pan: { ...source.pan },
+        layers: clonedLayers,
+        activeLayerId: targetActiveId,
+        isDirty: true,
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
+        guides: [...(source.guides || [])],
+        lastSavedAt: Date.now(),
+      };
+
+      set({
+        documents: [...currentDocs, newSession],
+        activeDocumentId: newId,
+        document: {
+          id: newId,
+          name: copyName,
+          width: source.width,
+          height: source.height,
+          zoom: source.zoom,
+          pan: { ...source.pan },
+          activeLayerId: targetActiveId,
+        },
+        zoom: source.zoom,
+        pan: { ...source.pan },
+        layers: clonedLayers,
+        activeLayerId: targetActiveId,
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
+        guides: [...(source.guides || [])],
+        hasDocument: true,
+        isWelcomeScreen: false,
+        activeTool: 'move',
+        isDirty: true,
+        lastSavedAt: Date.now(),
+        discardConfirmation: null,
+      });
+    },
+
     closeDocument: () => {
       get().resetDocumentState();
+      history = new HistoryManager(25);
       set({
+        documents: [],
+        activeDocumentId: null,
         layers: [],
         activeLayerId: '',
         historyEntries: [],
@@ -445,13 +677,18 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     openDocumentSafe: ({ name, width, height, layers, activeLayerId }) => {
-      get().resetDocumentState();
+      const state = get();
+      const currentDocs = syncCurrentSession(state);
+      state.resetDocumentState();
+
       const targetActiveId =
         activeLayerId && layers.some((l) => l.id === activeLayerId)
           ? activeLayerId
           : layers[0]?.id || '';
 
-      history.pushState(`Open ${name}`, layers, targetActiveId, width, height);
+      const docHistory = new HistoryManager(25);
+      docHistory.pushState(`Open ${name}`, layers, targetActiveId, width, height);
+      history = docHistory;
 
       // Auto-fit document on screen (Adobe Photoshop standard)
       const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
@@ -463,9 +700,28 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const initialPanX = Math.round((w - width * initialZoom) / 2);
       const initialPanY = Math.round((h - height * initialZoom) / 2);
 
+      const newId = 'doc_' + Date.now();
+      const newSession: DocumentSession = {
+        id: newId,
+        name,
+        width,
+        height,
+        zoom: initialZoom,
+        pan: { x: initialPanX, y: initialPanY },
+        layers,
+        activeLayerId: targetActiveId,
+        isDirty: false,
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
+        guides: [],
+        lastSavedAt: Date.now(),
+      };
+
       set({
+        documents: [...currentDocs, newSession],
+        activeDocumentId: newId,
         document: {
-          id: 'doc_' + Date.now(),
+          id: newId,
           name,
           width,
           height,
@@ -477,7 +733,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { x: initialPanX, y: initialPanY },
         layers,
         activeLayerId: targetActiveId,
-        historyEntries: history.getEntries(),
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
         hasDocument: true,
         isWelcomeScreen: false,
         activeTool: 'move',
@@ -488,14 +745,38 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     loadSampleProject: () => {
-      get().resetDocumentState();
+      const state = get();
+      const currentDocs = syncCurrentSession(state);
+      state.resetDocumentState();
+
       const sampleLayers = createSampleProject();
-      history.pushState('Initial Document', sampleLayers, sampleLayers[1].id, 1200, 800);
+      const docHistory = new HistoryManager(25);
+      docHistory.pushState('Initial Document', sampleLayers, sampleLayers[1].id, 1200, 800);
+      history = docHistory;
+
+      const newId = 'doc_sample_' + Date.now();
+      const newSession: DocumentSession = {
+        id: newId,
+        name: 'photoeditooo-sample-art',
+        width: 1200,
+        height: 800,
+        zoom: 0.85,
+        pan: { x: 40, y: 30 },
+        layers: sampleLayers,
+        activeLayerId: sampleLayers[1].id,
+        isDirty: false,
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
+        guides: [],
+        lastSavedAt: Date.now(),
+      };
 
       set({
+        documents: [...currentDocs, newSession],
+        activeDocumentId: newId,
         document: {
-          id: 'doc_sample',
-          name: 'photoeditooo-sample-art',
+          id: newId,
+          name: newSession.name,
           width: 1200,
           height: 800,
           zoom: 0.85,
@@ -504,7 +785,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         },
         layers: sampleLayers,
         activeLayerId: sampleLayers[1].id,
-        historyEntries: history.getEntries(),
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
         hasDocument: true,
         isWelcomeScreen: false,
         activeTool: 'move',
@@ -513,6 +795,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         discardConfirmation: null,
       });
     },
+    documents: [],
+    activeDocumentId: null,
     layers: [],
     activeLayerId: '',
     history,
@@ -1221,7 +1505,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     setSidebarOpen: (open) => set({ isSidebarOpen: open }),
 
     initDocument: ({ name = 'PhotoEditooo-canvas-1', width, height, fillWhite = true }) => {
-      get().resetDocumentState();
+      const state = get();
+      const currentDocs = syncCurrentSession(state);
+      state.resetDocumentState();
+
       const bgLayer = new Layer({
         name: 'Background',
         width,
@@ -1234,11 +1521,32 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
 
       const layers = [bgLayer];
-      history.pushState('New Document', layers, bgLayer.id, width, height);
+      const docHistory = new HistoryManager(25);
+      docHistory.pushState('New Document', layers, bgLayer.id, width, height);
+      history = docHistory;
+
+      const newId = 'doc_' + Date.now();
+      const newSession: DocumentSession = {
+        id: newId,
+        name,
+        width,
+        height,
+        zoom: 1.0,
+        pan: { x: 40, y: 30 },
+        layers,
+        activeLayerId: bgLayer.id,
+        isDirty: false,
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
+        guides: [],
+        lastSavedAt: Date.now(),
+      };
 
       set({
+        documents: [...currentDocs, newSession],
+        activeDocumentId: newId,
         document: {
-          id: 'doc_' + Date.now(),
+          id: newId,
           name,
           width,
           height,
@@ -1248,7 +1556,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         },
         layers,
         activeLayerId: bgLayer.id,
-        historyEntries: history.getEntries(),
+        history: docHistory,
+        historyEntries: docHistory.getEntries(),
         hasDocument: true,
         isWelcomeScreen: false,
         activeTool: 'move',
@@ -1275,18 +1584,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     resetColors: () => set({ foregroundColor: '#000000', backgroundColor: '#ffffff' }),
 
-    addLayer: (name) => {
+    addLayer: (nameOrLayer) => {
       const state = get();
       if (state.transformState.active) {
         state.commitTransform();
       }
 
       const count = state.layers.length;
-      const layer = new Layer({
-        name: name || `Layer ${count + 1}`,
-        width: state.document.width,
-        height: state.document.height,
-      });
+      let layer: Layer;
+      if (nameOrLayer instanceof Layer) {
+        layer = nameOrLayer;
+      } else {
+        layer = new Layer({
+          name: nameOrLayer || `Layer ${count + 1}`,
+          width: state.document.width,
+          height: state.document.height,
+        });
+      }
 
       const activeIdx = state.layers.findIndex((l) => l.id === state.activeLayerId);
       const newLayers = [...state.layers];

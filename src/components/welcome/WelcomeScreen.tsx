@@ -13,6 +13,7 @@ import {
   Share2,
   Printer,
   Heart,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -204,6 +205,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
           >
             <Globe size={14} />
             <span>Open from URL</span>
+          </button>
+
+          <button
+            onClick={() => openModal('stock-photos')}
+            className="flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-emerald-950/70 to-teal-950/70 hover:from-emerald-900/90 hover:to-teal-900/90 border border-emerald-500/40 text-emerald-200 hover:text-white rounded-xs text-xs transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <ImageIcon size={14} className="text-emerald-400" />
+            <span>Stock Photos</span>
           </button>
         </div>
 

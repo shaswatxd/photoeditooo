@@ -292,6 +292,22 @@ export interface DocumentState {
   activeLayerId: string;
 }
 
+export interface DocumentSession {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  zoom: number;
+  pan: Point;
+  layers: any[];
+  activeLayerId: string;
+  isDirty?: boolean;
+  history?: any;
+  historyEntries?: any[];
+  guides?: Guide[];
+  lastSavedAt?: number | null;
+}
+
 export interface ContextMenuItem {
   label?: string;
   shortcut?: string;
