@@ -25,6 +25,7 @@ import { SettingsModal } from './components/modals/SettingsModal';
 import { PromptModal } from './components/modals/PromptModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { StockPhotosModal } from './components/modals/StockPhotosModal';
+import { OpenUrlModal } from './components/modals/OpenUrlModal';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
@@ -399,7 +400,17 @@ export const App: React.FC = () => {
         applyLayer(layer);
       } catch (err: any) {
         console.error('Failed to load URL image:', err);
-        notify('Could not load image from URL: ' + (err.message || 'CORS or network error'), 'error');
+        const msg = String(err?.message || '');
+        if (/bot protection|only answers a real browser|requires browser/i.test(msg)) {
+          notify(
+            'Host blocked automated download. Right-click the photo, choose "Copy image" (Ctrl+V), or search Stock Photos!',
+            'warn',
+            8000
+          );
+        } else {
+          notify('Could not load image from URL: ' + (err.message || 'CORS or network error'), 'error');
+        }
+        throw err;
       }
     };
 
@@ -559,6 +570,7 @@ export const App: React.FC = () => {
       <PromptModal />
       <AboutModal />
       <StockPhotosModal />
+      <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={() => fileInputRef.current?.click()} />
       <RecoveryModal
         snapshot={recoverySnapshot}
         isRecovering={isRecovering}

@@ -148,7 +148,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | null;
   editingTextLayerId: string | null;
   openTextEditor: (layerId?: string) => void;
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;

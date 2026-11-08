@@ -66,12 +66,11 @@ const PRESETS = [
   },
 ];
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpenUrl }) => {
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
   const {
     openModal,
     initDocument,
     loadSampleProject,
-    openPromptModal,
     isDirty,
     requestDiscardConfirmation,
     hasDocument,
@@ -87,15 +86,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onOpen
   }, []);
 
   const handleOpenUrlPrompt = () => {
-    openPromptModal({
-      title: 'Open Image from URL',
-      label: 'Image link or page link (JPEG, PNG, WebP, SVG, AVIF…):',
-      placeholder: 'https://images.unsplash.com/...',
-      confirmText: 'Load Image',
-      onConfirm: (url) => {
-        if (onOpenUrl) onOpenUrl(url);
-      },
-    });
+    openModal('open-url');
   };
 
   const handleSafeSampleLoad = () => {

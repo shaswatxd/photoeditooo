@@ -17,7 +17,7 @@ interface MenuBarProps {
   ) => void;
 }
 
-export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpenUrl }) => {
+export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1024
@@ -267,19 +267,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
       },
     },
     {
-      // Photo, screenshot or article link: the loader resolves a page to the
-      // picture it advertises, so any URL is worth trying.
+      // Photo, screenshot or article link: resolves direct CDN images or preview photos
       label: 'Open from URL...',
       onClick: () => {
-        store.openPromptModal({
-          title: 'Open Image from URL',
-          label: 'Image link or page link (JPEG, PNG, WebP, SVG, AVIF…):',
-          placeholder: 'https://',
-          confirmText: 'Load Image',
-          onConfirm: (url) => {
-            if (url.trim()) onOpenUrl?.(url.trim());
-          },
-        });
+        store.openModal('open-url');
       },
     },
     {

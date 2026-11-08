@@ -83,7 +83,32 @@ describe('private address detection', () => {
   });
 });
 
+describe('image relay target auto-unwrapping', () => {
+  it('automatically resolves Pexels photo pages to direct CDN image URLs', () => {
+    const target = accepted('https://www.pexels.com/photo/mountain-landscape-414612/');
+    expect(target.hostname).toBe('images.pexels.com');
+    expect(target.url.href).toContain('images.pexels.com/photos/414612/');
+  });
+
+  it('automatically resolves Unsplash photo pages to direct CDN image URLs', () => {
+    const target = accepted('https://unsplash.com/photos/mountain-1506744038136-46273834b3fb');
+    expect(target.hostname).toBe('images.unsplash.com');
+    expect(target.url.href).toContain('images.unsplash.com/photo-1506744038136-46273834b3fb');
+  });
+
+  it('automatically resolves Wikimedia File pages to Special:FilePath', () => {
+    const target = accepted('https://commons.wikimedia.org/wiki/File:Sample.jpg');
+    expect(target.url.href).toBe('https://commons.wikimedia.org/wiki/Special:FilePath/Sample.jpg');
+  });
+
+  it('automatically resolves Google Drive preview links to uc view export', () => {
+    const target = accepted('https://drive.google.com/file/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs/view');
+    expect(target.url.href).toBe('https://drive.google.com/uc?export=view&id=1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs');
+  });
+});
+
 describe('image relay bot-wall detection', () => {
+
   it('recognises a proof-of-work challenge redirect', () => {
     // Unsplash answers a server with this interstitial and the browser passes it
     // by running JavaScript; the relay must say so instead of calling it a photo.

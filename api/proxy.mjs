@@ -62,7 +62,7 @@ const RETRY_STATUSES = new Set([401, 403, 406, 451]);
  * get the photo: the page they already have open can hand them the direct link.
  */
 const BOT_WALL_MESSAGE =
-  'That host only answers a real browser session (bot protection), so it cannot be fetched for you. Open the photo, right-click it and choose "Copy image address", then paste that direct image link — or download the file and use "Open from Computer".';
+  'This host requires a real browser session (bot protection). Right-click the photo and choose "Copy image" (press Ctrl+V here), copy the direct image address, or use "Stock Photos".';
 
 class RelayError extends Error {
   constructor(status, message) {

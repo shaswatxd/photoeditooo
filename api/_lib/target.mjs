@@ -59,6 +59,135 @@ export function isPrivateAddress(ip) {
 }
 
 /**
+ * Intelligently transforms page URLs from popular photo sites into direct image URLs.
+ */
+function unwrapTargetUrl(url) {
+  try {
+    const host = url.hostname.toLowerCase();
+
+    // 1. Google Drive share link -> uc direct export (check before search engines)
+    if (/(^|\.)drive\.google\.com$/i.test(host)) {
+      let fileId = url.searchParams.get('id');
+      if (!fileId) {
+        const match = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i);
+        if (match) fileId = match[1];
+      }
+      if (fileId) {
+        return new URL(`https://drive.google.com/uc?export=view&id=${fileId}`);
+      }
+      return url;
+    }
+
+    // 2. Search engines (Google Images, Bing, Yahoo, DuckDuckGo)
+    if (/(^|\.)(google\.[a-z.]+|bing\.com|search\.yahoo\.com|duckduckgo\.com)$/i.test(host)) {
+      for (const key of ['imgurl', 'mediaurl', 'u', 'src', 'image_url']) {
+        const inner = url.searchParams.get(key);
+        if (inner && /^https?:\/\//i.test(inner)) {
+          return unwrapTargetUrl(new URL(decodeURIComponent(inner)));
+        }
+      }
+      return url;
+    }
+
+    // 3. Pexels photo page -> direct CDN image
+    if (/(^|\.)pexels\.com$/i.test(host)) {
+      if (host === 'images.pexels.com') return url;
+      const match = url.pathname.match(/^\/photo\/(?:[a-zA-Z0-9_-]+-)?(\d+)\/?$/i);
+      if (match) {
+        const photoId = match[1];
+        return new URL(`https://images.pexels.com/photos/${photoId}/pexels-photo-${photoId}.jpeg?auto=compress&cs=tinysrgb&w=2560`);
+      }
+      return url;
+    }
+
+    // 4. Unsplash photo page -> direct CDN image
+    if (/(^|\.)unsplash\.com$/i.test(host)) {
+      if (host === 'images.unsplash.com') {
+        return url;
+      }
+      if (url.pathname.startsWith('/photos/')) {
+        const slug = url.pathname.replace(/^\/photos\//i, '').replace(/\/download\/?$/i, '').replace(/\/$/, '');
+        if (slug) {
+          const timestampMatch = slug.match(/(?:photo-)?(\d{10,}-[a-zA-Z0-9_-]+|\d{10,})/);
+          const photoId = timestampMatch
+            ? timestampMatch[1]
+            : (slug.match(/(?:^|-)([a-zA-Z0-9_]{5,15}(?:-[a-zA-Z0-9_]{1,6})?)$/)?.[1] || slug);
+          return new URL(`https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=2560&q=85`);
+        }
+      }
+      return url;
+    }
+
+    // 4. Wikimedia Commons / Wikipedia File page -> Special:FilePath
+    if (/(^|\.)(wikimedia|wikipedia)\.org$/i.test(host)) {
+      if (host === 'upload.wikimedia.org') return url;
+      const match = url.pathname.match(/^\/wiki\/File:(.+)$/i);
+      if (match) {
+        const fileName = decodeURIComponent(match[1]);
+        return new URL(`https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}`);
+      }
+      return url;
+    }
+
+    // 5. Imgur page -> direct image
+    if (/(^|\.)imgur\.com$/i.test(host)) {
+      if (host === 'i.imgur.com') return url;
+      const match = url.pathname.match(/^\/(?:gallery\/|a\/)?([a-zA-Z0-9]{5,8})\/?$/i);
+      if (match) {
+        return new URL(`https://i.imgur.com/${match[1]}.jpg`);
+      }
+      return url;
+    }
+
+    // 6. GitHub blob file -> raw file
+    if (host === 'github.com') {
+      const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+\.(?:jpe?g|png|gif|webp|svg|bmp|tiff?|avif))$/i);
+      if (match) {
+        const [, user, repo, branch, path] = match;
+        return new URL(`https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`);
+      }
+      return url;
+    }
+
+    // 7. Google Drive share link -> uc direct export
+    if (/(^|\.)drive\.google\.com$/i.test(host)) {
+      let fileId = url.searchParams.get('id');
+      if (!fileId) {
+        const match = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i);
+        if (match) fileId = match[1];
+      }
+      if (fileId) {
+        return new URL(`https://drive.google.com/uc?export=view&id=${fileId}`);
+      }
+      return url;
+    }
+
+    // 8. Dropbox share link -> raw=1
+    if (/(^|\.)dropbox\.com$/i.test(host)) {
+      const copy = new URL(url.href);
+      copy.searchParams.delete('dl');
+      copy.searchParams.set('raw', '1');
+      return copy;
+    }
+
+    // 9. Reddit preview -> i.redd.it
+    if (host === 'preview.redd.it') {
+      return new URL(`https://i.redd.it${url.pathname}`);
+    }
+    if (/(^|\.)reddit\.com$/i.test(host)) {
+      const mediaUrl = url.searchParams.get('url');
+      if (mediaUrl && /^https?:\/\//i.test(mediaUrl)) {
+        return unwrapTargetUrl(new URL(decodeURIComponent(mediaUrl)));
+      }
+    }
+
+    return url;
+  } catch {
+    return url;
+  }
+}
+
+/**
  * Parses and normalizes a user-supplied URL for the relay.
  * Accepts missing-scheme inputs like "example.com/cat.jpg" (https is assumed),
  * and rejects anything that is not a plain public http(s) resource.
@@ -92,6 +221,8 @@ export function normalizeTarget(raw) {
   } catch {
     return { ok: false, reason: 'Not a valid image URL' };
   }
+
+  url = unwrapTargetUrl(url);
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return { ok: false, reason: 'Only http(s) URLs are supported' };

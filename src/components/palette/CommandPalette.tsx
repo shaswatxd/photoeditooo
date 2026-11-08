@@ -49,6 +49,7 @@ export const CommandPalette: React.FC = () => {
 
     // File
     { id: 'file-new', title: 'New Project...', category: 'File', shortcut: 'Ctrl+N', action: () => store.openModal('new-doc') },
+    { id: 'file-open-url', title: 'Open Image from URL...', category: 'File', action: () => store.openModal('open-url') },
     { id: 'file-stock-photos', title: 'Search Free Stock Photos...', category: 'File', action: () => store.openModal('stock-photos') },
     { id: 'file-canvas-size', title: 'Canvas Size...', category: 'File', action: () => store.openModal('canvas-size') },
 

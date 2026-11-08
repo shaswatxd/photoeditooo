@@ -3,36 +3,293 @@
  *
  * People paste all sorts of things: bare hosts, protocol-relative URLs, data
  * URIs, blob URLs from other tabs, and search-result pages that wrap the real
- * file in a query parameter. We keep what is loadable and reject the rest so the
- * loader never has to guess.
+ * file in a query parameter. We keep what is loadable, intelligently unwrap
+ * popular photo host page URLs (Pexels, Unsplash, Wikimedia, Imgur, GitHub,
+ * Drive, Dropbox, Reddit) to their direct CDN image assets, and reject invalid input.
  */
+
+export interface DetectedPlatformInfo {
+  platform: 'pexels' | 'unsplash' | 'wikimedia' | 'imgur' | 'github' | 'drive' | 'dropbox' | 'reddit' | 'direct' | 'search' | 'generic';
+  label: string;
+  isDirectImage: boolean;
+  unwrappedUrl: string;
+  tip?: string;
+}
+
 export function normalizeUrlInput(raw: string): string | null {
   const value = (raw || '').trim();
   if (!value) return null;
   if (/^data:image\//i.test(value)) return value;
   if (/^blob:/i.test(value)) return value;
-  if (/^https?:\/\//i.test(value)) return unwrapSearchResultUrl(value);
-  if (value.startsWith('//')) return unwrapSearchResultUrl(`https:${value}`);
-  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(value)) {
-    return unwrapSearchResultUrl(`https://${value}`);
+
+  let candidate = value;
+  if (/^https?:\/\//i.test(candidate)) {
+    // Already has scheme
+  } else if (candidate.startsWith('//')) {
+    candidate = `https:${candidate}`;
+  } else if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#]|$)/i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  } else {
+    return null;
   }
-  return null;
+
+  return unwrapPopularPhotoUrls(candidate);
 }
 
 /**
- * Google Images and Bing Images detail pages keep the real file in a query
- * parameter. Pasting such a page should still open the picture, not the HTML.
+ * Intelligently transforms page URLs from popular photo sites into direct image URLs.
  */
-function unwrapSearchResultUrl(value: string): string {
+export function unwrapPopularPhotoUrls(value: string): string {
   try {
     const url = new URL(value);
-    if (!/(^|\.)(google\.[a-z.]+|bing\.com)$/i.test(url.hostname)) return value;
-    for (const key of ['imgurl', 'mediaurl']) {
-      const inner = url.searchParams.get(key);
-      if (inner && /^https?:\/\//i.test(inner)) return inner;
+    const host = url.hostname.toLowerCase();
+
+    // 1. Google Drive share link -> uc direct export (check before search engines)
+    if (/(^|\.)drive\.google\.com$/i.test(host)) {
+      let fileId = url.searchParams.get('id');
+      if (!fileId) {
+        const match = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i);
+        if (match) fileId = match[1];
+      }
+      if (fileId) {
+        return `https://drive.google.com/uc?export=view&id=${fileId}`;
+      }
+      return value;
     }
+
+    // 2. Search engines (Google Images, Bing, Yahoo, DuckDuckGo)
+    if (/(^|\.)(google\.[a-z.]+|bing\.com|search\.yahoo\.com|duckduckgo\.com)$/i.test(host)) {
+      for (const key of ['imgurl', 'mediaurl', 'u', 'src', 'image_url']) {
+        const inner = url.searchParams.get(key);
+        if (inner && /^https?:\/\//i.test(inner)) {
+          return unwrapPopularPhotoUrls(decodeURIComponent(inner));
+        }
+      }
+      return value;
+    }
+
+    // 3. Pexels photo page -> direct CDN image
+    if (/(^|\.)pexels\.com$/i.test(host)) {
+      if (host === 'images.pexels.com') return value;
+      const match = url.pathname.match(/^\/photo\/(?:[a-zA-Z0-9_-]+-)?(\d+)\/?$/i);
+      if (match) {
+        const photoId = match[1];
+        return `https://images.pexels.com/photos/${photoId}/pexels-photo-${photoId}.jpeg?auto=compress&cs=tinysrgb&w=2560`;
+      }
+      return value;
+    }
+
+    // 4. Unsplash photo page -> direct CDN image
+    if (/(^|\.)unsplash\.com$/i.test(host)) {
+      if (host === 'images.unsplash.com') {
+        // Ensure high-res fit if not specified
+        if (!url.searchParams.has('w') && !url.searchParams.has('fit')) {
+          url.searchParams.set('auto', 'format');
+          url.searchParams.set('fit', 'crop');
+          url.searchParams.set('w', '2560');
+          url.searchParams.set('q', '85');
+          return url.href;
+        }
+        return value;
+      }
+      // Matches /photos/[slug-or-id] or /photos/[slug-or-id]/download
+      if (url.pathname.startsWith('/photos/')) {
+        const slug = url.pathname.replace(/^\/photos\//i, '').replace(/\/download\/?$/i, '').replace(/\/$/, '');
+        if (slug) {
+          const timestampMatch = slug.match(/(?:photo-)?(\d{10,}-[a-zA-Z0-9_-]+|\d{10,})/);
+          const photoId = timestampMatch
+            ? timestampMatch[1]
+            : (slug.match(/(?:^|-)([a-zA-Z0-9_]{5,15}(?:-[a-zA-Z0-9_]{1,6})?)$/)?.[1] || slug);
+          return `https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=2560&q=85`;
+        }
+      }
+      return value;
+    }
+
+    // 4. Wikimedia Commons / Wikipedia File page -> Special:FilePath
+    if (/(^|\.)(wikimedia|wikipedia)\.org$/i.test(host)) {
+      if (host === 'upload.wikimedia.org') return value;
+      const match = url.pathname.match(/^\/wiki\/File:(.+)$/i);
+      if (match) {
+        const fileName = decodeURIComponent(match[1]);
+        return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(fileName)}`;
+      }
+      return value;
+    }
+
+    // 5. Imgur page -> direct image
+    if (/(^|\.)imgur\.com$/i.test(host)) {
+      if (host === 'i.imgur.com') return value;
+      const match = url.pathname.match(/^\/(?:gallery\/|a\/)?([a-zA-Z0-9]{5,8})\/?$/i);
+      if (match) {
+        return `https://i.imgur.com/${match[1]}.jpg`;
+      }
+      return value;
+    }
+
+    // 6. GitHub blob file -> raw file
+    if (host === 'github.com') {
+      const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+\.(?:jpe?g|png|gif|webp|svg|bmp|tiff?|avif))$/i);
+      if (match) {
+        const [, user, repo, branch, path] = match;
+        return `https://raw.githubusercontent.com/${user}/${repo}/${branch}/${path}`;
+      }
+      return value;
+    }
+
+    // 7. Google Drive share link -> uc direct export
+    if (/(^|\.)drive\.google\.com$/i.test(host)) {
+      let fileId = url.searchParams.get('id');
+      if (!fileId) {
+        const match = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i);
+        if (match) fileId = match[1];
+      }
+      if (fileId) {
+        return `https://drive.google.com/uc?export=view&id=${fileId}`;
+      }
+      return value;
+    }
+
+    // 8. Dropbox share link -> raw=1
+    if (/(^|\.)dropbox\.com$/i.test(host)) {
+      const copy = new URL(url.href);
+      copy.searchParams.delete('dl');
+      copy.searchParams.set('raw', '1');
+      return copy.href;
+    }
+
+    // 9. Reddit preview -> i.redd.it
+    if (host === 'preview.redd.it') {
+      return `https://i.redd.it${url.pathname}`;
+    }
+    if (/(^|\.)reddit\.com$/i.test(host)) {
+      const mediaUrl = url.searchParams.get('url');
+      if (mediaUrl && /^https?:\/\//i.test(mediaUrl)) {
+        return unwrapPopularPhotoUrls(decodeURIComponent(mediaUrl));
+      }
+    }
+
     return value;
   } catch {
     return value;
+  }
+}
+
+/**
+ * Inspects a URL and returns detection information for UI feedback.
+ */
+export function detectUrlPlatform(raw: string): DetectedPlatformInfo | null {
+  const normalized = normalizeUrlInput(raw);
+  if (!normalized) return null;
+
+  try {
+    const url = new URL(normalized);
+    const host = url.hostname.toLowerCase();
+    const pathname = url.pathname.toLowerCase();
+    const isDirectImage = /\.(jpe?g|png|gif|webp|avif|svgz?|tiff?|bmp)$/i.test(pathname) ||
+      host === 'images.pexels.com' ||
+      host === 'images.unsplash.com' ||
+      host === 'i.imgur.com' ||
+      host === 'upload.wikimedia.org' ||
+      host === 'raw.githubusercontent.com' ||
+      url.pathname.includes('/Special:FilePath/');
+
+    if (/(^|\.)pexels\.com$/i.test(host)) {
+      return {
+        platform: 'pexels',
+        label: 'Pexels Photo',
+        isDirectImage: true,
+        unwrappedUrl: normalized,
+        tip: 'Pexels high-res direct image resolved.',
+      };
+    }
+
+    if (/(^|\.)unsplash\.com$/i.test(host)) {
+      const isCdn = host === 'images.unsplash.com';
+      return {
+        platform: 'unsplash',
+        label: 'Unsplash Photo',
+        isDirectImage: isCdn,
+        unwrappedUrl: normalized,
+        tip: isCdn
+          ? 'Unsplash high-res direct image ready.'
+          : 'Tip: For best results, right-click the photo on Unsplash and choose "Copy image address".',
+      };
+    }
+
+    if (/(^|\.)(wikimedia|wikipedia)\.org$/i.test(host)) {
+      return {
+        platform: 'wikimedia',
+        label: 'Wikimedia Commons',
+        isDirectImage: true,
+        unwrappedUrl: normalized,
+        tip: 'Wikimedia Commons direct high-res asset resolved.',
+      };
+    }
+
+    if (/(^|\.)imgur\.com$/i.test(host)) {
+      return {
+        platform: 'imgur',
+        label: 'Imgur',
+        isDirectImage: true,
+        unwrappedUrl: normalized,
+      };
+    }
+
+    if (host === 'github.com' || host === 'raw.githubusercontent.com') {
+      return {
+        platform: 'github',
+        label: 'GitHub Asset',
+        isDirectImage: true,
+        unwrappedUrl: normalized,
+      };
+    }
+
+    if (/(^|\.)drive\.google\.com$/i.test(host)) {
+      return {
+        platform: 'drive',
+        label: 'Google Drive',
+        isDirectImage: false,
+        unwrappedUrl: normalized,
+        tip: 'Ensure the Drive file is set to "Anyone with the link can view".',
+      };
+    }
+
+    if (/(^|\.)dropbox\.com$/i.test(host)) {
+      return {
+        platform: 'dropbox',
+        label: 'Dropbox',
+        isDirectImage: true,
+        unwrappedUrl: normalized,
+      };
+    }
+
+    if (/(^|\.)(google\.[a-z.]+|bing\.com|duckduckgo\.com|search\.yahoo\.com)$/i.test(host)) {
+      return {
+        platform: 'search',
+        label: 'Search Result',
+        isDirectImage,
+        unwrappedUrl: normalized,
+      };
+    }
+
+    if (isDirectImage) {
+      return {
+        platform: 'direct',
+        label: 'Direct Image File',
+        isDirectImage: true,
+        unwrappedUrl: normalized,
+      };
+    }
+
+    return {
+      platform: 'generic',
+      label: 'Web Page',
+      isDirectImage: false,
+      unwrappedUrl: normalized,
+      tip: 'This is a webpage link. The editor will look for its main preview image.',
+    };
+  } catch {
+    return null;
   }
 }
