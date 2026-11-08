@@ -9,6 +9,17 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+### Added
+
+- **Red-eye removal** (Filter → Red Eye Removal). It finds the flash-red pupil by shape — a red channel clearly
+  ahead of both others while green and blue are still present — so a pure red graphic is left alone, and it only
+  touches pixels inside an active selection. The red channel is pulled down to the level of the other two with a
+  slight blend so the pupil keeps its tonal shape.
+- **Social export presets** (File → Export for Social). Instagram Post, Instagram Story/Reel, YouTube Thumbnail and
+  X/Twitter Banner export in one click: the composite is scaled to *fit* the preset and centred, so nothing is
+  cropped and the aspect ratio never distorts. Verified in Chromium: a 1920×1080 document renders into a 1080×1080
+  canvas with the artwork centred and a transparent letterbox.
+
 - **PSD text layers stay editable.** A text layer is imported as a real text layer (content, font family, size,
   colour, weight, alignment, tracking and leading) instead of being flattened to pixels — so it can be retyped or
   restyled in the editor afterwards. Files that store no usable bounds get a box measured from the text itself,

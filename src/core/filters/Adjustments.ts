@@ -223,6 +223,55 @@ export class Adjustments {
     }
   }
 
+  /**
+   * Red-eye removal.
+   *
+   * Flash red-eye shows up as a bright, saturated red where the green and blue
+   * channels are still present but far behind. That shape is what the detector
+   * looks for, so a pure red graphic (g and b near zero) is left alone. `isInside`
+   * limits the fix to a selection when one exists.
+   *
+   * The red channel is pulled down to the level of the other two and blended
+   * slightly, so the repaired pupil keeps its tonal shape instead of turning
+   * into a flat disc.
+   */
+  public static applyRedEye(
+    imageData: ImageData,
+    isInside?: (x: number, y: number) => boolean,
+    rowWidth?: number
+  ): number {
+    const data = imageData.data;
+    const len = data.length;
+    const width = rowWidth ?? imageData.width;
+    let changed = 0;
+
+    for (let i = 0; i < len; i += 4) {
+      if (data[i + 3] === 0) continue;
+
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+
+      // Needs real green/blue underneath and a red channel clearly ahead.
+      const otherMax = Math.max(g, b);
+      if (g < 25 || b < 20) continue;
+      if (r <= 60 || r <= 1.5 * otherMax || r - otherMax <= 35) continue;
+
+      if (isInside) {
+        const pixelIndex = i / 4;
+        const x = pixelIndex % width;
+        const y = Math.floor(pixelIndex / width);
+        if (!isInside(x, y)) continue;
+      }
+
+      const neutral = (g + b) / 2;
+      data[i] = Math.round(r * 0.25 + neutral * 0.75);
+      changed++;
+    }
+
+    return changed;
+  }
+
   private static rgbToHsl(r: number, g: number, b: number): [number, number, number] {
     const max = Math.max(r, g, b);
     const min = Math.min(r, g, b);

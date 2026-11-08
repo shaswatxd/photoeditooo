@@ -4,6 +4,8 @@ import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
+import { ImageExporter } from '../../core/io/ImageExporter';
+import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify } from '../common/ToastContainer';
 import { Layers, Settings, Search } from 'lucide-react';
 
@@ -64,6 +66,49 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
     activeLayer.ctx.putImageData(imgData, 0, 0);
     useEditorStore.setState({ layers: [...store.layers] });
     store.pushHistory(`Filter: ${name}`);
+  };
+
+  /** Red-eye fix for the active layer, limited to the selection when there is one. */
+  const applyRedEyeRemoval = () => {
+    if (!activeLayer || activeLayer.locked) return;
+
+    const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+    const mask = store.selectionMask;
+    const useMask = Boolean(mask && mask.hasSelection());
+    const fixed = Adjustments.applyRedEye(
+      imgData,
+      useMask ? (x, y) => mask.isInside(x + activeLayer.x, y + activeLayer.y) : undefined,
+      activeLayer.width
+    );
+
+    if (fixed === 0) {
+      notify('No red-eye pixels found on this layer', 'info');
+      return;
+    }
+
+    activeLayer.ctx.putImageData(imgData, 0, 0);
+    activeLayer.invalidateRenderCache();
+    useEditorStore.setState({ layers: [...store.layers] });
+    store.pushHistory(`Filter: Red Eye Removal (${fixed} px)`);
+    notify(`Red-eye removed from ${fixed.toLocaleString()} pixels`, 'success');
+  };
+
+  /** Scales the document into a social preset and downloads it. */
+  const exportPreset = async (preset: (typeof SOCIAL_PRESETS)[number]) => {
+    if (!store.hasDocument) return;
+    const ok = await ImageExporter.downloadPreset(
+      store.layers,
+      store.document.width,
+      store.document.height,
+      preset,
+      store.document.name.replace(/\.[^/.]+$/, ''),
+      'png'
+    );
+    if (ok) {
+      notify(`Exported ${preset.label} (${preset.width}×${preset.height})`, 'success');
+    } else {
+      notify(`Could not export ${preset.label}`, 'error');
+    }
   };
 
   const flipActiveLayer = (direction: 'horizontal' | 'vertical') => {
@@ -252,6 +297,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
       },
     },
     { divider: true },
+    {
+      label: 'Export for Social',
+      disabled: !store.hasDocument,
+      submenu: SOCIAL_PRESETS.map((preset) => ({
+        label: `${preset.label} (${preset.note})`,
+        onClick: () => {
+          void exportPreset(preset);
+        },
+      })),
+    },
     {
       label: 'Export as PNG',
       disabled: !store.hasDocument,
@@ -525,6 +580,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile, onOpen
       shortcut: 'Ctrl+I',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Invert', (d) => Adjustments.applyInvert(d)),
+    },
+    {
+      label: 'Red Eye Removal',
+      disabled: isLayerLocked,
+      onClick: () => applyRedEyeRemoval(),
     },
     {
       label: 'Desaturate (Grayscale)',

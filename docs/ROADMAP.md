@@ -46,7 +46,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Save / Save As / recent projects / thumbnails | 🟡 | Save + export exist; “Save As”, recents and thumbnails do not |
 | Multiple open documents / tabs | ⬜ | One document; tabs are a shell |
 | Versioned project snapshots (history of saves) | ⬜ | Single autosave slot |
-| Batch export / export presets | ⬜ | — |
+| Batch export / export presets | 🟡 | One-click social presets (IG post/story, YouTube thumbnail, X banner) with fit-and-centre scaling; no multi-size batch queue yet |
 | Print output: TIFF + PDF export | ✅ | Baseline RGBA TIFF and single-page PDF at 300 DPI; TIFF decoded with Pillow, PDF stream verified |
 | Command palette | ✅ | Existing |
 | Workspace preferences / customisable panels | 🟡 | Settings panel stores workspace, history, autosave and worker preferences; panels themselves are fixed |
@@ -82,7 +82,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Liquify / puppet warp | ⬜ | — |
 | Healing, patch, content-aware fill | 🟡 / ⬜ / ✅ | Spot healing + exemplar-diffusion content-aware fill exist; patch tool missing |
 | Dodge / burn / sponge / smudge | ✅ | — |
-| Red-eye removal | ⬜ | — |
+| Red-eye removal | ✅ | Filter → Red Eye Removal, selection-aware, leaves pure-red graphics and skin untouched |
 
 ## P5 — Filters and colour
 

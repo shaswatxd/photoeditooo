@@ -1,6 +1,7 @@
 import { Layer } from '../Layer';
 import { Compositor } from '../Compositor';
 import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
+import { ExportPreset, fitInside, presetSlug } from './exportPresets';
 
 export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
@@ -15,6 +16,92 @@ export class ImageExporter {
       default:
         return 'image/png';
     }
+  }
+
+  /**
+   * Renders the document into a preset canvas: the composite is scaled to fit
+   * and centred, so nothing is cropped and the aspect ratio never distorts.
+   */
+  public static renderPresetCanvas(
+    layers: Layer[],
+    docWidth: number,
+    docHeight: number,
+    preset: ExportPreset,
+    format: ExportFormat = 'png'
+  ): HTMLCanvasElement | null {
+    const target = createCanvas(preset.width, preset.height);
+    const ctx = target.getContext('2d');
+    if (!ctx) return null;
+
+    if (format === 'jpeg') {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, preset.width, preset.height);
+    }
+
+    const source = createCanvas(docWidth, docHeight);
+    const sourceCtx = source.getContext('2d');
+    if (!sourceCtx) return null;
+    Compositor.compositeLayers(layers, sourceCtx, docWidth, docHeight);
+
+    const fit = fitInside(docWidth, docHeight, preset);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    try {
+      ctx.drawImage(source, 0, 0, docWidth, docHeight, fit.x, fit.y, fit.width, fit.height);
+    } catch {
+      return null;
+    }
+
+    return target;
+  }
+
+  /** Composites the document into a preset size and returns the encoded bytes. */
+  public static async exportPresetToBlob(
+    layers: Layer[],
+    docWidth: number,
+    docHeight: number,
+    preset: ExportPreset,
+    format: ExportFormat = 'png',
+    quality: number = 0.92
+  ): Promise<Blob | null> {
+    const canvas = this.renderPresetCanvas(layers, docWidth, docHeight, preset, format);
+    if (!canvas) return null;
+
+    if (typeof canvas.toBlob === 'function') {
+      return new Promise<Blob | null>((resolve) => {
+        canvas.toBlob((blob) => resolve(blob), this.getMimeType(format), quality);
+      });
+    }
+    return null;
+  }
+
+  /** Encodes one preset and downloads it as `<name>-<preset>.png|jpg`. */
+  public static async downloadPreset(
+    layers: Layer[],
+    docWidth: number,
+    docHeight: number,
+    preset: ExportPreset,
+    baseName: string,
+    format: ExportFormat = 'png'
+  ): Promise<boolean> {
+    const blob = await this.exportPresetToBlob(layers, docWidth, docHeight, preset, format);
+    if (!blob) return false;
+
+    const safeName = sanitizeFilename(baseName, 'photoeditooo-export');
+    const ext = format === 'jpeg' ? 'jpg' : format;
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `${safeName}-${presetSlug(preset)}.${ext}`;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {}
+    }, 1000);
+    return true;
   }
 
   /**
