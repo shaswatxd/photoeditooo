@@ -22,7 +22,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   gradientLine = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId } = useEditorStore();
+  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, document: doc, beforeAfterMode, beforeAfterSplit } = useEditorStore();
 
   const stateRef = useRef({
     cursorPos,
@@ -43,6 +43,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     quickMaskCanvas,
     paths,
     activePathId,
+    doc,
+    beforeAfterMode,
+    beforeAfterSplit,
   });
 
   useEffect(() => {
@@ -65,8 +68,11 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       quickMaskCanvas,
       paths,
       activePathId,
+      doc,
+      beforeAfterMode,
+      beforeAfterSplit,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, doc, beforeAfterMode, beforeAfterSplit]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -621,6 +627,63 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
+      // 5. Draw Before / After Split Line and Draggable Handle
+      if (state.beforeAfterMode === 'split' && state.doc) {
+        const splitX = Math.round(state.doc.width * state.beforeAfterSplit);
+        ctx.save();
+
+        // Split Divider Line
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2 / state.zoom;
+        ctx.shadowColor = 'rgba(0,0,0,0.85)';
+        ctx.shadowBlur = 4 / state.zoom;
+        ctx.beginPath();
+        ctx.moveTo(splitX, 0);
+        ctx.lineTo(splitX, state.doc.height);
+        ctx.stroke();
+
+        // Draggable Knob / Handle in Center
+        const centerY = state.doc.height / 2;
+        const radius = 14 / state.zoom;
+        ctx.shadowBlur = 6 / state.zoom;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(splitX, centerY, radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#222222';
+        ctx.lineWidth = 1.5 / state.zoom;
+        ctx.stroke();
+
+        // Arrow icons inside knob
+        ctx.fillStyle = '#111111';
+        ctx.font = `bold ${Math.max(8, Math.round(10 / state.zoom))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('◀ ▶', splitX, centerY);
+
+        // "BEFORE" badge on left
+        const badgeY = 24 / state.zoom;
+        ctx.font = `bold ${Math.max(8, Math.round(10 / state.zoom))}px sans-serif`;
+
+        const bText = 'BEFORE';
+        const bWidth = ctx.measureText(bText).width + 12 / state.zoom;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(splitX - bWidth - 8 / state.zoom, badgeY - 10 / state.zoom, bWidth, 20 / state.zoom);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(bText, splitX - bWidth / 2 - 8 / state.zoom, badgeY);
+
+        // "AFTER" badge on right
+        const aText = 'AFTER';
+        const aWidth = ctx.measureText(aText).width + 12 / state.zoom;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+        ctx.fillRect(splitX + 8 / state.zoom, badgeY - 10 / state.zoom, aWidth, 20 / state.zoom);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillText(aText, splitX + aWidth / 2 + 8 / state.zoom, badgeY);
+
+        ctx.restore();
+      }
+
       ctx.restore();
 
       // Only schedule next frame if animated marching ants selection is active
@@ -638,7 +701,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, beforeAfterMode, beforeAfterSplit, doc]);
 
   return (
     <canvas

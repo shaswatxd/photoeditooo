@@ -11,6 +11,8 @@ export const GlobalContextMenu: React.FC = () => {
   useEffect(() => {
     if (!contextMenu) return;
 
+    setActiveSubmenu(null);
+
     // Clamp coordinates so menu stays inside viewport
     const menuWidth = contextMenu.isBrushPicker ? 260 : 220;
     const menuHeight = contextMenu.isBrushPicker ? 240 : Math.min(400, (contextMenu.items.length || 5) * 32);
@@ -57,11 +59,13 @@ export const GlobalContextMenu: React.FC = () => {
 
   if (!contextMenu) return null;
 
+  const openSubmenuLeft = typeof window !== 'undefined' && pos.x + 220 + 192 > window.innerWidth - 8;
+
   return (
     <div
       ref={menuRef}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
+      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto sm:overflow-visible overscroll-contain"
     >
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
@@ -197,6 +201,7 @@ export const GlobalContextMenu: React.FC = () => {
 
             const hasSubmenu = !!(item.submenu && item.submenu.length > 0);
             const isSubmenuOpen = activeSubmenu === idx;
+            const isNearBottom = typeof window !== 'undefined' && pos.y + (idx * 30) + 180 > window.innerHeight - 8;
 
             return (
               <div
@@ -208,9 +213,11 @@ export const GlobalContextMenu: React.FC = () => {
                 <button
                   type="button"
                   disabled={item.disabled}
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation();
                     if (hasSubmenu) {
-                      setActiveSubmenu(isSubmenuOpen ? null : idx);
+                      const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+                      setActiveSubmenu((prev) => (prev === idx && isTouch ? null : idx));
                     } else if (!item.disabled && item.onClick) {
                       item.onClick();
                       closeContextMenu();
@@ -234,7 +241,13 @@ export const GlobalContextMenu: React.FC = () => {
 
                 {/* Flyout Submenu */}
                 {hasSubmenu && isSubmenuOpen && (
-                  <div className="static w-full pl-2 sm:absolute sm:left-[98%] sm:top-0 sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border-l-0 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in">
+                  <div
+                    className={`static w-full pl-2 sm:absolute ${
+                      openSubmenuLeft ? 'sm:right-[98%] sm:left-auto' : 'sm:left-[98%] sm:right-auto'
+                    } ${
+                      isNearBottom ? 'sm:bottom-0 sm:top-auto' : 'sm:top-0 sm:bottom-auto'
+                    } sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
+                  >
                     {item.submenu!.map((subItem, sIdx) => {
                       if (subItem.divider) {
                         return <div key={sIdx} className="my-1 border-t border-pea-border/70" />;
@@ -244,7 +257,8 @@ export const GlobalContextMenu: React.FC = () => {
                           key={sIdx}
                           type="button"
                           disabled={subItem.disabled}
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             if (!subItem.disabled && subItem.onClick) {
                               subItem.onClick();
                               closeContextMenu();

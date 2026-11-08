@@ -66,7 +66,13 @@ export const ToolDock: React.FC = () => {
     },
     { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={15} /> },
     { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={15} /> },
-    { id: 'healing', label: 'Spot Healing Brush', hotkey: 'J', icon: <Bandage size={15} /> },
+    {
+      id: activeTool === 'patch' ? 'patch' : 'healing',
+      label: activeTool === 'patch' ? 'Patch Tool' : 'Spot Healing Brush',
+      hotkey: 'J',
+      icon: <Bandage size={15} />,
+      hasSubTools: true,
+    },
     { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={15} />, hasSubTools: true },
     { id: 'clone-stamp', label: 'Clone Stamp', hotkey: 'S', icon: <Stamp size={15} /> },
     { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={15} /> },
@@ -139,6 +145,27 @@ export const ToolDock: React.FC = () => {
   // right-click and the touch long press.
   const openToolMenuAt = (x: number, y: number, toolId: ToolType) => {
     const store = useEditorStore.getState();
+
+    if (toolId === 'healing' || toolId === 'patch') {
+      store.openContextMenu({
+        x,
+        y,
+        title: 'Healing & Retouching',
+        items: [
+          {
+            label: 'Spot Healing Brush',
+            shortcut: 'J',
+            onClick: () => store.setActiveTool('healing'),
+          },
+          {
+            label: 'Patch Tool',
+            shortcut: 'J',
+            onClick: () => store.setActiveTool('patch'),
+          },
+        ],
+      });
+      return;
+    }
 
     if (toolId === 'marquee-rect' || toolId === 'marquee-ellipse' || toolId === 'lasso' || toolId === 'magic-wand') {
       store.openContextMenu({

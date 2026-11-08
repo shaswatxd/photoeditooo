@@ -491,4 +491,498 @@ export class Convolution {
       }
     }
   }
+
+  /**
+   * Surface Blur: Edge-preserving bilateral filter that smooths flat surfaces while preserving sharp edges.
+   */
+  public static applySurfaceBlur(imageData: ImageData, radius: number = 5, threshold: number = 25): void {
+    const r = Math.max(1, Math.min(25, Math.round(radius)));
+    const thresh = Math.max(1, Math.min(255, Math.round(threshold)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    const threshSq2 = 2 * thresh * thresh;
+    const radiusSq2 = 2 * r * r;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const centerIdx = (y * w + x) * 4;
+        const cr = src[centerIdx];
+        const cg = src[centerIdx + 1];
+        const cb = src[centerIdx + 2];
+        const ca = src[centerIdx + 3];
+
+        if (ca === 0) continue;
+
+        let rSum = 0, gSum = 0, bSum = 0, wSum = 0;
+
+        const yMin = Math.max(0, y - r);
+        const yMax = Math.min(h - 1, y + r);
+        const xMin = Math.max(0, x - r);
+        const xMax = Math.min(w - 1, x + r);
+
+        for (let ny = yMin; ny <= yMax; ny++) {
+          const dy = ny - y;
+          const dySq = dy * dy;
+          for (let nx = xMin; nx <= xMax; nx++) {
+            const dx = nx - x;
+            const spatialDistSq = dx * dx + dySq;
+            if (spatialDistSq > r * r) continue;
+
+            const nIdx = (ny * w + nx) * 4;
+            const nr = src[nIdx];
+            const ng = src[nIdx + 1];
+            const nb = src[nIdx + 2];
+
+            const colorDiff = (Math.abs(nr - cr) + Math.abs(ng - cg) + Math.abs(nb - cb)) / 3;
+            const colorDistSq = colorDiff * colorDiff;
+
+            const weight = Math.exp(-spatialDistSq / radiusSq2 - colorDistSq / threshSq2);
+            rSum += nr * weight;
+            gSum += ng * weight;
+            bSum += nb * weight;
+            wSum += weight;
+          }
+        }
+
+        if (wSum > 0) {
+          dst[centerIdx] = Math.round(rSum / wSum);
+          dst[centerIdx + 1] = Math.round(gSum / wSum);
+          dst[centerIdx + 2] = Math.round(bSum / wSum);
+        }
+      }
+    }
+  }
+
+  /**
+   * Lens Blur: Circular aperture disc bokeh filter with highlight specular boosting.
+   */
+  public static applyLensBlur(imageData: ImageData, radius: number = 6, brightness: number = 0): void {
+    const r = Math.max(1, Math.min(30, Math.round(radius)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+    const rSq = r * r;
+
+    // Precalculate circular kernel sampling offsets
+    const offsets: { dx: number; dy: number }[] = [];
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (dx * dx + dy * dy <= rSq) {
+          offsets.push({ dx, dy });
+        }
+      }
+    }
+    const kernelSize = offsets.length;
+    const highlightFactor = 1 + Math.max(0, brightness / 50);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let rSum = 0, gSum = 0, bSum = 0, aSum = 0, count = 0;
+
+        for (let k = 0; k < kernelSize; k++) {
+          const nx = x + offsets[k].dx;
+          const ny = y + offsets[k].dy;
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
+            const idx = (ny * w + nx) * 4;
+            let pr = src[idx];
+            let pg = src[idx + 1];
+            let pb = src[idx + 2];
+            const pa = src[idx + 3];
+
+            if (highlightFactor > 1) {
+              const lum = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
+              if (lum > 0.7) {
+                const boost = (lum - 0.7) * (highlightFactor - 1);
+                pr = Math.min(255, pr * (1 + boost));
+                pg = Math.min(255, pg * (1 + boost));
+                pb = Math.min(255, pb * (1 + boost));
+              }
+            }
+
+            rSum += pr;
+            gSum += pg;
+            bSum += pb;
+            aSum += pa;
+            count++;
+          }
+        }
+
+        const outIdx = (y * w + x) * 4;
+        if (count > 0) {
+          dst[outIdx] = Math.round(rSum / count);
+          dst[outIdx + 1] = Math.round(gSum / count);
+          dst[outIdx + 2] = Math.round(bSum / count);
+          dst[outIdx + 3] = Math.round(aSum / count);
+        }
+      }
+    }
+  }
+
+  /**
+   * Radial Blur: Spin or Zoom radial streak blur around center point.
+   */
+  public static applyRadialBlur(
+    imageData: ImageData,
+    mode: 'spin' | 'zoom' = 'spin',
+    amount: number = 10,
+    centerX?: number,
+    centerY?: number
+  ): void {
+    const amt = Math.max(1, Math.min(50, Math.round(amount)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const cx = centerX ?? w / 2;
+    const cy = centerY ?? h / 2;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+    const steps = Math.max(5, Math.min(20, Math.round(amt * 0.8)));
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx;
+        const dy = y - cy;
+        const dist = Math.hypot(dx, dy);
+
+        let rSum = 0, gSum = 0, bSum = 0, aSum = 0, count = 0;
+
+        if (mode === 'spin') {
+          const angle = Math.atan2(dy, dx);
+          const maxTheta = (amt * 0.015);
+
+          for (let s = -steps; s <= steps; s++) {
+            const theta = angle + (s / steps) * maxTheta;
+            const sx = Math.round(cx + dist * Math.cos(theta));
+            const sy = Math.round(cy + dist * Math.sin(theta));
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+              const sIdx = (sy * w + sx) * 4;
+              rSum += src[sIdx];
+              gSum += src[sIdx + 1];
+              bSum += src[sIdx + 2];
+              aSum += src[sIdx + 3];
+              count++;
+            }
+          }
+        } else {
+          // Zoom mode
+          const maxZoom = amt * 0.01;
+          for (let s = -steps; s <= steps; s++) {
+            const scale = 1 + (s / steps) * maxZoom;
+            const sx = Math.round(cx + dx * scale);
+            const sy = Math.round(cy + dy * scale);
+            if (sx >= 0 && sx < w && sy >= 0 && sy < h) {
+              const sIdx = (sy * w + sx) * 4;
+              rSum += src[sIdx];
+              gSum += src[sIdx + 1];
+              bSum += src[sIdx + 2];
+              aSum += src[sIdx + 3];
+              count++;
+            }
+          }
+        }
+
+        const outIdx = (y * w + x) * 4;
+        if (count > 0) {
+          dst[outIdx] = Math.round(rSum / count);
+          dst[outIdx + 1] = Math.round(gSum / count);
+          dst[outIdx + 2] = Math.round(bSum / count);
+          dst[outIdx + 3] = Math.round(aSum / count);
+        }
+      }
+    }
+  }
+
+  /**
+   * Median Filter: Non-linear statistical filter that removes noise while preserving sharp boundaries.
+   */
+  public static applyMedian(imageData: ImageData, radius: number = 2): void {
+    const r = Math.max(1, Math.min(5, Math.round(radius)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+    const winSize = (2 * r + 1) * (2 * r + 1);
+    const rList = new Uint8Array(winSize);
+    const gList = new Uint8Array(winSize);
+    const bList = new Uint8Array(winSize);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        let count = 0;
+        const yMin = Math.max(0, y - r);
+        const yMax = Math.min(h - 1, y + r);
+        const xMin = Math.max(0, x - r);
+        const xMax = Math.min(w - 1, x + r);
+
+        for (let ny = yMin; ny <= yMax; ny++) {
+          for (let nx = xMin; nx <= xMax; nx++) {
+            const idx = (ny * w + nx) * 4;
+            rList[count] = src[idx];
+            gList[count] = src[idx + 1];
+            bList[count] = src[idx + 2];
+            count++;
+          }
+        }
+
+        // Partial quick-select / sort for median
+        const subR = rList.subarray(0, count).slice().sort();
+        const subG = gList.subarray(0, count).slice().sort();
+        const subB = bList.subarray(0, count).slice().sort();
+        const mid = Math.floor(count / 2);
+
+        const outIdx = (y * w + x) * 4;
+        dst[outIdx] = subR[mid];
+        dst[outIdx + 1] = subG[mid];
+        dst[outIdx + 2] = subB[mid];
+      }
+    }
+  }
+
+  /**
+   * Reduce Noise: Adaptive noise filtering preserving texture details.
+   */
+  public static applyReduceNoise(imageData: ImageData, strength: number = 5): void {
+    const s = Math.max(1, Math.min(20, Math.round(strength)));
+    this.applySurfaceBlur(imageData, Math.max(2, Math.round(s / 2)), s * 4);
+  }
+
+  /**
+   * Dust & Scratches: Removes isolated blemishes and scratches exceeding a difference threshold.
+   */
+  public static applyDustAndScratches(imageData: ImageData, radius: number = 2, threshold: number = 15): void {
+    const r = Math.max(1, Math.min(5, Math.round(radius)));
+    const thresh = Math.max(1, Math.min(100, Math.round(threshold)));
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    const winSize = (2 * r + 1) * (2 * r + 1);
+    const rList = new Uint8Array(winSize);
+    const gList = new Uint8Array(winSize);
+    const bList = new Uint8Array(winSize);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const centerIdx = (y * w + x) * 4;
+        const cr = src[centerIdx];
+        const cg = src[centerIdx + 1];
+        const cb = src[centerIdx + 2];
+
+        let count = 0;
+        const yMin = Math.max(0, y - r);
+        const yMax = Math.min(h - 1, y + r);
+        const xMin = Math.max(0, x - r);
+        const xMax = Math.min(w - 1, x + r);
+
+        for (let ny = yMin; ny <= yMax; ny++) {
+          for (let nx = xMin; nx <= xMax; nx++) {
+            const idx = (ny * w + nx) * 4;
+            rList[count] = src[idx];
+            gList[count] = src[idx + 1];
+            bList[count] = src[idx + 2];
+            count++;
+          }
+        }
+
+        const subR = rList.subarray(0, count).slice().sort();
+        const subG = gList.subarray(0, count).slice().sort();
+        const subB = bList.subarray(0, count).slice().sort();
+        const mid = Math.floor(count / 2);
+
+        const medR = subR[mid];
+        const medG = subG[mid];
+        const medB = subB[mid];
+
+        // Only replace if center differs from median by more than threshold
+        if (Math.abs(cr - medR) > thresh) dst[centerIdx] = medR;
+        if (Math.abs(cg - medG) > thresh) dst[centerIdx + 1] = medG;
+        if (Math.abs(cb - medB) > thresh) dst[centerIdx + 2] = medB;
+      }
+    }
+  }
+
+  /**
+   * Film Grain: Authentic luminance-scaled analog grain simulation.
+   */
+  public static applyFilmGrain(imageData: ImageData, amount: number = 20): void {
+    const amt = Math.max(1, Math.min(100, Math.round(amount)));
+    const data = imageData.data;
+    const len = data.length;
+
+    for (let i = 0; i < len; i += 4) {
+      if (data[i + 3] === 0) continue;
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+      // Real photographic grain is strongest in midtones and softer in extreme whites/blacks
+      const midtoneScale = 1 - Math.abs(lum - 0.5) * 1.5;
+      const noise = (Math.random() - 0.5) * amt * Math.max(0.2, midtoneScale);
+
+      data[i] = Math.max(0, Math.min(255, Math.round(r + noise)));
+      data[i + 1] = Math.max(0, Math.min(255, Math.round(g + noise)));
+      data[i + 2] = Math.max(0, Math.min(255, Math.round(b + noise)));
+    }
+  }
+
+  /**
+   * Glow: Bloom effect that bleeds luminous highlights smoothly.
+   */
+  public static applyGlow(
+    imageData: ImageData,
+    radius: number = 8,
+    intensity: number = 0.5,
+    threshold: number = 160
+  ): void {
+    const w = imageData.width;
+    const h = imageData.height;
+    const d = imageData.data;
+
+    // Create highlight mask buffer
+    const hlBuf = new Uint8ClampedArray(d.length);
+    for (let i = 0; i < d.length; i += 4) {
+      const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+      if (lum > threshold) {
+        const factor = (lum - threshold) / (255 - threshold);
+        hlBuf[i] = Math.round(d[i] * factor);
+        hlBuf[i + 1] = Math.round(d[i + 1] * factor);
+        hlBuf[i + 2] = Math.round(d[i + 2] * factor);
+        hlBuf[i + 3] = d[i + 3];
+      }
+    }
+
+    const hlImg = { width: w, height: h, data: hlBuf } as ImageData;
+    this.applyBoxBlur(hlImg, Math.max(1, Math.min(30, radius)));
+
+    // Screen blend highlights onto original
+    const k = Math.max(0, Math.min(1.5, intensity));
+    for (let i = 0; i < d.length; i += 4) {
+      const hr = (hlBuf[i] / 255) * k;
+      const hg = (hlBuf[i + 1] / 255) * k;
+      const hb = (hlBuf[i + 2] / 255) * k;
+
+      d[i] = Math.min(255, Math.round((1 - (1 - d[i] / 255) * (1 - hr)) * 255));
+      d[i + 1] = Math.min(255, Math.round((1 - (1 - d[i + 1] / 255) * (1 - hg)) * 255));
+      d[i + 2] = Math.min(255, Math.round((1 - (1 - d[i + 2] / 255) * (1 - hb)) * 255));
+    }
+  }
+
+  /**
+   * Chromatic Aberration: Lateral color fringing offsetting R and B color channels.
+   */
+  public static applyChromaticAberration(imageData: ImageData, shiftX: number = 4, shiftY: number = 0): void {
+    const sx = Math.round(shiftX);
+    const sy = Math.round(shiftY);
+    if (sx === 0 && sy === 0) return;
+
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const outIdx = (y * w + x) * 4;
+
+        // Red shifts +sx, +sy
+        const rx = Math.max(0, Math.min(w - 1, x + sx));
+        const ry = Math.max(0, Math.min(h - 1, y + sy));
+        const rIdx = (ry * w + rx) * 4;
+
+        // Blue shifts -sx, -sy
+        const bx = Math.max(0, Math.min(w - 1, x - sx));
+        const by = Math.max(0, Math.min(h - 1, y - sy));
+        const bIdx = (by * w + bx) * 4;
+
+        dst[outIdx] = src[rIdx];         // R shifted
+        dst[outIdx + 1] = src[outIdx + 1]; // G unchanged
+        dst[outIdx + 2] = src[bIdx + 2]; // B shifted opposite
+      }
+    }
+  }
+
+  /**
+   * Lens Distortion: Barrel / Pincushion radial lens curvature.
+   */
+  public static applyLensDistortion(imageData: ImageData, amount: number = 20): void {
+    if (amount === 0) return;
+    const k = (amount / 100) * 0.4;
+    const w = imageData.width;
+    const h = imageData.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const maxR = Math.hypot(cx, cy);
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = (x - cx) / maxR;
+        const dy = (y - cy) / maxR;
+        const r = Math.hypot(dx, dy);
+
+        // Brown-Conrady model
+        const factor = 1 + k * r * r;
+        const srcX = Math.round(cx + dx * factor * maxR);
+        const srcY = Math.round(cy + dy * factor * maxR);
+
+        const outIdx = (y * w + x) * 4;
+        if (srcX >= 0 && srcX < w && srcY >= 0 && srcY < h) {
+          const sIdx = (srcY * w + srcX) * 4;
+          dst[outIdx] = src[sIdx];
+          dst[outIdx + 1] = src[sIdx + 1];
+          dst[outIdx + 2] = src[sIdx + 2];
+          dst[outIdx + 3] = src[sIdx + 3];
+        } else {
+          dst[outIdx + 3] = 0; // Transparent outside bounds
+        }
+      }
+    }
+  }
+
+  /**
+   * Unsharp Mask: Classic professional sharpening with radius, amount, and threshold.
+   */
+  public static applyUnsharpMask(
+    imageData: ImageData,
+    radius: number = 2,
+    amount: number = 100,
+    threshold: number = 0
+  ): void {
+    const w = imageData.width;
+    const h = imageData.height;
+    const src = new Uint8ClampedArray(imageData.data);
+    const dst = imageData.data;
+
+    // Create blurred copy
+    const blurred = { width: w, height: h, data: new Uint8ClampedArray(src) } as ImageData;
+    this.applyBoxBlur(blurred, Math.max(1, Math.min(20, Math.round(radius))));
+    const bData = blurred.data;
+
+    const factor = amount / 100;
+    const thresh = Math.max(0, Math.round(threshold));
+
+    for (let i = 0; i < dst.length; i += 4) {
+      if (dst[i + 3] === 0) continue;
+
+      const diffR = src[i] - bData[i];
+      const diffG = src[i + 1] - bData[i + 1];
+      const diffB = src[i + 2] - bData[i + 2];
+
+      if (Math.abs(diffR) >= thresh) {
+        dst[i] = Math.max(0, Math.min(255, Math.round(src[i] + diffR * factor)));
+      }
+      if (Math.abs(diffG) >= thresh) {
+        dst[i + 1] = Math.max(0, Math.min(255, Math.round(src[i + 1] + diffG * factor)));
+      }
+      if (Math.abs(diffB) >= thresh) {
+        dst[i + 2] = Math.max(0, Math.min(255, Math.round(src[i + 2] + diffB * factor)));
+      }
+    }
+  }
 }

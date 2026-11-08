@@ -16,6 +16,7 @@ import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
+import { PatchTool } from '../../core/tools/PatchTool';
 import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { GradientTool } from '../../core/tools/GradientTool';
 import { BlurSharpenTool } from '../../core/tools/BlurSharpenTool';
@@ -82,6 +83,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     transform: new TransformTool(),
     crop: new CropTool(),
     clone: new CloneStampTool(),
+    patch: new PatchTool(),
     magicWand: new MagicWandTool(),
     healing: new HealingBrushTool(),
     dodgeBurn: new DodgeBurnTool(),
@@ -133,6 +135,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     startPos: Point;
     startTransform: typeof store.transformState;
   } | null>(null);
+
+  const [isDraggingSplit, setIsDraggingSplit] = useState<boolean>(false);
+  const [splitHover, setSplitHover] = useState<boolean>(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -314,6 +319,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     const docPos = screenToDoc(e.clientX, e.clientY);
     setStartPoint(docPos);
     setIsToolActive(true);
+
+    // Before / After Split Slider drag
+    if (store.beforeAfterMode === 'split') {
+      const splitX = store.document.width * store.beforeAfterSplit;
+      const hitDist = Math.abs(docPos.x - splitX) * store.zoom;
+      if (hitDist <= 14) {
+        setIsDraggingSplit(true);
+        return;
+      }
+    }
 
     // Free Transform Handle Drag
     if (store.transformState.active) {
@@ -611,10 +626,30 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.clone.options = {
         size: store.toolOptions.brushSize,
         opacity: store.toolOptions.brushOpacity,
+        hardness: Math.round((store.toolOptions.brushHardness ?? 0.8) * 100),
+        aligned: store.toolOptions.cloneAligned ?? true,
+        sample: store.toolOptions.cloneSample ?? 'current',
       };
       toolsRef.current.clone.setSelectionMask(store.selectionMask);
       toolsRef.current.clone.onPointerDown(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
+      return;
+    }
+
+    // Patch Tool
+    if (store.activeTool === 'patch') {
+      if (!store.selectionMask.hasSelection()) {
+        showToast('Make a selection with Lasso or Marquee first, then drag to patch.');
+        return;
+      }
+      toolsRef.current.patch.options = {
+        feather: store.toolOptions.patchFeather ?? 3,
+        mode: store.toolOptions.patchMode ?? 'source',
+      };
+      const started = toolsRef.current.patch.startPatch(docPos.x, docPos.y, activeLayer, store.selectionMask);
+      if (!started) {
+        showToast('Click and drag inside the selection to patch.');
+      }
       return;
     }
 
@@ -679,6 +714,19 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         y: e.clientY - panStart.y,
       });
       return;
+    }
+
+    // Before / After Split Slider Dragging & Hover
+    if (store.beforeAfterMode === 'split') {
+      if (isDraggingSplit) {
+        const newSplit = Math.max(0.02, Math.min(0.98, docPos.x / store.document.width));
+        store.setBeforeAfterSplit(newSplit);
+        return;
+      }
+      const splitX = store.document.width * store.beforeAfterSplit;
+      setSplitHover(Math.abs(docPos.x - splitX) * store.zoom <= 14);
+    } else if (splitHover) {
+      setSplitHover(false);
     }
 
     // Free Transform Live Handle Dragging
@@ -827,6 +875,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'patch') {
+      toolsRef.current.patch.onPointerMove(docPos.x, docPos.y, activeLayer);
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
       store.setActiveSmartGuides(toolsRef.current.transform.activeGuides);
@@ -905,6 +955,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       setTransformDragStart(null);
     }
 
+    if (isDraggingSplit) {
+      setIsDraggingSplit(false);
+      return;
+    }
+
     if (e.pointerType === 'touch') {
       activeTouchPointersRef.current.delete(e.pointerId);
       if (activeTouchPointersRef.current.size < 2) {
@@ -972,6 +1027,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
       pushPaintHistory('Clone Stamp');
+    } else if (store.activeTool === 'patch') {
+      const committed = toolsRef.current.patch.commitPatch(activeLayer, store.selectionMask, store.document.width, store.document.height);
+      if (committed) {
+        useEditorStore.setState({ layers: [...store.layers] });
+        store.pushHistory('Patch Tool');
+      }
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
       store.setActiveSmartGuides([]);
@@ -1290,9 +1351,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Apply',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
-                      state.selectionMask.border(px, state.document.width, state.document.height);
-                      useEditorStore.setState({ selectionMask: state.selectionMask });
-                      state.pushHistory(`Border Selection (${px}px)`);
+                      const cur = useEditorStore.getState();
+                      cur.selectionMask.border(px, cur.document.width, cur.document.height);
+                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      cur.pushHistory(`Border Selection (${px}px)`);
                     },
                   });
                 },
@@ -1307,9 +1369,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Smooth',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
-                      state.selectionMask.smooth(px, state.document.width, state.document.height);
-                      useEditorStore.setState({ selectionMask: state.selectionMask });
-                      state.pushHistory(`Smooth Selection (${px}px)`);
+                      const cur = useEditorStore.getState();
+                      cur.selectionMask.smooth(px, cur.document.width, cur.document.height);
+                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      cur.pushHistory(`Smooth Selection (${px}px)`);
                     },
                   });
                 },
@@ -1324,9 +1387,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Expand',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
-                      state.selectionMask.expand(px, state.document.width, state.document.height);
-                      useEditorStore.setState({ selectionMask: state.selectionMask });
-                      state.pushHistory(`Expand Selection (${px}px)`);
+                      const cur = useEditorStore.getState();
+                      cur.selectionMask.expand(px, cur.document.width, cur.document.height);
+                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      cur.pushHistory(`Expand Selection (${px}px)`);
                     },
                   });
                 },
@@ -1341,15 +1405,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Contract',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
-                      state.selectionMask.contract(px, state.document.width, state.document.height);
-                      useEditorStore.setState({ selectionMask: state.selectionMask });
-                      state.pushHistory(`Contract Selection (${px}px)`);
+                      const cur = useEditorStore.getState();
+                      cur.selectionMask.contract(px, cur.document.width, cur.document.height);
+                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      cur.pushHistory(`Contract Selection (${px}px)`);
                     },
                   });
                 },
               },
               {
                 label: 'Feather...',
+                shortcut: 'Shift+F6',
                 onClick: () => {
                   state.openPromptModal({
                     title: 'Feather Selection',
@@ -1358,9 +1424,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                     confirmText: 'Feather',
                     onConfirm: (val) => {
                       const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
-                      state.selectionMask.feather(px, state.document.width, state.document.height);
-                      useEditorStore.setState({ selectionMask: state.selectionMask });
-                      state.pushHistory(`Feather Selection (${px}px)`);
+                      const cur = useEditorStore.getState();
+                      cur.selectionMask.feather(px, cur.document.width, cur.document.height);
+                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      cur.pushHistory(`Feather Selection (${px}px)`);
                     },
                   });
                 },
@@ -1699,7 +1766,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
             className={`flex-1 relative overflow-hidden bg-[#24252a] ${
-              store.transformState.active
+              splitHover || isDraggingSplit
+                ? 'cursor-ew-resize'
+                : store.transformState.active
                 ? (transformHandle || hoveredHandle) === 'rotate'
                   ? 'cursor-alias'
                   : (transformHandle || hoveredHandle) === 'nw' || (transformHandle || hoveredHandle) === 'se'

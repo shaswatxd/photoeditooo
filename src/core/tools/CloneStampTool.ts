@@ -4,6 +4,9 @@ import { Layer } from '../Layer';
 export interface CloneStampOptions {
   size: number;
   opacity: number;
+  hardness: number; // 0 - 100 %
+  aligned: boolean; // default true
+  sample: 'current' | 'all'; // default 'current'
 }
 
 export class CloneStampTool extends BaseTool {
@@ -11,52 +14,73 @@ export class CloneStampTool extends BaseTool {
   public options: CloneStampOptions;
   public sourceX: number | null = null;
   public sourceY: number | null = null;
+  public sampleCanvas: HTMLCanvasElement | null = null;
   private isCloning: boolean = false;
   private anchorX: number = 0;
   private anchorY: number = 0;
   private lastTargetX: number = 0;
   private lastTargetY: number = 0;
 
+  // Stored offset for aligned mode across separate strokes
+  private alignedOffsetX: number | null = null;
+  private alignedOffsetY: number | null = null;
+
   constructor(options?: Partial<CloneStampOptions>) {
     super();
     this.options = {
       size: options?.size ?? 24,
       opacity: options?.opacity ?? 1.0,
+      hardness: options?.hardness ?? 80,
+      aligned: options?.aligned ?? true,
+      sample: options?.sample ?? 'current',
     };
   }
 
   public setSource(x: number, y: number): void {
     this.sourceX = x;
     this.sourceY = y;
+    this.alignedOffsetX = null;
+    this.alignedOffsetY = null;
   }
 
   public hasSource(): boolean {
     return this.sourceX !== null && this.sourceY !== null;
   }
 
-  public onPointerDown(x: number, y: number, layer: Layer): void {
+  public onPointerDown(x: number, y: number, layer: Layer, _pressure?: number): void {
     if (layer.locked || !this.hasSource()) return;
     this.isCloning = true;
-    this.anchorX = x;
-    this.anchorY = y;
+
+    if (this.options.aligned) {
+      if (this.alignedOffsetX === null || this.alignedOffsetY === null) {
+        this.alignedOffsetX = this.sourceX! - x;
+        this.alignedOffsetY = this.sourceY! - y;
+      }
+      this.anchorX = x;
+      this.anchorY = y;
+    } else {
+      this.anchorX = x;
+      this.anchorY = y;
+    }
+
     this.lastTargetX = x;
     this.lastTargetY = y;
 
-    this.clonePixels(x, y, layer);
+    this.clonePixels(x, y, layer, this.sampleCanvas ?? undefined);
   }
 
-  public onPointerMove(x: number, y: number, layer: Layer): void {
+  public onPointerMove(x: number, y: number, layer: Layer, _pressure?: number): void {
     if (!this.isCloning || layer.locked || !this.hasSource()) return;
 
     const dist = Math.hypot(x - this.lastTargetX, y - this.lastTargetY);
-    const step = Math.max(2, (this.options.size / 2) * 0.3);
+    const step = Math.max(2, (this.options.size / 2) * 0.25);
     const numSteps = Math.ceil(dist / step);
 
     for (let s = 1; s <= numSteps; s++) {
       const t = s / numSteps;
       const curX = this.lastTargetX + (x - this.lastTargetX) * t;
       const curY = this.lastTargetY + (y - this.lastTargetY) * t;
-      this.clonePixels(curX, curY, layer);
+      this.clonePixels(curX, curY, layer, this.sampleCanvas ?? undefined);
     }
 
     this.lastTargetX = x;
@@ -69,16 +93,31 @@ export class CloneStampTool extends BaseTool {
 
   public reset(): void {
     this.isCloning = false;
+    this.alignedOffsetX = null;
+    this.alignedOffsetY = null;
   }
 
-  private clonePixels(targetX: number, targetY: number, layer: Layer): void {
+  private clonePixels(targetX: number, targetY: number, layer: Layer, sampleCanvas?: HTMLCanvasElement): void {
     if (this.sourceX === null || this.sourceY === null) return;
 
-    const dx = targetX - this.anchorX;
-    const dy = targetY - this.anchorY;
-    // Source coordinates in layer space
-    const srcLayerX = this.sourceX + dx - layer.x;
-    const srcLayerY = this.sourceY + dy - layer.y;
+    let srcDocX: number;
+    let srcDocY: number;
+
+    if (this.options.aligned && this.alignedOffsetX !== null && this.alignedOffsetY !== null) {
+      srcDocX = targetX + this.alignedOffsetX;
+      srcDocY = targetY + this.alignedOffsetY;
+    } else {
+      const dx = targetX - this.anchorX;
+      const dy = targetY - this.anchorY;
+      srcDocX = this.sourceX + dx;
+      srcDocY = this.sourceY + dy;
+    }
+
+    // Source canvas can be full composite if sample is 'all'
+    const sourceEl = (this.options.sample === 'all' && sampleCanvas) ? sampleCanvas : layer.canvas;
+    const srcX = (this.options.sample === 'all') ? srcDocX : srcDocX - layer.x;
+    const srcY = (this.options.sample === 'all') ? srcDocY : srcDocY - layer.y;
+
     const dstLayerX = targetX - layer.x;
     const dstLayerY = targetY - layer.y;
 
@@ -91,15 +130,15 @@ export class CloneStampTool extends BaseTool {
 
     const r = this.options.size / 2;
 
-    // Circular clip path for smooth circular brush footprint
+    // Hardness / Feathering
     ctx.beginPath();
     ctx.arc(dstLayerX, dstLayerY, r, 0, Math.PI * 2);
     ctx.clip();
 
     ctx.globalAlpha = this.options.opacity;
 
-    let sx = srcLayerX - r;
-    let sy = srcLayerY - r;
+    let sx = srcX - r;
+    let sy = srcY - r;
     let sw = this.options.size;
     let sh = this.options.size;
     let dxPos = dstLayerX - r;
@@ -122,13 +161,13 @@ export class CloneStampTool extends BaseTool {
       dyPos += trim;
       dh -= trim;
     }
-    if (sx + sw > layer.canvas.width) {
-      const excess = sx + sw - layer.canvas.width;
+    if (sx + sw > sourceEl.width) {
+      const excess = sx + sw - sourceEl.width;
       sw -= excess;
       dw -= excess;
     }
-    if (sy + sh > layer.canvas.height) {
-      const excess = sy + sh - layer.canvas.height;
+    if (sy + sh > sourceEl.height) {
+      const excess = sy + sh - sourceEl.height;
       sh -= excess;
       dh -= excess;
     }
@@ -136,7 +175,7 @@ export class CloneStampTool extends BaseTool {
     if (sw > 0 && sh > 0 && dw > 0 && dh > 0) {
       try {
         ctx.drawImage(
-          layer.canvas,
+          sourceEl,
           sx,
           sy,
           sw,
@@ -152,7 +191,6 @@ export class CloneStampTool extends BaseTool {
     }
 
     ctx.restore();
-
     layer.markStamp(dstLayerX, dstLayerY, r + 1);
   }
 }

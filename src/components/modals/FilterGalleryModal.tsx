@@ -21,26 +21,37 @@ const CATEGORIES: FilterCategory[] = [
       { id: 'gaussian-blur', label: 'Gaussian Blur' },
       { id: 'box-blur', label: 'Box Blur' },
       { id: 'motion-blur', label: 'Motion Blur' },
+      { id: 'surface-blur', label: 'Surface Blur' },
+      { id: 'lens-blur', label: 'Lens Blur' },
+      { id: 'radial-blur', label: 'Radial Blur' },
     ],
   },
   {
     name: 'Sharpen',
     filters: [
       { id: 'sharpen', label: 'Sharpen' },
+      { id: 'unsharp-mask', label: 'Unsharp Mask' },
       { id: 'high-pass', label: 'High Pass' },
     ],
   },
   {
-    name: 'Noise & Pixelate',
+    name: 'Noise & Restoration',
     filters: [
+      { id: 'median', label: 'Median' },
+      { id: 'reduce-noise', label: 'Reduce Noise' },
+      { id: 'dust-scratches', label: 'Dust & Scratches' },
       { id: 'noise', label: 'Add Noise' },
+      { id: 'film-grain', label: 'Film Grain' },
       { id: 'mosaic', label: 'Pixelate / Mosaic' },
       { id: 'posterize', label: 'Posterize' },
     ],
   },
   {
-    name: 'Stylize & Effects',
+    name: 'Stylize & Optics',
     filters: [
+      { id: 'glow', label: 'Glow / Bloom' },
+      { id: 'chromatic-aberration', label: 'Chromatic Aberration' },
+      { id: 'lens-distortion', label: 'Lens Distortion' },
       { id: 'edge-detect', label: 'Find Edges' },
       { id: 'emboss', label: 'Emboss' },
       { id: 'solarize', label: 'Solarize' },
@@ -71,6 +82,19 @@ export const FilterGalleryModal: React.FC = () => {
     posterizeLevels: 4,
     solarizeThreshold: 128,
     vignetteStrength: 0.6,
+    surfaceThreshold: 25,
+    lensBrightness: 0,
+    radialMode: 'spin',
+    radialAmount: 10,
+    unsharpAmount: 100,
+    unsharpThreshold: 0,
+    dustThreshold: 15,
+    filmGrainAmount: 20,
+    glowIntensity: 0.5,
+    glowThreshold: 160,
+    aberrationShiftX: 4,
+    aberrationShiftY: 0,
+    distortionAmount: 20,
   });
 
   const [zoom, setZoom] = useState(() =>
@@ -247,7 +271,7 @@ export const FilterGalleryModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
-      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[520px] flex flex-col text-pea-text overflow-hidden">
+      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[540px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -402,6 +426,254 @@ export const FilterGalleryModal: React.FC = () => {
                   </>
                 )}
 
+                {selectedFilter === 'surface-blur' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Radius:</span>
+                        <span className="font-mono text-pea-bright">{params.blurRadius} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={20}
+                        value={params.blurRadius}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, blurRadius: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Threshold:</span>
+                        <span className="font-mono text-pea-bright">{params.surfaceThreshold}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={5}
+                        max={100}
+                        value={params.surfaceThreshold}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, surfaceThreshold: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
+                {selectedFilter === 'lens-blur' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Radius:</span>
+                        <span className="font-mono text-pea-bright">{params.blurRadius} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={25}
+                        value={params.blurRadius}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, blurRadius: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Highlight Boost:</span>
+                        <span className="font-mono text-pea-bright">{params.lensBrightness}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={params.lensBrightness}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, lensBrightness: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
+                {selectedFilter === 'radial-blur' && (
+                  <>
+                    <div className="flex items-center space-x-2 text-xs">
+                      <span className="text-pea-text/80">Mode:</span>
+                      <button
+                        type="button"
+                        onClick={() => setParams((p) => ({ ...p, radialMode: 'spin' }))}
+                        className={`px-2 py-0.5 rounded text-[11px] ${
+                          params.radialMode !== 'zoom'
+                            ? 'bg-pea-accent text-white'
+                            : 'bg-pea-darker border border-pea-border text-pea-text'
+                        }`}
+                      >
+                        Spin
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setParams((p) => ({ ...p, radialMode: 'zoom' }))}
+                        className={`px-2 py-0.5 rounded text-[11px] ${
+                          params.radialMode === 'zoom'
+                            ? 'bg-pea-accent text-white'
+                            : 'bg-pea-darker border border-pea-border text-pea-text'
+                        }`}
+                      >
+                        Zoom
+                      </button>
+                    </div>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Amount:</span>
+                        <span className="font-mono text-pea-bright">{params.radialAmount}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={40}
+                        value={params.radialAmount}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, radialAmount: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
+                {selectedFilter === 'unsharp-mask' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Radius:</span>
+                        <span className="font-mono text-pea-bright">{params.blurRadius} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={10}
+                        value={params.blurRadius}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, blurRadius: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Amount:</span>
+                        <span className="font-mono text-pea-bright">{params.unsharpAmount}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={20}
+                        max={300}
+                        value={params.unsharpAmount}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, unsharpAmount: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Threshold:</span>
+                        <span className="font-mono text-pea-bright">{params.unsharpThreshold}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={50}
+                        value={params.unsharpThreshold}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, unsharpThreshold: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
+                {selectedFilter === 'median' && (
+                  <label className="flex flex-col space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Radius:</span>
+                      <span className="font-mono text-pea-bright">{params.blurRadius} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      value={params.blurRadius}
+                      onChange={(e) =>
+                        setParams((p) => ({ ...p, blurRadius: Number(e.target.value) }))
+                      }
+                      className="accent-pea-accent cursor-pointer"
+                    />
+                  </label>
+                )}
+
+                {selectedFilter === 'reduce-noise' && (
+                  <label className="flex flex-col space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Strength:</span>
+                      <span className="font-mono text-pea-bright">{params.noiseAmount}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={20}
+                      value={params.noiseAmount}
+                      onChange={(e) =>
+                        setParams((p) => ({ ...p, noiseAmount: Number(e.target.value) }))
+                      }
+                      className="accent-pea-accent cursor-pointer"
+                    />
+                  </label>
+                )}
+
+                {selectedFilter === 'dust-scratches' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Radius:</span>
+                        <span className="font-mono text-pea-bright">{params.blurRadius} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={5}
+                        value={params.blurRadius}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, blurRadius: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Threshold:</span>
+                        <span className="font-mono text-pea-bright">{params.dustThreshold}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={100}
+                        value={params.dustThreshold}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, dustThreshold: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
                 {selectedFilter === 'noise' && (
                   <label className="flex flex-col space-y-1 text-xs">
                     <div className="flex justify-between">
@@ -415,6 +687,25 @@ export const FilterGalleryModal: React.FC = () => {
                       value={params.noiseAmount}
                       onChange={(e) =>
                         setParams((p) => ({ ...p, noiseAmount: Number(e.target.value) }))
+                      }
+                      className="accent-pea-accent cursor-pointer"
+                    />
+                  </label>
+                )}
+
+                {selectedFilter === 'film-grain' && (
+                  <label className="flex flex-col space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Amount:</span>
+                      <span className="font-mono text-pea-bright">{params.filmGrainAmount}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={1}
+                      max={100}
+                      value={params.filmGrainAmount}
+                      onChange={(e) =>
+                        setParams((p) => ({ ...p, filmGrainAmount: Number(e.target.value) }))
                       }
                       className="accent-pea-accent cursor-pointer"
                     />
@@ -494,6 +785,116 @@ export const FilterGalleryModal: React.FC = () => {
                       value={params.vignetteStrength}
                       onChange={(e) =>
                         setParams((p) => ({ ...p, vignetteStrength: Number(e.target.value) }))
+                      }
+                      className="accent-pea-accent cursor-pointer"
+                    />
+                  </label>
+                )}
+
+                {selectedFilter === 'glow' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Radius:</span>
+                        <span className="font-mono text-pea-bright">{params.blurRadius} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={1}
+                        max={25}
+                        value={params.blurRadius}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, blurRadius: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Intensity:</span>
+                        <span className="font-mono text-pea-bright">{params.glowIntensity}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0.1}
+                        max={1.5}
+                        step={0.05}
+                        value={params.glowIntensity}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, glowIntensity: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Threshold:</span>
+                        <span className="font-mono text-pea-bright">{params.glowThreshold}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={50}
+                        max={240}
+                        value={params.glowThreshold}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, glowThreshold: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
+                {selectedFilter === 'chromatic-aberration' && (
+                  <>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Shift X:</span>
+                        <span className="font-mono text-pea-bright">{params.aberrationShiftX} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-20}
+                        max={20}
+                        value={params.aberrationShiftX}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, aberrationShiftX: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                    <label className="flex flex-col space-y-1 text-xs">
+                      <div className="flex justify-between">
+                        <span>Shift Y:</span>
+                        <span className="font-mono text-pea-bright">{params.aberrationShiftY} px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={-20}
+                        max={20}
+                        value={params.aberrationShiftY}
+                        onChange={(e) =>
+                          setParams((p) => ({ ...p, aberrationShiftY: Number(e.target.value) }))
+                        }
+                        className="accent-pea-accent cursor-pointer"
+                      />
+                    </label>
+                  </>
+                )}
+
+                {selectedFilter === 'lens-distortion' && (
+                  <label className="flex flex-col space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Distortion Amount:</span>
+                      <span className="font-mono text-pea-bright">{params.distortionAmount}</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      value={params.distortionAmount}
+                      onChange={(e) =>
+                        setParams((p) => ({ ...p, distortionAmount: Number(e.target.value) }))
                       }
                       className="accent-pea-accent cursor-pointer"
                     />

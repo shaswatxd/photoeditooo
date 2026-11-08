@@ -67,7 +67,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain lg:overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain sm:overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
@@ -92,7 +92,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                     e.stopPropagation();
                     if (!item.disabled) {
                       if (hasSub) {
-                        setHoveredSubmenuIdx(isSubOpen ? null : idx);
+                        const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+                        setHoveredSubmenuIdx((prev) => (prev === idx && isTouch ? null : idx));
                       } else if (item.onClick) {
                         item.onClick();
                         onClose();
@@ -121,7 +122,9 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                 {/* Nested Submenu Flyout */}
                 {hasSub && isSubOpen && (
                   <div
-                    className="static w-full pl-2 lg:absolute lg:left-full lg:top-0 lg:ml-0.5 lg:w-56 lg:pl-0 bg-pea-darker lg:bg-pea-panel border-l border-pea-border/50 lg:border-l-0 lg:border lg:border-pea-border lg:shadow-2xl z-[110] py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain lg:max-h-[60vh]"
+                    className={`static w-full pl-2 sm:absolute ${
+                      isRightAligned ? 'sm:right-full sm:left-auto sm:mr-0.5' : 'sm:left-full sm:right-auto sm:ml-0.5'
+                    } sm:top-0 sm:w-56 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/50 sm:border-l-0 sm:border sm:border-pea-border sm:shadow-2xl z-[110] py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain sm:max-h-[60vh]`}
                     style={{ minWidth: '13rem' }}
                   >
                     {item.submenu!.map((sub, sIdx) => {

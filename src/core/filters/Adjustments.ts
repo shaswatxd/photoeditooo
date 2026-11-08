@@ -1,5 +1,52 @@
 import { AdjustmentData } from '../../types/editor';
 
+export interface ToneBalance {
+  cyanRed: number;      // -100 to 100
+  magentaGreen: number; // -100 to 100
+  yellowBlue: number;   // -100 to 100
+}
+
+export interface ChannelMixerChannel {
+  r: number;
+  g: number;
+  b: number;
+  constant?: number;
+}
+
+export interface ChannelMixerMatrix {
+  red?: ChannelMixerChannel;
+  green?: ChannelMixerChannel;
+  blue?: ChannelMixerChannel;
+  monochrome?: boolean;
+  mono?: ChannelMixerChannel;
+}
+
+export type SelectiveColorKey =
+  | 'reds'
+  | 'yellows'
+  | 'greens'
+  | 'cyans'
+  | 'blues'
+  | 'magentas'
+  | 'whites'
+  | 'neutrals'
+  | 'blacks';
+
+export interface SelectiveColorValues {
+  cyan: number;
+  magenta: number;
+  yellow: number;
+  black: number;
+}
+
+export type SelectiveColorData = Partial<Record<SelectiveColorKey, SelectiveColorValues>>;
+
+export interface CubeLUT3D {
+  title?: string;
+  size: number;
+  data: Float32Array;
+}
+
 export class Adjustments {
   public static applyInvert(imageData: ImageData): void {
     const data = imageData.data;
@@ -62,6 +109,10 @@ export class Adjustments {
       vibrance?: number;
       saturation?: number;
       hue?: number;
+      whites?: number;
+      blacks?: number;
+      gamma?: number;
+      clarity?: number;
     }
   ): void {
     const {
@@ -75,6 +126,10 @@ export class Adjustments {
       vibrance = 0,
       saturation = 0,
       hue = 0,
+      whites = 0,
+      blacks = 0,
+      gamma = 1.0,
+      clarity = 0,
     } = opts;
 
     if (
@@ -87,7 +142,11 @@ export class Adjustments {
       shadows === 0 &&
       vibrance === 0 &&
       saturation === 0 &&
-      hue === 0
+      hue === 0 &&
+      whites === 0 &&
+      blacks === 0 &&
+      gamma === 1.0 &&
+      clarity === 0
     ) {
       return;
     }
@@ -130,8 +189,8 @@ export class Adjustments {
         b += tintRB;
       }
 
-      // 3. Highlights & Shadows
-      if (highlights !== 0 || shadows !== 0) {
+      // 3. Highlights, Shadows, Whites, Blacks
+      if (highlights !== 0 || shadows !== 0 || whites !== 0 || blacks !== 0) {
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         if (highlights !== 0 && lum > 128) {
           const w = (lum - 128) / 128;
@@ -147,13 +206,43 @@ export class Adjustments {
           g += sShift;
           b += sShift;
         }
+        if (whites !== 0 && lum > 160) {
+          const w = (lum - 160) / 95;
+          const wShift = whites * 0.45 * w;
+          r += wShift;
+          g += wShift;
+          b += wShift;
+        }
+        if (blacks !== 0 && lum < 95) {
+          const w = (95 - lum) / 95;
+          const bShift = blacks * 0.45 * w;
+          r += bShift;
+          g += bShift;
+          b += bShift;
+        }
       }
 
-      // 4. Contrast & Brightness
+      // 4. Clarity, Contrast & Brightness, Gamma
+      if (clarity !== 0) {
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        const midW = Math.max(0, 1 - Math.abs(lum - 128) / 128);
+        const cShift = (clarity / 100) * 0.35 * midW;
+        r = (r - 128) * (1 + cShift) + 128;
+        g = (g - 128) * (1 + cShift) + 128;
+        b = (b - 128) * (1 + cShift) + 128;
+      }
+
       if (contrast !== 0 || brightness !== 0) {
         r = contrastFactor * (r - 128) + 128 + brightness;
         g = contrastFactor * (g - 128) + 128 + brightness;
         b = contrastFactor * (b - 128) + 128 + brightness;
+      }
+
+      if (gamma !== 1.0 && gamma > 0.05) {
+        const invG = 1.0 / gamma;
+        r = Math.pow(Math.max(0, Math.min(255, r)) / 255, invG) * 255;
+        g = Math.pow(Math.max(0, Math.min(255, g)) / 255, invG) * 255;
+        b = Math.pow(Math.max(0, Math.min(255, b)) / 255, invG) * 255;
       }
 
       r = Math.max(0, Math.min(255, r));
@@ -720,6 +809,423 @@ export class Adjustments {
           this.applyCurves(imageData, this.createCurveLut(params.points));
         }
         break;
+      case 'color-balance':
+        this.applyColorBalance(
+          imageData,
+          params.shadows,
+          params.midtones,
+          params.highlights,
+          params.preserveLuminosity ?? true
+        );
+        break;
+      case 'channel-mixer':
+        this.applyChannelMixer(imageData, params);
+        break;
+      case 'selective-color':
+        this.applySelectiveColor(imageData, params.adjustments || {}, params.relative ?? false);
+        break;
+      case 'gradient-map':
+        if (Array.isArray(params.stops)) {
+          this.applyGradientMap(imageData, params.stops);
+        }
+        break;
+      case 'lookup':
+        if (params.lut) {
+          this.apply3DLUT(imageData, params.lut);
+        }
+        break;
+    }
+  }
+
+  /**
+   * Photoshop-standard Color Balance adjustment across Shadows, Midtones, and Highlights.
+   * Modifies Cyan/Red, Magenta/Green, and Yellow/Blue balances with optional luminosity preservation.
+   */
+  public static applyColorBalance(
+    imageData: ImageData,
+    shadows: ToneBalance = { cyanRed: 0, magentaGreen: 0, yellowBlue: 0 },
+    midtones: ToneBalance = { cyanRed: 0, magentaGreen: 0, yellowBlue: 0 },
+    highlights: ToneBalance = { cyanRed: 0, magentaGreen: 0, yellowBlue: 0 },
+    preserveLuminosity: boolean = true
+  ): void {
+    const data = imageData.data;
+    const len = data.length;
+
+    const hasShadows = shadows.cyanRed !== 0 || shadows.magentaGreen !== 0 || shadows.yellowBlue !== 0;
+    const hasMidtones = midtones.cyanRed !== 0 || midtones.magentaGreen !== 0 || midtones.yellowBlue !== 0;
+    const hasHighlights = highlights.cyanRed !== 0 || highlights.magentaGreen !== 0 || highlights.yellowBlue !== 0;
+
+    if (!hasShadows && !hasMidtones && !hasHighlights) return;
+
+    for (let i = 0; i < len; i += 4) {
+      const a = data[i + 3];
+      if (a === 0) continue;
+
+      const r0 = data[i];
+      const g0 = data[i + 1];
+      const b0 = data[i + 2];
+
+      const lum = (0.299 * r0 + 0.587 * g0 + 0.114 * b0) / 255;
+
+      const wS = Math.max(0, 1 - lum * 2);
+      const wH = Math.max(0, (lum - 0.5) * 2);
+      const wM = Math.max(0, 1 - Math.abs(lum - 0.5) * 2);
+
+      const dR = (wS * shadows.cyanRed + wM * midtones.cyanRed + wH * highlights.cyanRed) * 0.6;
+      const dG = (wS * shadows.magentaGreen + wM * midtones.magentaGreen + wH * highlights.magentaGreen) * 0.6;
+      const dB = (wS * shadows.yellowBlue + wM * midtones.yellowBlue + wH * highlights.yellowBlue) * 0.6;
+
+      let r1 = r0 + dR;
+      let g1 = g0 + dG;
+      let b1 = b0 + dB;
+
+      if (preserveLuminosity) {
+        const lum1 = 0.299 * r1 + 0.587 * g1 + 0.114 * b1;
+        const lum0 = 0.299 * r0 + 0.587 * g0 + 0.114 * b0;
+        const diff = lum0 - lum1;
+        r1 += diff;
+        g1 += diff;
+        b1 += diff;
+      }
+
+      data[i] = Math.max(0, Math.min(255, Math.round(r1)));
+      data[i + 1] = Math.max(0, Math.min(255, Math.round(g1)));
+      data[i + 2] = Math.max(0, Math.min(255, Math.round(b1)));
+    }
+  }
+
+  /**
+   * Channel Mixer: recombines source color channels into target channels or grayscale monochrome.
+   */
+  public static applyChannelMixer(
+    imageData: ImageData,
+    matrix: ChannelMixerMatrix
+  ): void {
+    const data = imageData.data;
+    const len = data.length;
+
+    const isMono = !!matrix.monochrome;
+    const mono = matrix.mono || { r: 40, g: 40, b: 20, constant: 0 };
+    const red = matrix.red || { r: 100, g: 0, b: 0, constant: 0 };
+    const green = matrix.green || { r: 0, g: 100, b: 0, constant: 0 };
+    const blue = matrix.blue || { r: 0, g: 0, b: 100, constant: 0 };
+
+    for (let i = 0; i < len; i += 4) {
+      const a = data[i + 3];
+      if (a === 0) continue;
+
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+
+      if (isMono) {
+        const val = Math.max(
+          0,
+          Math.min(
+            255,
+            Math.round((r * mono.r + g * mono.g + b * mono.b) / 100 + (mono.constant ?? 0) * 2.55)
+          )
+        );
+        data[i] = val;
+        data[i + 1] = val;
+        data[i + 2] = val;
+      } else {
+        const nr = Math.max(
+          0,
+          Math.min(
+            255,
+            Math.round((r * red.r + g * red.g + b * red.b) / 100 + (red.constant ?? 0) * 2.55)
+          )
+        );
+        const ng = Math.max(
+          0,
+          Math.min(
+            255,
+            Math.round((r * green.r + g * green.g + b * green.b) / 100 + (green.constant ?? 0) * 2.55)
+          )
+        );
+        const nb = Math.max(
+          0,
+          Math.min(
+            255,
+            Math.round((r * blue.r + g * blue.g + b * blue.b) / 100 + (blue.constant ?? 0) * 2.55)
+          )
+        );
+        data[i] = nr;
+        data[i + 1] = ng;
+        data[i + 2] = nb;
+      }
+    }
+  }
+
+  /**
+   * Photoshop-standard Selective Color adjustment: adjusts CMYK values within specific color ranges.
+   */
+  public static applySelectiveColor(
+    imageData: ImageData,
+    adjustments: SelectiveColorData,
+    relative: boolean = false
+  ): void {
+    const data = imageData.data;
+    const len = data.length;
+
+    for (let i = 0; i < len; i += 4) {
+      const a = data[i + 3];
+      if (a === 0) continue;
+
+      let r = data[i] / 255;
+      let g = data[i + 1] / 255;
+      let b = data[i + 2] / 255;
+
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+
+      const activeAdjustments: { key: SelectiveColorKey; weight: number }[] = [];
+
+      if (r > g && r > b) {
+        activeAdjustments.push({ key: 'reds', weight: (r - Math.max(g, b)) / r });
+      }
+      if (r > b && g > b) {
+        activeAdjustments.push({ key: 'yellows', weight: (Math.min(r, g) - b) / Math.max(r, g) });
+      }
+      if (g > r && g > b) {
+        activeAdjustments.push({ key: 'greens', weight: (g - Math.max(r, b)) / g });
+      }
+      if (g > r && b > r) {
+        activeAdjustments.push({ key: 'cyans', weight: (Math.min(g, b) - r) / Math.max(g, b) });
+      }
+      if (b > r && b > g) {
+        activeAdjustments.push({ key: 'blues', weight: (b - Math.max(r, g)) / b });
+      }
+      if (r > g && b > g) {
+        activeAdjustments.push({ key: 'magentas', weight: (Math.min(r, b) - g) / Math.max(r, b) });
+      }
+      if (min > 0.5) {
+        activeAdjustments.push({ key: 'whites', weight: (min - 0.5) * 2 });
+      }
+      if (max < 0.5) {
+        activeAdjustments.push({ key: 'blacks', weight: (0.5 - max) * 2 });
+      }
+      if (max >= 0.1 && min <= 0.9) {
+        activeAdjustments.push({ key: 'neutrals', weight: 1 - Math.abs(max - 0.5) * 2 });
+      }
+
+      let c = 1 - r;
+      let m = 1 - g;
+      let y = 1 - b;
+      let k = Math.min(c, m, y);
+
+      for (const { key, weight } of activeAdjustments) {
+        const adj = adjustments[key];
+        if (!adj) continue;
+
+        const deltaC = (adj.cyan ?? 0) / 100;
+        const deltaM = (adj.magenta ?? 0) / 100;
+        const deltaY = (adj.yellow ?? 0) / 100;
+        const deltaK = (adj.black ?? 0) / 100;
+
+        if (relative) {
+          c += c * deltaC * weight;
+          m += m * deltaM * weight;
+          y += y * deltaY * weight;
+          k += k * deltaK * weight;
+        } else {
+          c += deltaC * weight;
+          m += deltaM * weight;
+          y += deltaY * weight;
+          k += deltaK * weight;
+        }
+      }
+
+      c = Math.max(0, Math.min(1, c));
+      m = Math.max(0, Math.min(1, m));
+      y = Math.max(0, Math.min(1, y));
+      k = Math.max(0, Math.min(1, k));
+
+      const nr = Math.max(0, Math.min(255, Math.round((1 - Math.min(1, c * (1 - k) + k)) * 255)));
+      const ng = Math.max(0, Math.min(255, Math.round((1 - Math.min(1, m * (1 - k) + k)) * 255)));
+      const nb = Math.max(0, Math.min(255, Math.round((1 - Math.min(1, y * (1 - k) + k)) * 255)));
+
+      data[i] = nr;
+      data[i + 1] = ng;
+      data[i + 2] = nb;
+    }
+  }
+
+  /**
+   * Gradient Map: maps image luminance (0..255) to colors sampled along a gradient ramp.
+   */
+  public static applyGradientMap(
+    imageData: ImageData,
+    stops: { offset: number; color: string }[]
+  ): void {
+    if (!stops || stops.length === 0) return;
+    const sorted = [...stops].sort((a, b) => a.offset - b.offset);
+
+    const lutR = new Uint8Array(256);
+    const lutG = new Uint8Array(256);
+    const lutB = new Uint8Array(256);
+
+    const parseColor = (col: string): [number, number, number] => {
+      if (col.startsWith('#')) {
+        const hex = col.slice(1);
+        if (hex.length === 3) {
+          return [
+            parseInt(hex[0] + hex[0], 16) || 0,
+            parseInt(hex[1] + hex[1], 16) || 0,
+            parseInt(hex[2] + hex[2], 16) || 0,
+          ];
+        }
+        return [
+          parseInt(hex.slice(0, 2), 16) || 0,
+          parseInt(hex.slice(2, 4), 16) || 0,
+          parseInt(hex.slice(4, 6), 16) || 0,
+        ];
+      }
+      return [0, 0, 0];
+    };
+
+    const parsedStops = sorted.map((s) => ({
+      offset: Math.max(0, Math.min(1, s.offset)),
+      rgb: parseColor(s.color),
+    }));
+
+    for (let i = 0; i < 256; i++) {
+      const t = i / 255;
+      if (t <= parsedStops[0].offset) {
+        lutR[i] = parsedStops[0].rgb[0];
+        lutG[i] = parsedStops[0].rgb[1];
+        lutB[i] = parsedStops[0].rgb[2];
+      } else if (t >= parsedStops[parsedStops.length - 1].offset) {
+        const last = parsedStops[parsedStops.length - 1];
+        lutR[i] = last.rgb[0];
+        lutG[i] = last.rgb[1];
+        lutB[i] = last.rgb[2];
+      } else {
+        for (let s = 0; s < parsedStops.length - 1; s++) {
+          const s0 = parsedStops[s];
+          const s1 = parsedStops[s + 1];
+          if (t >= s0.offset && t <= s1.offset) {
+            const range = s1.offset - s0.offset || 1;
+            const frac = (t - s0.offset) / range;
+            lutR[i] = Math.round(s0.rgb[0] + (s1.rgb[0] - s0.rgb[0]) * frac);
+            lutG[i] = Math.round(s0.rgb[1] + (s1.rgb[1] - s0.rgb[1]) * frac);
+            lutB[i] = Math.round(s0.rgb[2] + (s1.rgb[2] - s0.rgb[2]) * frac);
+            break;
+          }
+        }
+      }
+    }
+
+    const data = imageData.data;
+    const len = data.length;
+
+    for (let i = 0; i < len; i += 4) {
+      if (data[i + 3] === 0) continue;
+      const lum = Math.round(0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]);
+      data[i] = lutR[lum];
+      data[i + 1] = lutG[lum];
+      data[i + 2] = lutB[lum];
+    }
+  }
+
+  /**
+   * Parses standard Adobe/Resolve .cube 3D LUT text file into a trilinear grid.
+   */
+  public static parseCubeLUT(cubeText: string): CubeLUT3D | null {
+    const lines = cubeText.split(/\r?\n/);
+    let size = 0;
+    let title = '';
+    const rgbValues: number[] = [];
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line || line.startsWith('#')) continue;
+
+      if (line.startsWith('TITLE')) {
+        title = line.replace(/^TITLE\s*"?/, '').replace(/"?$/, '');
+        continue;
+      }
+      if (line.startsWith('LUT_3D_SIZE')) {
+        const parts = line.split(/\s+/);
+        size = parseInt(parts[1], 10) || 0;
+        continue;
+      }
+      if (line.startsWith('LUT_1D_SIZE')) {
+        continue;
+      }
+
+      const parts = line.split(/\s+/).map(Number);
+      if (parts.length >= 3 && !isNaN(parts[0]) && !isNaN(parts[1]) && !isNaN(parts[2])) {
+        rgbValues.push(parts[0], parts[1], parts[2]);
+      }
+    }
+
+    if (size <= 1 || rgbValues.length < size * size * size * 3) {
+      return null;
+    }
+
+    return {
+      title,
+      size,
+      data: new Float32Array(rgbValues.slice(0, size * size * size * 3)),
+    };
+  }
+
+  /**
+   * Applies a 3D LUT to an ImageData buffer using trilinear interpolation.
+   */
+  public static apply3DLUT(imageData: ImageData, lut: CubeLUT3D): void {
+    const data = imageData.data;
+    const len = data.length;
+    const size = lut.size;
+    const lutData = lut.data;
+    const maxIdx = size - 1;
+
+    for (let i = 0; i < len; i += 4) {
+      if (data[i + 3] === 0) continue;
+
+      const r = (data[i] / 255) * maxIdx;
+      const g = (data[i + 1] / 255) * maxIdx;
+      const b = (data[i + 2] / 255) * maxIdx;
+
+      const r0 = Math.floor(r);
+      const r1 = Math.min(maxIdx, r0 + 1);
+      const g0 = Math.floor(g);
+      const g1 = Math.min(maxIdx, g0 + 1);
+      const b0 = Math.floor(b);
+      const b1 = Math.min(maxIdx, b0 + 1);
+
+      const dr = r - r0;
+      const dg = g - g0;
+      const db = b - b0;
+
+      const sample = (ir: number, ig: number, ib: number, ch: number) => {
+        const idx = (ib * size * size + ig * size + ir) * 3 + ch;
+        return lutData[idx];
+      };
+
+      for (let ch = 0; ch < 3; ch++) {
+        const c000 = sample(r0, g0, b0, ch);
+        const c100 = sample(r1, g0, b0, ch);
+        const c010 = sample(r0, g1, b0, ch);
+        const c110 = sample(r1, g1, b0, ch);
+        const c001 = sample(r0, g0, b1, ch);
+        const c101 = sample(r1, g0, b1, ch);
+        const c011 = sample(r0, g1, b1, ch);
+        const c111 = sample(r1, g1, b1, ch);
+
+        const c00 = c000 * (1 - dr) + c100 * dr;
+        const c10 = c010 * (1 - dr) + c110 * dr;
+        const c01 = c001 * (1 - dr) + c101 * dr;
+        const c11 = c011 * (1 - dr) + c111 * dr;
+
+        const c0 = c00 * (1 - dg) + c10 * dg;
+        const c1 = c01 * (1 - dg) + c11 * dg;
+
+        const c = c0 * (1 - db) + c1 * db;
+        data[i + ch] = Math.max(0, Math.min(255, Math.round(c * 255)));
+      }
     }
   }
 }

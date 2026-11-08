@@ -133,6 +133,12 @@ export interface EditorStore {
   pan: Point;
   rulerVisible: boolean;
   gridVisible: boolean;
+  beforeAfterMode: 'off' | 'split' | 'side-by-side';
+  beforeSnapshot: HTMLCanvasElement | null;
+  beforeAfterSplit: number;
+  toggleBeforeAfter: (mode?: 'off' | 'split' | 'side-by-side') => void;
+  setBeforeAfterSplit: (split: number) => void;
+  captureBeforeSnapshot: () => void;
 
   // Guides & Snapping
   guides: Guide[];
@@ -148,7 +154,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'elements' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'elements' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | null;
   stockPhotosInitialQuery: string | null;
   setStockPhotosInitialQuery: (query: string | null) => void;
   editingTextLayerId: string | null;
@@ -296,6 +302,10 @@ export interface EditorStore {
   aiBusy: boolean;
   selectSubject: () => Promise<boolean>;
   removeBackground: () => Promise<boolean>;
+  blurBackground: (radius?: number) => boolean;
+  replaceBackground: (r?: number, g?: number, b?: number) => boolean;
+  blurFaces: (radius?: number) => boolean;
+  createMaskFromSubject: () => boolean;
   contentAwareFill: () => boolean;
 }
 
@@ -383,6 +393,12 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     transformControls: false,
     autoSelect: true,
     penMode: 'path',
+    cloneAligned: true,
+    cloneSample: 'current',
+    cloneHardness: 80,
+    cloneOpacity: 1.0,
+    patchFeather: 3,
+    patchMode: 'source',
   };
 
   const defaultTransformState: TransformState = {
@@ -398,6 +414,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     rotation: 0,
     scaleX: 1,
     scaleY: 1,
+    skewX: 0,
+    skewY: 0,
+    mode: 'free',
   };
 
   return {
@@ -461,7 +480,17 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       // 3. Clear previous history snapshots to reclaim layer canvases
       history.clear();
 
+      if (state.beforeSnapshot) {
+        try {
+          state.beforeSnapshot.width = 0;
+          state.beforeSnapshot.height = 0;
+        } catch {}
+      }
+
       set({
+        beforeSnapshot: null,
+        beforeAfterMode: 'off',
+        beforeAfterSplit: 0.5,
         transformState: defaultTransformState,
         cropRect: null,
         guides: [],
@@ -748,6 +777,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         lastSavedAt: Date.now(),
         discardConfirmation: null,
       });
+      get().captureBeforeSnapshot();
     },
 
     loadSampleProject: () => {
@@ -800,6 +830,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         lastSavedAt: Date.now(),
         discardConfirmation: null,
       });
+      get().captureBeforeSnapshot();
     },
     documents: [],
     activeDocumentId: null,
@@ -883,6 +914,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     pan: { x: 0, y: 0 },
     rulerVisible: false,
     gridVisible: false,
+    beforeAfterMode: 'off',
+    beforeSnapshot: null,
+    beforeAfterSplit: 0.5,
     guides: [],
     snapToGuides: true,
     activeSmartGuides: [],
@@ -1277,9 +1311,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         const localY = transformState.y - layer.y;
         const cx = localX + nw / 2;
         const cy = localY + nh / 2;
+        const tanX = Math.tan(transformState.skewX || 0);
+        const tanY = Math.tan(transformState.skewY || 0);
         layer.ctx.translate(cx, cy);
         if (rad) {
           layer.ctx.rotate(rad);
+        }
+        if (tanX || tanY) {
+          layer.ctx.transform(1, tanY, tanX, 1, 0, 0);
         }
         layer.ctx.imageSmoothingEnabled = true;
         layer.ctx.imageSmoothingQuality = 'high';
@@ -1309,11 +1348,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return;
       }
 
-      const rad = transformState.rotation;
+      const rad = transformState.rotation || 0;
+      const tanX = Math.tan(transformState.skewX || 0);
+      const tanY = Math.tan(transformState.skewY || 0);
       const nw = Math.max(1, Math.round(Math.abs(transformState.width * transformState.scaleX)));
       const nh = Math.max(1, Math.round(Math.abs(transformState.height * transformState.scaleY)));
 
-      if (Math.abs(rad) < 0.001) {
+      if (Math.abs(rad) < 0.001 && Math.abs(tanX) < 0.001 && Math.abs(tanY) < 0.001) {
         const newCanvas = createCanvas(nw, nh);
         const nCtx = newCanvas.getContext('2d');
         if (nCtx) {
@@ -1328,17 +1369,37 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.x = Math.round(transformState.x);
         layer.y = Math.round(transformState.y);
       } else {
-        const cos = Math.abs(Math.cos(rad));
-        const sin = Math.abs(Math.sin(rad));
-        const bbW = Math.max(1, Math.round(nw * cos + nh * sin));
-        const bbH = Math.max(1, Math.round(nw * sin + nh * cos));
+        const corners = [
+          [-nw / 2, -nh / 2],
+          [nw / 2, -nh / 2],
+          [nw / 2, nh / 2],
+          [-nw / 2, nh / 2],
+        ];
+        const cos = Math.cos(rad);
+        const sin = Math.sin(rad);
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+
+        for (const [ccx, ccy] of corners) {
+          const kx = ccx + tanX * ccy;
+          const ky = ccy + tanY * ccx;
+          const rx = kx * cos - ky * sin;
+          const ry = kx * sin + ky * cos;
+          if (rx < minX) minX = rx;
+          if (rx > maxX) maxX = rx;
+          if (ry < minY) minY = ry;
+          if (ry > maxY) maxY = ry;
+        }
+
+        const bbW = Math.max(1, Math.ceil(maxX - minX));
+        const bbH = Math.max(1, Math.ceil(maxY - minY));
         const newCanvas = createCanvas(bbW, bbH);
         const nCtx = newCanvas.getContext('2d');
         if (nCtx) {
           nCtx.imageSmoothingEnabled = true;
           nCtx.imageSmoothingQuality = 'high';
           nCtx.translate(bbW / 2, bbH / 2);
-          nCtx.rotate(rad);
+          if (rad) nCtx.rotate(rad);
+          if (tanX || tanY) nCtx.transform(1, tanY, tanX, 1, 0, 0);
           nCtx.drawImage(transformState.originalSnapshot, -nw / 2, -nh / 2, nw, nh);
         }
         const centerX = transformState.x + nw / 2;
@@ -1573,6 +1634,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         lastSavedAt: Date.now(),
         discardConfirmation: null,
       });
+      get().captureBeforeSnapshot();
     },
 
     setActiveTool: (tool) => set({ activeTool: tool }),
@@ -3072,6 +3134,32 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
     toggleRuler: () => set((state) => ({ rulerVisible: !state.rulerVisible })),
     toggleGrid: () => set((state) => ({ gridVisible: !state.gridVisible })),
+    captureBeforeSnapshot: () => {
+      const state = get();
+      if (!state.hasDocument || state.layers.length === 0) return;
+      const snap = createCanvas(state.document.width, state.document.height);
+      const ctx = snap.getContext('2d');
+      if (ctx) {
+        Compositor.compositeLayers(state.layers, ctx, state.document.width, state.document.height, false);
+        set({ beforeSnapshot: snap });
+      }
+    },
+    toggleBeforeAfter: (mode) => {
+      const state = get();
+      const nextMode =
+        mode !== undefined
+          ? mode
+          : state.beforeAfterMode === 'off'
+          ? 'split'
+          : 'off';
+      if (nextMode !== 'off' && !state.beforeSnapshot) {
+        state.captureBeforeSnapshot();
+      }
+      set({ beforeAfterMode: nextMode });
+    },
+    setBeforeAfterSplit: (split) => {
+      set({ beforeAfterSplit: Math.max(0.01, Math.min(0.99, split)) });
+    },
 
     pushHistory: (description, options) => {
       const state = get();
@@ -3273,6 +3361,70 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (success) {
         set({ layers: [...state.layers], isDirty: true });
         get().pushHistory('Content-Aware Fill');
+      }
+      return success;
+    },
+
+    blurBackground: (radius = 8) => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      const success = SmartSegmentation.blurBackground(
+        activeLayer,
+        state.document.width,
+        state.document.height,
+        radius
+      );
+      if (success) {
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Blur Background (AI)');
+      }
+      return success;
+    },
+
+    replaceBackground: (r = 240, g = 240, b = 240) => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      const success = SmartSegmentation.replaceBackground(
+        activeLayer,
+        state.document.width,
+        state.document.height,
+        r,
+        g,
+        b
+      );
+      if (success) {
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Replace Background (AI)');
+      }
+      return success;
+    },
+
+    blurFaces: (radius = 12) => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      const success = SmartSegmentation.blurFaces(activeLayer, radius);
+      if (success) {
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Privacy Face Blur');
+      }
+      return success;
+    },
+
+    createMaskFromSubject: () => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      const success = SmartSegmentation.createMaskFromSubject(
+        activeLayer,
+        state.document.width,
+        state.document.height
+      );
+      if (success) {
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Subject to Layer Mask');
       }
       return success;
     },

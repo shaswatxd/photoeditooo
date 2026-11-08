@@ -40,6 +40,15 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Export As (Alt+Shift+Ctrl+W)
+      if (e.altKey && e.shiftKey && isCtrl && (e.key === 'w' || e.key === 'W')) {
+        if (store.hasDocument) {
+          e.preventDefault();
+          store.openModal('export-as');
+        }
+        return;
+      }
+
       // Close Document (Ctrl+W)
       if (isCtrl && (e.key === 'w' || e.key === 'W')) {
         if (store.hasDocument) {
@@ -198,6 +207,24 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Color Balance & Grading (Ctrl+B)
+      if (isCtrl && (e.key === 'b' || e.key === 'B')) {
+        e.preventDefault();
+        if (store.hasDocument && store.activeLayerId) {
+          store.openModal('color-grading');
+        }
+        return;
+      }
+
+      // Liquify & Warp (Shift+Ctrl+X)
+      if (isCtrl && e.shiftKey && (e.key === 'x' || e.key === 'X')) {
+        e.preventDefault();
+        if (store.hasDocument && store.activeLayerId) {
+          store.openModal('liquify');
+        }
+        return;
+      }
+
       // Brush Size '[' and ']'
       if (e.key === '[') {
         e.preventDefault();
@@ -214,6 +241,15 @@ export function useKeyboardShortcuts() {
         return;
       }
 
+      // Select and Mask (Alt+Ctrl+R)
+      if (isCtrl && e.altKey && (e.key === 'r' || e.key === 'R')) {
+        e.preventDefault();
+        if (store.hasDocument) {
+          store.openModal('select-and-mask');
+        }
+        return;
+      }
+
       // Toggle Rulers (Ctrl+R) - prevent native browser page reload!
       if (isCtrl && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault();
@@ -225,6 +261,15 @@ export function useKeyboardShortcuts() {
       if (e.key === 'F7') {
         e.preventDefault();
         store.toggleSidebar();
+        return;
+      }
+
+      // Toggle Before / After Split View (\ - backslash, Lightroom/Photoshop standard)
+      if (e.key === '\\' && !isCtrl && !e.altKey && !e.metaKey) {
+        if (store.hasDocument) {
+          e.preventDefault();
+          store.toggleBeforeAfter();
+        }
         return;
       }
 

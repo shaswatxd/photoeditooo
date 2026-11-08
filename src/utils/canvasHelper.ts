@@ -260,6 +260,10 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     }),
     drawImage: (src: any, ...args: any[]) => {
       if (src && src._buffer) {
+        let sx = 0;
+        let sy = 0;
+        let sw = src.width;
+        let sh = src.height;
         let dx = 0;
         let dy = 0;
         if (args.length === 2) {
@@ -269,18 +273,24 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
           dx = Math.floor(args[0]);
           dy = Math.floor(args[1]);
         } else if (args.length >= 8) {
+          sx = Math.floor(args[0]);
+          sy = Math.floor(args[1]);
+          sw = Math.floor(args[2]);
+          sh = Math.floor(args[3]);
           dx = Math.floor(args[4]);
           dy = Math.floor(args[5]);
         }
-        const sw = src.width;
-        const sh = src.height;
         for (let r = 0; r < sh; r++) {
+          const sr = sy + r;
+          if (sr < 0 || sr >= src.height) continue;
           const tr = dy + r;
           if (tr < 0 || tr >= clamped.height) continue;
           for (let c = 0; c < sw; c++) {
+            const sc = sx + c;
+            if (sc < 0 || sc >= src.width) continue;
             const tc = dx + c;
             if (tc < 0 || tc >= clamped.width) continue;
-            const sIdx = (r * sw + c) * 4;
+            const sIdx = (sr * src.width + sc) * 4;
             const tIdx = (tr * clamped.width + tc) * 4;
             if (src._buffer[sIdx + 3] > 0) {
               buf[tIdx] = src._buffer[sIdx];
@@ -344,6 +354,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     },
     setTransform: () => {},
     resetTransform: () => {},
+    transform: () => {},
     rotate: () => {},
     scale: () => {},
     translate: () => {},

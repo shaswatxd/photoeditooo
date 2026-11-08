@@ -8,6 +8,7 @@ export type ToolType =
   | 'crop'
   | 'eyedropper'
   | 'healing'
+  | 'patch'
   | 'brush'
   | 'clone-stamp'
   | 'eraser'
@@ -90,7 +91,12 @@ export interface AdjustmentData {
     | 'black-white'
     | 'sepia'
     | 'threshold'
-    | 'posterize';
+    | 'posterize'
+    | 'color-balance'
+    | 'channel-mixer'
+    | 'selective-color'
+    | 'gradient-map'
+    | 'lookup';
   params: Record<string, any>;
 }
 
@@ -275,6 +281,12 @@ export interface ToolOptions {
   transformControls?: boolean;
   autoSelect?: boolean;
   penMode?: 'path' | 'shape';
+  cloneAligned?: boolean;
+  cloneSample?: 'current' | 'all';
+  cloneHardness?: number;
+  cloneOpacity?: number;
+  patchFeather?: number;
+  patchMode?: 'source' | 'destination';
 }
 
 export type TransformTarget = 'layer' | 'selection-content' | 'selection-bounds';
@@ -292,6 +304,9 @@ export interface TransformState {
   rotation: number; // In radians
   scaleX: number;
   scaleY: number;
+  skewX?: number;
+  skewY?: number;
+  mode?: 'free' | 'skew' | 'distort' | 'perspective';
 }
 
 export interface DocumentState {

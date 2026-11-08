@@ -161,6 +161,29 @@ export const ToolOptionsBar: React.FC = () => {
               <span className="text-[10px] text-pea-text/50">°</span>
             </label>
 
+            {/* Skew H & V */}
+            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+              <span className="text-pea-text/70">Skew H:</span>
+              <input
+                type="number"
+                value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
+                onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
+                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">°</span>
+            </label>
+
+            <label className="flex items-center space-x-1">
+              <span className="text-pea-text/70">V:</span>
+              <input
+                type="number"
+                value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
+                onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
+                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span className="text-[10px] text-pea-text/50">°</span>
+            </label>
+
             {/* Commit and Cancel Buttons */}
             <div className="flex items-center space-x-1.5 border-l border-pea-border pl-3">
               <button
@@ -435,6 +458,32 @@ export const ToolOptionsBar: React.FC = () => {
                 {Math.round(toolOptions.brushHardness * 100)}%
               </span>
             </label>
+
+            {activeTool === 'clone-stamp' && (
+              <>
+                <label className="flex items-center space-x-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={toolOptions.cloneAligned ?? true}
+                    onChange={(e) => setToolOptions({ cloneAligned: e.target.checked })}
+                    className="accent-pea-accent cursor-pointer"
+                  />
+                  <span>Aligned</span>
+                </label>
+
+                <label className="flex items-center space-x-1">
+                  <span className="text-pea-text/70">Sample:</span>
+                  <select
+                    value={toolOptions.cloneSample ?? 'current'}
+                    onChange={(e) => setToolOptions({ cloneSample: e.target.value as any })}
+                    className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none"
+                  >
+                    <option value="current">Current Layer</option>
+                    <option value="all">All Layers</option>
+                  </select>
+                </label>
+              </>
+            )}
           </div>
         )}
 
@@ -510,6 +559,38 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
             <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
               Paint over spots, blemishes, or dust to seamlessly remove them
+            </span>
+          </div>
+        )}
+
+        {/* Patch Tool Controls */}
+        {activeTool === 'patch' && (
+          <div className="flex items-center space-x-3">
+            <label className="flex items-center space-x-1.5">
+              <span>Patch:</span>
+              <select
+                value={toolOptions.patchMode ?? 'source'}
+                onChange={(e) => setToolOptions({ patchMode: e.target.value as any })}
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              >
+                <option value="source">Source (Sample Clean Area)</option>
+                <option value="destination">Destination (Clone to Target)</option>
+              </select>
+            </label>
+            <label className="flex items-center space-x-1.5">
+              <span>Feather:</span>
+              <input
+                type="range"
+                min="0"
+                max="15"
+                value={toolOptions.patchFeather ?? 3}
+                onChange={(e) => setToolOptions({ patchFeather: Number(e.target.value) })}
+                className="w-16 accent-pea-accent cursor-pointer"
+              />
+              <span className="font-mono w-6 text-right">{toolOptions.patchFeather ?? 3}px</span>
+            </label>
+            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
+              Make a selection, then drag inside it to blend seamlessly
             </span>
           </div>
         )}

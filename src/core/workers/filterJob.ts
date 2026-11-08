@@ -5,29 +5,51 @@ export type FilterId =
   | 'gaussian-blur'
   | 'box-blur'
   | 'motion-blur'
+  | 'surface-blur'
+  | 'lens-blur'
+  | 'radial-blur'
   | 'sharpen'
+  | 'unsharp-mask'
   | 'high-pass'
+  | 'median'
+  | 'reduce-noise'
+  | 'dust-scratches'
   | 'noise'
+  | 'film-grain'
   | 'mosaic'
   | 'edge-detect'
   | 'emboss'
   | 'posterize'
   | 'solarize'
-  | 'vignette';
+  | 'vignette'
+  | 'glow'
+  | 'chromatic-aberration'
+  | 'lens-distortion';
 
 export const FILTER_IDS: readonly FilterId[] = [
   'gaussian-blur',
   'box-blur',
   'motion-blur',
+  'surface-blur',
+  'lens-blur',
+  'radial-blur',
   'sharpen',
+  'unsharp-mask',
   'high-pass',
+  'median',
+  'reduce-noise',
+  'dust-scratches',
   'noise',
+  'film-grain',
   'mosaic',
   'edge-detect',
   'emboss',
   'posterize',
   'solarize',
   'vignette',
+  'glow',
+  'chromatic-aberration',
+  'lens-distortion',
 ];
 
 export interface FilterParams {
@@ -39,6 +61,19 @@ export interface FilterParams {
   posterizeLevels?: number;
   solarizeThreshold?: number;
   vignetteStrength?: number;
+  surfaceThreshold?: number;
+  lensBrightness?: number;
+  radialMode?: 'spin' | 'zoom';
+  radialAmount?: number;
+  unsharpAmount?: number;
+  unsharpThreshold?: number;
+  dustThreshold?: number;
+  filmGrainAmount?: number;
+  glowIntensity?: number;
+  glowThreshold?: number;
+  aberrationShiftX?: number;
+  aberrationShiftY?: number;
+  distortionAmount?: number;
 }
 
 export interface ProAdjustmentParams {
@@ -52,6 +87,10 @@ export interface ProAdjustmentParams {
   vibrance: number;
   saturation: number;
   hue: number;
+  whites?: number;
+  blacks?: number;
+  gamma?: number;
+  clarity?: number;
 }
 
 export interface FilterJobPayload {
@@ -132,14 +171,59 @@ export function applyFilterToPixels(
         params.motionDistance ?? 12
       );
       break;
+    case 'surface-blur':
+      Convolution.applySurfaceBlur(
+        imgData,
+        params.blurRadius ?? 5,
+        params.surfaceThreshold ?? 25
+      );
+      break;
+    case 'lens-blur':
+      Convolution.applyLensBlur(
+        imgData,
+        params.blurRadius ?? 6,
+        params.lensBrightness ?? 0
+      );
+      break;
+    case 'radial-blur':
+      Convolution.applyRadialBlur(
+        imgData,
+        params.radialMode ?? 'spin',
+        params.radialAmount ?? 10
+      );
+      break;
     case 'sharpen':
       Convolution.applySharpen(imgData);
+      break;
+    case 'unsharp-mask':
+      Convolution.applyUnsharpMask(
+        imgData,
+        params.blurRadius ?? 2,
+        params.unsharpAmount ?? 100,
+        params.unsharpThreshold ?? 0
+      );
       break;
     case 'high-pass':
       Convolution.applyHighPass(imgData);
       break;
+    case 'median':
+      Convolution.applyMedian(imgData, params.blurRadius ?? 2);
+      break;
+    case 'reduce-noise':
+      Convolution.applyReduceNoise(imgData, params.noiseAmount ?? 5);
+      break;
+    case 'dust-scratches':
+      Convolution.applyDustAndScratches(
+        imgData,
+        params.blurRadius ?? 2,
+        params.dustThreshold ?? 15
+      );
+      break;
     case 'noise':
       Convolution.applyNoise(imgData, params.noiseAmount ?? 30);
+      break;
+    case 'film-grain':
+      Convolution.applyFilmGrain(imgData, params.filmGrainAmount ?? 20);
       break;
     case 'mosaic':
       Convolution.applyMosaic(imgData, Math.max(2, Math.round(params.mosaicSize ?? 10)));
@@ -158,6 +242,27 @@ export function applyFilterToPixels(
       break;
     case 'vignette':
       Convolution.applyVignette(imgData, params.vignetteStrength ?? 0.6);
+      break;
+    case 'glow':
+      Convolution.applyGlow(
+        imgData,
+        params.blurRadius ?? 8,
+        params.glowIntensity ?? 0.5,
+        params.glowThreshold ?? 160
+      );
+      break;
+    case 'chromatic-aberration':
+      Convolution.applyChromaticAberration(
+        imgData,
+        params.aberrationShiftX ?? 4,
+        params.aberrationShiftY ?? 0
+      );
+      break;
+    case 'lens-distortion':
+      Convolution.applyLensDistortion(
+        imgData,
+        params.distortionAmount ?? 20
+      );
       break;
     default:
       throw new Error(`Unknown filter: ${String(filter)}`);

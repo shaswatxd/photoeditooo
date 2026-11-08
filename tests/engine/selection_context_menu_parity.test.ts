@@ -164,4 +164,39 @@ describe('Photopea Selection Operations & Context Menu Parity', () => {
     store.openModal(null);
     expect(useEditorStore.getState().modalOpen).toBeNull();
   });
+
+  it('should trigger prompt modal for Modify selection operations and apply correctly', () => {
+    const store = useEditorStore.getState();
+    store.initDocument({ name: 'ModifyTest', width: 300, height: 300 });
+    store.selectionMask.setRect(50, 50, 100, 100);
+
+    // Test prompt modal open and confirm for Expand
+    store.openPromptModal({
+      title: 'Expand Selection',
+      label: 'Expand by (pixels):',
+      defaultValue: '5',
+      confirmText: 'Expand',
+      onConfirm: (val) => {
+        const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
+        const cur = useEditorStore.getState();
+        cur.selectionMask.expand(px, cur.document.width, cur.document.height);
+        useEditorStore.setState({ selectionMask: cur.selectionMask });
+        cur.pushHistory(`Expand Selection (${px}px)`);
+      },
+    });
+
+    const modalState = useEditorStore.getState().promptModal;
+    expect(modalState).toBeDefined();
+    expect(modalState?.isOpen).toBe(true);
+    expect(modalState?.title).toBe('Expand Selection');
+
+    // Confirm expand by 10px
+    modalState?.onConfirm('10');
+    store.closePromptModal();
+
+    const afterExpand = useEditorStore.getState();
+    expect(afterExpand.promptModal).toBeNull();
+    expect(afterExpand.selectionMask.rect).toEqual({ x: 40, y: 40, width: 120, height: 120 });
+    expect(afterExpand.historyEntries.some((h) => h.description.includes('Expand Selection (10px)'))).toBe(true);
+  });
 });

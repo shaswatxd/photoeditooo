@@ -301,6 +301,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
+      label: 'Export As...',
+      shortcut: 'Alt+Shift+Ctrl+W',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('export-as'),
+    },
+    {
       label: 'Export for Social',
       disabled: !store.hasDocument,
       submenu: SOCIAL_PRESETS.map((preset) => ({
@@ -397,6 +403,33 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Remove Background (AI)',
       disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
       onClick: handleRemoveBackground,
+    },
+    {
+      label: 'Blur Background (Portrait Bokeh AI)...',
+      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      onClick: () => {
+        const ok = store.blurBackground(10);
+        if (ok) notify('Portrait background blur applied', 'success');
+        else notify('Could not detect distinct background', 'warn');
+      },
+    },
+    {
+      label: 'Replace Background with Studio Backdrop...',
+      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      onClick: () => {
+        const ok = store.replaceBackground(245, 245, 248);
+        if (ok) notify('Replaced background with studio backdrop', 'success');
+        else notify('Could not detect distinct subject', 'warn');
+      },
+    },
+    {
+      label: 'Privacy Face Blur (AI)...',
+      disabled: !store.hasDocument || isLayerLocked,
+      onClick: () => {
+        const ok = store.blurFaces(14);
+        if (ok) notify('Detected facial regions blurred for privacy', 'success');
+        else notify('No prominent faces detected on this layer', 'info');
+      },
     },
     {
       label: 'Select Subject (AI)',
@@ -557,6 +590,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       shortcut: 'Ctrl+M',
       disabled: isLayerLocked,
       onClick: () => store.openModal('curves'),
+    },
+    {
+      label: 'Color Grading & Balance...',
+      shortcut: 'Ctrl+B',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('color-grading'),
     },
     {
       label: 'Image Size...',
@@ -831,6 +870,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: handleSelectSubject,
     },
     {
+      label: 'Create Layer Mask from Subject (AI)',
+      disabled: !store.hasDocument || isLayerLocked,
+      onClick: () => {
+        const ok = store.createMaskFromSubject();
+        if (ok) notify('Created Layer Mask from AI Subject', 'success');
+        else notify('Could not clearly isolate subject', 'warn');
+      },
+    },
+    {
       label: 'Remove Background (AI)',
       disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
       onClick: handleRemoveBackground,
@@ -840,6 +888,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Color Range...',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('color-range'),
+    },
+    {
+      label: 'Select and Mask (Refine Edge)...',
+      shortcut: 'Alt+Ctrl+R',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('select-and-mask'),
     },
     { divider: true },
     {
@@ -956,6 +1010,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       onClick: () => store.openModal('filter-gallery'),
     },
+    {
+      label: 'Liquify & Mesh Warp...',
+      shortcut: 'Shift+Ctrl+X',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('liquify'),
+    },
     { divider: true },
     {
       label: 'Blur',
@@ -968,6 +1028,18 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         {
           label: 'Box Blur (3px)...',
           onClick: () => applyActiveLayerFilter('Box Blur', (d) => Convolution.applyBoxBlur(d, 3)),
+        },
+        {
+          label: 'Surface Blur (5px)...',
+          onClick: () => applyActiveLayerFilter('Surface Blur', (d) => Convolution.applySurfaceBlur(d, 5, 25)),
+        },
+        {
+          label: 'Lens Blur (6px)...',
+          onClick: () => applyActiveLayerFilter('Lens Blur', (d) => Convolution.applyLensBlur(d, 6, 0)),
+        },
+        {
+          label: 'Radial Blur (Spin)...',
+          onClick: () => applyActiveLayerFilter('Radial Blur', (d) => Convolution.applyRadialBlur(d, 'spin', 10)),
         },
         {
           label: 'Motion Blur Horizontal...',
@@ -988,15 +1060,27 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
         },
         {
+          label: 'Unsharp Mask (2px, 100%)...',
+          onClick: () => applyActiveLayerFilter('Unsharp Mask', (d) => Convolution.applyUnsharpMask(d, 2, 100, 0)),
+        },
+        {
           label: 'High Pass...',
           onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
         },
       ],
     },
     {
-      label: 'Distort',
+      label: 'Distort & Optics',
       disabled: isLayerLocked,
       submenu: [
+        {
+          label: 'Lens Distortion (20)...',
+          onClick: () => applyActiveLayerFilter('Lens Distortion', (d) => Convolution.applyLensDistortion(d, 20)),
+        },
+        {
+          label: 'Chromatic Aberration (4px)...',
+          onClick: () => applyActiveLayerFilter('Chromatic Aberration', (d) => Convolution.applyChromaticAberration(d, 4, 0)),
+        },
         {
           label: 'Ripple...',
           onClick: () => applyActiveLayerFilter('Ripple', (d) => Convolution.applyRipple(d, 8, 30)),
@@ -1036,6 +1120,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       submenu: [
         {
+          label: 'Glow / Bloom...',
+          onClick: () => applyActiveLayerFilter('Glow', (d) => Convolution.applyGlow(d, 8, 0.5, 160)),
+        },
+        {
           label: 'Find Edges',
           onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
         },
@@ -1050,12 +1138,28 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       ],
     },
     {
-      label: 'Noise',
+      label: 'Noise & Restoration',
       disabled: isLayerLocked,
       submenu: [
         {
+          label: 'Median (2px)...',
+          onClick: () => applyActiveLayerFilter('Median', (d) => Convolution.applyMedian(d, 2)),
+        },
+        {
+          label: 'Reduce Noise (5)...',
+          onClick: () => applyActiveLayerFilter('Reduce Noise', (d) => Convolution.applyReduceNoise(d, 5)),
+        },
+        {
+          label: 'Dust & Scratches...',
+          onClick: () => applyActiveLayerFilter('Dust & Scratches', (d) => Convolution.applyDustAndScratches(d, 2, 15)),
+        },
+        {
           label: 'Add Noise (25)...',
           onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+        },
+        {
+          label: 'Film Grain (20)...',
+          onClick: () => applyActiveLayerFilter('Film Grain', (d) => Convolution.applyFilmGrain(d, 20)),
         },
       ],
     },
@@ -1111,6 +1215,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Clear Guides',
       disabled: store.guides.length === 0,
       onClick: () => store.clearGuides(),
+    },
+    { divider: true },
+    {
+      label: store.beforeAfterMode !== 'off' ? '✓ Before / After Split View' : 'Before / After Split View',
+      shortcut: '\\',
+      disabled: !store.hasDocument,
+      onClick: () => store.toggleBeforeAfter(),
     },
   ];
 

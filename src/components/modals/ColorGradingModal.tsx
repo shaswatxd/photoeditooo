@@ -1,0 +1,755 @@
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+import {
+  Adjustments,
+  ToneBalance,
+  ChannelMixerMatrix,
+  SelectiveColorData,
+  SelectiveColorKey,
+  CubeLUT3D,
+} from '../../core/filters/Adjustments';
+import { X, Check, RotateCcw, Upload, Palette } from 'lucide-react';
+
+export const ColorGradingModal: React.FC = () => {
+  const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
+  const activeLayer = layers.find((l) => l.id === activeLayerId);
+
+  const [activeTab, setActiveTab] = useState<
+    'color-balance' | 'channel-mixer' | 'selective-color' | 'gradient-map' | 'lut'
+  >('color-balance');
+
+  // 1. Color Balance state
+  const [cbTone, setCbTone] = useState<'shadows' | 'midtones' | 'highlights'>('midtones');
+  const [cbShadows, setCbShadows] = useState<ToneBalance>({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
+  const [cbMidtones, setCbMidtones] = useState<ToneBalance>({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
+  const [cbHighlights, setCbHighlights] = useState<ToneBalance>({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
+  const [cbPreserveLum, setCbPreserveLum] = useState(true);
+
+  // 2. Channel Mixer state
+  const [cmOutput, setCmOutput] = useState<'red' | 'green' | 'blue' | 'mono'>('red');
+  const [cmMatrix, setCmMatrix] = useState<ChannelMixerMatrix>({
+    red: { r: 100, g: 0, b: 0, constant: 0 },
+    green: { r: 0, g: 100, b: 0, constant: 0 },
+    blue: { r: 0, g: 0, b: 100, constant: 0 },
+    mono: { r: 40, g: 40, b: 20, constant: 0 },
+    monochrome: false,
+  });
+
+  // 3. Selective Color state
+  const [scColor, setScColor] = useState<SelectiveColorKey>('reds');
+  const [scData, setScData] = useState<SelectiveColorData>({});
+  const [scRelative, setScRelative] = useState(true);
+
+  // 4. Gradient Map state
+  const [gmPreset, setGmPreset] = useState<'bw' | 'sepia' | 'sunset' | 'cyberpunk' | 'emerald'>('sunset');
+
+  // 5. LUT state
+  const [lutObject, setLutObject] = useState<CubeLUT3D | null>(null);
+  const [lutName, setLutName] = useState<string>('None');
+  const [lutIntensity, setLutIntensity] = useState(1.0);
+
+  const [preview, setPreview] = useState(true);
+  const origDataRef = useRef<ImageData | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Snapshot original layer data when modal opens
+  useEffect(() => {
+    if (modalOpen === 'color-grading' && activeLayer) {
+      const orig = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+      origDataRef.current = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
+      setPreview(true);
+    } else {
+      origDataRef.current = null;
+    }
+  }, [modalOpen, activeLayerId]);
+
+  // Gradient presets
+  const GRADIENT_PRESETS: Record<string, { offset: number; color: string }[]> = {
+    bw: [
+      { offset: 0, color: '#000000' },
+      { offset: 1, color: '#ffffff' },
+    ],
+    sepia: [
+      { offset: 0, color: '#1a0c00' },
+      { offset: 0.5, color: '#704214' },
+      { offset: 1, color: '#f5e6d3' },
+    ],
+    sunset: [
+      { offset: 0, color: '#16002c' },
+      { offset: 0.35, color: '#911d4d' },
+      { offset: 0.7, color: '#e65c00' },
+      { offset: 1, color: '#f9d423' },
+    ],
+    cyberpunk: [
+      { offset: 0, color: '#020024' },
+      { offset: 0.5, color: '#097979' },
+      { offset: 1, color: '#ff007f' },
+    ],
+    emerald: [
+      { offset: 0, color: '#021b0e' },
+      { offset: 0.5, color: '#008744' },
+      { offset: 1, color: '#d4edda' },
+    ],
+  };
+
+  const applyCurrentTabEffect = useCallback(
+    (targetImg: ImageData) => {
+      switch (activeTab) {
+        case 'color-balance':
+          Adjustments.applyColorBalance(
+            targetImg,
+            cbShadows,
+            cbMidtones,
+            cbHighlights,
+            cbPreserveLum
+          );
+          break;
+        case 'channel-mixer':
+          Adjustments.applyChannelMixer(targetImg, cmMatrix);
+          break;
+        case 'selective-color':
+          Adjustments.applySelectiveColor(targetImg, scData, scRelative);
+          break;
+        case 'gradient-map':
+          Adjustments.applyGradientMap(targetImg, GRADIENT_PRESETS[gmPreset] || GRADIENT_PRESETS.bw);
+          break;
+        case 'lut':
+          if (lutObject) {
+            if (lutIntensity >= 0.99) {
+              Adjustments.apply3DLUT(targetImg, lutObject);
+            } else if (lutIntensity > 0) {
+              const copy = new ImageData(
+                new Uint8ClampedArray(targetImg.data),
+                targetImg.width,
+                targetImg.height
+              );
+              Adjustments.apply3DLUT(copy, lutObject);
+              const d = targetImg.data;
+              const cd = copy.data;
+              const factor = lutIntensity;
+              for (let i = 0; i < d.length; i += 4) {
+                d[i] = Math.round(d[i] + (cd[i] - d[i]) * factor);
+                d[i + 1] = Math.round(d[i + 1] + (cd[i + 1] - d[i + 1]) * factor);
+                d[i + 2] = Math.round(d[i + 2] + (cd[i + 2] - d[i + 2]) * factor);
+              }
+            }
+          }
+          break;
+      }
+    },
+    [
+      activeTab,
+      cbShadows,
+      cbMidtones,
+      cbHighlights,
+      cbPreserveLum,
+      cmMatrix,
+      scData,
+      scRelative,
+      gmPreset,
+      lutObject,
+      lutIntensity,
+    ]
+  );
+
+  // Live preview loop
+  useEffect(() => {
+    if (modalOpen !== 'color-grading' || !activeLayer || !origDataRef.current) return;
+
+    const orig = origDataRef.current;
+    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
+
+    if (preview) {
+      applyCurrentTabEffect(working);
+    }
+
+    activeLayer.ctx.putImageData(working, 0, 0);
+    activeLayer.invalidateRenderCache();
+    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+  }, [modalOpen, activeLayer, preview, applyCurrentTabEffect]);
+
+  if (modalOpen !== 'color-grading' || !activeLayer) return null;
+
+  const handleCancel = () => {
+    if (activeLayer && origDataRef.current) {
+      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
+      activeLayer.invalidateRenderCache();
+      useEditorStore.setState({ layers: [...layers] });
+    }
+    openModal(null);
+  };
+
+  const handleApply = () => {
+    if (!activeLayer) return;
+    const tabLabels: Record<string, string> = {
+      'color-balance': 'Color Balance',
+      'channel-mixer': 'Channel Mixer',
+      'selective-color': 'Selective Color',
+      'gradient-map': 'Gradient Map',
+      lut: `3D LUT: ${lutName}`,
+    };
+    pushHistory(`Color Grading: ${tabLabels[activeTab] || 'Grade'}`);
+    origDataRef.current = null;
+    openModal(null);
+  };
+
+  const handleLoadCubeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = Adjustments.parseCubeLUT(text);
+      if (parsed) {
+        setLutObject(parsed);
+        setLutName(parsed.title || file.name.replace(/\.[^/.]+$/, ''));
+      }
+    } catch {
+      // Ignored
+    }
+  };
+
+  const currentScValues = scData[scColor] || { cyan: 0, magenta: 0, yellow: 0, black: 0 };
+
+  const updateScValue = (field: 'cyan' | 'magenta' | 'yellow' | 'black', val: number) => {
+    setScData((prev) => ({
+      ...prev,
+      [scColor]: {
+        ...(prev[scColor] || { cyan: 0, magenta: 0, yellow: 0, black: 0 }),
+        [field]: val,
+      },
+    }));
+  };
+
+  const currentCb = cbTone === 'shadows' ? cbShadows : cbTone === 'midtones' ? cbMidtones : cbHighlights;
+  const setCbCurrent = (val: Partial<ToneBalance>) => {
+    if (cbTone === 'shadows') setCbShadows((p) => ({ ...p, ...val }));
+    else if (cbTone === 'midtones') setCbMidtones((p) => ({ ...p, ...val }));
+    else setCbHighlights((p) => ({ ...p, ...val }));
+  };
+
+  return (
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCancel();
+      }}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
+    >
+      <div className="bg-pea-panel border border-pea-border w-[94vw] max-w-[480px] max-h-[92vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs">
+        {/* Header */}
+        <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
+          <div className="flex items-center space-x-2">
+            <Palette size={14} className="text-pea-accent" />
+            <span className="font-semibold text-pea-bright text-xs tracking-wide">
+              Advanced Color Grading Studio
+            </span>
+          </div>
+          <button
+            onClick={handleCancel}
+            className="text-pea-text/70 hover:text-pea-bright p-0.5 rounded cursor-pointer"
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        {/* Studio Sub-Nav */}
+        <div className="flex bg-pea-darkest/75 border-b border-pea-border overflow-x-auto text-[11px]">
+          <button
+            onClick={() => setActiveTab('color-balance')}
+            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+              activeTab === 'color-balance'
+                ? 'border-pea-accent text-pea-bright bg-pea-panel'
+                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            Color Balance
+          </button>
+          <button
+            onClick={() => setActiveTab('channel-mixer')}
+            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+              activeTab === 'channel-mixer'
+                ? 'border-pea-accent text-pea-bright bg-pea-panel'
+                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            Channel Mixer
+          </button>
+          <button
+            onClick={() => setActiveTab('selective-color')}
+            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+              activeTab === 'selective-color'
+                ? 'border-pea-accent text-pea-bright bg-pea-panel'
+                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            Selective Color
+          </button>
+          <button
+            onClick={() => setActiveTab('gradient-map')}
+            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+              activeTab === 'gradient-map'
+                ? 'border-pea-accent text-pea-bright bg-pea-panel'
+                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            Gradient Map
+          </button>
+          <button
+            onClick={() => setActiveTab('lut')}
+            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+              activeTab === 'lut'
+                ? 'border-pea-accent text-pea-bright bg-pea-panel'
+                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            3D LUT (.cube)
+          </button>
+        </div>
+
+        {/* Tab Body */}
+        <div className="p-4 space-y-4 overflow-y-auto flex-1">
+          {/* TAB 1: COLOR BALANCE */}
+          {activeTab === 'color-balance' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex bg-pea-darkest rounded p-0.5 space-x-1 border border-pea-border text-[10px]">
+                  {(['shadows', 'midtones', 'highlights'] as const).map((tone) => (
+                    <button
+                      key={tone}
+                      onClick={() => setCbTone(tone)}
+                      className={`px-2.5 py-1 rounded capitalize ${
+                        cbTone === tone ? 'bg-pea-accent text-white font-medium' : 'text-pea-text/80 hover:text-pea-bright'
+                      }`}
+                    >
+                      {tone}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  onClick={() => {
+                    setCbShadows({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
+                    setCbMidtones({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
+                    setCbHighlights({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
+                  }}
+                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1"
+                >
+                  <RotateCcw size={10} />
+                  <span>Reset All</span>
+                </button>
+              </div>
+
+              {/* Cyan - Red */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-cyan-400">Cyan</span>
+                  <span className="font-mono text-pea-bright">{currentCb.cyanRed > 0 ? `+${currentCb.cyanRed}` : currentCb.cyanRed}</span>
+                  <span className="text-red-400">Red</span>
+                </div>
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  value={currentCb.cyanRed}
+                  onChange={(e) => setCbCurrent({ cyanRed: Number(e.target.value) })}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
+              {/* Magenta - Green */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-fuchsia-400">Magenta</span>
+                  <span className="font-mono text-pea-bright">{currentCb.magentaGreen > 0 ? `+${currentCb.magentaGreen}` : currentCb.magentaGreen}</span>
+                  <span className="text-emerald-400">Green</span>
+                </div>
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  value={currentCb.magentaGreen}
+                  onChange={(e) => setCbCurrent({ magentaGreen: Number(e.target.value) })}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
+              {/* Yellow - Blue */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span className="text-yellow-400">Yellow</span>
+                  <span className="font-mono text-pea-bright">{currentCb.yellowBlue > 0 ? `+${currentCb.yellowBlue}` : currentCb.yellowBlue}</span>
+                  <span className="text-blue-400">Blue</span>
+                </div>
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  value={currentCb.yellowBlue}
+                  onChange={(e) => setCbCurrent({ yellowBlue: Number(e.target.value) })}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
+              <label className="flex items-center space-x-2 text-[11px] cursor-pointer pt-1">
+                <input
+                  type="checkbox"
+                  checked={cbPreserveLum}
+                  onChange={(e) => setCbPreserveLum(e.target.checked)}
+                  className="accent-pea-accent"
+                />
+                <span>Preserve Luminosity</span>
+              </label>
+            </div>
+          )}
+
+          {/* TAB 2: CHANNEL MIXER */}
+          {activeTab === 'channel-mixer' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span className="text-[11px] text-pea-text/70">Output:</span>
+                  <div className="flex bg-pea-darkest rounded p-0.5 border border-pea-border text-[10px]">
+                    {(['red', 'green', 'blue', 'mono'] as const).map((ch) => (
+                      <button
+                        key={ch}
+                        onClick={() => {
+                          setCmOutput(ch);
+                          if (ch === 'mono') {
+                            setCmMatrix((m) => ({ ...m, monochrome: true }));
+                          } else {
+                            setCmMatrix((m) => ({ ...m, monochrome: false }));
+                          }
+                        }}
+                        className={`px-2 py-0.5 rounded uppercase ${
+                          cmOutput === ch ? 'bg-pea-accent text-white font-medium' : 'text-pea-text/80 hover:text-pea-bright'
+                        }`}
+                      >
+                        {ch}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <button
+                  onClick={() =>
+                    setCmMatrix({
+                      red: { r: 100, g: 0, b: 0, constant: 0 },
+                      green: { r: 0, g: 100, b: 0, constant: 0 },
+                      blue: { r: 0, g: 0, b: 100, constant: 0 },
+                      mono: { r: 40, g: 40, b: 20, constant: 0 },
+                      monochrome: false,
+                    })
+                  }
+                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1"
+                >
+                  <RotateCcw size={10} />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              {(() => {
+                const cur =
+                  cmOutput === 'mono'
+                    ? cmMatrix.mono || { r: 40, g: 40, b: 20, constant: 0 }
+                    : cmMatrix[cmOutput] || { r: 0, g: 0, b: 0, constant: 0 };
+
+                const updateCur = (field: 'r' | 'g' | 'b' | 'constant', val: number) => {
+                  setCmMatrix((prev) => {
+                    if (cmOutput === 'mono') {
+                      return {
+                        ...prev,
+                        mono: { ...(prev.mono || { r: 40, g: 40, b: 20, constant: 0 }), [field]: val },
+                      };
+                    }
+                    return {
+                      ...prev,
+                      [cmOutput]: {
+                        ...(prev[cmOutput] || { r: 0, g: 0, b: 0, constant: 0 }),
+                        [field]: val,
+                      },
+                    };
+                  });
+                };
+
+                return (
+                  <div className="space-y-3">
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center text-[11px]">
+                        <span className="text-red-400">Source Red</span>
+                        <span className="font-mono text-pea-bright">{cur.r}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-200"
+                        max="200"
+                        value={cur.r}
+                        onChange={(e) => updateCur('r', Number(e.target.value))}
+                        className="w-full accent-red-500 cursor-pointer"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center text-[11px]">
+                        <span className="text-emerald-400">Source Green</span>
+                        <span className="font-mono text-pea-bright">{cur.g}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-200"
+                        max="200"
+                        value={cur.g}
+                        onChange={(e) => updateCur('g', Number(e.target.value))}
+                        className="w-full accent-emerald-500 cursor-pointer"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center text-[11px]">
+                        <span className="text-blue-400">Source Blue</span>
+                        <span className="font-mono text-pea-bright">{cur.b}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-200"
+                        max="200"
+                        value={cur.b}
+                        onChange={(e) => updateCur('b', Number(e.target.value))}
+                        className="w-full accent-blue-500 cursor-pointer"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center text-[11px]">
+                        <span>Constant Offset</span>
+                        <span className="font-mono text-pea-bright">{cur.constant ?? 0}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-100"
+                        max="100"
+                        value={cur.constant ?? 0}
+                        onChange={(e) => updateCur('constant', Number(e.target.value))}
+                        className="w-full accent-pea-accent cursor-pointer"
+                      />
+                    </div>
+                    <div className="text-[10px] text-pea-text/50 font-mono text-right">
+                      Total weight: {cur.r + cur.g + cur.b}%
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* TAB 3: SELECTIVE COLOR */}
+          {activeTab === 'selective-color' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <span className="text-[11px] text-pea-text/70">Color Zone:</span>
+                  <select
+                    value={scColor}
+                    onChange={(e) => setScColor(e.target.value as SelectiveColorKey)}
+                    className="bg-pea-darkest border border-pea-border text-pea-bright text-xs px-2 py-1 rounded"
+                  >
+                    <option value="reds">Reds</option>
+                    <option value="yellows">Yellows</option>
+                    <option value="greens">Greens</option>
+                    <option value="cyans">Cyans</option>
+                    <option value="blues">Blues</option>
+                    <option value="magentas">Magentas</option>
+                    <option value="whites">Whites</option>
+                    <option value="neutrals">Neutrals</option>
+                    <option value="blacks">Blacks</option>
+                  </select>
+                </div>
+                <div className="flex items-center space-x-2 text-[10px]">
+                  <label className="flex items-center space-x-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      checked={scRelative}
+                      onChange={() => setScRelative(true)}
+                      className="accent-pea-accent"
+                    />
+                    <span>Relative</span>
+                  </label>
+                  <label className="flex items-center space-x-1 cursor-pointer">
+                    <input
+                      type="radio"
+                      checked={!scRelative}
+                      onChange={() => setScRelative(false)}
+                      className="accent-pea-accent"
+                    />
+                    <span>Absolute</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* CMYK Sliders */}
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-[11px]">
+                    <span className="text-cyan-400">Cyan</span>
+                    <span className="font-mono text-pea-bright">{currentScValues.cyan > 0 ? `+${currentScValues.cyan}` : currentScValues.cyan}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-100"
+                    max="100"
+                    value={currentScValues.cyan}
+                    onChange={(e) => updateScValue('cyan', Number(e.target.value))}
+                    className="w-full accent-cyan-500 cursor-pointer"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-[11px]">
+                    <span className="text-fuchsia-400">Magenta</span>
+                    <span className="font-mono text-pea-bright">{currentScValues.magenta > 0 ? `+${currentScValues.magenta}` : currentScValues.magenta}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-100"
+                    max="100"
+                    value={currentScValues.magenta}
+                    onChange={(e) => updateScValue('magenta', Number(e.target.value))}
+                    className="w-full accent-fuchsia-500 cursor-pointer"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-[11px]">
+                    <span className="text-yellow-400">Yellow</span>
+                    <span className="font-mono text-pea-bright">{currentScValues.yellow > 0 ? `+${currentScValues.yellow}` : currentScValues.yellow}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-100"
+                    max="100"
+                    value={currentScValues.yellow}
+                    onChange={(e) => updateScValue('yellow', Number(e.target.value))}
+                    className="w-full accent-yellow-400 cursor-pointer"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-[11px]">
+                    <span>Black</span>
+                    <span className="font-mono text-pea-bright">{currentScValues.black > 0 ? `+${currentScValues.black}` : currentScValues.black}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="-100"
+                    max="100"
+                    value={currentScValues.black}
+                    onChange={(e) => updateScValue('black', Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: GRADIENT MAP */}
+          {activeTab === 'gradient-map' && (
+            <div className="space-y-3.5">
+              <span className="text-[11px] text-pea-text/70 block">Select Gradient Ramp Preset:</span>
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { id: 'sunset', label: 'Sunset Glow', colors: 'from-purple-900 via-rose-600 to-amber-300' },
+                  { id: 'cyberpunk', label: 'Cyberpunk Neon', colors: 'from-blue-950 via-teal-500 to-pink-500' },
+                  { id: 'sepia', label: 'Vintage Sepia', colors: 'from-amber-950 via-amber-700 to-amber-100' },
+                  { id: 'emerald', label: 'Emerald Forest', colors: 'from-green-950 via-emerald-600 to-green-100' },
+                  { id: 'bw', label: 'High Contrast B&W', colors: 'from-black to-white' },
+                ].map((item) => (
+                  <button
+                    key={item.id}
+                    onClick={() => setGmPreset(item.id as any)}
+                    className={`flex flex-col p-2 rounded border text-left cursor-pointer transition-all ${
+                      gmPreset === item.id
+                        ? 'border-pea-accent bg-pea-hover'
+                        : 'border-pea-border bg-pea-darkest hover:border-pea-text/40'
+                    }`}
+                  >
+                    <div className={`h-4 w-full rounded-xs bg-gradient-to-r ${item.colors} mb-1.5`} />
+                    <span className="text-[11px] font-medium text-pea-bright">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: 3D LUT */}
+          {activeTab === 'lut' && (
+            <div className="space-y-4">
+              <div className="p-3 bg-pea-darkest border border-pea-border rounded space-y-2">
+                <span className="text-[11px] font-semibold text-pea-bright block">Import .cube Color Lookup</span>
+                <p className="text-[10px] text-pea-text/70">
+                  Load industry-standard Adobe / DaVinci Resolve .cube 3D lookup tables for authentic cinematic film stock grading.
+                </p>
+                <div className="flex items-center space-x-2 pt-1">
+                  <input
+                    type="file"
+                    ref={fileInputRef}
+                    accept=".cube"
+                    onChange={handleLoadCubeFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white rounded text-[11px] flex items-center space-x-1.5 font-medium cursor-pointer"
+                  >
+                    <Upload size={12} />
+                    <span>Load .cube File...</span>
+                  </button>
+                  <span className="text-[11px] text-pea-bright font-mono truncate max-w-[200px]">
+                    {lutName}
+                  </span>
+                </div>
+              </div>
+
+              {lutObject && (
+                <div className="space-y-1">
+                  <div className="flex justify-between items-center text-[11px]">
+                    <span>LUT Intensity</span>
+                    <span className="font-mono text-pea-bright">{Math.round(lutIntensity * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={lutIntensity}
+                    onChange={(e) => setLutIntensity(Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-t border-pea-border">
+          <label className="flex items-center space-x-2 text-[11px] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={preview}
+              onChange={(e) => setPreview(e.target.checked)}
+              className="accent-pea-accent"
+            />
+            <span>Live Preview</span>
+          </label>
+
+          <div className="flex items-center space-x-2">
+            <button
+              onClick={handleCancel}
+              className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text rounded text-xs transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleApply}
+              className="px-3.5 py-1 bg-pea-accent hover:bg-pea-accent-hover text-white font-medium rounded text-xs transition-colors flex items-center space-x-1 cursor-pointer"
+            >
+              <Check size={12} />
+              <span>Apply Grade</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

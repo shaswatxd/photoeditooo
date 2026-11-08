@@ -16,7 +16,11 @@ export const AdjustmentsModal: React.FC = () => {
   const [contrast, setContrast] = useState(0);
   const [highlights, setHighlights] = useState(0);
   const [shadows, setShadows] = useState(0);
+  const [whites, setWhites] = useState(0);
+  const [blacks, setBlacks] = useState(0);
   const [brightness, setBrightness] = useState(0);
+  const [gamma, setGamma] = useState(1.0);
+  const [clarity, setClarity] = useState(0);
 
   // Color adjustments
   const [temperature, setTemperature] = useState(0);
@@ -40,7 +44,11 @@ export const AdjustmentsModal: React.FC = () => {
       setContrast(0);
       setHighlights(0);
       setShadows(0);
+      setWhites(0);
+      setBlacks(0);
       setBrightness(0);
+      setGamma(1.0);
+      setClarity(0);
       setTemperature(0);
       setTint(0);
       setVibrance(0);
@@ -86,7 +94,11 @@ export const AdjustmentsModal: React.FC = () => {
       contrast,
       highlights,
       shadows,
+      whites,
+      blacks,
       brightness,
+      gamma,
+      clarity,
       temperature,
       tint,
       vibrance,
@@ -131,7 +143,11 @@ export const AdjustmentsModal: React.FC = () => {
     contrast,
     highlights,
     shadows,
+    whites,
+    blacks,
     brightness,
+    gamma,
+    clarity,
     temperature,
     tint,
     vibrance,
@@ -181,7 +197,11 @@ export const AdjustmentsModal: React.FC = () => {
     setContrast(0);
     setHighlights(0);
     setShadows(0);
+    setWhites(0);
+    setBlacks(0);
     setBrightness(0);
+    setGamma(1.0);
+    setClarity(0);
   };
 
   const handleResetColor = () => {
@@ -321,6 +341,38 @@ export const AdjustmentsModal: React.FC = () => {
                 />
               </div>
 
+              {/* Whites */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span>Whites</span>
+                  <span className="font-mono text-pea-bright">{whites > 0 ? `+${whites}` : whites}</span>
+                </div>
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  value={whites}
+                  onChange={(e) => setWhites(Number(e.target.value))}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
+              {/* Blacks */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span>Blacks</span>
+                  <span className="font-mono text-pea-bright">{blacks > 0 ? `+${blacks}` : blacks}</span>
+                </div>
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  value={blacks}
+                  onChange={(e) => setBlacks(Number(e.target.value))}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
               {/* Brightness */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center text-[11px]">
@@ -333,6 +385,39 @@ export const AdjustmentsModal: React.FC = () => {
                   max="100"
                   value={brightness}
                   onChange={(e) => setBrightness(Number(e.target.value))}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
+              {/* Clarity */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span>Clarity</span>
+                  <span className="font-mono text-pea-bright">{clarity > 0 ? `+${clarity}` : clarity}</span>
+                </div>
+                <input
+                  type="range"
+                  min="-100"
+                  max="100"
+                  value={clarity}
+                  onChange={(e) => setClarity(Number(e.target.value))}
+                  className="w-full accent-pea-accent cursor-pointer"
+                />
+              </div>
+
+              {/* Gamma */}
+              <div className="space-y-1">
+                <div className="flex justify-between items-center text-[11px]">
+                  <span>Gamma</span>
+                  <span className="font-mono text-pea-bright">{gamma.toFixed(2)}</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.2"
+                  max="3.0"
+                  step="0.05"
+                  value={gamma}
+                  onChange={(e) => setGamma(Number(e.target.value))}
                   className="w-full accent-pea-accent cursor-pointer"
                 />
               </div>

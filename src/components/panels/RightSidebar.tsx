@@ -6,12 +6,13 @@ import { PathsPanel } from './PathsPanel';
 import { HistoryPanel } from './HistoryPanel';
 import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
+import { HistogramPanel } from './HistogramPanel';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
-import { Layers, History, Palette, Sliders, X, Eye, Spline } from 'lucide-react';
+import { Layers, History, Palette, Sliders, X, Eye, Spline, BarChart2 } from 'lucide-react';
 
 export const RightSidebar: React.FC = () => {
   const { rightSidebarTab, setRightSidebarTab, isSidebarOpen, setSidebarOpen } = useEditorStore();
-  const [secondaryTab, setSecondaryTab] = useState<'history' | 'color' | 'properties'>('history');
+  const [secondaryTab, setSecondaryTab] = useState<'history' | 'color' | 'properties' | 'histogram'>('history');
   const activeLayerId = useEditorStore((state) => state.activeLayerId);
   const activeLayerType = useEditorStore(
     (state) => state.layers.find((layer) => layer.id === state.activeLayerId)?.type
@@ -68,7 +69,7 @@ export const RightSidebar: React.FC = () => {
           </button>
           <button
             onClick={() => setSecondaryTab('properties')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 font-medium transition-colors ${
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
               secondaryTab === 'properties'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
@@ -76,6 +77,17 @@ export const RightSidebar: React.FC = () => {
           >
             <Sliders size={12} />
             <span>Info</span>
+          </button>
+          <button
+            onClick={() => setSecondaryTab('histogram')}
+            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 font-medium transition-colors ${
+              secondaryTab === 'histogram'
+                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
+                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
+            }`}
+          >
+            <BarChart2 size={12} />
+            <span>Histogram</span>
           </button>
         </div>
 
@@ -85,8 +97,10 @@ export const RightSidebar: React.FC = () => {
             <HistoryPanel />
           ) : secondaryTab === 'color' ? (
             <ColorPanel />
-          ) : (
+          ) : secondaryTab === 'properties' ? (
             <PropertiesPanel />
+          ) : (
+            <HistogramPanel />
           )}
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { Layer } from '../Layer';
+import { Convolution } from '../filters/Convolution';
 
 export interface SegmentationResult {
   maskData: Uint8Array;
@@ -341,6 +342,218 @@ export class SmartSegmentation {
     }
 
     layer.ctx.putImageData(imgData, 0, 0);
+    return true;
+  }
+
+  /**
+   * AI Portrait Mode: Blurs background while preserving razor-sharp foreground subject.
+   */
+  public static blurBackground(
+    layer: Layer,
+    docWidth: number,
+    docHeight: number,
+    blurRadius: number = 8
+  ): boolean {
+    const res = this.selectSubject(layer, docWidth, docHeight);
+    if (!res) return false;
+
+    const lw = layer.width;
+    const lh = layer.height;
+    const origImg = layer.ctx.getImageData(0, 0, lw, lh);
+    const bgImg = layer.ctx.getImageData(0, 0, lw, lh);
+
+    // Apply optical lens/bokeh blur to background copy
+    Convolution.applyLensBlur(bgImg, Math.max(2, blurRadius), 0);
+
+    const orig = origImg.data;
+    const bg = bgImg.data;
+    const mask = res.maskData;
+
+    for (let y = 0; y < lh; y++) {
+      const dy = y + layer.y;
+      const rowOffset = dy * docWidth;
+      const layerRow = y * lw;
+
+      for (let x = 0; x < lw; x++) {
+        const dx = x + layer.x;
+        const idx = (layerRow + x) * 4;
+
+        let alpha = 0;
+        if (dy >= 0 && dy < docHeight && dx >= 0 && dx < docWidth) {
+          alpha = mask[rowOffset + dx] / 255;
+        }
+
+        // Composite foreground sharp pixels over blurred background
+        orig[idx] = Math.round(orig[idx] * alpha + bg[idx] * (1 - alpha));
+        orig[idx + 1] = Math.round(orig[idx + 1] * alpha + bg[idx + 1] * (1 - alpha));
+        orig[idx + 2] = Math.round(orig[idx + 2] * alpha + bg[idx + 2] * (1 - alpha));
+      }
+    }
+
+    layer.ctx.putImageData(origImg, 0, 0);
+    layer.invalidateRenderCache();
+    return true;
+  }
+
+  /**
+   * AI Background Replacement: Replaces scene background with solid studio backdrop color.
+   */
+  public static replaceBackground(
+    layer: Layer,
+    docWidth: number,
+    docHeight: number,
+    colorR = 240,
+    colorG = 240,
+    colorB = 240
+  ): boolean {
+    const res = this.selectSubject(layer, docWidth, docHeight);
+    if (!res) return false;
+
+    const lw = layer.width;
+    const lh = layer.height;
+    const imgData = layer.ctx.getImageData(0, 0, lw, lh);
+    const d = imgData.data;
+    const mask = res.maskData;
+
+    for (let y = 0; y < lh; y++) {
+      const dy = y + layer.y;
+      const rowOffset = dy * docWidth;
+      const layerRow = y * lw;
+
+      for (let x = 0; x < lw; x++) {
+        const dx = x + layer.x;
+        const idx = (layerRow + x) * 4;
+
+        let alpha = 0;
+        if (dy >= 0 && dy < docHeight && dx >= 0 && dx < docWidth) {
+          alpha = mask[rowOffset + dx] / 255;
+        }
+
+        // Blend replacement color with foreground edge
+        d[idx] = Math.round(d[idx] * alpha + colorR * (1 - alpha));
+        d[idx + 1] = Math.round(d[idx + 1] * alpha + colorG * (1 - alpha));
+        d[idx + 2] = Math.round(d[idx + 2] * alpha + colorB * (1 - alpha));
+        d[idx + 3] = 255;
+      }
+    }
+
+    layer.ctx.putImageData(imgData, 0, 0);
+    layer.invalidateRenderCache();
+    return true;
+  }
+
+  /**
+   * Privacy Face Blur: Automatically detects human face regions and applies privacy blurring.
+   */
+  public static blurFaces(layer: Layer, blurRadius: number = 12): boolean {
+    const lw = layer.width;
+    const lh = layer.height;
+    if (lw <= 0 || lh <= 0) return false;
+
+    const imgData = layer.ctx.getImageData(0, 0, lw, lh);
+    const d = imgData.data;
+    const skinMap = new Uint8Array(lw * lh);
+
+    // 1. Detect human skin chromaticity in normalized color space
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i];
+      const g = d[i + 1];
+      const b = d[i + 2];
+      const isSkin =
+        r > 70 &&
+        g > 40 &&
+        b > 20 &&
+        r > g &&
+        r > b &&
+        r - g > 12 &&
+        Math.abs(r - g) > 10;
+      if (isSkin) skinMap[i / 4] = 1;
+    }
+
+    // 2. Identify dense face candidate clusters
+    const blurredCopy = layer.ctx.getImageData(0, 0, lw, lh);
+    Convolution.applyBoxBlur(blurredCopy, Math.max(4, blurRadius));
+    const bl = blurredCopy.data;
+
+    let modified = false;
+    const blockSize = 16;
+    for (let by = 0; by < lh; by += blockSize) {
+      for (let bx = 0; bx < lw; bx += blockSize) {
+        let count = 0;
+        const ey = Math.min(lh, by + blockSize);
+        const ex = Math.min(lw, bx + blockSize);
+        for (let y = by; y < ey; y++) {
+          for (let x = bx; x < ex; x++) {
+            if (skinMap[y * lw + x]) count++;
+          }
+        }
+        if (count > (blockSize * blockSize) * 0.6) {
+          modified = true;
+          for (let y = by; y < ey; y++) {
+            for (let x = bx; x < ex; x++) {
+              const idx = (y * lw + x) * 4;
+              d[idx] = bl[idx];
+              d[idx + 1] = bl[idx + 1];
+              d[idx + 2] = bl[idx + 2];
+            }
+          }
+        }
+      }
+    }
+
+    if (modified) {
+      layer.ctx.putImageData(imgData, 0, 0);
+      layer.invalidateRenderCache();
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * AI Auto-Mask from Subject: Converts AI subject segmentation directly into an editable Layer Mask.
+   */
+  public static createMaskFromSubject(
+    layer: Layer,
+    docWidth: number,
+    docHeight: number
+  ): boolean {
+    const res = this.selectSubject(layer, docWidth, docHeight);
+    if (!res) return false;
+
+    if (!layer.maskCanvas) {
+      layer.addMask(false);
+    }
+    if (!layer.maskCanvas || !layer.maskCtx) return false;
+
+    const lw = layer.width;
+    const lh = layer.height;
+    const maskImg = layer.maskCtx.createImageData(lw, lh);
+    const md = maskImg.data;
+    const mask = res.maskData;
+
+    for (let y = 0; y < lh; y++) {
+      const dy = y + layer.y;
+      const rowOffset = dy * docWidth;
+      const layerRow = y * lw;
+
+      for (let x = 0; x < lw; x++) {
+        const dx = x + layer.x;
+        const idx = (layerRow + x) * 4;
+
+        let v = 0;
+        if (dy >= 0 && dy < docHeight && dx >= 0 && dx < docWidth) {
+          v = mask[rowOffset + dx];
+        }
+
+        md[idx] = v;
+        md[idx + 1] = v;
+        md[idx + 2] = v;
+        md[idx + 3] = 255;
+      }
+    }
+
+    layer.maskCtx.putImageData(maskImg, 0, 0);
+    layer.invalidateRenderCache();
     return true;
   }
 }

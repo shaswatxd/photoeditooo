@@ -54,6 +54,9 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
   const gridVisible = useEditorStore((state) => state.gridVisible);
   const transformState = useEditorStore((state) => state.transformState);
   const activeChannel = useEditorStore((state) => state.activeChannel);
+  const beforeAfterMode = useEditorStore((state) => state.beforeAfterMode);
+  const beforeSnapshot = useEditorStore((state) => state.beforeSnapshot);
+  const beforeAfterSplit = useEditorStore((state) => state.beforeAfterSplit);
   const [canvasSize, setCanvasSize] = useState({ w: 0, h: 0 });
 
   // Resize canvas resolution to match its container viewport exactly with HiDPI support
@@ -235,7 +238,31 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
         targetLayerCtx.restore();
       }
     } else {
-      Compositor.compositeLayers(layers, targetLayerCtx, doc.width, doc.height, false);
+      if (beforeAfterMode === 'split' && beforeSnapshot) {
+        const splitDocX = Math.round(doc.width * beforeAfterSplit);
+        // 1. Draw before snapshot on the left side
+        targetLayerCtx.save();
+        targetLayerCtx.beginPath();
+        targetLayerCtx.rect(0, 0, splitDocX, doc.height);
+        targetLayerCtx.clip();
+        targetLayerCtx.drawImage(beforeSnapshot, 0, 0);
+        targetLayerCtx.restore();
+
+        // 2. Draw current composite on the right side
+        const tempCanvas = createCanvas(doc.width, doc.height);
+        const tCtx = tempCanvas.getContext('2d');
+        if (tCtx) {
+          Compositor.compositeLayers(layers, tCtx, doc.width, doc.height, false);
+          targetLayerCtx.save();
+          targetLayerCtx.beginPath();
+          targetLayerCtx.rect(splitDocX, 0, doc.width - splitDocX, doc.height);
+          targetLayerCtx.clip();
+          targetLayerCtx.drawImage(tempCanvas, 0, 0);
+          targetLayerCtx.restore();
+        }
+      } else {
+        Compositor.compositeLayers(layers, targetLayerCtx, doc.width, doc.height, false);
+      }
     }
 
     // 4b. If an isolated channel (Red, Green, Blue) is soloed, render as Photoshop/Photopea 8-bit luminance grayscale map

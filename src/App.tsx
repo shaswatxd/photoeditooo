@@ -15,6 +15,9 @@ import { KeyboardShortcutsModal } from './components/modals/KeyboardShortcutsMod
 import { ColorPickerModal } from './components/modals/ColorPickerModal';
 import { LevelsModal } from './components/modals/LevelsModal';
 import { CurvesModal } from './components/modals/CurvesModal';
+import { ColorGradingModal } from './components/modals/ColorGradingModal';
+import { SelectAndMaskModal } from './components/modals/SelectAndMaskModal';
+import { LiquifyModal } from './components/modals/LiquifyModal';
 import { LayerStylesModal } from './components/modals/LayerStylesModal';
 import { FilterGalleryModal } from './components/modals/FilterGalleryModal';
 import { ColorRangeModal } from './components/modals/ColorRangeModal';
@@ -27,6 +30,7 @@ import { AboutModal } from './components/modals/AboutModal';
 import { StockPhotosModal } from './components/modals/StockPhotosModal';
 import { ElementsModal } from './components/modals/ElementsModal';
 import { OpenUrlModal } from './components/modals/OpenUrlModal';
+import { ExportModal } from './components/modals/ExportModal';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
@@ -558,6 +562,9 @@ export const App: React.FC = () => {
       <AdjustmentsModal />
       <LevelsModal />
       <CurvesModal />
+      <ColorGradingModal />
+      <SelectAndMaskModal />
+      <LiquifyModal />
       <CanvasSizeModal />
       <ImageSizeModal />
       <FillModal />
@@ -581,6 +588,7 @@ export const App: React.FC = () => {
         onDiscard={handleDiscardRecovery}
       />
       <SettingsModal />
+      <ExportModal />
       <GlobalContextMenu />
       <CommandPalette />
       <ToastContainer />
