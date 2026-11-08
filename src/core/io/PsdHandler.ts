@@ -3,6 +3,7 @@ import { Layer } from '../Layer';
 import { BlendMode } from '../../types/editor';
 import { clampDimensions, sanitizeFilename, createCanvas, MAX_PSD_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { toPsdAdjustment, fromPsdAdjustment } from './psdAdjustments';
+import { textDataFromPsd, measureTextBlock } from './psdText';
 
 // Initialize ag-psd canvas factory for headless environments
 try {
@@ -215,6 +216,56 @@ function extractLayersRecursive(
       child.bottom !== undefined && child.top !== undefined ? child.bottom - child.top : docH;
     const { width: layerWidth, height: layerHeight } = clampDimensions(rawW, rawH);
 
+    // A text layer stays text: the content, font, size, colour and alignment are
+    // all present in the PSD, so flattening it to pixels throws away the most
+    // editable thing in the file.
+    if (child.text?.text) {
+      const converted = textDataFromPsd(child.text);
+      if (converted.data) {
+        // Real Photoshop text layers carry their own bounds; a layer written by a
+        // tool can report 0×0, which would make a 1 px canvas and render nothing.
+        const measured = measureTextBlock(converted.data);
+        const hasUsableBounds = layerWidth >= 8 && layerHeight >= 8;
+        const transform = child.text?.transform;
+        const textLayer = new Layer({
+          name,
+          width: hasUsableBounds ? layerWidth : measured.width,
+          height: hasUsableBounds ? layerHeight : measured.height,
+          x: Math.max(
+            -16384,
+            Math.min(16384, hasUsableBounds ? child.left || 0 : transform?.[4] ?? 0)
+          ),
+          y: Math.max(
+            -16384,
+            Math.min(16384, hasUsableBounds ? child.top || 0 : transform?.[5] ?? 0)
+          ),
+          type: 'text',
+          textData: converted.data,
+          visible: !child.hidden,
+          opacity:
+            typeof child.opacity === 'number' && Number.isFinite(child.opacity)
+              ? Math.max(0, Math.min(1, child.opacity))
+              : 1.0,
+          blendMode: psdToCanvasBlendMode(child.blendMode),
+          groupId: parentGroupId,
+          clippingMask: Boolean(child.clipping),
+        });
+        warnings.push(
+          converted.warning
+            ? `Text layer "${name}" kept editable: ${converted.warning}`
+            : `Text layer "${name}" imported as editable text; line breaking and kerning are this app's own, not Photoshop's.`
+        );
+        if (!hasUsableBounds) {
+          warnings.push(
+            `Text layer "${name}" had no usable bounds; its box and position were estimated from the text itself.`
+          );
+        }
+        applyPsdMask(textLayer, child, warnings, name);
+        result.push(textLayer);
+        continue;
+      }
+    }
+
     const layer = new Layer({
       name,
       width: layerWidth,
@@ -233,7 +284,7 @@ function extractLayersRecursive(
 
     if (child.text) {
       warnings.push(
-        `Text layer "${name}" was rasterized on import; its editable text metadata is not preserved.`
+        `Text layer "${name}" had no readable text and was imported as pixels.`
       );
     }
 

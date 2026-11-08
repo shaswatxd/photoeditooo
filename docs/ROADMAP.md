@@ -68,7 +68,8 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Selection to mask | 🟡 | Available via layer mask + fill; no one-click command |
 | PSD group/mask/clipping round-trip | ✅ | With warnings for lossy constructs |
 | PSD adjustment layers (non-destructive) | ✅ | 8 of 9 types written as real Photoshop adjustment layers and read back as editable layers; sepia has no equivalent and is reported |
-| PSD text / effects / smart objects | ⛔ | Model mismatch; documented and warned. Smart filters are baked and named in the export warning, because Photoshop keeps them inside a smart object this writer cannot create |
+| PSD text layers | ✅ | Imported as editable text (font, size, colour, weight, tracking, leading); Photoshop's own line breaking is approximated and reported |
+| PSD effects / smart objects | ⛔ | Model mismatch; documented and warned. Smart filters are baked and named in the export warning, because Photoshop keeps them inside a smart object this writer cannot create |
 
 ## P4 — Brush, transform, retouching
 
@@ -88,7 +89,7 @@ Legend: ✅ done in this revision · 🟡 partially done · ⬜ not started · �
 | Item | State | Notes |
 | :--- | :--- | :--- |
 | Filter gallery with worker + cancel | ✅ | 12 filters |
-| Smart filters (non-destructive) | 🟡 | Gallery can add a filter to a layer's stack (`sf n` badge), toggle or remove it; stack survives the project file (format 1.4). No re-edit dialog yet |
+| Smart filters (non-destructive) | ✅ | Gallery can add a filter to a layer's stack (`sf n` badge), re-edit it with its parameters, toggle or remove it; stack survives the project file (format 1.4) |
 | Lens/surface blur, smart sharpen, reduce noise, median, dust & scratches | ⬜ | — |
 | Oil paint, watercolour, sketch, cartoon, halftone colour | ⬜ | Halftone (mono) exists |
 | Film grain, glow, chromatic aberration, lens distortion | ⬜ | — |

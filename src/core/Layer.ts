@@ -453,6 +453,15 @@ export class Layer {
     this.setFilters([...this.filters, filter]);
   }
 
+  /** Replaces one filter's parameters, keeping its id, name and enabled state. */
+  public updateFilterParams(filterId: string, params: Record<string, number | undefined>): void {
+    this.setFilters(
+      this.filters.map((filter) =>
+        filter.id === filterId ? { ...filter, params: { ...filter.params, ...params } } : filter
+      )
+    );
+  }
+
   public setFilterEnabled(filterId: string, enabled: boolean): void {
     this.setFilters(
       this.filters.map((filter) => (filter.id === filterId ? { ...filter, enabled } : filter))

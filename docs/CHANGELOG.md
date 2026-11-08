@@ -7,6 +7,17 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+### Added
+
+- **PSD text layers stay editable.** A text layer is imported as a real text layer (content, font family, size,
+  colour, weight, alignment, tracking and leading) instead of being flattened to pixels — so it can be retyped or
+  restyled in the editor afterwards. Files that store no usable bounds get a box measured from the text itself,
+  and mixed style runs or warped text are reported rather than silently approximated. Photoshop's own line
+  breaking and kerning are not reproduced, which the import warning says.
+- **Smart filters can be re-edited.** The layer menu now lists `Edit <filter>…` for every stack entry; it reopens
+  the Filter Gallery on that entry with its parameters loaded, and the primary button becomes *Update Smart
+  Filter*. Updating rewrites the same entry in one undo step instead of stacking a second copy.
+
 - **PSD adjustment layers are non-destructive in both directions.** Brightness/Contrast, Levels, Curves,
   Hue/Saturation, Invert, Black & White, Threshold and Posterize are now written as real Photoshop adjustment
   layers (no pixels, appearance flag set) instead of being dropped, and a PSD that contains them is imported as

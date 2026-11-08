@@ -59,7 +59,7 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | :--- | :--- |
 | 12 gallery filters (worker-backed, cancelable) + menu filters (ripple, twirl, halftone, clouds) | ✅ |
 | Levels, curves, camera-raw style adjustments, auto contrast, invert, desaturate, sepia, threshold, posterize | ✅ |
-| Smart filters | ✅ | Filter Gallery can apply non-destructively; stack is toggleable, removable and saved in the project (1.4) |
+| Smart filters | ✅ | Filter Gallery can apply non-destructively; the stack is re-editable with its parameters, toggleable, removable and saved in the project (1.4) |
 | Histogram panel | 🟡 |
 | Gradient map, colour lookup, channel mixer, selective colour | ⬜ |
 
@@ -72,7 +72,8 @@ Status: ✅ implemented and exercised · 🟡 partial · ⬜ missing · ⛔ inte
 | PDF export | ✅ | Single page, 300 DPI page size, Flate-compressed image; structure and stream verified |
 | PSD import/export with groups, masks, clipping | ✅ |
 | PSD adjustment layers | ✅ | 8 of 9 types round-trip as editable Photoshop adjustment layers |
-| PSD text, effects, smart objects | ⛔ (warned) | Smart filters are baked and named in the warning |
+| PSD text layers | ✅ | Imported as editable text; line breaking approximated and reported |
+| PSD effects, smart objects | ⛔ (warned) | Smart filters are baked and named in the warning |
 | `.photoeditooo` project v1.3 with masks, groups, adjustments, locks, shapes, curved text | ✅ |
 | Autosave + crash recovery | ✅ |
 | Multi-document workspace, recent projects, Save As, batch export | ⬜ |

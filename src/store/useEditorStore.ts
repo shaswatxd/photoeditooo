@@ -225,6 +225,11 @@ export interface EditorStore {
     name?: string
   ) => boolean;
   setSmartFilterEnabled: (layerId: string, filterId: string, enabled: boolean) => void;
+  /** Opens the gallery on an existing smart filter so its parameters can change. */
+  editSmartFilter: (layerId: string, filterId: string) => void;
+  /** Replaces one smart filter's parameters (undoable). */
+  updateSmartFilter: (layerId: string, filterId: string, params: Record<string, number | undefined>) => void;
+  smartFilterEdit: { layerId: string; filterId: string } | null;
   removeSmartFilters: (layerId: string) => void;
   createGradientFillLayer: () => void;
   addLayerMask: (layerId?: string, fillWhite?: boolean) => void;
@@ -615,6 +620,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     modalOpen: null,
+    smartFilterEdit: null,
     copiedLayerStyles: null,
     editingTextLayerId: null,
     isSidebarOpen: false,
@@ -1611,6 +1617,31 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       layer.setFilterEnabled(filterId, enabled);
       set({ layers: [...state.layers], isDirty: true });
       state.pushHistory(`${enabled ? 'Enable' : 'Disable'} Smart Filter`);
+    },
+
+    editSmartFilter: (layerId, filterId) => {
+      const layer = get().layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked) return;
+      if (!layer.filters.some((filter) => filter.id === filterId)) return;
+
+      set({
+        activeLayerId: layerId,
+        smartFilterEdit: { layerId, filterId },
+        modalOpen: 'filter-gallery',
+        isSidebarOpen: false,
+      });
+    },
+
+    updateSmartFilter: (layerId, filterId, params) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === layerId);
+      if (!layer || layer.locked) return;
+      const existing = layer.filters.find((filter) => filter.id === filterId);
+      if (!existing) return;
+
+      layer.updateFilterParams(filterId, params);
+      set({ layers: [...state.layers], isDirty: true });
+      state.pushHistory(`Edit Smart Filter (${existing.name ?? existing.filter})`);
     },
 
     removeSmartFilters: (layerId) => {
@@ -2801,7 +2832,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     // Opening any dialog closes the mobile panel drawer first: the drawer sits at
     // z-150 and would otherwise cover the dialog it just launched.
-    openModal: (modal) => set((state) => ({ modalOpen: modal, isSidebarOpen: modal ? false : state.isSidebarOpen })),
+    openModal: (modal) =>
+      set((state) => ({
+        modalOpen: modal,
+        // Leaving the gallery drops any pending "edit this filter" target.
+        smartFilterEdit: modal === 'filter-gallery' ? state.smartFilterEdit : null,
+        isSidebarOpen: modal ? false : state.isSidebarOpen,
+      })),
 
     selectSubject: async () => {
       const state = get();

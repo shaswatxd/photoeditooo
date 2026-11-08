@@ -56,6 +56,8 @@ export const FilterGalleryModal: React.FC = () => {
   const activeLayerId = useEditorStore((state) => state.activeLayerId);
   const pushHistory = useEditorStore((state) => state.pushHistory);
   const addSmartFilter = useEditorStore((state) => state.addSmartFilter);
+  const updateSmartFilter = useEditorStore((state) => state.updateSmartFilter);
+  const smartFilterEdit = useEditorStore((state) => state.smartFilterEdit);
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
@@ -79,6 +81,25 @@ export const FilterGalleryModal: React.FC = () => {
   const [lastDuration, setLastDuration] = useState<number | null>(null);
   const [asSmartFilter, setAsSmartFilter] = useState(false);
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Editing an existing smart filter: open on its filter and its parameters so
+  // Apply changes the stack entry instead of stacking a second copy.
+  const editingFilter =
+    smartFilterEdit && activeLayer && smartFilterEdit.layerId === activeLayer.id
+      ? activeLayer.filters.find((filter) => filter.id === smartFilterEdit.filterId) ?? null
+      : null;
+
+  useEffect(() => {
+    if (modalOpen !== 'filter-gallery' || !editingFilter) return;
+    const known = CATEGORIES.some((group) =>
+      group.filters.some((entry) => entry.id === editingFilter.filter)
+    );
+    if (known) setSelectedFilter(editingFilter.filter as FilterId);
+    setParams((previous) => ({ ...previous, ...(editingFilter.params as FilterParams) }));
+    setAsSmartFilter(true);
+    // Re-seed only when a different stack entry is opened.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalOpen, editingFilter?.id]);
 
   useEffect(() => {
     if (modalOpen !== 'filter-gallery') {
@@ -145,6 +166,17 @@ export const FilterGalleryModal: React.FC = () => {
     // Non-destructive path: record the filter on the layer and let the
     // compositor run it, so it can be disabled or removed later.
     if (asSmartFilter) {
+      if (editingFilter) {
+        updateSmartFilter(
+          activeLayer.id,
+          editingFilter.id,
+          params as Record<string, number | undefined>
+        );
+        notify(`${editingFilter.name ?? editingFilter.filter} updated`, 'success');
+        openModal(null);
+        return;
+      }
+
       const added = addSmartFilter(
         activeLayer.id,
         selectedFilter,
@@ -515,7 +547,7 @@ export const FilterGalleryModal: React.FC = () => {
                   className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5"
                 >
                   {isApplying && <Loader2 size={12} className="animate-spin" />}
-                  <span>{isApplying ? 'Applying…' : asSmartFilter ? 'Add Smart Filter' : 'Apply Filter'}</span>
+                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update Smart Filter' : 'Add Smart Filter') : 'Apply Filter'}</span>
                 </button>
               </div>
             </div>

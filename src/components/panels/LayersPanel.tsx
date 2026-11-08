@@ -259,11 +259,17 @@ export const LayersPanel: React.FC = () => {
               {
                 label: `Smart Filters (${layer.filters.length})`,
                 submenu: [
-                  ...layer.filters.map((filter) => ({
+                  ...layer.filters.flatMap((filter) => [
+                    {
+                      label: `Edit ${filter.name ?? filter.filter}…`,
+                      onClick: () => store.editSmartFilter(layer.id, filter.id),
+                    },
+                    {
                     label: `${filter.enabled ? '✓' : '✗'} ${filter.name ?? filter.filter}`,
                     onClick: () =>
                       store.setSmartFilterEnabled(layer.id, filter.id, !filter.enabled),
-                  })),
+                    },
+                  ]),
                   { divider: true },
                   {
                     label: 'Remove All Smart Filters',
