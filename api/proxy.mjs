@@ -22,6 +22,7 @@
 import { normalizeTarget, resolveSafeHost } from './_lib/target.mjs';
 import { isHtmlBody, sniffImageMime } from './_lib/sniff.mjs';
 import { extractImageUrl } from './_lib/htmlImage.mjs';
+import { isBotWallUrl } from './_lib/botwall.mjs';
 
 const MAX_BYTES = 30 * 1024 * 1024;
 const MAX_PAGE_BYTES = 512 * 1024;
@@ -55,6 +56,13 @@ const VARIANTS = [
 ];
 
 const RETRY_STATUSES = new Set([401, 403, 406, 451]);
+
+/**
+ * Shown when the host answers with a browser-only challenge. The user can still
+ * get the photo: the page they already have open can hand them the direct link.
+ */
+const BOT_WALL_MESSAGE =
+  'That host only answers a real browser session (bot protection), so it cannot be fetched for you. Open the photo, right-click it and choose "Copy image address", then paste that direct image link — or download the file and use "Open from Computer".';
 
 class RelayError extends Error {
   constructor(status, message) {
@@ -109,6 +117,13 @@ async function fetchFollowingRedirects(startUrl, headersFor, signal) {
       // Every hop is re-validated: a redirect must not reach a private address.
       const nextTarget = normalizeTarget(next.href);
       if (!nextTarget.ok) throw new RelayError(403, 'Redirected to a blocked host');
+
+      // Photo sites sometimes answer a server with a proof-of-work challenge.
+      // The browser passes it because it runs JavaScript; the relay cannot, so
+      // say so instead of reporting the challenge page as a broken image.
+      if (isBotWallUrl(nextTarget.url)) {
+        throw new RelayError(403, BOT_WALL_MESSAGE);
+      }
       try {
         await resolveSafeHost(nextTarget.hostname);
       } catch {
@@ -134,7 +149,6 @@ async function fetchWithHotlinkFallbacks(url, signal) {
   }
   return last;
 }
-
 /**
  * Resolves any URL to image bytes: direct image, redirect chain, or the photo a
  * web page advertises. Returns a reader positioned after the sniffed header so

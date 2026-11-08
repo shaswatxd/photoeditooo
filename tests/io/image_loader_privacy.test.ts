@@ -75,6 +75,46 @@ describe('Remote image loading privacy', () => {
     expect(ImageLoader.loadUrlToLayer.length).toBeLessThan(3);
   });
 
+  it('surfaces the relay’s own reason instead of a generic CORS message', async () => {
+    const originalLocation = (globalThis as any).location;
+    (globalThis as any).location = { protocol: 'https:', href: 'https://app.test/' };
+
+    const reason =
+      'That host only answers a real browser session (bot protection), so it cannot be fetched for you.';
+    (globalThis as any).fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('CORS blocked'))
+      .mockResolvedValueOnce({ ok: false, status: 403, json: async () => ({ error: reason }) });
+
+    try {
+      const error = await ImageLoader.loadUrlToLayer(
+        'https://example.com/photo.jpg'
+      ).catch((e) => e);
+
+      // The relay knows why it failed (bot wall, page without a photo, size…);
+      // the user must see that, not "the host blocked access".
+      expect(error.message).toBe(reason);
+    } finally {
+      (globalThis as any).location = originalLocation;
+    }
+  });
+
+  it('tells the user when the link is a page, not an image', async () => {
+    const error = await ImageLoader.loadUrlToLayer(
+      'https://unsplash.com/photos/body-of-water-during-daytime-eXHeq48Z-Q4'
+    ).catch((e) => e);
+
+    expect(error.message).toContain('web page');
+    expect(error.message).toContain('Copy image address');
+  });
+
+  it('keeps the CORS wording for a real image URL', async () => {
+    const error = await ImageLoader.loadUrlToLayer('https://example.com/photo.jpg').catch((e) => e);
+
+    expect(error.message).toContain('blocked access');
+    expect(error.message).not.toContain('web page');
+  });
+
   it('does not attempt any proxy for data URLs', async () => {
     const error = await ImageLoader.loadUrlToLayer(
       'data:image/png;base64,iVBORw0KGgo=',

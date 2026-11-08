@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { normalizeTarget, isPrivateAddress, resolveSafeHost } from '../../api/_lib/target.mjs';
+import { isBotWallUrl, isBotWallBody } from '../../api/_lib/botwall.mjs';
 
 function accepted(raw: string) {
   const target = normalizeTarget(raw);
@@ -79,5 +80,29 @@ describe('private address detection', () => {
   it('allows public IP literals without DNS', async () => {
     const records = await resolveSafeHost('8.8.8.8');
     expect(records[0].address).toBe('8.8.8.8');
+  });
+});
+
+describe('image relay bot-wall detection', () => {
+  it('recognises a proof-of-work challenge redirect', () => {
+    // Unsplash answers a server with this interstitial and the browser passes it
+    // by running JavaScript; the relay must say so instead of calling it a photo.
+    expect(
+      isBotWallUrl('https://unsplash.com/.within.website?redir=%2Fphotos%2FeXHeq48Z-Q4')
+    ).toBe(true);
+    expect(isBotWallUrl('https://challenges.cloudflare.com/turnstile/v0/api.js')).toBe(true);
+  });
+
+  it('leaves ordinary image and page hosts alone', () => {
+    expect(isBotWallUrl('https://images.pexels.com/photos/415829/pexels-photo-415829.jpeg')).toBe(false);
+    expect(isBotWallUrl('https://unsplash.com/photos/body-of-water-eXHeq48Z-Q4')).toBe(false);
+    expect(isBotWallUrl('not a url')).toBe(false);
+  });
+
+  it('recognises the text-only challenge stub body', () => {
+    const encode = (text: string) => new TextEncoder().encode(text);
+    expect(isBotWallBody(encode('Authorization required'))).toBe(true);
+    expect(isBotWallBody(encode('<html><body>hello</body></html>'))).toBe(false);
+    expect(isBotWallBody(new Uint8Array(0))).toBe(false);
   });
 });

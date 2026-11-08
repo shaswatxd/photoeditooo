@@ -11,6 +11,25 @@ import { normalizeUrlInput } from './urlInput';
  * blocks every one of those, the user is told so and can paste the image or
  * open the saved file instead.
  */
+/** Raised when the relay answers with a specific, human-readable reason. */
+class RelayRejection extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RelayRejection';
+  }
+}
+
+/** True when a URL points at a page rather than an image file. */
+function looksLikePage(url: string): boolean {
+  try {
+    const { pathname } = new URL(url);
+    if (!pathname || pathname === '/' || pathname.endsWith('/')) return true;
+    return !/\.(jpe?g|png|gif|webp|avif|bmp|svgz?|tiff?|heic|heif)$/i.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
 export class ImageLoader {
   /**
    * Normalizes whatever the user pasted into a loadable URL.
@@ -206,7 +225,7 @@ export class ImageLoader {
 
             // Semantic failures (bad link, not an image, too big) cannot be
             // rescued by any proxy — surface them instead of asking for consent.
-            if ([400, 404, 413, 415].includes(resp.status)) {
+            if (resp.status >= 400) {
               let message = '';
               try {
                 const parsed = (await resp.json()) as { error?: string };
@@ -214,9 +233,12 @@ export class ImageLoader {
               } catch {
                 message = '';
               }
-              throw new Error(message || 'That URL is not a reachable image');
+              throw new RelayRejection(message || `The image relay could not fetch that URL (${resp.status})`);
             }
           } catch (err) {
+            if (err instanceof RelayRejection) {
+              throw new Error(err.message);
+            }
             if (err instanceof Error && /not a reachable image|exceeds|web page|not an image/i.test(err.message)) {
               throw err;
             }
@@ -229,7 +251,9 @@ export class ImageLoader {
       }
 
       throw new Error(
-        'Could not load image: the host blocked access (CORS policy). Copy the image and paste it with Ctrl+V, save it and use "Open from Computer", or use a direct image URL that the browser can open on its own.'
+        looksLikePage(trimmed)
+          ? 'Could not load image: that link is a web page, not an image file. Open the photo, right-click it and choose "Copy image address", then paste that direct image link — or save the file and use "Open from Computer".'
+          : 'Could not load image: the host blocked access (CORS policy). Copy the image and paste it with Ctrl+V, save it and use "Open from Computer", or use a direct image URL that the browser can open on its own.'
       );
     }
   }

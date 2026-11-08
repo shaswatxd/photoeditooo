@@ -88,6 +88,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- **A failed URL import now says what actually went wrong.** When the relay refuses a URL it returns a precise reason (bot wall, page without a photo, hotlink protection, size, blocked host), but the app only surfaced a few of those statuses and otherwise reported "the host blocked access (CORS policy)" — which sent people looking for a CORS problem that did not exist. Every relay reason is now shown verbatim, and a link that is a page rather than an image file says so and explains the fix ("Copy image address"). The relay also recognises proof-of-work / captcha interstitials (Anubis, Cloudflare) instead of following them and treating the challenge page as a broken image.
 - Adjustment parameters survive a copy: `Layer` used to deep-copy them through JSON, which turned a curve's
   `Uint8Array` LUT into a `{"0": …}` object and silently exported an identity curve. Typed arrays are now copied
   as bytes.
