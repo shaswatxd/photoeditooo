@@ -1,23 +1,24 @@
 import { describe, it, expect } from 'vitest';
-import vercelConfig from '../../vercel.json';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe('Phase 9: Security and Deployment Hardening', () => {
-  it('vercel.json enforces a strict CSP without eval in script-src', () => {
-    const globalHeaders = vercelConfig.headers.find((h: any) => h.source === '/(.*)');
-    expect(globalHeaders).toBeDefined();
+  it('public/_headers enforces a strict CSP without eval in script-src', () => {
+    const headersPath = path.resolve(__dirname, '../../public/_headers');
+    const headersContent = fs.readFileSync(headersPath, 'utf8');
 
-    const cspHeader = globalHeaders?.headers.find((h: any) => h.key === 'Content-Security-Policy');
-    expect(cspHeader).toBeDefined();
-
-    const cspVal = cspHeader?.value || '';
-    expect(cspVal).toContain("script-src 'self'");
-    expect(cspVal).not.toContain("script-src 'self' 'unsafe-inline'");
+    expect(headersContent).toContain('Content-Security-Policy:');
+    expect(headersContent).toContain("script-src 'self'");
+    expect(headersContent).not.toContain("script-src 'self' 'unsafe-inline'");
     // MediaPipe compiles its self-hosted WASM runtime, which needs the narrow
     // 'wasm-unsafe-eval' grant — but never the full 'unsafe-eval' one.
-    expect(cspVal).toContain("'wasm-unsafe-eval'");
-    expect(cspVal).not.toContain("'unsafe-eval'");
-    expect(cspVal).toContain("worker-src 'self' blob:");
-    expect(cspVal).toContain("connect-src 'self' blob: data: https:");
-    expect(cspVal).toContain("img-src 'self' data: blob: https:");
+    expect(headersContent).toContain("'wasm-unsafe-eval'");
+    expect(headersContent).not.toContain("'unsafe-eval'");
+    expect(headersContent).toContain("worker-src 'self' blob:");
+    expect(headersContent).toContain("connect-src 'self' blob: data: https:");
+    expect(headersContent).toContain("img-src 'self' data: blob: https:");
   });
 });

@@ -9,7 +9,7 @@ Ye checklist **PhotoEditooo** ko asli phone/tablet par test karne ke liye hai. H
 - Android phone → Chrome (latest) + ek alternate browser (Firefox ya Samsung Internet) agar ho
 - Desktop → Chrome + Safari (macOS) optional, bas comparison ke liye
 
-**Test URL:** https://photoeditooo.vercel.app (ya local: `npm run dev` → phone se same Wi-Fi par laptop ka IP)
+**Test URL:** https://photoeditooo.pages.dev (ya local: `npm run dev` → phone se same Wi-Fi par laptop ka IP)
 
 ---
 

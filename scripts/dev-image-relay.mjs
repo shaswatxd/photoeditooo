@@ -1,7 +1,7 @@
 /**
  * Dev-only mount of the production image relay.
  *
- * `vite dev` knows nothing about Vercel functions, so without this every
+ * `vite dev` knows nothing about edge/pages functions, so without this every
  * "/api/proxy" request would fall through to index.html and "Open from URL"
  * would look broken locally while working in production.
  */

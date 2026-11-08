@@ -1,7 +1,7 @@
 /**
  * Local smoke test for the /api/proxy image relay.
  *
- * Spins a Node server that mounts the real Vercel handler next to the built
+ * Spins a Node server that mounts the real image relay handler next to the built
  * static site, then checks the relay contract end to end:
  * bad input, SSRF guard, HTML rejection, real image bytes, size headers.
  *

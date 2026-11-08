@@ -485,7 +485,7 @@ export const SettingsModal: React.FC = () => {
 
                 <div className="mt-3 pt-2.5 border-t border-pea-border/60 flex flex-wrap items-center gap-3 text-[11px]">
                   <a
-                    href="https://photoeditooo.vercel.app"
+                    href="https://photoeditooo.pages.dev"
                     target="_blank"
                     rel="noreferrer noopener"
                     className="inline-flex items-center space-x-1 text-pea-accent hover:text-pea-bright transition-colors"

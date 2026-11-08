@@ -3,7 +3,7 @@
   "private": true,
   "version": "2.1.0",
   "description": "Professional in-browser photo and layered raster editor with full PSD support.",
-  "homepage": "https://photoeditooo.vercel.app",
+  "homepage": "https://photoeditooo.pages.dev",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -28,6 +28,7 @@
     "zustand": "^5.0.2"
   },
   "devDependencies": {
+    "@types/node": "^26.6.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

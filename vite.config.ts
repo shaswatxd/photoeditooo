@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 const buildId = Date.now().toString(36);
 
 /**
- * `vite dev` does not run Vercel functions, so the same-origin image relay is
+ * `vite dev` does not run edge functions, so the same-origin image relay is
  * mounted here. "Open from URL" then behaves locally exactly as in production.
  */
 const devImageRelay = (): Plugin => ({

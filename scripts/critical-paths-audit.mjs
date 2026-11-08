@@ -6,7 +6,7 @@
  * store-level checks for layers/blend modes/undo/redo.
  */
 const CDP_PORT = process.env.CDP_PORT ?? '9223';
-const PAGE = process.env.PAGE_URL ?? 'https://photoeditooo.vercel.app/';
+const PAGE = process.env.PAGE_URL ?? 'https://photoeditooo.pages.dev/';
 
 const checks = [];
 const check = (name, ok, detail = '') => {

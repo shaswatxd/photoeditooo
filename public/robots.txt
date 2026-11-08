@@ -1,5 +1,4 @@
-# https://www.robotstxt.org/robotstxt.html
 User-agent: *
 Allow: /
 
-Sitemap: https://photoeditooo.vercel.app/sitemap.xml
+Sitemap: https://photoeditooo.pages.dev/sitemap.xml

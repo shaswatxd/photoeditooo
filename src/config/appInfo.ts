@@ -6,5 +6,5 @@ export const APP_NAME = 'PhotoEditooo';
 export const APP_VERSION = '2.1.0';
 export const DEVELOPER_NAME = 'ShaswatCrafts';
 export const DEVELOPER_CREDIT = `Developed by ${DEVELOPER_NAME}`;
-export const APP_HOMEPAGE = 'https://photoeditooo.vercel.app';
+export const APP_HOMEPAGE = 'https://photoeditooo.pages.dev';
 export const APP_LICENSE = 'MIT';

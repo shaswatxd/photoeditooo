@@ -40,7 +40,7 @@ Thumbs.db
 .superpowers/
 .planning/
 
-.vercel
+
 
 # Generated at build time by scripts/copy-mediapipe.mjs
 public/mediapipe/

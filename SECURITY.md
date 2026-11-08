@@ -49,7 +49,7 @@ transferred, not copied to any network destination.
 
 ### 6. Content Security Policy
 
-The deployed headers (`vercel.json`) set:
+The deployed headers (`public/_headers`) set:
 
 ```
 default-src 'self';
