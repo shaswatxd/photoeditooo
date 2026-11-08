@@ -148,7 +148,7 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'elements' | null;
   stockPhotosInitialQuery: string | null;
   setStockPhotosInitialQuery: (query: string | null) => void;
   editingTextLayerId: string | null;
@@ -361,6 +361,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     fontSize: 28,
     fontFamily: 'Inter, sans-serif',
     textColor: '#ffffff',
+    textStrokeColor: '#000000',
+    textStrokeWidth: 0,
+    textShadowColor: 'rgba(0,0,0,0.6)',
+    textShadowBlur: 0,
     shapeFillColor: '#3b82f6',
     shapeStrokeColor: '#1d4ed8',
     shapeStrokeWidth: 2,
@@ -2882,6 +2886,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         italic: options?.italic ?? state.toolOptions.textItalic ?? false,
         align: options?.align ?? state.toolOptions.textAlign ?? 'left',
         lineHeight: options?.lineHeight ?? Math.round(fontSize * 1.25),
+        curve: options?.curve,
+        strokeColor: options?.strokeColor ?? state.toolOptions.textStrokeColor,
+        strokeWidth: options?.strokeWidth ?? state.toolOptions.textStrokeWidth,
+        shadowColor: options?.shadowColor ?? state.toolOptions.textShadowColor,
+        shadowBlur: options?.shadowBlur ?? state.toolOptions.textShadowBlur,
+        shadowOffsetX: options?.shadowOffsetX,
+        shadowOffsetY: options?.shadowOffsetY,
       };
 
       const posX = x !== undefined ? Math.round(x) : Math.round(state.document.width * 0.1);

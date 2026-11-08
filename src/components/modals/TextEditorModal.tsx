@@ -1,12 +1,24 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { X, Check, Bold, Italic, AlignLeft, AlignCenter, AlignRight, Type } from 'lucide-react';
+import {
+  X,
+  Check,
+  Bold,
+  Italic,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Type,
+  Sparkles,
+} from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
-import { FONT_FAMILIES, loadGoogleFont } from '../../utils/fontLoader';
+import { loadGoogleFont } from '../../utils/fontLoader';
 import { layoutCurvedText } from '../../utils/textLayout';
+import { FontPickerDropdown } from '../common/FontPickerDropdown';
 
 export const TextEditorModal: React.FC = () => {
-  const { modalOpen, openModal, layers, editingTextLayerId, activeLayerId, updateTextLayer } = useEditorStore();
+  const { modalOpen, openModal, layers, editingTextLayerId, activeLayerId, updateTextLayer } =
+    useEditorStore();
   const targetId = editingTextLayerId || activeLayerId;
   const targetLayer = layers.find((l) => l.id === targetId);
 
@@ -19,6 +31,19 @@ export const TextEditorModal: React.FC = () => {
   const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
   const [lineHeight, setLineHeight] = useState(45);
   const [curve, setCurve] = useState(0);
+
+  // Stroke / Outline
+  const [strokeEnabled, setStrokeEnabled] = useState(false);
+  const [strokeColor, setStrokeColor] = useState('#000000');
+  const [strokeWidth, setStrokeWidth] = useState(4);
+
+  // Drop Shadow / Glow
+  const [shadowEnabled, setShadowEnabled] = useState(false);
+  const [shadowColor, setShadowColor] = useState('#000000');
+  const [shadowBlur, setShadowBlur] = useState(10);
+  const [shadowOffsetX, setShadowOffsetX] = useState(3);
+  const [shadowOffsetY, setShadowOffsetY] = useState(3);
+
   const [renderTrigger, setRenderTrigger] = useState(0);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,6 +77,23 @@ export const TextEditorModal: React.FC = () => {
       setAlign(td.align || 'left');
       setLineHeight(td.lineHeight || Math.round((td.fontSize || 36) * 1.25));
       setCurve(td.curve ?? 0);
+
+      // Stroke
+      const sWidth = td.strokeWidth ?? 0;
+      setStrokeEnabled(sWidth > 0);
+      setStrokeWidth(sWidth > 0 ? sWidth : 4);
+      setStrokeColor(td.strokeColor || '#000000');
+
+      // Shadow
+      const hasSh = Boolean(
+        td.shadowColor &&
+          ((td.shadowBlur ?? 0) > 0 || (td.shadowOffsetX ?? 0) !== 0 || (td.shadowOffsetY ?? 0) !== 0)
+      );
+      setShadowEnabled(hasSh);
+      setShadowColor(td.shadowColor || '#000000');
+      setShadowBlur(td.shadowBlur ?? 10);
+      setShadowOffsetX(td.shadowOffsetX ?? 3);
+      setShadowOffsetY(td.shadowOffsetY ?? 3);
     }
   }, [modalOpen, targetLayer]);
 
@@ -68,7 +110,8 @@ export const TextEditorModal: React.FC = () => {
     const pattern = 8;
     for (let x = 0; x < canvas.width; x += pattern) {
       for (let y = 0; y < canvas.height; y += pattern) {
-        ctx.fillStyle = (Math.floor(x / pattern) + Math.floor(y / pattern)) % 2 === 0 ? '#181a20' : '#22252e';
+        ctx.fillStyle =
+          (Math.floor(x / pattern) + Math.floor(y / pattern)) % 2 === 0 ? '#181a20' : '#22252e';
         ctx.fillRect(x, y, pattern, pattern);
       }
     }
@@ -82,6 +125,16 @@ export const TextEditorModal: React.FC = () => {
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.textBaseline = 'top';
+
+    const hasSh = shadowEnabled && Boolean(shadowBlur > 0 || shadowOffsetX !== 0 || shadowOffsetY !== 0);
+    const hasSt = strokeEnabled && strokeWidth > 0;
+
+    if (hasSh) {
+      ctx.shadowColor = shadowColor;
+      ctx.shadowBlur = shadowBlur;
+      ctx.shadowOffsetX = shadowOffsetX;
+      ctx.shadowOffsetY = shadowOffsetY;
+    }
 
     const lines = (text || 'Sample Text').split('\n');
     const lh = lineHeight || fontSize * 1.25;
@@ -102,6 +155,26 @@ export const TextEditorModal: React.FC = () => {
 
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+
+      if (hasSt) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.miterLimit = 2;
+        for (const glyph of glyphs) {
+          ctx.save();
+          ctx.translate(glyph.x, glyph.y);
+          ctx.rotate(glyph.rotation);
+          ctx.strokeText(glyph.char, -glyph.width / 2, 0);
+          ctx.restore();
+        }
+      }
+
+      if (hasSt && hasSh) {
+        ctx.shadowColor = 'transparent';
+      }
+
       for (const glyph of glyphs) {
         ctx.save();
         ctx.translate(glyph.x, glyph.y);
@@ -112,9 +185,24 @@ export const TextEditorModal: React.FC = () => {
     } else {
       let startX = 16 / scale;
       if (align === 'center') {
-        startX = (canvas.width / 2) / scale;
+        startX = canvas.width / 2 / scale;
       } else if (align === 'right') {
         startX = (canvas.width - 16) / scale;
+      }
+
+      if (hasSt) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.miterLimit = 2;
+        for (let i = 0; i < lines.length; i++) {
+          ctx.strokeText(lines[i], startX, startY + i * lh);
+        }
+      }
+
+      if (hasSt && hasSh) {
+        ctx.shadowColor = 'transparent';
       }
 
       for (let i = 0; i < lines.length; i++) {
@@ -122,7 +210,26 @@ export const TextEditorModal: React.FC = () => {
       }
     }
     ctx.restore();
-  }, [text, fontFamily, fontSize, color, bold, italic, align, lineHeight, curve, renderTrigger]);
+  }, [
+    text,
+    fontFamily,
+    fontSize,
+    color,
+    bold,
+    italic,
+    align,
+    lineHeight,
+    curve,
+    strokeEnabled,
+    strokeColor,
+    strokeWidth,
+    shadowEnabled,
+    shadowColor,
+    shadowBlur,
+    shadowOffsetX,
+    shadowOffsetY,
+    renderTrigger,
+  ]);
 
   if (modalOpen !== 'text-editor' || !targetLayer) return null;
 
@@ -137,6 +244,12 @@ export const TextEditorModal: React.FC = () => {
       align,
       lineHeight,
       curve,
+      strokeColor: strokeEnabled ? strokeColor : undefined,
+      strokeWidth: strokeEnabled ? strokeWidth : 0,
+      shadowColor: shadowEnabled ? shadowColor : undefined,
+      shadowBlur: shadowEnabled ? shadowBlur : 0,
+      shadowOffsetX: shadowEnabled ? shadowOffsetX : 0,
+      shadowOffsetY: shadowEnabled ? shadowOffsetY : 0,
     });
     openModal(null);
   };
@@ -150,6 +263,63 @@ export const TextEditorModal: React.FC = () => {
     }
   };
 
+  // Quick Preset Styles
+  const applyPreset = (preset: 'clean' | 'youtube' | 'neon' | 'retro' | 'luxury') => {
+    switch (preset) {
+      case 'clean':
+        setStrokeEnabled(false);
+        setShadowEnabled(false);
+        setColor('#ffffff');
+        break;
+      case 'youtube':
+        setFontFamily('"Bebas Neue", sans-serif');
+        setColor('#ffffff');
+        setStrokeEnabled(true);
+        setStrokeColor('#000000');
+        setStrokeWidth(6);
+        setShadowEnabled(true);
+        setShadowColor('rgba(0,0,0,0.8)');
+        setShadowBlur(8);
+        setShadowOffsetX(3);
+        setShadowOffsetY(4);
+        break;
+      case 'neon':
+        setFontFamily('"Righteous", cursive');
+        setColor('#00f0ff');
+        setStrokeEnabled(true);
+        setStrokeColor('#0033aa');
+        setStrokeWidth(3);
+        setShadowEnabled(true);
+        setShadowColor('#00f0ff');
+        setShadowBlur(16);
+        setShadowOffsetX(0);
+        setShadowOffsetY(0);
+        break;
+      case 'retro':
+        setFontFamily('"Pacifico", cursive');
+        setColor('#ffbe0b');
+        setStrokeEnabled(true);
+        setStrokeColor('#d00000');
+        setStrokeWidth(4);
+        setShadowEnabled(true);
+        setShadowColor('#ff006e');
+        setShadowBlur(6);
+        setShadowOffsetX(4);
+        setShadowOffsetY(4);
+        break;
+      case 'luxury':
+        setFontFamily('"Playfair Display", serif');
+        setColor('#ffd700');
+        setStrokeEnabled(false);
+        setShadowEnabled(true);
+        setShadowColor('rgba(0,0,0,0.9)');
+        setShadowBlur(12);
+        setShadowOffsetX(2);
+        setShadowOffsetY(4);
+        break;
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
@@ -160,7 +330,7 @@ export const TextEditorModal: React.FC = () => {
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Type size={16} className="text-pea-accent" />
-            <h2 className="text-sm font-semibold text-pea-bright">Character & Paragraph Typography</h2>
+            <h2 className="text-sm font-semibold text-pea-bright">Typography &amp; Text Effects</h2>
           </div>
           <button
             onClick={() => openModal(null)}
@@ -171,7 +341,7 @@ export const TextEditorModal: React.FC = () => {
         </div>
 
         {/* Content Body */}
-        <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto">
+        <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
           {/* Textarea */}
           <div className="space-y-1">
             <label className="text-[11px] font-semibold text-pea-text/80 flex items-center justify-between">
@@ -182,28 +352,44 @@ export const TextEditorModal: React.FC = () => {
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
-              rows={3}
+              rows={2}
               placeholder="Type your text here..."
               className="w-full bg-pea-darkest border border-pea-border rounded px-3 py-2 text-pea-bright text-sm focus:outline-none focus:border-pea-accent resize-none custom-scrollbar font-sans"
             />
           </div>
 
+          {/* Quick Creator Presets */}
+          <div className="space-y-1">
+            <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-pea-text/80">
+              <Sparkles size={12} className="text-amber-400" />
+              <span>1-Click Style Presets</span>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {[
+                { id: 'clean', label: 'Clean Standard' },
+                { id: 'youtube', label: '🎬 YouTube Bold' },
+                { id: 'neon', label: '⚡ Cyber Neon' },
+                { id: 'retro', label: '🌴 Retro Pop' },
+                { id: 'luxury', label: '✨ Luxury Gold' },
+              ].map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => applyPreset(p.id as any)}
+                  className="px-2.5 py-1 text-[11px] bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-xs text-pea-text hover:text-white transition-colors cursor-pointer"
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Typography Controls Grid */}
           <div className="grid grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
-            {/* Font Family */}
+            {/* Font Family (Visual Picker) */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
-              <label className="text-[11px] text-pea-text/70 block">Font Family</label>
-              <select
-                value={fontFamily}
-                onChange={(e) => setFontFamily(e.target.value)}
-                className="w-full bg-pea-darkest border border-pea-border rounded px-2 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent"
-              >
-                {FONT_FAMILIES.map((f) => (
-                  <option key={f.value} value={f.value}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
+              <label className="text-[11px] text-pea-text/70 block">Font Family (Google Web Fonts)</label>
+              <FontPickerDropdown value={fontFamily} onChange={(val) => setFontFamily(val)} />
             </div>
 
             {/* Font Size */}
@@ -242,7 +428,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Formatting: Bold, Italic & Alignment */}
             <div className="space-y-1">
-              <label className="text-[11px] text-pea-text/70 block">Font Style & Alignment</label>
+              <label className="text-[11px] text-pea-text/70 block">Font Style &amp; Alignment</label>
               <div className="flex items-center space-x-1">
                 <button
                   type="button"
@@ -310,7 +496,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Text Color & Line Height */}
             <div className="space-y-1">
-              <label className="text-[11px] text-pea-text/70 block">Text Color & Spacing</label>
+              <label className="text-[11px] text-pea-text/70 block">Text Fill Color &amp; Spacing</label>
               <div className="flex items-center space-x-2">
                 <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-2 py-0.5">
                   <input
@@ -360,9 +546,135 @@ export const TextEditorModal: React.FC = () => {
             </div>
           </div>
 
+          {/* Outline & Shadow Effects Panels */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            {/* Outline / Stroke Section */}
+            <div className="bg-pea-darker/60 p-3 rounded border border-pea-border/60 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={strokeEnabled}
+                    onChange={(e) => setStrokeEnabled(e.target.checked)}
+                    className="accent-pea-accent rounded"
+                  />
+                  <span>Text Stroke (Outline)</span>
+                </label>
+                {strokeEnabled && (
+                  <span className="text-[10px] font-mono text-sky-400">{strokeWidth}px</span>
+                )}
+              </div>
+
+              {strokeEnabled && (
+                <div className="space-y-2 pt-1 border-t border-pea-border/40">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-pea-text/70">Outline Color:</span>
+                    <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
+                      <input
+                        type="color"
+                        value={safeHexColor(strokeColor, '#000000')}
+                        onChange={(e) => setStrokeColor(e.target.value)}
+                        className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
+                      />
+                      <span className="font-mono text-[10px] uppercase text-pea-bright">
+                        {strokeColor}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-[10px] text-pea-text/70 w-10">Width:</span>
+                    <input
+                      type="range"
+                      min={1}
+                      max={30}
+                      value={strokeWidth}
+                      onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                      className="flex-1 accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Drop Shadow / Glow Section */}
+            <div className="bg-pea-darker/60 p-3 rounded border border-pea-border/60 space-y-2">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={shadowEnabled}
+                    onChange={(e) => setShadowEnabled(e.target.checked)}
+                    className="accent-pea-accent rounded"
+                  />
+                  <span>Drop Shadow / Glow</span>
+                </label>
+                {shadowEnabled && (
+                  <span className="text-[10px] font-mono text-sky-400">{shadowBlur}px blur</span>
+                )}
+              </div>
+
+              {shadowEnabled && (
+                <div className="space-y-2 pt-1 border-t border-pea-border/40">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] text-pea-text/70">Shadow Color:</span>
+                    <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
+                      <input
+                        type="color"
+                        value={safeHexColor(shadowColor, '#000000')}
+                        onChange={(e) => setShadowColor(e.target.value)}
+                        className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
+                      />
+                      <span className="font-mono text-[10px] uppercase text-pea-bright">
+                        {shadowColor}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-[10px] text-pea-text/70 w-10">Blur:</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={35}
+                      value={shadowBlur}
+                      onChange={(e) => setShadowBlur(Number(e.target.value))}
+                      className="flex-1 accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center space-x-1">
+                      <span className="text-[10px] text-pea-text/70">Offset X:</span>
+                      <input
+                        type="number"
+                        min={-30}
+                        max={30}
+                        value={shadowOffsetX}
+                        onChange={(e) => setShadowOffsetX(Number(e.target.value))}
+                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-[10px] text-right"
+                      />
+                    </div>
+                    <div className="flex items-center space-x-1">
+                      <span className="text-[10px] text-pea-text/70">Offset Y:</span>
+                      <input
+                        type="number"
+                        min={-30}
+                        max={30}
+                        value={shadowOffsetY}
+                        onChange={(e) => setShadowOffsetY(Number(e.target.value))}
+                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-[10px] text-right"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
           {/* Live Preview Canvas */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-pea-text/80 block">Live Preview</label>
+            <label className="text-[11px] font-semibold text-pea-text/80 block">Live Typography Preview</label>
             <div className="border border-pea-border rounded bg-pea-darkest p-1 overflow-hidden flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}
@@ -385,7 +697,7 @@ export const TextEditorModal: React.FC = () => {
               }
             }}
             title="Convert vector text layer to raster pixels"
-            className="text-xs text-pea-text/70 hover:text-amber-400 transition-colors"
+            className="text-xs text-pea-text/70 hover:text-amber-400 transition-colors cursor-pointer"
           >
             Rasterize Type
           </button>
@@ -393,7 +705,7 @@ export const TextEditorModal: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-3 py-1.5 text-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
+              className="px-3 py-1.5 text-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors cursor-pointer"
             >
               Cancel
             </button>

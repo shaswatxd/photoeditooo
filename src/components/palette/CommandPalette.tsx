@@ -51,6 +51,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'file-new', title: 'New Project...', category: 'File', shortcut: 'Ctrl+N', action: () => store.openModal('new-doc') },
     { id: 'file-open-url', title: 'Open Image from URL...', category: 'File', action: () => store.openModal('open-url') },
     { id: 'file-stock-photos', title: 'Search Free Stock Photos...', category: 'File', action: () => store.openModal('stock-photos') },
+    { id: 'file-elements', title: 'Stickers, Badges & Creator Graphics...', category: 'File', action: () => store.openModal('elements') },
     { id: 'file-canvas-size', title: 'Canvas Size...', category: 'File', action: () => store.openModal('canvas-size') },
 
     // Edit
@@ -133,6 +134,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'select-quick-mask', title: 'Toggle Quick Mask Mode', category: 'Select', shortcut: 'Q', action: () => store.toggleQuickMask() },
     { id: 'layer-new', title: 'New Layer', category: 'Layers', shortcut: 'Shift+Ctrl+N', action: () => store.addLayer() },
     { id: 'layer-new-text', title: 'New Text / Typography Layer', category: 'Layers', action: () => store.openTextEditor() },
+    { id: 'layer-new-element', title: 'New Sticker or Creator Badge Layer...', category: 'Layers', action: () => store.openModal('elements') },
     { id: 'layer-rasterize-type', title: 'Rasterize Type Layer', category: 'Layers', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.rasterizeLayer(aid);

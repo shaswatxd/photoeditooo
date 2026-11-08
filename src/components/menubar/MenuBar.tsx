@@ -280,6 +280,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
+      label: 'Stickers & Creator Badges...',
+      onClick: () => {
+        store.openModal('elements');
+      },
+    },
+    {
       label: 'Sample Artwork Template',
       onClick: () => {
         store.loadSampleProject();
@@ -651,6 +657,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'New Text Layer',
       onClick: () => store.openTextEditor(),
+    },
+    {
+      label: 'New Sticker or Creator Badge...',
+      onClick: () => store.openModal('elements'),
     },
     {
       label: 'New Group / Folder',

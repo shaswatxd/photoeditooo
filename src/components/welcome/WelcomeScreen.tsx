@@ -205,6 +205,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
             <ImageIcon size={14} className="text-emerald-400" />
             <span>Stock Photos</span>
           </button>
+
+          <button
+            onClick={() => openModal('elements')}
+            className="flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-950/70 to-orange-950/70 hover:from-amber-900/90 hover:to-orange-900/90 border border-amber-500/40 text-amber-200 hover:text-white rounded-xs text-xs transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
+          >
+            <Sparkles size={14} className="text-amber-400" />
+            <span>Stickers &amp; Badges</span>
+          </button>
         </div>
 
         {/* 3. Drop zone on desktop / supported-format reference on touch devices.

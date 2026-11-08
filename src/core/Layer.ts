@@ -740,6 +740,19 @@ export class Layer {
     ctx.textAlign = td.align || 'left';
     ctx.textBaseline = 'top';
 
+    const hasShadow = Boolean(
+      td.shadowColor &&
+        ((td.shadowBlur ?? 0) > 0 || (td.shadowOffsetX ?? 0) !== 0 || (td.shadowOffsetY ?? 0) !== 0)
+    );
+    const hasStroke = Boolean((td.strokeWidth ?? 0) > 0);
+
+    if (hasShadow) {
+      ctx.shadowColor = td.shadowColor!;
+      ctx.shadowBlur = td.shadowBlur || 0;
+      ctx.shadowOffsetX = td.shadowOffsetX || 0;
+      ctx.shadowOffsetY = td.shadowOffsetY || 0;
+    }
+
     const lines = (td.text || '').split('\n');
     const lh = td.lineHeight || td.fontSize * 1.25;
 
@@ -756,6 +769,21 @@ export class Layer {
       startX = this.width / 2;
     } else if (td.align === 'right') {
       startX = this.width;
+    }
+
+    if (hasStroke && typeof ctx.strokeText === 'function') {
+      ctx.strokeStyle = td.strokeColor || '#000000';
+      ctx.lineWidth = td.strokeWidth!;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.miterLimit = 2;
+      for (let i = 0; i < lines.length; i++) {
+        ctx.strokeText(lines[i], startX, i * lh);
+      }
+    }
+
+    if (hasStroke && hasShadow) {
+      ctx.shadowColor = 'transparent';
     }
 
     for (let i = 0; i < lines.length; i++) {
@@ -780,6 +808,31 @@ export class Layer {
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
+
+    const hasStroke = Boolean((td.strokeWidth ?? 0) > 0);
+    const hasShadow = Boolean(
+      td.shadowColor &&
+        ((td.shadowBlur ?? 0) > 0 || (td.shadowOffsetX ?? 0) !== 0 || (td.shadowOffsetY ?? 0) !== 0)
+    );
+
+    if (hasStroke && typeof ctx.strokeText === 'function') {
+      ctx.strokeStyle = td.strokeColor || '#000000';
+      ctx.lineWidth = td.strokeWidth!;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.miterLimit = 2;
+      for (const glyph of glyphs) {
+        ctx.save();
+        ctx.translate(glyph.x, glyph.y);
+        ctx.rotate(glyph.rotation);
+        ctx.strokeText(glyph.char, -glyph.width / 2, 0);
+        ctx.restore();
+      }
+    }
+
+    if (hasStroke && hasShadow) {
+      ctx.shadowColor = 'transparent';
+    }
 
     for (const glyph of glyphs) {
       ctx.save();

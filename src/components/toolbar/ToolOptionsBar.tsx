@@ -27,8 +27,9 @@ import {
 import { notify } from '../common/ToastContainer';
 import { SelectionMode } from '../../types/editor';
 import { safeHexColor } from '../../utils/canvasHelper';
-import { FONT_FAMILIES, loadGoogleFont } from '../../utils/fontLoader';
+import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
+import { FontPickerDropdown } from '../common/FontPickerDropdown';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -956,10 +957,10 @@ export const ToolOptionsBar: React.FC = () => {
         {activeTool === 'text' && (
           <div className="flex items-center space-x-2.5">
             {/* Font Family */}
-            <select
+            <FontPickerDropdown
+              compact
               value={toolOptions.fontFamily || 'Arial, sans-serif'}
-              onChange={(e) => {
-                const fam = e.target.value;
+              onChange={(fam) => {
                 loadGoogleFont(fam);
                 setToolOptions({ fontFamily: fam });
                 const state = useEditorStore.getState();
@@ -968,14 +969,7 @@ export const ToolOptionsBar: React.FC = () => {
                   state.updateTextLayer(active.id, { fontFamily: fam });
                 }
               }}
-              className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
-            >
-              {FONT_FAMILIES.map((f) => (
-                <option key={f.value} value={f.value}>
-                  {f.label}
-                </option>
-              ))}
-            </select>
+            />
 
             {/* Font Size */}
             <label className="flex items-center space-x-1">
@@ -1114,6 +1108,44 @@ export const ToolOptionsBar: React.FC = () => {
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />
             </label>
+
+            {/* Outline Quick Control */}
+            <div className="flex items-center space-x-1 pl-1 border-l border-pea-border/60">
+              <span className="text-[11px] text-pea-muted">Outline:</span>
+              <input
+                type="color"
+                value={safeHexColor(toolOptions.textStrokeColor, '#000000')}
+                onChange={(e) => {
+                  const sCol = e.target.value;
+                  const newWidth = (toolOptions.textStrokeWidth ?? 0) === 0 ? 3 : toolOptions.textStrokeWidth;
+                  setToolOptions({ textStrokeColor: sCol, textStrokeWidth: newWidth });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { strokeColor: sCol, strokeWidth: newWidth });
+                  }
+                }}
+                title="Text outline / stroke color"
+                className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
+              />
+              <input
+                type="number"
+                min="0"
+                max="25"
+                value={toolOptions.textStrokeWidth ?? 0}
+                onChange={(e) => {
+                  const sW = Number(e.target.value);
+                  setToolOptions({ textStrokeWidth: sW });
+                  const state = useEditorStore.getState();
+                  const active = state.layers.find((l) => l.id === state.activeLayerId);
+                  if (active && active.type === 'text') {
+                    state.updateTextLayer(active.id, { strokeWidth: sW });
+                  }
+                }}
+                title="Outline width (0 = off)"
+                className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+              />
+            </div>
 
             {/* Edit Text Dialog button */}
             <button

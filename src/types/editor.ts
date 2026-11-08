@@ -165,6 +165,14 @@ export interface TextData {
   letterSpacing?: number;
   /** Curved text: -100..100. 0 = straight, positive arches up, negative down. */
   curve?: number;
+  /** Stroke/outline styling */
+  strokeColor?: string;
+  strokeWidth?: number;
+  /** Drop shadow styling */
+  shadowColor?: string;
+  shadowBlur?: number;
+  shadowOffsetX?: number;
+  shadowOffsetY?: number;
 }
 
 export type ShapeKind = 'rect' | 'ellipse';
@@ -243,6 +251,10 @@ export interface ToolOptions {
   textBold?: boolean;
   textItalic?: boolean;
   textAlign?: 'left' | 'center' | 'right';
+  textStrokeColor?: string;
+  textStrokeWidth?: number;
+  textShadowColor?: string;
+  textShadowBlur?: number;
   shapeFillColor: string;
   shapeStrokeColor: string;
   shapeStrokeWidth: number;

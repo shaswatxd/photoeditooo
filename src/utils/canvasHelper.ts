@@ -250,6 +250,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     },
     strokeRect: () => {},
     fillText: () => {},
+    strokeText: () => {},
     measureText: (text: string) => ({ width: text.length * 10 }),
     createLinearGradient: () => ({
       addColorStop: () => {},
