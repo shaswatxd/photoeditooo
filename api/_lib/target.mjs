@@ -7,7 +7,7 @@
  * only public http(s) image hosts are allowed, never loopback / private /
  * link-local / cloud-metadata addresses (SSRF protection).
  */
-import { lookup } from 'node:dns/promises';
+import { lookup, resolve4, resolve6 } from 'node:dns/promises';
 import { isIP } from 'node:net';
 
 const BLOCKED_HOSTNAMES = new Set([
@@ -249,7 +249,31 @@ export async function resolveSafeHost(hostname) {
     return [{ address: hostname, family: isIP(hostname) }];
   }
 
-  const records = await lookup(hostname, { all: true, verbatim: true });
+  let records;
+  try {
+    records = await lookup(hostname, { all: true, verbatim: true });
+  } catch (err) {
+    if (err && (err.code === 'ERR_NOT_IMPLEMENTED' || /not implemented/i.test(err.message))) {
+      const [v4Res, v6Res] = await Promise.allSettled([
+        resolve4(hostname),
+        resolve6(hostname),
+      ]);
+      const addrs = [];
+      if (v4Res.status === 'fulfilled') {
+        for (const addr of v4Res.value) addrs.push({ address: addr, family: 4 });
+      }
+      if (v6Res.status === 'fulfilled') {
+        for (const addr of v6Res.value) addrs.push({ address: addr, family: 6 });
+      }
+      if (addrs.length === 0) {
+        throw new Error('Could not resolve host');
+      }
+      records = addrs;
+    } else {
+      throw err;
+    }
+  }
+
   if (!records || records.length === 0) {
     throw new Error('Could not resolve host');
   }

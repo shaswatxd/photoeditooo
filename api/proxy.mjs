@@ -304,3 +304,12 @@ export default async function handler(req, res) {
     clearTimeout(timer);
   }
 }
+
+export {
+  fetchImage,
+  RelayError,
+  MAX_BYTES,
+  TIMEOUT_MS,
+  BOT_WALL_MESSAGE,
+};
+

@@ -6,12 +6,14 @@ import {
   Sparkles,
   Plus,
   FolderOpen,
+  RotateCw,
 } from 'lucide-react';
 import {
   CREATOR_ELEMENTS,
   ELEMENT_CATEGORIES,
   ElementCategory,
   CreatorElement,
+  shuffleElements,
 } from '../../data/creatorElements';
 import { Layer } from '../../core/Layer';
 import { notify } from '../common/ToastContainer';
@@ -86,11 +88,13 @@ export const ElementsModal: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ElementCategory>('All');
   const [isInserting, setIsInserting] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   const isOpen = modalOpen === 'elements';
 
   const filteredElements = useMemo(() => {
-    return CREATOR_ELEMENTS.filter((el) => {
+    const base = CREATOR_ELEMENTS.filter((el) => {
       const matchCat = selectedCategory === 'All' || el.category === selectedCategory;
       const q = search.trim().toLowerCase();
       const matchSearch =
@@ -100,9 +104,20 @@ export const ElementsModal: React.FC = () => {
         el.tags.some((t) => t.toLowerCase().includes(q));
       return matchCat && matchSearch;
     });
-  }, [search, selectedCategory]);
+
+    return shuffleElements(base, refreshCount);
+  }, [search, selectedCategory, refreshCount]);
 
   if (!isOpen) return null;
+
+  const handleRefreshStickers = () => {
+    setIsRefreshing(true);
+    setRefreshCount((c) => c + 1);
+    setTimeout(() => {
+      setIsRefreshing(false);
+      notify('Surfaced fresh creator stickers & graphics!', 'info', 2000);
+    }, 350);
+  };
 
   const handleInsertAsLayer = async (element: CreatorElement) => {
     setIsInserting(true);
@@ -198,7 +213,7 @@ export const ElementsModal: React.FC = () => {
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search youtube, sale, 50% off, arrow, verified, crown, lightning, emojis..."
+              placeholder="Search youtube, twitch, sale, 50% off, rec, arrow, verified, crown, lightning, emojis..."
               className="w-full bg-pea-darkest border border-pea-border rounded-md pl-9 pr-8 py-2 text-pea-bright text-xs sm:text-sm focus:outline-none focus:border-amber-400 transition-colors"
             />
             {search && (
@@ -212,25 +227,39 @@ export const ElementsModal: React.FC = () => {
             )}
           </div>
 
-          {/* Category Tabs */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar text-xs">
-            {ELEMENT_CATEGORIES.map((cat) => {
-              const isActive = selectedCategory === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer font-medium ${
-                    isActive
-                      ? 'bg-amber-500 text-black font-semibold shadow-sm'
-                      : 'bg-pea-darker hover:bg-pea-hover text-pea-text hover:text-white border border-pea-border/60'
-                  }`}
-                >
-                  {cat}
-                </button>
-              );
-            })}
+          {/* Category Tabs & Refresh Button Row */}
+          <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 custom-scrollbar text-xs">
+            <div className="flex items-center gap-1.5 shrink-0">
+              {ELEMENT_CATEGORIES.map((cat) => {
+                const isActive = selectedCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1 rounded-full whitespace-nowrap transition-all cursor-pointer font-medium ${
+                      isActive
+                        ? 'bg-amber-500 text-black font-semibold shadow-sm'
+                        : 'bg-pea-darker hover:bg-pea-hover text-pea-text hover:text-white border border-pea-border/60'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Refresh / Shuffle Stickers Button */}
+            <button
+              type="button"
+              onClick={handleRefreshStickers}
+              disabled={isRefreshing}
+              className="flex items-center space-x-1.5 px-3 py-1 bg-gradient-to-r from-amber-500/20 to-orange-500/20 hover:from-amber-500/30 hover:to-orange-500/30 border border-amber-500/40 text-amber-300 hover:text-amber-100 rounded-full text-xs font-semibold transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+              title="Shuffle & get fresh stickers"
+            >
+              <RotateCw size={13} className={isRefreshing ? 'animate-spin text-amber-300' : 'text-amber-400'} />
+              <span>{isRefreshing ? 'Shuffling...' : 'Refresh Stickers'}</span>
+            </button>
           </div>
         </div>
 

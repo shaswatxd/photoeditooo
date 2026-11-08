@@ -196,6 +196,246 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
     width: 1920,
     height: 1280,
   },
+  {
+    id: 'nature-5',
+    title: 'Dramatic Misty Mountains',
+    author: 'Kalab Tadesse',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'nature-6',
+    title: 'Mountain Lake Reflection',
+    author: 'Bailey Zindel',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'urban-4',
+    title: 'Tokyo Night Crossing',
+    author: 'Aleksandar Pasaric',
+    category: 'Urban',
+    thumbUrl: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'urban-5',
+    title: 'Modern Glass Skyscraper',
+    author: 'Sean Pollock',
+    category: 'Urban',
+    thumbUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'portrait-3',
+    title: 'Outdoor Bokeh Portrait',
+    author: 'Jurica Koletic',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'portrait-4',
+    title: 'Natural Light Portrait',
+    author: 'Stefan Stefancik',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'texture-4',
+    title: 'Golden Fluid Wave',
+    author: 'Joel Filipe',
+    category: 'Textures',
+    thumbUrl: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'tech-3',
+    title: 'Motherboard Silicon Processor',
+    author: 'Alexandre Debiève',
+    category: 'Tech',
+    thumbUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'tech-4',
+    title: 'Global Fiber Optic Network',
+    author: 'NASA',
+    category: 'Tech',
+    thumbUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'studio-3',
+    title: 'Modern Minimalist Architecture',
+    author: 'R ARCHITECTURE',
+    category: 'Studio',
+    thumbUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'nature-7',
+    title: 'Sunlight Through Redwoods',
+    author: 'Luca Bravo',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'nature-8',
+    title: 'Majestic Snowy Mountain Peak',
+    author: 'Alberto Restifo',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'nature-9',
+    title: 'Golden Sunrise Green Valley',
+    author: 'Sebastien Gabriel',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'urban-6',
+    title: 'Illuminated Bridge Twilight',
+    author: 'Pedro Lastra',
+    category: 'Urban',
+    thumbUrl: 'https://images.unsplash.com/photo-1444723121867-7a241cacace9?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1444723121867-7a241cacace9?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'urban-7',
+    title: 'Cyberpunk Neon Wet Street',
+    author: 'Mitch Rosen',
+    category: 'Urban',
+    thumbUrl: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'portrait-5',
+    title: 'Natural Outdoor Portrait',
+    author: 'Christopher Campbell',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'portrait-6',
+    title: 'Studio Chiaroscuro Portrait',
+    author: 'Albert Dera',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'portrait-7',
+    title: 'Golden Sunset Face Silhouette',
+    author: 'Valerie Elash',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'texture-5',
+    title: 'Vibrant Acrylic Color Burst',
+    author: 'Pawel Czerwinski',
+    category: 'Textures',
+    thumbUrl: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'texture-6',
+    title: 'Minimalist Desert Sand Ripple',
+    author: 'Carles Rabada',
+    category: 'Textures',
+    thumbUrl: 'https://images.unsplash.com/photo-1507499739999-097706ad8914?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1507499739999-097706ad8914?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'tech-5',
+    title: 'Matrix Holographic Code',
+    author: 'Markus Spiske',
+    category: 'Tech',
+    thumbUrl: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'tech-6',
+    title: 'Futuristic VR Interface',
+    author: 'Stephan Henning',
+    category: 'Tech',
+    thumbUrl: 'https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'studio-4',
+    title: 'Scandinavian Ceramic Minimalist',
+    author: 'Kari Shea',
+    category: 'Studio',
+    thumbUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'studio-5',
+    title: 'Velvet Armchair Studio Interior',
+    author: 'Phillip Goldsberry',
+    category: 'Studio',
+    thumbUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
 ];
 
 const CATEGORIES: Array<StockPhoto['category']> = [
@@ -207,61 +447,6 @@ const CATEGORIES: Array<StockPhoto['category']> = [
   'Tech',
   'Studio',
 ];
-
-const REFRESH_TERMS: Record<StockPhoto['category'], string[]> = {
-  All: [
-    'nature landscape scenic',
-    'modern architecture city',
-    'portrait dramatic lighting',
-    'marble pattern texture',
-    'technology datacenter neon',
-    'studio minimalist shadow',
-    'alps lake reflection',
-    'ocean sunset golden hour',
-  ],
-  Nature: [
-    'alps mountain lake',
-    'ocean sunset waves',
-    'tropical forest mist',
-    'dramatic canyon desert',
-    'northern lights aurora sky',
-    'autumn trees forest landscape',
-    'wildlife nature safari',
-  ],
-  Urban: [
-    'modern architecture glass',
-    'city skyline golden hour',
-    'cyberpunk night city street',
-    'tokyo neon rain',
-    'bridge suspension twilight',
-    'skyscrapers reflection clouds',
-  ],
-  Portraits: [
-    'studio lighting portrait face',
-    'fashion model natural smile',
-    'dramatic black and white portrait',
-    'golden hour portrait eyes',
-  ],
-  Textures: [
-    'abstract fluid marble texture',
-    'wood grain textured background',
-    'water surface ripple macro',
-    'geometric gradient pattern',
-    'concrete wall rough texture',
-  ],
-  Tech: [
-    'technology datacenter server room',
-    'futuristic circuits cyber neon',
-    'fiber optics data communication',
-    'computer microchip motherboard',
-  ],
-  Studio: [
-    'minimalist still life shadow',
-    'botanical studio aesthetic ceramic',
-    'warm geometric sunlight interior',
-    'minimalist product podium studio',
-  ],
-};
 
 export const StockPhotosModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
@@ -280,6 +465,7 @@ export const StockPhotosModal: React.FC = () => {
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -360,17 +546,28 @@ export const StockPhotosModal: React.FC = () => {
   // Handle Refresh / Shuffle Photos
   const handleRefreshPhotos = useCallback(async () => {
     setIsRefreshing(true);
-    setStatusMessage('Refreshing photos...');
+    setFailedImages({});
     setRefreshCount((c) => c + 1);
 
+    const query = searchQuery.trim();
+    if (!query) {
+      // Fast, guaranteed-working rotation of the verified curated photo catalog
+      setLiveResults([]);
+      setStatusMessage('✨ Refreshed with new curated high-resolution photos!');
+      setTimeout(() => setStatusMessage(null), 2500);
+      setIsRefreshing(false);
+      return;
+    }
+
+    setStatusMessage(`Searching fresh photos for "${query}"...`);
+
     try {
-      const termPool = REFRESH_TERMS[selectedCategory] || REFRESH_TERMS.All;
-      const randomTerm = termPool[Math.floor(Math.random() * termPool.length)];
-      const randomOffset = Math.floor(Math.random() * 25);
+      // Random offset so each click gets a genuinely different batch of photos
+      const randomOffset = Math.floor(Math.random() * 30);
 
       const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-        randomTerm
-      )}&gsroffset=${randomOffset}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
+        query + ' filetype:bitmap'
+      )}&gsroffset=${randomOffset}&gsrlimit=20&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
 
       const res = await fetch(endpoint);
       if (!res.ok) throw new Error('Refresh failed');
@@ -388,7 +585,7 @@ export const StockPhotosModal: React.FC = () => {
             const h = info.height || 1080;
             const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
             fresh.push({
-              id: `refresh-${page.pageid}-${Date.now()}`,
+              id: `refresh-${page.pageid}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
               title: cleanTitle.length > 30 ? cleanTitle.slice(0, 30) + '...' : cleanTitle,
               author: 'Wikimedia Commons',
               category: selectedCategory,
@@ -401,17 +598,21 @@ export const StockPhotosModal: React.FC = () => {
         }
         if (fresh.length > 0) {
           setLiveResults(fresh);
-          setStatusMessage('Loaded fresh photos!');
-          setTimeout(() => setStatusMessage(null), 2500);
+          setStatusMessage(`✨ Loaded ${fresh.length} fresh photos for "${query}"!`);
+          setTimeout(() => setStatusMessage(null), 3000);
+          return;
         }
       }
+      throw new Error('No photos returned');
     } catch {
-      setStatusMessage('Could not load fresh photos right now');
+      // Fallback: rotate curated photo pool
+      setLiveResults([]);
+      setStatusMessage('✨ Rotated curated photo catalog');
       setTimeout(() => setStatusMessage(null), 2500);
     } finally {
       setIsRefreshing(false);
     }
-  }, [selectedCategory]);
+  }, [selectedCategory, searchQuery]);
 
   // Filter curated library & combine with dynamic results
   const displayedPhotos = useMemo(() => {
@@ -421,13 +622,16 @@ export const StockPhotosModal: React.FC = () => {
     }
 
     let pool = [...CURATED_STOCK_PHOTOS];
-    // If user clicked refresh without search query, shuffle curated pool as fallback
-    if (refreshCount > 0) {
-      pool.sort(() => Math.sin(refreshCount * 999));
-    }
-
     if (selectedCategory !== 'All') {
       pool = pool.filter((p) => p.category === selectedCategory);
+    }
+
+    // Deterministic Fisher-Yates shuffle with refreshCount seed so offline refresh always works
+    if (refreshCount > 0) {
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.abs(Math.sin(refreshCount * 997 + i * 19)) * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
     }
 
     if (searchQuery.trim()) {
@@ -576,6 +780,7 @@ export const StockPhotosModal: React.FC = () => {
                   onClick={() => {
                     setSelectedCategory(cat);
                     setLiveResults([]);
+                    setFailedImages({});
                   }}
                   className={`px-3 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer min-h-[30px] touch-manipulation ${
                     selectedCategory === cat
@@ -636,22 +841,31 @@ export const StockPhotosModal: React.FC = () => {
                     className="group relative bg-pea-dark border border-pea-border/70 rounded-md overflow-hidden flex flex-col shadow-xs hover:border-sky-500/60 transition-all"
                   >
                     {/* Thumbnail Image Container */}
-                    <div className="relative aspect-4/3 w-full bg-gradient-to-br from-slate-900 to-pea-darkest overflow-hidden">
-                      <img
-                        src={photo.thumbUrl}
-                        alt={photo.title}
-                        loading="lazy"
-                        onError={(e) => {
-                          const target = e.currentTarget;
-                          // If thumbnail fails, try fullUrl once, otherwise show stylish gradient container
-                          if (target.src !== photo.fullUrl && !photo.fullUrl.includes('photo-1579783902614')) {
-                            target.src = photo.fullUrl;
-                          } else {
-                            target.style.opacity = '0';
-                          }
-                        }}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
+                    <div className="relative aspect-4/3 w-full bg-gradient-to-br from-slate-900 via-pea-darkest to-slate-950 overflow-hidden flex items-center justify-center">
+                      {failedImages[photo.id] ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-gradient-to-br from-slate-900 to-indigo-950/70 text-pea-text/80 select-none">
+                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center mb-1 text-sky-400">
+                            <ImageIcon size={15} />
+                          </div>
+                          <span className="text-[10px] text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
+                          <span className="text-[9px] text-pea-text/50">Preview unavailable</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={photo.thumbUrl}
+                          alt={photo.title}
+                          decoding="async"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            if (target.src !== photo.fullUrl && !photo.fullUrl.includes('wikimedia.org')) {
+                              target.src = photo.fullUrl;
+                            } else {
+                              setFailedImages((prev) => ({ ...prev, [photo.id]: true }));
+                            }
+                          }}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      )}
 
                       {/* Loading Spinner Overlay */}
                       {isLoading && (

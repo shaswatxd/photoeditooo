@@ -1,6 +1,7 @@
 export type ElementCategory =
   | 'All'
   | 'Social & Creator'
+  | 'Gaming & Streaming'
   | 'Sale & Badges'
   | 'Arrows & Pointers'
   | 'VFX & Emojis'
@@ -19,6 +20,7 @@ export interface CreatorElement {
 export const ELEMENT_CATEGORIES: ElementCategory[] = [
   'All',
   'Social & Creator',
+  'Gaming & Streaming',
   'Sale & Badges',
   'Arrows & Pointers',
   'VFX & Emojis',
@@ -123,11 +125,8 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
     height: 120,
     svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
       <rect x="8" y="8" width="104" height="104" rx="26" fill="#010101"/>
-      <!-- Cyan offset -->
       <path d="M 72 32 C 67 25 64 20 63 15 L 51 15 L 51 72 C 51 80 44 86 36 85 C 28 84 22 77 23 69 C 24 61 31 55 39 56 L 39 44 C 24 43 12 55 11 70 C 10 85 22 98 37 98 C 52 98 63 87 63 72 L 63 45 C 72 52 82 54 89 54 L 89 42 C 82 42 75 38 72 32 Z" fill="#25f4ee"/>
-      <!-- Magenta offset -->
       <path d="M 76 34 C 71 27 68 22 67 17 L 55 17 L 55 74 C 55 82 48 88 40 87 C 32 86 26 79 27 71 C 28 63 35 57 43 58 L 43 46 C 28 45 16 57 15 72 C 14 87 26 100 41 100 C 56 100 67 89 67 74 L 67 47 C 76 54 86 56 93 56 L 93 44 C 86 44 79 40 76 34 Z" fill="#fe2c55"/>
-      <!-- White foreground -->
       <path d="M 74 33 C 69 26 66 21 65 16 L 53 16 L 53 73 C 53 81 46 87 38 86 C 30 85 24 78 25 70 C 26 62 33 56 41 57 L 41 45 C 26 44 14 56 13 71 C 12 86 24 99 39 99 C 54 99 65 88 65 73 L 65 46 C 74 53 84 55 91 55 L 91 43 C 84 43 77 39 74 33 Z" fill="#ffffff"/>
     </svg>`,
   },
@@ -197,12 +196,119 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
       <circle cx="60" cy="60" r="50" fill="#25d366"/>
       <path d="M 60 25 C 41 25 25 41 25 60 C 25 66 27 72 30 78 L 26 94 L 43 90 C 48 93 54 95 60 95 C 79 95 95 79 95 60 C 95 41 79 25 60 25 Z" fill="#ffffff"/>
       <path d="M 60 29 C 43 29 29 43 29 60 C 29 66 31 71 34 76 L 31 87 L 42 84 C 47 87 53 89 60 89 C 77 89 91 75 91 60 C 91 43 77 29 60 29 Z" fill="#25d366"/>
-      <path d="M 48 45 C 47 43 45 43 44 43 C 43 43 41 43 40 45 C 38 47 34 51 34 58 C 34 65 40 73 41 74 C 42 75 51 89 66 94 C 77 98 80 96 82 95 C 85 94 90 89 91 85 C 92 81 92 78 91 77 C 90 76 89 75 86 74 C 84 73 74 68 72 67 C 70 66 69 66 68 68 C 66 71 63 74 62 75 C 61 76 60 76 58 75 C 55 74 48 71 44 64 C 41 60 44 60 46 56 C 47 55 46 54 46 53 C 45 52 42 45 40 41" fill="#ffffff"/>
     </svg>`,
   },
 
   // ==========================================
-  // 2. Sale & E-Commerce Badges
+  // 2. Gaming & Streaming Overlays
+  // ==========================================
+  {
+    id: 'live-stream-rec',
+    title: 'LIVE REC Broadcast Pill',
+    category: 'Gaming & Streaming',
+    tags: ['live', 'rec', 'stream', 'twitch', 'broadcast', 'gaming'],
+    width: 180,
+    height: 60,
+    svg: `<svg viewBox="0 0 180 60" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <filter id="recGlow">
+          <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#ff0000" flood-opacity="0.8"/>
+        </filter>
+      </defs>
+      <rect x="5" y="5" width="170" height="50" rx="25" fill="#111118" stroke="#ff0044" stroke-width="2.5"/>
+      <circle cx="32" cy="30" r="10" fill="#ff0033" filter="url(#recGlow)"/>
+      <text x="60" y="38" fill="#ffffff" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="2">LIVE REC</text>
+    </svg>`,
+  },
+  {
+    id: 'twitch-glitch-badge',
+    title: 'Twitch Streamer Badge',
+    category: 'Gaming & Streaming',
+    tags: ['twitch', 'stream', 'glitch', 'gaming', 'purple', 'chat'],
+    width: 120,
+    height: 120,
+    svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="10" width="100" height="100" rx="24" fill="#9146ff"/>
+      <polygon points="30,22 90,22 90,74 74,74 62,88 62,74 46,74 30,58" fill="#ffffff"/>
+      <polygon points="36,28 84,28 84,68 70,68 58,80 58,68 36,68" fill="#9146ff"/>
+      <rect x="50" y="40" width="7" height="18" rx="2" fill="#ffffff"/>
+      <rect x="68" y="40" width="7" height="18" rx="2" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'discord-clyde-badge',
+    title: 'Discord Community Badge',
+    category: 'Gaming & Streaming',
+    tags: ['discord', 'chat', 'community', 'gaming', 'voice'],
+    width: 120,
+    height: 120,
+    svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="10" width="100" height="100" rx="24" fill="#5865f2"/>
+      <path d="M 85 36 C 79 33 73 31 66 30 C 65 32 64 34 63 36 C 56 35 48 35 41 36 C 40 34 39 32 38 30 C 31 31 25 33 19 36 C 9 51 6 66 8 80 C 16 86 24 90 32 92 C 34 89 36 86 37 83 C 34 82 32 80 29 78 C 30 77 31 76 31 75 C 47 83 65 83 81 75 C 81 76 82 77 83 78 C 80 80 78 82 75 83 C 76 86 78 89 80 92 C 88 90 96 86 104 80 C 106 63 100 48 85 36 Z M 44 68 C 39 68 35 64 35 59 C 35 54 39 50 44 50 C 49 50 53 54 53 59 C 53 64 49 68 44 68 Z M 76 68 C 71 68 67 64 67 59 C 67 54 71 50 76 50 C 81 50 85 54 85 59 C 85 64 81 68 76 68 Z" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'gamepad-neon-controller',
+    title: 'Pro Gamepad Controller',
+    category: 'Gaming & Streaming',
+    tags: ['gamepad', 'controller', 'gaming', 'esports', 'playstation', 'xbox'],
+    width: 140,
+    height: 100,
+    svg: `<svg viewBox="0 0 140 100" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="padGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3a0ca3"/>
+          <stop offset="100%" stop-color="#4361ee"/>
+        </linearGradient>
+      </defs>
+      <!-- Controller body -->
+      <path d="M 40 25 C 25 25 10 40 10 65 C 10 82 22 92 36 90 L 52 75 L 88 75 L 104 90 C 118 92 130 82 130 65 C 130 40 115 25 100 25 Z" fill="url(#padGrad)" stroke="#4cc9f0" stroke-width="3" stroke-linejoin="round"/>
+      <!-- D-Pad Left -->
+      <rect x="30" y="46" width="6" height="18" rx="1.5" fill="#4cc9f0"/>
+      <rect x="24" y="52" width="18" height="6" rx="1.5" fill="#4cc9f0"/>
+      <!-- Action Buttons Right -->
+      <circle cx="106" cy="48" r="4" fill="#f72585"/>
+      <circle cx="114" cy="55" r="4" fill="#4cc9f0"/>
+      <circle cx="98" cy="55" r="4" fill="#fee440"/>
+      <circle cx="106" cy="62" r="4" fill="#06d6a0"/>
+      <!-- Joysticks -->
+      <circle cx="56" cy="60" r="8" fill="#111122" stroke="#4cc9f0" stroke-width="2"/>
+      <circle cx="84" cy="60" r="8" fill="#111122" stroke="#4cc9f0" stroke-width="2"/>
+    </svg>`,
+  },
+  {
+    id: 'badge-gg-gamer',
+    title: 'GG Good Game Sticker',
+    category: 'Gaming & Streaming',
+    tags: ['gg', 'good game', 'gamer', 'victory', 'esports'],
+    width: 140,
+    height: 100,
+    svg: `<svg viewBox="0 0 140 100" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="70,5 130,25 130,75 70,95 10,75 10,25" fill="#ff0055" stroke="#ffffff" stroke-width="4"/>
+      <text x="70" y="65" fill="#ffffff" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="52" text-anchor="middle" letter-spacing="2">GG</text>
+    </svg>`,
+  },
+  {
+    id: 'badge-level-up',
+    title: 'LEVEL UP Cyber Ribbon',
+    category: 'Gaming & Streaming',
+    tags: ['level up', 'game', 'rank', 'badge', 'neon', 'award'],
+    width: 220,
+    height: 80,
+    svg: `<svg viewBox="0 0 220 80" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="lvlGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#ffd166"/>
+          <stop offset="100%" stop-color="#06d6a0"/>
+        </linearGradient>
+      </defs>
+      <polygon points="20,10 200,10 185,70 35,70" fill="#0d1117" stroke="url(#lvlGrad)" stroke-width="4"/>
+      <text x="110" y="50" fill="url(#lvlGrad)" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="28" letter-spacing="2" text-anchor="middle">LEVEL UP!</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 3. Sale & E-Commerce Badges
   // ==========================================
   {
     id: 'badge-50-off',
@@ -221,11 +327,24 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#000000" flood-opacity="0.45"/>
         </filter>
       </defs>
-      <!-- 16-point burst star -->
       <polygon points="75,5 92,20 115,15 125,35 145,45 143,68 153,90 138,107 135,130 113,135 100,150 78,143 58,150 45,135 23,130 20,107 5,90 15,68 13,45 33,35 43,15 66,20" fill="url(#offGrad)" filter="url(#badgeShadow)"/>
       <circle cx="75" cy="75" r="50" fill="#ffffff"/>
       <text x="75" y="66" fill="#e60000" font-family="Arial, sans-serif" font-weight="900" font-size="34" text-anchor="middle">50%</text>
       <text x="75" y="96" fill="#111111" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="2" text-anchor="middle">OFF</text>
+    </svg>`,
+  },
+  {
+    id: 'badge-70-off-burst',
+    title: '70% OFF Cyber Burst',
+    category: 'Sale & Badges',
+    tags: ['70% off', 'sale', 'discount', 'burst', 'mega'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="75,2 96,18 122,12 132,36 150,48 146,74 154,98 136,116 130,140 106,144 90,158 68,148 46,156 32,138 8,130 8,104 0,80 12,58 10,32 34,24 48,6 72,14" fill="#ffee00" stroke="#000000" stroke-width="4"/>
+      <circle cx="75" cy="75" r="48" fill="#e60000"/>
+      <text x="75" y="68" fill="#ffee00" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="40" text-anchor="middle">70%</text>
+      <text x="75" y="100" fill="#ffffff" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="24" letter-spacing="2" text-anchor="middle">OFF</text>
     </svg>`,
   },
   {
@@ -246,11 +365,8 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#000000" flood-opacity="0.4"/>
         </filter>
       </defs>
-      <!-- Side fold left -->
       <polygon points="10,25 35,10 35,70 10,55 22,40" fill="#990033"/>
-      <!-- Side fold right -->
       <polygon points="270,25 245,10 245,70 270,55 258,40" fill="#990033"/>
-      <!-- Main banner -->
       <polygon points="25,12 255,12 245,68 35,68" fill="url(#saleGrad)" filter="url(#ribbonShadow)"/>
       <polygon points="28,15 252,15 243,65 37,65" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="4,3"/>
       <text x="140" y="48" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="28" letter-spacing="3" text-anchor="middle" filter="drop-shadow(0 2px 2px rgba(0,0,0,0.5))">MEGA SALE</text>
@@ -281,6 +397,21 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
     </svg>`,
   },
   {
+    id: 'badge-limited-edition',
+    title: 'Limited Edition Gold Crest',
+    category: 'Sale & Badges',
+    tags: ['limited edition', 'gold', 'crest', 'exclusive', 'badge'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="75" cy="75" r="68" fill="#181a20" stroke="#f59f00" stroke-width="4"/>
+      <circle cx="75" cy="75" r="58" fill="none" stroke="#f59f00" stroke-width="2" stroke-dasharray="4,3"/>
+      <text x="75" y="58" fill="#f59f00" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="16" letter-spacing="2" text-anchor="middle">LIMITED</text>
+      <text x="75" y="80" fill="#ffffff" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="18" letter-spacing="2" text-anchor="middle">EDITION</text>
+      <polygon points="75,92 78,100 87,100 80,105 82,113 75,108 68,113 70,105 63,100 72,100" fill="#f59f00"/>
+    </svg>`,
+  },
+  {
     id: 'badge-best-seller',
     title: 'Best Seller Gold Medal',
     category: 'Sale & Badges',
@@ -295,10 +426,8 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <stop offset="100%" stop-color="#e67700"/>
         </linearGradient>
       </defs>
-      <!-- Ribbons below -->
       <polygon points="50,90 35,150 55,140 70,150 65,95" fill="#c92a2a"/>
       <polygon points="90,90 105,150 85,140 70,150 75,95" fill="#a61e1e"/>
-      <!-- Medal circle -->
       <circle cx="70" cy="65" r="52" fill="url(#goldGrad)" stroke="#ffffff" stroke-width="3"/>
       <circle cx="70" cy="65" r="42" fill="none" stroke="#ffe066" stroke-width="2" stroke-dasharray="3,2"/>
       <text x="70" y="56" fill="#5c3b00" font-family="Arial, sans-serif" font-weight="900" font-size="13" letter-spacing="1" text-anchor="middle">BEST</text>
@@ -326,7 +455,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
   },
 
   // ==========================================
-  // 3. Arrows & Creator Pointers
+  // 4. Arrows & Creator Pointers
   // ==========================================
   {
     id: 'yt-red-curved-arrow',
@@ -341,9 +470,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <feDropShadow dx="2" dy="5" stdDeviation="4" flood-color="#000000" flood-opacity="0.6"/>
         </filter>
       </defs>
-      <!-- Thick outline -->
       <path d="M 25 115 C 40 40 100 25 125 35 L 120 15 L 165 45 L 130 85 L 130 62 C 105 52 55 65 42 118 Z" fill="#ffffff" stroke="#000000" stroke-width="6" stroke-linejoin="round" filter="url(#arrShadow)"/>
-      <!-- Red fill -->
       <path d="M 28 112 C 43 43 98 28 123 38 L 118 20 L 158 45 L 128 78 L 128 58 C 102 48 56 62 44 114 Z" fill="#e60000"/>
     </svg>`,
   },
@@ -377,9 +504,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.4"/>
         </filter>
       </defs>
-      <!-- Glove hand with pointing index -->
       <path d="M 55 18 C 50 18 46 22 46 28 L 46 68 C 43 65 38 64 34 66 C 30 68 28 73 30 78 L 42 108 C 46 118 56 125 68 125 L 94 125 C 106 125 116 115 116 103 L 116 78 C 116 72 111 68 105 68 C 104 68 102 68 100 70 C 99 65 94 61 88 61 C 86 61 85 62 84 63 C 82 58 77 55 72 55 L 64 55 L 64 28 C 64 22 60 18 55 18 Z" fill="#ffffff" stroke="#111111" stroke-width="7" stroke-linejoin="round" filter="url(#handShadow)"/>
-      <!-- Glove cuff lines -->
       <line x1="52" y1="110" x2="52" y2="124" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
       <line x1="70" y1="110" x2="70" y2="124" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
       <line x1="88" y1="110" x2="88" y2="124" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
@@ -401,9 +526,26 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
       <path d="M 20 95 Q 60 20 115 45 L 105 25 L 155 45 L 130 90 L 122 68 Q 75 45 32 105 Z" fill="#ffee32" stroke="#222222" stroke-width="6" stroke-linejoin="round" filter="url(#scribbleShadow)"/>
     </svg>`,
   },
+  {
+    id: 'arrow-target-reticle',
+    title: 'Target Crosshair Focus',
+    category: 'Arrows & Pointers',
+    tags: ['target', 'crosshair', 'focus', 'arrow', 'aim', 'bullseye'],
+    width: 130,
+    height: 130,
+    svg: `<svg viewBox="0 0 130 130" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="65" cy="65" r="50" fill="none" stroke="#e03131" stroke-width="5"/>
+      <circle cx="65" cy="65" r="30" fill="none" stroke="#e03131" stroke-width="4"/>
+      <circle cx="65" cy="65" r="8" fill="#e03131"/>
+      <line x1="65" y1="5" x2="65" y2="30" stroke="#e03131" stroke-width="5"/>
+      <line x1="65" y1="100" x2="65" y2="125" stroke="#e03131" stroke-width="5"/>
+      <line x1="5" y1="65" x2="30" y2="65" stroke="#e03131" stroke-width="5"/>
+      <line x1="100" y1="65" x2="125" y2="65" stroke="#e03131" stroke-width="5"/>
+    </svg>`,
+  },
 
   // ==========================================
-  // 4. VFX & Emojis
+  // 5. VFX & Emojis
   // ==========================================
   {
     id: 'vfx-fire-flame',
@@ -424,9 +566,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <stop offset="100%" stop-color="#ffffff"/>
         </linearGradient>
       </defs>
-      <!-- Outer Flame -->
       <path d="M 60 10 C 70 35 95 50 95 85 C 95 115 80 140 60 140 C 40 140 25 115 25 85 C 25 55 45 40 50 25 C 42 45 50 65 60 70 C 60 55 52 40 60 10 Z" fill="url(#flameOut)" stroke="#330000" stroke-width="2"/>
-      <!-- Inner Core Flame -->
       <path d="M 60 65 C 68 80 80 90 80 110 C 80 128 70 138 60 138 C 50 138 40 128 40 110 C 40 95 52 85 55 75 C 52 85 57 95 60 98 C 60 90 56 80 60 65 Z" fill="url(#flameIn)"/>
     </svg>`,
   },
@@ -466,11 +606,8 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <stop offset="100%" stop-color="#ff9e00"/>
         </linearGradient>
       </defs>
-      <!-- Big central 4-point sparkle -->
       <path d="M 70 20 Q 70 65 25 70 Q 70 70 70 115 Q 70 70 115 70 Q 70 65 70 20 Z" fill="url(#starGrad)"/>
-      <!-- Top-right smaller sparkle -->
       <path d="M 110 15 Q 110 32 93 35 Q 110 35 110 52 Q 110 35 127 35 Q 110 32 110 15 Z" fill="url(#starGrad)"/>
-      <!-- Bottom-left tiny sparkle -->
       <path d="M 35 95 Q 35 107 23 110 Q 35 110 35 122 Q 35 110 47 110 Q 35 107 35 95 Z" fill="url(#starGrad)"/>
     </svg>`,
   },
@@ -493,9 +630,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
         </filter>
       </defs>
       <path d="M 20 85 L 25 35 L 55 60 L 80 20 L 105 60 L 135 35 L 140 85 Z" fill="url(#crownGrad)" stroke="#d9480f" stroke-width="3" stroke-linejoin="round" filter="url(#crownShadow)"/>
-      <!-- Crown bottom band -->
       <rect x="20" y="85" width="120" height="15" rx="4" fill="#f59f00" stroke="#d9480f" stroke-width="2"/>
-      <!-- Crown jewels -->
       <circle cx="25" cy="35" r="5" fill="#e03131"/>
       <circle cx="80" cy="20" r="6" fill="#1971c2"/>
       <circle cx="135" cy="35" r="5" fill="#e03131"/>
@@ -517,9 +652,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.45"/>
         </filter>
       </defs>
-      <!-- "100" stylized -->
       <text x="70" y="62" fill="#e03131" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="62" text-anchor="middle" letter-spacing="-2" filter="url(#scoreShadow)">100</text>
-      <!-- Double red underlines -->
       <line x1="20" y1="76" x2="120" y2="76" stroke="#e03131" stroke-width="6" stroke-linecap="round"/>
       <line x1="20" y1="88" x2="120" y2="88" stroke="#e03131" stroke-width="6" stroke-linecap="round"/>
     </svg>`,
@@ -538,16 +671,33 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <stop offset="100%" stop-color="#f59f00"/>
         </linearGradient>
       </defs>
-      <!-- Face -->
       <circle cx="65" cy="65" r="54" fill="url(#faceGrad)" stroke="#e67700" stroke-width="3"/>
-      <!-- Grin Smile -->
       <path d="M 40 85 C 48 102 82 102 90 85 Z" fill="#212529"/>
       <path d="M 43 85 C 50 92 80 92 87 85 Z" fill="#ffffff"/>
-      <!-- Cool shades -->
       <path d="M 18 52 C 28 50 56 50 62 55 C 64 55 66 55 68 55 C 74 50 102 50 112 52 C 114 53 115 56 114 59 L 106 75 C 103 82 92 86 82 82 L 67 63 L 63 63 L 48 82 C 38 86 27 82 24 75 L 16 59 C 15 56 16 53 18 52 Z" fill="#111111" stroke="#000000" stroke-width="3"/>
-      <!-- Glass reflection glares -->
       <line x1="32" y1="58" x2="52" y2="72" stroke="#ffffff" stroke-width="2.5" opacity="0.6"/>
       <line x1="78" y1="58" x2="98" y2="72" stroke="#ffffff" stroke-width="2.5" opacity="0.6"/>
+    </svg>`,
+  },
+  {
+    id: 'emoji-skull-dead',
+    title: 'Skull Dead Meme Sticker',
+    category: 'VFX & Emojis',
+    tags: ['skull', 'dead', 'laugh', 'meme', 'emoji', 'white'],
+    width: 130,
+    height: 130,
+    svg: `<svg viewBox="0 0 130 130" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 65 15 C 38 15 20 35 20 65 C 20 85 35 95 40 105 L 90 105 C 95 95 110 85 110 65 C 110 35 92 15 65 15 Z" fill="#ffffff" stroke="#111111" stroke-width="6" stroke-linejoin="round"/>
+      <!-- Eyes -->
+      <ellipse cx="45" cy="58" rx="12" ry="16" fill="#111111"/>
+      <ellipse cx="85" cy="58" rx="12" ry="16" fill="#111111"/>
+      <!-- Nose -->
+      <polygon points="65,72 58,84 72,84" fill="#111111"/>
+      <!-- Teeth -->
+      <line x1="45" y1="105" x2="45" y2="120" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
+      <line x1="58" y1="105" x2="58" y2="120" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
+      <line x1="72" y1="105" x2="72" y2="120" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
+      <line x1="85" y1="105" x2="85" y2="120" stroke="#111111" stroke-width="5" stroke-linecap="round"/>
     </svg>`,
   },
   {
@@ -569,7 +719,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
   },
 
   // ==========================================
-  // 5. Frames & Ribbons
+  // 6. Frames & Ribbons
   // ==========================================
   {
     id: 'frame-cyberpunk-hud',
@@ -584,19 +734,14 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
           <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="#00f5d4"/>
         </filter>
       </defs>
-      <!-- Top Left -->
       <path d="M 15 50 L 15 15 L 50 15 M 15 25 L 35 25" fill="none" stroke="#00f5d4" stroke-width="4" stroke-linecap="square" filter="url(#hudGlow)"/>
       <rect x="20" y="20" width="6" height="6" fill="#00f5d4"/>
-      <!-- Top Right -->
       <path d="M 150 15 L 185 15 L 185 50 M 165 25 L 185 25" fill="none" stroke="#00f5d4" stroke-width="4" stroke-linecap="square" filter="url(#hudGlow)"/>
       <rect x="174" y="20" width="6" height="6" fill="#00f5d4"/>
-      <!-- Bottom Left -->
       <path d="M 15 150 L 15 185 L 50 185 M 15 175 L 35 175" fill="none" stroke="#00f5d4" stroke-width="4" stroke-linecap="square" filter="url(#hudGlow)"/>
       <rect x="20" y="174" width="6" height="6" fill="#00f5d4"/>
-      <!-- Bottom Right -->
       <path d="M 150 185 L 185 185 L 185 150 M 165 175 L 185 175" fill="none" stroke="#00f5d4" stroke-width="4" stroke-linecap="square" filter="url(#hudGlow)"/>
       <rect x="174" y="174" width="6" height="6" fill="#00f5d4"/>
-      <!-- Corner ticks -->
       <line x1="85" y1="15" x2="115" y2="15" stroke="#00f5d4" stroke-width="2" stroke-dasharray="4,4"/>
       <line x1="85" y1="185" x2="115" y2="185" stroke="#00f5d4" stroke-width="2" stroke-dasharray="4,4"/>
     </svg>`,
@@ -640,3 +785,17 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
     </svg>`,
   },
 ];
+
+/**
+ * Deterministically shuffles or offsets elements based on a refresh counter seed.
+ */
+export function shuffleElements(elements: CreatorElement[], seed: number): CreatorElement[] {
+  if (seed <= 0) return [...elements];
+  const copy = [...elements];
+  // Seeded Fisher-Yates-style permutation
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.abs(Math.sin(seed * 777 + i * 13)) * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CREATOR_ELEMENTS, ELEMENT_CATEGORIES } from '../../src/data/creatorElements';
+import { CREATOR_ELEMENTS, ELEMENT_CATEGORIES, shuffleElements } from '../../src/data/creatorElements';
 
 describe('Creator Elements & Stickers Library', () => {
   it('contains elements across all designated categories', () => {
@@ -40,5 +40,17 @@ describe('Creator Elements & Stickers Library', () => {
 
     const verified = CREATOR_ELEMENTS.find((el) => el.id === 'verified-tick');
     expect(verified).toBeDefined();
+  });
+
+  it('shuffles elements deterministically on refresh', () => {
+    const original = [...CREATOR_ELEMENTS];
+    const shuffled1 = shuffleElements(original, 1);
+    const shuffled2 = shuffleElements(original, 2);
+
+    expect(shuffled1.length).toBe(original.length);
+    expect(shuffled2.length).toBe(original.length);
+    // Elements should be in different order after shuffle
+    expect(shuffled1[0].id).not.toBe(original[0].id);
+    expect(shuffled2[0].id).not.toBe(shuffled1[0].id);
   });
 });
