@@ -1333,8 +1333,28 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !hasSel,
             onClick: () => {
               state.selectionMask.invert(state.document.width, state.document.height);
-              useEditorStore.setState({ selectionMask: state.selectionMask });
+              useEditorStore.setState({ selectionMask: state.selectionMask, isDirty: true });
               state.pushHistory('Inverse Selection');
+            },
+          },
+          {
+            label: 'Feather...',
+            shortcut: 'Shift+F6',
+            disabled: !hasSel,
+            onClick: () => {
+              state.openPromptModal({
+                title: 'Feather Selection',
+                label: 'Feather radius in pixels (1 - 50):',
+                defaultValue: '5',
+                confirmText: 'Feather',
+                onConfirm: (val) => {
+                  const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
+                  const cur = useEditorStore.getState();
+                  cur.selectionMask.feather(px, cur.document.width, cur.document.height);
+                  useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
+                  cur.pushHistory(`Feather Selection (${px}px)`);
+                },
+              });
             },
           },
           {
@@ -1353,7 +1373,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
                       const cur = useEditorStore.getState();
                       cur.selectionMask.border(px, cur.document.width, cur.document.height);
-                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                       cur.pushHistory(`Border Selection (${px}px)`);
                     },
                   });
@@ -1371,7 +1391,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
                       const cur = useEditorStore.getState();
                       cur.selectionMask.smooth(px, cur.document.width, cur.document.height);
-                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                       cur.pushHistory(`Smooth Selection (${px}px)`);
                     },
                   });
@@ -1389,7 +1409,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                       const cur = useEditorStore.getState();
                       cur.selectionMask.expand(px, cur.document.width, cur.document.height);
-                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                       cur.pushHistory(`Expand Selection (${px}px)`);
                     },
                   });
@@ -1407,7 +1427,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                       const cur = useEditorStore.getState();
                       cur.selectionMask.contract(px, cur.document.width, cur.document.height);
-                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                       cur.pushHistory(`Contract Selection (${px}px)`);
                     },
                   });
@@ -1426,7 +1446,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
                       const cur = useEditorStore.getState();
                       cur.selectionMask.feather(px, cur.document.width, cur.document.height);
-                      useEditorStore.setState({ selectionMask: cur.selectionMask });
+                      useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                       cur.pushHistory(`Feather Selection (${px}px)`);
                     },
                   });

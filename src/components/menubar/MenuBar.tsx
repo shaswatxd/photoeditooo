@@ -911,7 +911,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
                 store.selectionMask.border(px, store.document.width, store.document.height);
-                useEditorStore.setState({ selectionMask: store.selectionMask });
+                useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
                 store.pushHistory(`Border Selection (${px}px)`);
               },
             });
@@ -928,7 +928,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
                 store.selectionMask.smooth(px, store.document.width, store.document.height);
-                useEditorStore.setState({ selectionMask: store.selectionMask });
+                useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
                 store.pushHistory(`Smooth Selection (${px}px)`);
               },
             });
@@ -945,7 +945,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                 store.selectionMask.expand(px, store.document.width, store.document.height);
-                useEditorStore.setState({ selectionMask: store.selectionMask });
+                useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
                 store.pushHistory(`Expand Selection (${px}px)`);
               },
             });
@@ -962,7 +962,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                 store.selectionMask.contract(px, store.document.width, store.document.height);
-                useEditorStore.setState({ selectionMask: store.selectionMask });
+                useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
                 store.pushHistory(`Contract Selection (${px}px)`);
               },
             });
@@ -980,7 +980,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
                 store.selectionMask.feather(px, store.document.width, store.document.height);
-                useEditorStore.setState({ selectionMask: store.selectionMask });
+                useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
                 store.pushHistory(`Feather Selection (${px}px)`);
               },
             });

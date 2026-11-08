@@ -7,6 +7,30 @@ export const GlobalContextMenu: React.FC = () => {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [activeSubmenu, setActiveSubmenu] = useState<number | null>(null);
+  const submenuTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleSubmenuEnter = (idx: number) => {
+    if (submenuTimerRef.current) {
+      clearTimeout(submenuTimerRef.current);
+      submenuTimerRef.current = null;
+    }
+    setActiveSubmenu(idx);
+  };
+
+  const handleSubmenuLeave = () => {
+    if (submenuTimerRef.current) {
+      clearTimeout(submenuTimerRef.current);
+    }
+    submenuTimerRef.current = setTimeout(() => {
+      setActiveSubmenu(null);
+    }, 200);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (submenuTimerRef.current) clearTimeout(submenuTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!contextMenu) return;
@@ -207,8 +231,8 @@ export const GlobalContextMenu: React.FC = () => {
               <div
                 key={idx}
                 className="relative"
-                onMouseEnter={() => hasSubmenu && setActiveSubmenu(idx)}
-                onMouseLeave={() => hasSubmenu && setActiveSubmenu(null)}
+                onMouseEnter={() => hasSubmenu && handleSubmenuEnter(idx)}
+                onMouseLeave={() => hasSubmenu && handleSubmenuLeave()}
               >
                 <button
                   type="button"
@@ -216,8 +240,7 @@ export const GlobalContextMenu: React.FC = () => {
                   onClick={(e) => {
                     e.stopPropagation();
                     if (hasSubmenu) {
-                      const isTouch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-                      setActiveSubmenu((prev) => (prev === idx && isTouch ? null : idx));
+                      setActiveSubmenu((prev) => (prev === idx ? null : idx));
                     } else if (!item.disabled && item.onClick) {
                       item.onClick();
                       closeContextMenu();
@@ -242,6 +265,8 @@ export const GlobalContextMenu: React.FC = () => {
                 {/* Flyout Submenu */}
                 {hasSubmenu && isSubmenuOpen && (
                   <div
+                    onMouseEnter={() => handleSubmenuEnter(idx)}
+                    onMouseLeave={() => handleSubmenuLeave()}
                     className={`static w-full pl-2 sm:absolute ${
                       openSubmenuLeft ? 'sm:right-[98%] sm:left-auto' : 'sm:left-[98%] sm:right-auto'
                     } ${
