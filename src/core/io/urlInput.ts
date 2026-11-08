@@ -92,15 +92,14 @@ export function unwrapPopularPhotoUrls(value: string): string {
         }
         return value;
       }
-      // Matches /photos/[slug-or-id] or /photos/[slug-or-id]/download
+      // Only unwrap if it has a verified timestamp numeric ID
       if (url.pathname.startsWith('/photos/')) {
         const slug = url.pathname.replace(/^\/photos\//i, '').replace(/\/download\/?$/i, '').replace(/\/$/, '');
         if (slug) {
           const timestampMatch = slug.match(/(?:photo-)?(\d{10,}-[a-zA-Z0-9_-]+|\d{10,})/);
-          const photoId = timestampMatch
-            ? timestampMatch[1]
-            : (slug.match(/(?:^|-)([a-zA-Z0-9_]{5,15}(?:-[a-zA-Z0-9_]{1,6})?)$/)?.[1] || slug);
-          return `https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=2560&q=85`;
+          if (timestampMatch) {
+            return `https://images.unsplash.com/photo-${timestampMatch[1]}?auto=format&fit=crop&w=2560&q=85`;
+          }
         }
       }
       return value;
@@ -205,15 +204,15 @@ export function detectUrlPlatform(raw: string): DetectedPlatformInfo | null {
     }
 
     if (/(^|\.)unsplash\.com$/i.test(host)) {
-      const isCdn = host === 'images.unsplash.com';
+      const isCdn = host === 'images.unsplash.com' || /(?:photo-)?\d{10,}/.test(url.pathname);
       return {
         platform: 'unsplash',
-        label: 'Unsplash Photo',
+        label: isCdn ? 'Unsplash Direct Photo' : 'Unsplash Webpage Link',
         isDirectImage: isCdn,
         unwrappedUrl: normalized,
         tip: isCdn
           ? 'Unsplash high-res direct image ready.'
-          : 'Tip: For best results, right-click the photo on Unsplash and choose "Copy image address".',
+          : 'Tip: Unsplash webpage links cannot be downloaded directly. Right-click photo -> "Copy image" and Ctrl+V here, or search Stock Photos below!',
       };
     }
 
@@ -292,4 +291,24 @@ export function detectUrlPlatform(raw: string): DetectedPlatformInfo | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Extracts clean, human-readable keywords from a photo page URL slug to use for stock photo searches.
+ */
+export function extractKeywordsFromUrl(urlStr: string): string {
+  try {
+    const url = new URL(urlStr);
+    const slug = url.pathname.replace(/^\/photos\//i, '').replace(/^\/photo\//i, '').split('?')[0];
+    const parts = slug.split(/[-_]/).filter((p) => p.length > 2 && !/\d/.test(p));
+    const stopWords = new Set([
+      'a', 'an', 'the', 'of', 'in', 'on', 'at', 'by', 'for', 'with',
+      'image', 'photo', 'picture', 'art', 'download', 'under', 'from', 'free'
+    ]);
+    const meaningful = parts.filter((w) => !stopWords.has(w.toLowerCase()));
+    if (meaningful.length > 0) {
+      return meaningful.slice(0, 3).join(' ');
+    }
+  } catch {}
+  return '';
 }

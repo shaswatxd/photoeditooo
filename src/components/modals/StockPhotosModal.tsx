@@ -1,7 +1,16 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ImageLoader } from '../../core/io/ImageLoader';
-import { X, Search, Download, PlusSquare, Image as ImageIcon, Loader2, Sparkles } from 'lucide-react';
+import {
+  X,
+  Search,
+  Download,
+  PlusSquare,
+  Image as ImageIcon,
+  Loader2,
+  Sparkles,
+  RotateCw,
+} from 'lucide-react';
 
 export interface StockPhoto {
   id: string;
@@ -125,11 +134,11 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   },
   {
     id: 'texture-2',
-    title: 'Prismatic Holographic Foil',
-    author: 'Daniel Olah',
+    title: 'Abstract Fluid Paint Wave',
+    author: 'Lucas Benjamin',
     category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1920&q=85',
     width: 1920,
     height: 1280,
   },
@@ -199,19 +208,78 @@ const CATEGORIES: Array<StockPhoto['category']> = [
   'Studio',
 ];
 
+const REFRESH_TERMS: Record<StockPhoto['category'], string[]> = {
+  All: [
+    'nature landscape scenic',
+    'modern architecture city',
+    'portrait dramatic lighting',
+    'marble pattern texture',
+    'technology datacenter neon',
+    'studio minimalist shadow',
+    'alps lake reflection',
+    'ocean sunset golden hour',
+  ],
+  Nature: [
+    'alps mountain lake',
+    'ocean sunset waves',
+    'tropical forest mist',
+    'dramatic canyon desert',
+    'northern lights aurora sky',
+    'autumn trees forest landscape',
+    'wildlife nature safari',
+  ],
+  Urban: [
+    'modern architecture glass',
+    'city skyline golden hour',
+    'cyberpunk night city street',
+    'tokyo neon rain',
+    'bridge suspension twilight',
+    'skyscrapers reflection clouds',
+  ],
+  Portraits: [
+    'studio lighting portrait face',
+    'fashion model natural smile',
+    'dramatic black and white portrait',
+    'golden hour portrait eyes',
+  ],
+  Textures: [
+    'abstract fluid marble texture',
+    'wood grain textured background',
+    'water surface ripple macro',
+    'geometric gradient pattern',
+    'concrete wall rough texture',
+  ],
+  Tech: [
+    'technology datacenter server room',
+    'futuristic circuits cyber neon',
+    'fiber optics data communication',
+    'computer microchip motherboard',
+  ],
+  Studio: [
+    'minimalist still life shadow',
+    'botanical studio aesthetic ceramic',
+    'warm geometric sunlight interior',
+    'minimalist product podium studio',
+  ],
+};
+
 export const StockPhotosModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
   const openModal = useEditorStore((state) => state.openModal);
   const hasDocument = useEditorStore((state) => state.hasDocument);
   const openDocumentSafe = useEditorStore((state) => state.openDocumentSafe);
   const addLayer = useEditorStore((state) => state.addLayer);
+  const stockPhotosInitialQuery = useEditorStore((state) => state.stockPhotosInitialQuery);
+  const setStockPhotosInitialQuery = useEditorStore((state) => state.setStockPhotosInitialQuery);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<StockPhoto['category']>('All');
   const [liveResults, setLiveResults] = useState<StockPhoto[]>([]);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [refreshCount, setRefreshCount] = useState(0);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -219,6 +287,10 @@ export const StockPhotosModal: React.FC = () => {
 
   useEffect(() => {
     if (isOpen) {
+      if (stockPhotosInitialQuery) {
+        setSearchQuery(stockPhotosInitialQuery);
+        setStockPhotosInitialQuery(null);
+      }
       setTimeout(() => {
         searchInputRef.current?.focus();
       }, 50);
@@ -228,7 +300,7 @@ export const StockPhotosModal: React.FC = () => {
       setStatusMessage(null);
       setLoadingPhotoId(null);
     }
-  }, [isOpen]);
+  }, [isOpen, stockPhotosInitialQuery, setStockPhotosInitialQuery]);
 
   // Online search via Wikimedia Commons public API with CORS origin=*
   useEffect(() => {
@@ -242,9 +314,9 @@ export const StockPhotosModal: React.FC = () => {
     const timer = setTimeout(async () => {
       setIsSearchingOnline(true);
       try {
-        const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(
+        const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
           trimmed
-        )}&gsrlimit=16&prop=imageinfo&iiprop=url|size|mime&format=json&origin=*`;
+        )}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
 
         const res = await fetch(endpoint);
         if (!res.ok) throw new Error('Search failed');
@@ -257,10 +329,9 @@ export const StockPhotosModal: React.FC = () => {
             const page = pages[key];
             const info = page?.imageinfo?.[0];
             if (info && info.url && info.mime && info.mime.startsWith('image/')) {
-              // Exclude vector/tiff/pdf files that don't display directly
               if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
-              const w = info.width || 1280;
-              const h = info.height || 720;
+              const w = info.width || 1920;
+              const h = info.height || 1080;
               const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
               results.push({
                 id: `wiki-${page.pageid}`,
@@ -286,25 +357,90 @@ export const StockPhotosModal: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Filter curated library
+  // Handle Refresh / Shuffle Photos
+  const handleRefreshPhotos = useCallback(async () => {
+    setIsRefreshing(true);
+    setStatusMessage('Refreshing photos...');
+    setRefreshCount((c) => c + 1);
+
+    try {
+      const termPool = REFRESH_TERMS[selectedCategory] || REFRESH_TERMS.All;
+      const randomTerm = termPool[Math.floor(Math.random() * termPool.length)];
+      const randomOffset = Math.floor(Math.random() * 25);
+
+      const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+        randomTerm
+      )}&gsroffset=${randomOffset}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
+
+      const res = await fetch(endpoint);
+      if (!res.ok) throw new Error('Refresh failed');
+      const data = await res.json();
+      const pages = data?.query?.pages;
+
+      if (pages && typeof pages === 'object') {
+        const fresh: StockPhoto[] = [];
+        for (const key of Object.keys(pages)) {
+          const page = pages[key];
+          const info = page?.imageinfo?.[0];
+          if (info && info.url && info.mime && info.mime.startsWith('image/')) {
+            if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
+            const w = info.width || 1920;
+            const h = info.height || 1080;
+            const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
+            fresh.push({
+              id: `refresh-${page.pageid}-${Date.now()}`,
+              title: cleanTitle.length > 30 ? cleanTitle.slice(0, 30) + '...' : cleanTitle,
+              author: 'Wikimedia Commons',
+              category: selectedCategory,
+              thumbUrl: info.thumburl || info.url,
+              fullUrl: info.url,
+              width: w,
+              height: h,
+            });
+          }
+        }
+        if (fresh.length > 0) {
+          setLiveResults(fresh);
+          setStatusMessage('Loaded fresh photos!');
+          setTimeout(() => setStatusMessage(null), 2500);
+        }
+      }
+    } catch {
+      setStatusMessage('Could not load fresh photos right now');
+      setTimeout(() => setStatusMessage(null), 2500);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [selectedCategory]);
+
+  // Filter curated library & combine with dynamic results
   const displayedPhotos = useMemo(() => {
-    let pool = CURATED_STOCK_PHOTOS;
+    // If we have dynamic refreshed or searched results, prioritize them
+    if (liveResults.length > 0) {
+      return liveResults;
+    }
+
+    let pool = [...CURATED_STOCK_PHOTOS];
+    // If user clicked refresh without search query, shuffle curated pool as fallback
+    if (refreshCount > 0) {
+      pool.sort(() => Math.sin(refreshCount * 999));
+    }
+
     if (selectedCategory !== 'All') {
       pool = pool.filter((p) => p.category === selectedCategory);
     }
+
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      const filteredCurated = pool.filter(
+      return pool.filter(
         (p) =>
           p.title.toLowerCase().includes(q) ||
           p.category.toLowerCase().includes(q) ||
           p.author.toLowerCase().includes(q)
       );
-      // Combine curated matches with online search results
-      return [...filteredCurated, ...liveResults];
     }
     return pool;
-  }, [selectedCategory, searchQuery, liveResults]);
+  }, [selectedCategory, searchQuery, liveResults, refreshCount]);
 
   if (!isOpen) return null;
 
@@ -318,6 +454,7 @@ export const StockPhotosModal: React.FC = () => {
         width: layer.width,
         height: layer.height,
         layers: [layer],
+        activeLayerId: layer.id,
       });
       openModal(null);
     } catch {
@@ -329,6 +466,7 @@ export const StockPhotosModal: React.FC = () => {
           width: layer.width,
           height: layer.height,
           layers: [layer],
+          activeLayerId: layer.id,
         });
         openModal(null);
       } catch (err: any) {
@@ -389,7 +527,7 @@ export const StockPhotosModal: React.FC = () => {
                 </span>
               </h2>
               <p className="text-[11px] text-pea-text/70">
-                Search high-resolution photography ready to open as project or insert into layers
+                Search &amp; explore high-resolution photography ready to open as project or insert into layers
               </p>
             </div>
           </div>
@@ -412,13 +550,16 @@ export const StockPhotosModal: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search nature, neon, studio, architecture, textures..."
-              className="w-full pl-9 pr-8 py-2 bg-pea-dark border border-pea-border rounded-md text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-sky-500 transition-colors"
+              placeholder="Search nature, neon, studio, architecture, textures, sun..."
+              className="w-full pl-9 pr-14 py-2 bg-pea-dark border border-pea-border rounded-md text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-sky-500 transition-colors"
             />
+            {isSearchingOnline && (
+              <Loader2 size={14} className="animate-spin text-sky-400 absolute right-8 top-1/2 -translate-y-1/2" />
+            )}
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-pea-text hover:text-white p-1"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-pea-text hover:text-white p-1 cursor-pointer"
                 aria-label="Clear search"
               >
                 <X size={14} />
@@ -426,52 +567,61 @@ export const StockPhotosModal: React.FC = () => {
             )}
           </div>
 
-          {/* Category Pills */}
-          <div className="flex items-center space-x-1.5 overflow-x-auto scrollbar-none pb-0.5">
-            {CATEGORIES.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer min-h-[30px] touch-manipulation ${
-                  selectedCategory === cat
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'bg-pea-dark text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border/60'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-            {isSearchingOnline && (
-              <div className="flex items-center space-x-1 text-xs text-sky-400 pl-2 shrink-0">
-                <Loader2 size={12} className="animate-spin" />
-                <span>Searching public library...</span>
-              </div>
-            )}
+          {/* Category Pills & Refresh Button */}
+          <div className="flex items-center justify-between gap-2 overflow-x-auto scrollbar-none pb-0.5">
+            <div className="flex items-center space-x-1.5 shrink-0">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => {
+                    setSelectedCategory(cat);
+                    setLiveResults([]);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer min-h-[30px] touch-manipulation ${
+                    selectedCategory === cat
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : 'bg-pea-dark text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border/60'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {/* Refresh / Shuffle Photos Button */}
+            <button
+              type="button"
+              onClick={handleRefreshPhotos}
+              disabled={isRefreshing}
+              className="flex items-center space-x-1.5 px-3 py-1 bg-gradient-to-r from-emerald-900/60 to-teal-900/60 hover:from-emerald-800/80 hover:to-teal-800/80 border border-emerald-500/40 text-emerald-200 hover:text-white rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+              title="Get a fresh batch of photos"
+            >
+              <RotateCw size={13} className={isRefreshing ? 'animate-spin text-emerald-300' : 'text-emerald-400'} />
+              <span>{isRefreshing ? 'Refreshing...' : 'Refresh Photos'}</span>
+            </button>
           </div>
         </div>
 
-        {/* Status banner if loading or message */}
+        {/* Status banner if loading or updating */}
         {statusMessage && (
-          <div className="px-4 py-1.5 bg-sky-950/80 border-b border-sky-500/30 text-sky-200 text-xs flex items-center justify-between shrink-0">
+          <div className="px-4 py-1.5 bg-sky-950/60 border-b border-sky-500/30 text-[11px] text-sky-300 flex items-center space-x-2">
+            <Sparkles size={12} className="text-sky-400" />
             <span>{statusMessage}</span>
-            <button onClick={() => setStatusMessage(null)} className="text-sky-300 hover:text-white">
-              <X size={12} />
-            </button>
           </div>
         )}
 
-        {/* Photos Grid */}
-        <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar">
+        {/* Photo Grid View */}
+        <div className="p-3 sm:p-4 overflow-y-auto flex-1 custom-scrollbar min-h-[300px]">
           {displayedPhotos.length === 0 ? (
-            <div className="h-48 flex flex-col items-center justify-center text-pea-text/60 space-y-2">
-              <ImageIcon size={32} className="opacity-40" />
-              <p className="text-xs">No stock photos found matching "{searchQuery}"</p>
+            <div className="flex flex-col items-center justify-center h-48 text-center text-pea-text/70 space-y-2">
+              <ImageIcon size={32} className="text-pea-text/40" />
+              <p className="text-xs">No photos found matching &quot;{searchQuery}&quot;</p>
               <button
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
                 }}
-                className="text-xs text-sky-400 hover:underline"
+                className="text-xs text-sky-400 hover:underline cursor-pointer"
               >
                 Reset search filters
               </button>
@@ -486,11 +636,20 @@ export const StockPhotosModal: React.FC = () => {
                     className="group relative bg-pea-dark border border-pea-border/70 rounded-md overflow-hidden flex flex-col shadow-xs hover:border-sky-500/60 transition-all"
                   >
                     {/* Thumbnail Image Container */}
-                    <div className="relative aspect-4/3 w-full bg-pea-darkest overflow-hidden">
+                    <div className="relative aspect-4/3 w-full bg-gradient-to-br from-slate-900 to-pea-darkest overflow-hidden">
                       <img
                         src={photo.thumbUrl}
                         alt={photo.title}
                         loading="lazy"
+                        onError={(e) => {
+                          const target = e.currentTarget;
+                          // If thumbnail fails, try fullUrl once, otherwise show stylish gradient container
+                          if (target.src !== photo.fullUrl && !photo.fullUrl.includes('photo-1579783902614')) {
+                            target.src = photo.fullUrl;
+                          } else {
+                            target.style.opacity = '0';
+                          }
+                        }}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
 
@@ -538,20 +697,22 @@ export const StockPhotosModal: React.FC = () => {
                       </div>
 
                       {/* Always-visible compact mobile buttons */}
-                      <div className="flex sm:hidden items-center gap-1 mt-2 pt-1.5 border-t border-pea-border/50">
+                      <div className="flex sm:hidden items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="flex-1 py-1.5 bg-blue-600 text-white rounded text-[10px] font-medium flex items-center justify-center space-x-1 min-h-[34px] touch-manipulation"
+                          className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-[10px] font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                         >
+                          <Download size={10} />
                           <span>Open</span>
                         </button>
                         <button
                           disabled={isLoading}
                           onClick={() => handleInsertAsLayer(photo)}
-                          className="flex-1 py-1.5 bg-pea-darker text-pea-bright border border-pea-border rounded text-[10px] font-medium flex items-center justify-center space-x-1 min-h-[34px] touch-manipulation"
+                          className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-[10px] font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                         >
-                          <span>+ Layer</span>
+                          <PlusSquare size={10} />
+                          <span>Layer</span>
                         </button>
                       </div>
                     </div>
@@ -563,14 +724,19 @@ export const StockPhotosModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-2.5 bg-pea-darkest/70 border-t border-pea-border flex items-center justify-between text-[11px] text-pea-text/70 shrink-0">
-          <div className="flex items-center space-x-1">
-            <Sparkles size={12} className="text-amber-400" />
+        <div className="px-4 py-2.5 bg-pea-darkest border-t border-pea-border flex items-center justify-between text-xs text-pea-text/60 shrink-0">
+          <div className="flex items-center space-x-2">
             <span>High-resolution royalty-free photos curated for PhotoEditooo</span>
+            {isRefreshing && (
+              <span className="text-emerald-400 flex items-center space-x-1">
+                <Loader2 size={11} className="animate-spin" />
+                <span>Fetching fresh batch...</span>
+              </span>
+            )}
           </div>
           <button
             onClick={() => openModal(null)}
-            className="px-4 py-1.5 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright rounded text-xs font-medium cursor-pointer transition-colors"
+            className="px-3 py-1 bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white rounded text-xs transition-colors cursor-pointer"
           >
             Close
           </button>

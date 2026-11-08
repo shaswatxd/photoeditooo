@@ -109,10 +109,9 @@ function unwrapTargetUrl(url) {
         const slug = url.pathname.replace(/^\/photos\//i, '').replace(/\/download\/?$/i, '').replace(/\/$/, '');
         if (slug) {
           const timestampMatch = slug.match(/(?:photo-)?(\d{10,}-[a-zA-Z0-9_-]+|\d{10,})/);
-          const photoId = timestampMatch
-            ? timestampMatch[1]
-            : (slug.match(/(?:^|-)([a-zA-Z0-9_]{5,15}(?:-[a-zA-Z0-9_]{1,6})?)$/)?.[1] || slug);
-          return new URL(`https://images.unsplash.com/photo-${photoId}?auto=format&fit=crop&w=2560&q=85`);
+          if (timestampMatch) {
+            return new URL(`https://images.unsplash.com/photo-${timestampMatch[1]}?auto=format&fit=crop&w=2560&q=85`);
+          }
         }
       }
       return url;

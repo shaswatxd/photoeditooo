@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { detectUrlPlatform, normalizeUrlInput } from '../../core/io/urlInput';
+import { detectUrlPlatform, normalizeUrlInput, extractKeywordsFromUrl } from '../../core/io/urlInput';
 import {
   Globe,
   X,
@@ -22,6 +22,7 @@ interface OpenUrlModalProps {
 export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFile }) => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
   const openModal = useEditorStore((state) => state.openModal);
+  const setStockPhotosInitialQuery = useEditorStore((state) => state.setStockPhotosInitialQuery);
 
   const [inputUrl, setInputUrl] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,6 +49,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
   };
 
   const detected = inputUrl.trim() ? detectUrlPlatform(inputUrl.trim()) : null;
+  const suggestedKeyword = inputUrl.trim() ? extractKeywordsFromUrl(inputUrl.trim()) : '';
 
   const handlePasteClipboard = async () => {
     try {
@@ -65,10 +67,27 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
     }
   };
 
+  const handleSearchKeywordInStock = (keyword: string) => {
+    if (!keyword) {
+      openModal('stock-photos');
+      return;
+    }
+    setStockPhotosInitialQuery(keyword);
+    openModal('stock-photos');
+  };
+
   const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     const raw = inputUrl.trim();
     if (!raw || loading) return;
+
+    // Check if user entered an Unsplash webpage link (which blocks datacenter downloads)
+    if (detected?.platform === 'unsplash' && !detected.isDirectImage) {
+      setErrorMessage(
+        'Unsplash webpage links cannot be downloaded directly by external apps due to Unsplash security. Right-click the photo on Unsplash, select "Copy image", then press Ctrl+V directly on PhotoEditooo — or search for it below!'
+      );
+      return;
+    }
 
     const normalized = normalizeUrlInput(raw);
     if (!normalized) {
@@ -81,13 +100,16 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
     try {
       await onOpenUrl(normalized);
-      // If successful, handleClose is triggered by document opening or we close modal
       openModal(null);
     } catch (err: any) {
       const msg = String(err?.message || '');
       if (/bot protection|only answers a real browser|requires browser/i.test(msg)) {
         setErrorMessage(
           'This host uses bot protection and blocks automated server downloads.'
+        );
+      } else if (/404|not a reachable image/i.test(msg)) {
+        setErrorMessage(
+          'Image not found at that URL (404). If you copied a webpage address, copy the direct image link or press Ctrl+V.'
         );
       } else if (/CORS|access control|cross-origin/i.test(msg)) {
         setErrorMessage(
@@ -195,13 +217,53 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
             {/* Smart Platform Detection Badge */}
             {detected && (
-              <div className="flex items-center space-x-2 pt-1 text-[11px] animate-in fade-in duration-100">
-                <span className="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-500/40 text-emerald-300 font-medium">
-                  <CheckCircle2 size={12} className="text-emerald-400" />
-                  <span>{detected.label} detected</span>
-                </span>
-                {detected.tip && (
-                  <span className="text-pea-text/70 truncate text-[10px]">{detected.tip}</span>
+              <div className="flex flex-col space-y-1.5 pt-1 text-[11px] animate-in fade-in duration-100">
+                <div className="flex items-center space-x-2">
+                  <span
+                    className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full border text-[11px] font-medium ${
+                      detected.isDirectImage
+                        ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
+                        : 'bg-amber-950/60 border-amber-500/40 text-amber-300'
+                    }`}
+                  >
+                    {detected.isDirectImage ? (
+                      <CheckCircle2 size={12} className="text-emerald-400" />
+                    ) : (
+                      <AlertTriangle size={12} className="text-amber-400" />
+                    )}
+                    <span>{detected.label} detected</span>
+                  </span>
+                  {detected.tip && (
+                    <span className="text-pea-text/70 truncate text-[10px]">{detected.tip}</span>
+                  )}
+                </div>
+
+                {/* Unsplash Webpage Special Guidance Banner */}
+                {detected.platform === 'unsplash' && !detected.isDirectImage && (
+                  <div className="bg-amber-950/40 border border-amber-500/40 rounded-xs p-2.5 space-y-2 text-xs text-amber-200 mt-1">
+                    <div className="flex items-center space-x-1.5 font-semibold text-amber-300">
+                      <AlertTriangle size={14} className="text-amber-400 shrink-0" />
+                      <span>Unsplash Webpage Link Detected</span>
+                    </div>
+                    <p className="text-[11px] text-amber-200/90 leading-relaxed">
+                      Unsplash webpage links cannot be downloaded directly by external apps due to Unsplash security.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {suggestedKeyword && (
+                        <button
+                          type="button"
+                          onClick={() => handleSearchKeywordInStock(suggestedKeyword)}
+                          className="inline-flex items-center space-x-1 px-2.5 py-1 bg-emerald-700/90 hover:bg-emerald-600 text-white rounded-xs text-[11px] font-medium transition-colors cursor-pointer shadow-xs"
+                        >
+                          <Sparkles size={11} />
+                          <span>Search &quot;{suggestedKeyword}&quot; in Free Stock Photos</span>
+                        </button>
+                      )}
+                      <span className="text-[11px] text-amber-300/80">
+                        Or in Unsplash: right-click photo &gt; <strong>Copy image</strong> &gt; press <strong>Ctrl+V</strong> here!
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
@@ -224,7 +286,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                 <div className="flex items-start space-x-1.5">
                   <span className="font-bold text-sky-400">1.</span>
                   <span>
-                    <strong className="text-pea-bright">Copy &amp; Paste:</strong> In your browser, right-click the photo, select{' '}
+                    <strong className="text-pea-bright">Copy &amp; Paste (Fastest):</strong> In your browser, right-click the photo, select{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image</code>, then press{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Ctrl+V</code> here!
                   </span>
@@ -245,14 +307,25 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
               {/* Quick Action Buttons */}
               <div className="flex flex-wrap items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={handleSwitchToStock}
-                  className="inline-flex items-center space-x-1 px-2.5 py-1 bg-emerald-700/80 hover:bg-emerald-600 text-white font-medium rounded-xs text-[11px] transition-colors cursor-pointer"
-                >
-                  <Sparkles size={12} />
-                  <span>Search Stock Photos</span>
-                </button>
+                {suggestedKeyword ? (
+                  <button
+                    type="button"
+                    onClick={() => handleSearchKeywordInStock(suggestedKeyword)}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-emerald-700/80 hover:bg-emerald-600 text-white font-medium rounded-xs text-[11px] transition-colors cursor-pointer"
+                  >
+                    <Sparkles size={12} />
+                    <span>Search &quot;{suggestedKeyword}&quot; in Stock Photos</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleSwitchToStock}
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-emerald-700/80 hover:bg-emerald-600 text-white font-medium rounded-xs text-[11px] transition-colors cursor-pointer"
+                  >
+                    <Sparkles size={12} />
+                    <span>Search Free Stock Photos</span>
+                  </button>
+                )}
                 {onOpenFile && (
                   <button
                     type="button"
@@ -268,7 +341,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
           )}
 
           {/* Stock Photos Shortcut Banner */}
-          {!errorMessage && (
+          {!errorMessage && (!detected || detected.platform !== 'unsplash' || detected.isDirectImage) && (
             <div className="bg-gradient-to-r from-emerald-950/40 to-teal-950/40 border border-emerald-500/30 rounded-xs p-3 flex items-center justify-between space-x-3">
               <div className="flex items-center space-x-2.5 min-w-0">
                 <div className="p-1.5 rounded-xs bg-emerald-500/20 text-emerald-300 shrink-0">

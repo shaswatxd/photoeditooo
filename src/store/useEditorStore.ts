@@ -149,6 +149,8 @@ export interface EditorStore {
 
   // Dialogs & Modals
   modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | null;
+  stockPhotosInitialQuery: string | null;
+  setStockPhotosInitialQuery: (query: string | null) => void;
   editingTextLayerId: string | null;
   openTextEditor: (layerId?: string) => void;
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
@@ -904,6 +906,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     modalOpen: null,
+    stockPhotosInitialQuery: null,
+    setStockPhotosInitialQuery: (query) => set({ stockPhotosInitialQuery: query }),
     smartFilterEdit: null,
     copiedLayerStyles: null,
     editingTextLayerId: null,

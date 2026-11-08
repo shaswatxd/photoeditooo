@@ -58,4 +58,15 @@ describe('Stock Photo Catalog & Search Engine', () => {
     expect(state.document.height).toBe(photo.height);
     expect(state.documents.length).toBe(1);
   });
+
+  it('supports setting initial search query for stock photos via store', () => {
+    const store = useEditorStore.getState();
+    expect(store.stockPhotosInitialQuery).toBeNull();
+
+    store.setStockPhotosInitialQuery('sun landscape');
+    expect(useEditorStore.getState().stockPhotosInitialQuery).toBe('sun landscape');
+
+    store.setStockPhotosInitialQuery(null);
+    expect(useEditorStore.getState().stockPhotosInitialQuery).toBeNull();
+  });
 });

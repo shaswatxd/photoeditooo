@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeUrlInput, detectUrlPlatform } from '../../src/core/io/urlInput';
+import { normalizeUrlInput, detectUrlPlatform, extractKeywordsFromUrl } from '../../src/core/io/urlInput';
 
 describe('URL input normalization', () => {
   it('keeps fully qualified https URLs untouched', () => {
@@ -115,6 +115,20 @@ describe('Platform Detection for UI Feedback', () => {
     const direct = detectUrlPlatform('https://images.unsplash.com/photo-1506744038136-46273834b3fb');
     expect(direct?.platform).toBe('unsplash');
     expect(direct?.isDirectImage).toBe(true);
+
+    const webpage = detectUrlPlatform('https://unsplash.com/photos/a-computer-generated-image-of-a-sun-art-12345');
+    expect(webpage?.platform).toBe('unsplash');
+    expect(webpage?.isDirectImage).toBe(false);
+  });
+
+  it('extracts search keywords from photo webpage slugs', () => {
+    expect(
+      extractKeywordsFromUrl('https://unsplash.com/photos/a-computer-generated-image-of-a-sun-art-k7e-52w9')
+    ).toBe('computer generated sun');
+
+    expect(
+      extractKeywordsFromUrl('https://unsplash.com/photos/silhouette-of-mountains-under-cloudy-sky')
+    ).toBe('silhouette mountains cloudy');
   });
 
   it('correctly identifies Wikimedia Commons', () => {
