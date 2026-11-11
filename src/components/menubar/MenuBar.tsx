@@ -366,17 +366,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // offered by the Edit menu, the Select menu and the phone menus, so each of
   // them must behave (and report) identically.
   const handleRemoveBackground = () => {
-    notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+    notify('Removing background…', 'info', 2000);
     void store.removeBackground().then((ok) => {
-      if (ok) notify('✨ Background removed successfully!', 'success');
+      if (ok) notify('Background removed', 'success');
       else notify('Could not remove background on active layer', 'warn');
     });
   };
 
   const handleSelectSubject = () => {
-    notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+    notify('Isolating subject…', 'info', 2000);
     void store.selectSubject().then((ok) => {
-      if (ok) notify('🎯 Subject selected automatically!', 'success');
+      if (ok) notify('Subject selected', 'success');
       else notify('Could not clearly isolate subject', 'warn');
     });
   };
@@ -465,7 +465,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked || !store.selectionMask.hasSelection(),
       onClick: () => {
         const ok = store.contentAwareFill();
-        if (ok) notify('✨ Content-Aware Fill applied seamlessly!', 'success');
+        if (ok) notify('Content-Aware Fill applied', 'success');
         else notify('Could not perform Content-Aware Fill on empty selection', 'warn');
       },
     },

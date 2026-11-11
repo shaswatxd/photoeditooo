@@ -59,33 +59,63 @@ export function extractImageUrl(html, pageUrl) {
   };
 
   for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
-    const key = (readAttribute(tag, 'property') || readAttribute(tag, 'name') || '').toLowerCase();
+    const key = (
+      readAttribute(tag, 'property') ||
+      readAttribute(tag, 'name') ||
+      readAttribute(tag, 'itemprop') ||
+      ''
+    ).toLowerCase();
     if (!key) continue;
     const content = readAttribute(tag, 'content');
     if (!content) continue;
     if (key === 'og:image:secure_url') add(content, 100);
-    else if (key === 'og:image' || key === 'og:image:url') add(content, 90);
-    else if (key === 'twitter:image' || key === 'twitter:image:src') add(content, 80);
+    else if (key === 'og:image' || key === 'og:image:url') add(content, 95);
+    else if (key === 'twitter:image' || key === 'twitter:image:src') add(content, 85);
+    else if (key === 'image') add(content, 80);
     else if (key === 'thumbnailurl' || key === 'thumbnail') add(content, 60);
   }
 
   for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
     const rel = (readAttribute(tag, 'rel') || '').toLowerCase();
     if (!rel) continue;
-    if (rel === 'image_src') add(readAttribute(tag, 'href'), 70);
+    const asAttr = (readAttribute(tag, 'as') || '').toLowerCase();
+    if (rel === 'image_src') add(readAttribute(tag, 'href'), 75);
+    else if (rel === 'preload' && asAttr === 'image') add(readAttribute(tag, 'href'), 72);
     else if (rel.split(/\s+/).includes('apple-touch-icon')) add(readAttribute(tag, 'href'), 25);
   }
 
-  // Structured data: "image": "https://..." or "image": ["https://..."].
-  const structured = html.match(/"image"\s*:\s*(?:"([^"]+)"|\[\s*"([^"]+)")/i);
-  if (structured) add(structured[1] || structured[2], 65);
+  // Structured data: "contentUrl": "https://..." or "image": "https://..."
+  const contentUrlMatch = html.match(/"contentUrl"\s*:\s*"([^"]+)"/i);
+  if (contentUrlMatch) add(decodeEntities(contentUrlMatch[1].replace(/\\u002F/g, '/').replace(/\\\//g, '/')), 88);
 
-  // A plain <img> is the last resort, but still better than failing outright.
+  const structured = html.match(/"image"\s*:\s*(?:"([^"]+)"|\[\s*"([^"]+)"|\{\s*[^}]*"url"\s*:\s*"([^"]+)")/i);
+  if (structured) {
+    const rawImg = structured[1] || structured[2] || structured[3];
+    if (rawImg) add(decodeEntities(rawImg.replace(/\\u002F/g, '/').replace(/\\\//g, '/')), 70);
+  }
+
+  // Check <img> tags (preferring highest resolution in srcset if available, or data-src / src)
   for (const tag of html.match(/<img\b[^>]*>/gi) || []) {
+    const srcset = readAttribute(tag, 'srcset') || readAttribute(tag, 'data-srcset');
+    if (srcset) {
+      const entries = srcset
+        .split(',')
+        .map((part) => part.trim().split(/\s+/))
+        .filter((parts) => parts[0] && !parts[0].startsWith('data:'));
+      if (entries.length > 0) {
+        const best = entries[entries.length - 1][0];
+        if (!/(sprite|pixel|tracker|spacer|blank\.|1x1|avatar|logo|icon)/i.test(best)) {
+          add(best, 55);
+        }
+      }
+    }
     const src =
-      readAttribute(tag, 'src') || readAttribute(tag, 'data-src') || readAttribute(tag, 'data-original');
+      readAttribute(tag, 'src') ||
+      readAttribute(tag, 'data-src') ||
+      readAttribute(tag, 'data-original') ||
+      readAttribute(tag, 'data-lazy-src');
     if (!src) continue;
-    if (/(sprite|pixel|tracker|spacer|blank\.|1x1)/i.test(src)) continue;
+    if (/(sprite|pixel|tracker|spacer|blank\.|1x1|avatar)/i.test(src)) continue;
     add(src, 40);
     break;
   }

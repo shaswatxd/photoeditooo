@@ -84,7 +84,7 @@ const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
     } catch {
       // Ignore boundary errors
     }
-  }, [layer, layer.canvas]);
+  }, [layer, layer.canvas, layer.contentVersion]);
 
   if (layer.type === 'text') {
     return (
@@ -127,7 +127,7 @@ const LayerMaskThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
     } catch {
       // Ignore boundary errors
     }
-  }, [layer, layer.maskCanvas]);
+  }, [layer, layer.maskCanvas, layer.contentVersion]);
 
   return (
     <canvas
@@ -648,7 +648,7 @@ export const LayersPanel: React.FC = () => {
 
               {/* Title & Stats */}
               <span className="flex-1 truncate text-xs">
-                {layer.type === 'adjustment' && '⚡ '}
+                {layer.type === 'adjustment' && '[Adj] '}
                 {layer.name}
               </span>
               {(layer.styles?.dropShadow?.enabled ||

@@ -102,6 +102,18 @@ describe('Smart Photo Host URL Unwrapping', () => {
     const bingUrl = 'https://www.bing.com/images/search?mediaurl=https%3A%2F%2Fexample.com%2Fphoto.jpg';
     expect(normalizeUrlInput(bingUrl)).toBe('https://example.com/photo.jpg');
   });
+
+  it('upgrades Pinterest thumbnails, Twitter media, and Discord attachments to high-res', () => {
+    expect(normalizeUrlInput('https://i.pinimg.com/564x/ab/cd/ef/abcdef.jpg')).toBe(
+      'https://i.pinimg.com/originals/ab/cd/ef/abcdef.jpg'
+    );
+    expect(normalizeUrlInput('https://pbs.twimg.com/media/AbcDef123')).toBe(
+      'https://pbs.twimg.com/media/AbcDef123?format=jpg&name=large'
+    );
+    expect(normalizeUrlInput('https://media.discordapp.net/attachments/1/2/pic.png?width=400&height=300')).toBe(
+      'https://cdn.discordapp.com/attachments/1/2/pic.png'
+    );
+  });
 });
 
 describe('Platform Detection for UI Feedback', () => {

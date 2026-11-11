@@ -45,17 +45,47 @@ const BASE_HEADERS = {
   'Cache-Control': 'no-cache',
 };
 
-/** Hotlink protection keys on Referer/User-Agent; a direct visit still works. */
+/**
+ * Maps CDN subdomains to the parent website Referer that their hotlink guard expects.
+ */
+function preferredRefererFor(url) {
+  const host = url.hostname.toLowerCase();
+  if (host === 'i.pinimg.com' || host.endsWith('.pinimg.com')) return 'https://www.pinterest.com/';
+  if (host === 'cdn.pixabay.com' || host.endsWith('.pixabay.com')) return 'https://pixabay.com/';
+  if (host === 'images.pexels.com') return 'https://www.pexels.com/';
+  if (host === 'images.unsplash.com' || host === 'plus.unsplash.com') return 'https://unsplash.com/';
+  if (host === 'i.imgur.com') return 'https://imgur.com/';
+  if (host === 'pbs.twimg.com') return 'https://x.com/';
+  if (host.includes('wixmp.com') || host.endsWith('.deviantart.net')) return 'https://www.deviantart.com/';
+  if (host === 'upload.wikimedia.org') return 'https://commons.wikimedia.org/';
+  return `${url.origin}/`;
+}
+
+/** Hotlink protection keys on Referer/User-Agent/Sec-Fetch; try realistic variants. */
 const VARIANTS = [
   { name: 'plain', headers: () => ({ ...BASE_HEADERS }) },
-  { name: 'referer', headers: (url) => ({ ...BASE_HEADERS, Referer: `${url.origin}/` }) },
+  {
+    name: 'parent-referer',
+    headers: (url) => ({
+      ...BASE_HEADERS,
+      Referer: preferredRefererFor(url),
+      'Sec-Fetch-Dest': 'image',
+      'Sec-Fetch-Mode': 'no-cors',
+      'Sec-Fetch-Site': 'cross-site',
+    }),
+  },
+  { name: 'origin-referer', headers: (url) => ({ ...BASE_HEADERS, Referer: `${url.origin}/` }) },
   {
     name: 'mobile',
-    headers: (url) => ({ ...BASE_HEADERS, 'User-Agent': MOBILE_UA, Referer: `${url.origin}/` }),
+    headers: (url) => ({
+      ...BASE_HEADERS,
+      'User-Agent': MOBILE_UA,
+      Referer: preferredRefererFor(url),
+    }),
   },
 ];
 
-const RETRY_STATUSES = new Set([401, 403, 406, 451]);
+const RETRY_STATUSES = new Set([401, 403, 406, 429, 451]);
 
 /**
  * Shown when the host answers with a browser-only challenge. The user can still
@@ -155,7 +185,19 @@ async function fetchWithHotlinkFallbacks(url, signal) {
  * the caller streams the rest without buffering the whole file.
  */
 async function fetchImage(url, signal, depth) {
-  const { response, finalUrl } = await fetchWithHotlinkFallbacks(url, signal);
+  let { response, finalUrl } = await fetchWithHotlinkFallbacks(url, signal);
+
+  // Pinterest /originals/ sometimes 404s on older pins; automatically retry /736x/
+  if (
+    response.status === 404 &&
+    url.hostname.toLowerCase() === 'i.pinimg.com' &&
+    url.pathname.startsWith('/originals/')
+  ) {
+    await response.body?.cancel().catch(() => {});
+    const fallbackPinUrl = new URL(url.href);
+    fallbackPinUrl.pathname = url.pathname.replace(/^\/originals\//, '/736x/');
+    ({ response, finalUrl } = await fetchWithHotlinkFallbacks(fallbackPinUrl, signal));
+  }
 
   if (response.status === 404) {
     throw new RelayError(404, 'That URL is not a reachable image (404)');

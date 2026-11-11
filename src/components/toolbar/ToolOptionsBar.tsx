@@ -21,8 +21,9 @@ import {
   Square,
   Plus,
   Minus,
-  Sparkles,
+  Scan,
   Scissors,
+  Columns2,
 } from 'lucide-react';
 import { notify } from '../common/ToastContainer';
 import { SelectionMode } from '../../types/editor';
@@ -92,6 +93,9 @@ export const ToolOptionsBar: React.FC = () => {
     selectSubject,
     removeBackground,
     aiBusy,
+    beforeAfterMode,
+    toggleBeforeAfter,
+    hasDocument,
   } = useEditorStore();
 
   if (transformState.active) {
@@ -329,6 +333,42 @@ export const ToolOptionsBar: React.FC = () => {
                 <AlignEndHorizontal size={13} />
               </button>
             </div>
+
+            {/* 1-Click Subject & Background Actions in the Move toolbar */}
+            <div className="hidden md:flex items-center space-x-1.5 border-l border-pea-border pl-2.5">
+              <button
+                type="button"
+                disabled={aiBusy}
+                onClick={async () => {
+                  if (aiBusy) return;
+                  notify('Isolating subject with on-device model…', 'info', 2000);
+                  const ok = await selectSubject();
+                  if (ok) notify('Subject selected', 'success');
+                  else notify('Could not clearly isolate subject', 'warn');
+                }}
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50"
+                title="Isolate the primary subject (Select Subject)"
+              >
+                <Scan size={11} className="text-sky-400" />
+                <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
+              </button>
+              <button
+                type="button"
+                disabled={aiBusy}
+                onClick={async () => {
+                  if (aiBusy) return;
+                  notify('Removing background…', 'info', 2000);
+                  const ok = await removeBackground();
+                  if (ok) notify('Background removed', 'success');
+                  else notify('Could not remove background on active layer', 'warn');
+                }}
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50"
+                title="Remove Background on active layer"
+              >
+                <Scissors size={11} className="text-pea-text" />
+                <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -343,6 +383,20 @@ export const ToolOptionsBar: React.FC = () => {
               value={toolOptions.selectionMode ?? 'new'}
               onChange={(selectionMode) => setToolOptions({ selectionMode })}
             />
+            {activeTool === 'lasso' && (
+              <label className="flex items-center space-x-1.5 ml-2">
+                <span>Type:</span>
+                <select
+                  value={toolOptions.lassoMode ?? 'freehand'}
+                  onChange={(e) => setToolOptions({ lassoMode: e.target.value as any })}
+                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+                >
+                  <option value="freehand">Freehand Lasso</option>
+                  <option value="polygonal">Polygonal (Click Points)</option>
+                  <option value="magnetic">Magnetic (Edge Snap)</option>
+                </select>
+              </label>
+            )}
             {activeTool === 'quick-selection' && (
               <div className="flex items-center space-x-1.5 ml-2">
                 <span>Size:</span>
@@ -365,15 +419,15 @@ export const ToolOptionsBar: React.FC = () => {
                 disabled={aiBusy}
                 onClick={async () => {
                   if (aiBusy) return;
-                  notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+                  notify('Isolating subject with on-device model…', 'info', 2000);
                   const ok = await selectSubject();
-                  if (ok) notify('🎯 Subject selected automatically!', 'success');
+                  if (ok) notify('Subject selected', 'success');
                   else notify('Could not clearly isolate subject', 'warn');
                 }}
-                className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 hover:bg-sky-600/50 hover:text-white border border-sky-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors disabled:opacity-50 disabled:cursor-wait"
-                title="Isolate the primary subject with on-device MediaPipe AI"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                title="Isolate the primary subject with on-device segmentation"
               >
-                <Sparkles size={11} className={aiBusy ? 'text-sky-300 animate-pulse' : 'text-sky-300'} />
+                <Scan size={11} className={aiBusy ? 'text-sky-400 animate-pulse' : 'text-sky-400'} />
                 <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
               </button>
               <button
@@ -381,15 +435,15 @@ export const ToolOptionsBar: React.FC = () => {
                 disabled={aiBusy}
                 onClick={async () => {
                   if (aiBusy) return;
-                  notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+                  notify('Removing background…', 'info', 2000);
                   const ok = await removeBackground();
-                  if (ok) notify('✨ Background removed successfully!', 'success');
+                  if (ok) notify('Background removed', 'success');
                   else notify('Could not remove background on active layer', 'warn');
                 }}
-                className="px-2 py-0.5 rounded bg-purple-600/30 text-purple-300 hover:bg-purple-600/50 hover:text-white border border-purple-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors disabled:opacity-50 disabled:cursor-wait"
-                title="1-click AI background removal (runs 100% offline in-browser)"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                title="Remove background on active layer (runs 100% offline in-browser)"
               >
-                <Scissors size={11} className={aiBusy ? 'text-purple-300 animate-pulse' : 'text-purple-300'} />
+                <Scissors size={11} className={aiBusy ? 'text-pea-text animate-pulse' : 'text-pea-text'} />
                 <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
               </button>
             </div>
@@ -521,6 +575,49 @@ export const ToolOptionsBar: React.FC = () => {
             >
               Pressure
             </button>
+
+            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+              <span>Tip:</span>
+              <select
+                value={toolOptions.brushPreset ?? 'round'}
+                onChange={(e) => {
+                  const preset = e.target.value as any;
+                  if (preset === 'airbrush') {
+                    setToolOptions({ brushPreset: preset, brushHardness: 0.2, brushSpacing: 0.12 });
+                  } else if (preset === 'calligraphy') {
+                    setToolOptions({ brushPreset: preset, brushHardness: 0.95, brushSpacing: 0.08 });
+                  } else if (preset === 'chalk') {
+                    setToolOptions({ brushPreset: preset, brushHardness: 0.75, brushSpacing: 0.22 });
+                  } else if (preset === 'splatter') {
+                    setToolOptions({ brushPreset: preset, brushHardness: 0.9, brushSpacing: 0.45 });
+                  } else {
+                    setToolOptions({ brushPreset: 'round', brushHardness: 0.9, brushSpacing: 0.25 });
+                  }
+                }}
+                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+              >
+                <option value="round">Round</option>
+                <option value="airbrush">Soft Airbrush</option>
+                <option value="calligraphy">Calligraphy</option>
+                <option value="chalk">Textured Chalk</option>
+                <option value="splatter">Splatter</option>
+              </select>
+            </label>
+
+            <label className="flex items-center space-x-1">
+              <span>Symmetry:</span>
+              <select
+                value={toolOptions.brushSymmetry ?? 'off'}
+                onChange={(e) => setToolOptions({ brushSymmetry: e.target.value as any })}
+                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+              >
+                <option value="off">Off</option>
+                <option value="vertical">Vertical Mirror</option>
+                <option value="horizontal">Horizontal Mirror</option>
+                <option value="quad">Quad (4-Way)</option>
+                <option value="radial-6">Mandala (6-Way)</option>
+              </select>
+            </label>
           </div>
         )}
 
@@ -1281,8 +1378,24 @@ export const ToolOptionsBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right zoom controls */}
-      <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60">
+      {/* Right zoom & Before/After comparison controls */}
+      <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60 shrink-0">
+        {hasDocument && (
+          <button
+            type="button"
+            onClick={() => toggleBeforeAfter()}
+            title="Toggle Before / After Split Comparison"
+            aria-pressed={beforeAfterMode === 'split'}
+            className={`px-2 py-0.5 rounded-xs border text-[11px] flex items-center space-x-1 cursor-pointer transition-colors mr-1 ${
+              beforeAfterMode === 'split'
+                ? 'bg-pea-accent text-white border-pea-accent font-medium'
+                : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
+            }`}
+          >
+            <Columns2 size={12} />
+            <span className="hidden md:inline">Compare</span>
+          </button>
+        )}
         <button
           onClick={() => setZoom(zoom / 1.2)}
           title="Zoom Out (Ctrl -)"

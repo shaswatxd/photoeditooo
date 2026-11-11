@@ -6,7 +6,8 @@ import { DEVELOPER_CREDIT } from '../../config/appInfo';
 import {
   PlusCircle,
   FolderOpen,
-  Sparkles,
+  LayoutTemplate,
+  Shapes,
   Globe,
   UploadCloud,
   Monitor,
@@ -14,6 +15,13 @@ import {
   Printer,
   Heart,
   Image as ImageIcon,
+  Scissors,
+  Scan,
+  Wand2,
+  Layers,
+  PenTool,
+  Cpu,
+  FileCode,
 } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -140,77 +148,78 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
           </p>
           <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
             {[
-              '✨ AI Remove BG',
-              '🎯 Select Subject',
-              '🪄 Content-Aware Fill',
-              '🎨 16 Blend Modes',
-              '📐 Vector Shapes',
-              '⚡ Worker Filters',
-              '📁 Full PSD Support',
-            ].map((feature) => (
+              { label: 'AI Remove BG', icon: Scissors },
+              { label: 'Select Subject', icon: Scan },
+              { label: 'Content-Aware Fill', icon: Wand2 },
+              { label: '16 Blend Modes', icon: Layers },
+              { label: 'Vector Shapes', icon: PenTool },
+              { label: 'Worker Filters', icon: Cpu },
+              { label: 'Full PSD Support', icon: FileCode },
+            ].map(({ label, icon: BadgeIcon }) => (
               <span
-                key={feature}
-                className="px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-950/40 text-[11px] text-sky-200 font-medium shadow-xs"
+                key={label}
+                className="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-xs border border-pea-border bg-pea-panel/90 text-[10px] text-pea-text/90 font-medium tracking-wide"
               >
-                {feature}
+                <BadgeIcon size={11} className="text-sky-400/90 shrink-0" />
+                <span>{label}</span>
               </span>
             ))}
           </div>
         </div>
 
-        {/* 2. Main Action Buttons (Photopea Style) */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
+        {/* 2. Main Action Buttons (Pro Studio Workstation Style) */}
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
             onClick={() => openModal('new-doc')}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-xs text-xs sm:text-sm shadow-lg shadow-blue-600/20 transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center space-x-2 px-5 py-2.5 bg-pea-accent hover:bg-blue-500 text-white font-semibold rounded-xs text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
           >
-            <PlusCircle size={16} />
+            <PlusCircle size={15} />
             <span>New Project</span>
             {!isMobile && (
-              <span className="text-[10px] opacity-75 font-mono ml-1 hidden sm:inline">Ctrl+N</span>
+              <span className="text-[10px] opacity-80 font-mono ml-1 hidden sm:inline bg-black/20 px-1.5 py-0.5 rounded-2xs">Ctrl+N</span>
             )}
           </button>
 
           <button
             onClick={onOpenFile}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
           >
-            <FolderOpen size={16} />
+            <FolderOpen size={15} className="text-pea-text" />
             <span>{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
             {!isMobile && (
-              <span className="text-[10px] opacity-60 font-mono ml-1 hidden sm:inline">Ctrl+O</span>
+              <span className="text-[10px] opacity-60 font-mono ml-1 hidden sm:inline bg-pea-darkest px-1.5 py-0.5 rounded-2xs">Ctrl+O</span>
             )}
           </button>
 
           <button
             onClick={handleSafeSampleLoad}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-purple-900/60 to-indigo-900/60 hover:from-purple-800/80 hover:to-indigo-800/80 border border-purple-500/30 text-purple-200 font-medium rounded-xs text-xs sm:text-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center space-x-2 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
           >
-            <Sparkles size={16} className="text-purple-300" />
+            <LayoutTemplate size={15} className="text-sky-400" />
             <span>Sample Artwork Template</span>
           </button>
 
           <button
             onClick={handleOpenUrlPrompt}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-text hover:text-white rounded-xs text-xs transition-colors cursor-pointer"
+            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
           >
-            <Globe size={14} />
+            <Globe size={14} className="text-pea-text" />
             <span>Open from URL</span>
           </button>
 
           <button
             onClick={() => openModal('stock-photos')}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-emerald-950/70 to-teal-950/70 hover:from-emerald-900/90 hover:to-teal-900/90 border border-emerald-500/40 text-emerald-200 hover:text-white rounded-xs text-xs transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
           >
-            <ImageIcon size={14} className="text-emerald-400" />
+            <ImageIcon size={14} className="text-sky-400" />
             <span>Stock Photos</span>
           </button>
 
           <button
             onClick={() => openModal('elements')}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-950/70 to-orange-950/70 hover:from-amber-900/90 hover:to-orange-900/90 border border-amber-500/40 text-amber-200 hover:text-white rounded-xs text-xs transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
+            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
           >
-            <Sparkles size={14} className="text-amber-400" />
+            <Shapes size={14} className="text-sky-400" />
             <span>Stickers &amp; Badges</span>
           </button>
         </div>

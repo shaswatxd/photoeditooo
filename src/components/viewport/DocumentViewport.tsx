@@ -157,6 +157,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         const r = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
         state.executeCrop(r);
       }
+      if (e.key === 'Enter' && useEditorStore.getState().activeTool === 'lasso') {
+        setLassoPoints((pts) => {
+          if (pts.length >= 3) {
+            const state = useEditorStore.getState();
+            const draft = new SelectionMask();
+            draft.setLasso(pts);
+            state.selectionMask.combine(
+              draft,
+              state.toolOptions.selectionMode ?? 'new',
+              state.document.width,
+              state.document.height
+            );
+            useEditorStore.setState({ selectionMask: state.selectionMask });
+          }
+          return [];
+        });
+      }
+      if (e.key === 'Escape' && useEditorStore.getState().activeTool === 'lasso') {
+        setLassoPoints([]);
+      }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -582,6 +602,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         hardness: store.toolOptions.brushHardness,
         spacing: store.toolOptions.brushSpacing ?? 0.25,
         pressureSize: store.toolOptions.brushPressureSize ?? true,
+        symmetry: store.toolOptions.brushSymmetry ?? 'off',
+        preset: store.toolOptions.brushPreset ?? 'round',
+        docWidth: store.document.width,
+        docHeight: store.document.height,
       };
       toolsRef.current.brush.setSelectionMask(store.selectionMask);
       toolsRef.current.brush.onPointerDown(
@@ -670,8 +694,31 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // Lasso Tool
+    // Lasso Tool (supports freehand, polygonal, and magnetic edge-snap)
     if (store.activeTool === 'lasso') {
+      const mode = store.toolOptions.lassoMode ?? 'freehand';
+      if (mode === 'polygonal') {
+        if (lassoPoints.length >= 3) {
+          const first = lassoPoints[0];
+          const distToFirst = Math.hypot(docPos.x - first.x, docPos.y - first.y) * store.zoom;
+          if (distToFirst <= 12 || e.detail >= 2) {
+            const draft = new SelectionMask();
+            draft.setLasso(lassoPoints);
+            store.selectionMask.combine(
+              draft,
+              resolveSelectionMode(e),
+              store.document.width,
+              store.document.height
+            );
+            useEditorStore.setState({ selectionMask: store.selectionMask });
+            setLassoPoints([]);
+            setIsToolActive(false);
+            return;
+          }
+        }
+        setLassoPoints((prev) => [...prev, docPos]);
+        return;
+      }
       setLassoPoints([docPos]);
       return;
     }
@@ -895,6 +942,55 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         height: Math.abs(docPos.y - startPoint.y),
       });
     } else if (store.activeTool === 'lasso') {
+      const mode = store.toolOptions.lassoMode ?? 'freehand';
+      if (mode === 'polygonal') {
+        // Polygonal lasso adds vertices on click; rubber-band line uses cursorPos
+        return;
+      }
+      if (mode === 'magnetic') {
+        // Fast O(1) 9x9 local Sobel gradient snap around cursorPos on activeLayer
+        let snapPt = docPos;
+        const lx = Math.round(docPos.x - activeLayer.x);
+        const ly = Math.round(docPos.y - activeLayer.y);
+        const r = 4;
+        if (
+          lx >= r + 1 &&
+          ly >= r + 1 &&
+          lx < activeLayer.width - r - 1 &&
+          ly < activeLayer.height - r - 1
+        ) {
+          try {
+            const winSize = r * 2 + 3;
+            const img = activeLayer.ctx.getImageData(lx - r - 1, ly - r - 1, winSize, winSize).data;
+            let bestGrad = -1;
+            let bestDx = 0;
+            let bestDy = 0;
+            const lum = (px: number, py: number) => {
+              const idx = (py * winSize + px) * 4;
+              return img[idx] * 0.299 + img[idx + 1] * 0.587 + img[idx + 2] * 0.114;
+            };
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                const cx = dx + r + 1;
+                const cy = dy + r + 1;
+                const gx = Math.abs(lum(cx + 1, cy) - lum(cx - 1, cy));
+                const gy = Math.abs(lum(cx, cy + 1) - lum(cx, cy - 1));
+                const g = gx + gy;
+                if (g > bestGrad && g > 18) {
+                  bestGrad = g;
+                  bestDx = dx;
+                  bestDy = dy;
+                }
+              }
+            }
+            if (bestGrad > 18) {
+              snapPt = { x: docPos.x + bestDx, y: docPos.y + bestDy };
+            }
+          } catch {}
+        }
+        setLassoPoints((prev) => [...prev, snapPt]);
+        return;
+      }
       setLassoPoints((prev) => [...prev, docPos]);
     } else if (store.activeTool === 'crop') {
       let rawW = Math.abs(docPos.x - startPoint.x);
@@ -1082,7 +1178,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       );
       useEditorStore.setState({ selectionMask: store.selectionMask });
       setDragSelectionRect(null);
-    } else if (store.activeTool === 'lasso' && lassoPoints.length >= 3) {
+    } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
       const draft = new SelectionMask();
       draft.setLasso(lassoPoints);
       store.selectionMask.combine(

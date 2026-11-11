@@ -12,10 +12,17 @@ export interface BrushOptions {
   pressureSize?: boolean;
   /** Scale opacity with stylus pressure (default on). */
   pressureOpacity?: boolean;
+  /** Symmetry painting mode around canvas center. */
+  symmetry?: 'off' | 'vertical' | 'horizontal' | 'quad' | 'radial-6';
+  /** Brush tip preset. */
+  preset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter';
+  /** Document dimensions for symmetry axes (falls back to layer dimensions). */
+  docWidth?: number;
+  docHeight?: number;
 }
 
 /**
- * Round brush with pressure and spacing.
+ * Round & preset brush with pressure, spacing, and multi-axis symmetry.
  *
  * Pressure comes from `PointerEvent.pressure` and is only supplied for pen and
  * touch input: a mouse always reports 0.5 while a button is held, so passing it
@@ -40,6 +47,10 @@ export class BrushTool extends BaseTool {
       spacing: options?.spacing ?? 0.25,
       pressureSize: options?.pressureSize ?? true,
       pressureOpacity: options?.pressureOpacity ?? true,
+      symmetry: options?.symmetry ?? 'off',
+      preset: options?.preset ?? 'round',
+      docWidth: options?.docWidth,
+      docHeight: options?.docHeight,
     };
   }
 
@@ -101,6 +112,51 @@ export class BrushTool extends BaseTool {
     return Math.max(0.05, Math.min(1, raw));
   }
 
+  private getSymmetryPoints(x: number, y: number, layer: Layer): { x: number; y: number }[] {
+    const sym = this.options.symmetry ?? 'off';
+    if (sym === 'off') return [{ x, y }];
+
+    const cx = (this.options.docWidth ?? layer.width) / 2;
+    const cy = (this.options.docHeight ?? layer.height) / 2;
+
+    if (sym === 'vertical') {
+      return [
+        { x, y },
+        { x: cx * 2 - x, y },
+      ];
+    }
+    if (sym === 'horizontal') {
+      return [
+        { x, y },
+        { x, y: cy * 2 - y },
+      ];
+    }
+    if (sym === 'quad') {
+      return [
+        { x, y },
+        { x: cx * 2 - x, y },
+        { x, y: cy * 2 - y },
+        { x: cx * 2 - x, y: cy * 2 - y },
+      ];
+    }
+    if (sym === 'radial-6') {
+      const pts: { x: number; y: number }[] = [];
+      const dx = x - cx;
+      const dy = y - cy;
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        pts.push({
+          x: cx + dx * cos - dy * sin,
+          y: cy + dx * sin + dy * cos,
+        });
+      }
+      return pts;
+    }
+    return [{ x, y }];
+  }
+
   public onPointerDown(x: number, y: number, layer: Layer, pressure?: number): void {
     if (layer.locked) return;
     this.isDrawing = true;
@@ -108,7 +164,10 @@ export class BrushTool extends BaseTool {
     this.lastY = y;
     if (pressure !== undefined) this.applyPressure(pressure);
 
-    this.drawPoint(x, y, layer);
+    const pts = this.getSymmetryPoints(x, y, layer);
+    for (const pt of pts) {
+      this.drawPoint(pt.x, pt.y, layer);
+    }
   }
 
   public onPointerMove(x: number, y: number, layer: Layer, pressure?: number): void {
@@ -117,10 +176,14 @@ export class BrushTool extends BaseTool {
 
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
     const dist = Math.hypot(x - this.lastX, y - this.lastY);
+    const preset = this.options.preset ?? 'round';
 
-    // A pressured or soft stroke is stamped dab by dab so the width can change
-    // along the stroke; a mouse stroke on a hard brush keeps the cheap line path.
-    const needsDabs = hardness < 0.95 || this.pressure < 0.999;
+    // A pressured, soft, or preset stroke is stamped dab by dab; a mouse stroke
+    // on a standard hard round brush keeps the fast line path.
+    const needsDabs =
+      hardness < 0.95 ||
+      this.pressure < 0.999 ||
+      (preset !== 'round' && preset !== 'airbrush');
 
     if (needsDabs && dist > 0) {
       const radius = this.getEffectiveSize() / 2;
@@ -128,14 +191,18 @@ export class BrushTool extends BaseTool {
       const numSteps = Math.max(1, Math.ceil(dist / step));
       for (let s = 1; s <= numSteps; s++) {
         const t = s / numSteps;
-        this.drawPoint(
-          this.lastX + (x - this.lastX) * t,
-          this.lastY + (y - this.lastY) * t,
-          layer
-        );
+        const ix = this.lastX + (x - this.lastX) * t;
+        const iy = this.lastY + (y - this.lastY) * t;
+        const pts = this.getSymmetryPoints(ix, iy, layer);
+        for (const pt of pts) {
+          this.drawPoint(pt.x, pt.y, layer);
+        }
       }
     } else {
+      const fromPts = this.getSymmetryPoints(this.lastX, this.lastY, layer);
+      const toPts = this.getSymmetryPoints(x, y, layer);
       const { ctx, color, target } = this.getTarget(layer);
+
       ctx.save();
       if (this.selectionMask?.hasSelection()) {
         this.selectionMask.applyClip(ctx, layer.x, layer.y);
@@ -148,21 +215,25 @@ export class BrushTool extends BaseTool {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
-      ctx.beginPath();
-      ctx.moveTo(this.lastX - layer.x, this.lastY - layer.y);
-      ctx.lineTo(x - layer.x, y - layer.y);
-      ctx.stroke();
+      for (let i = 0; i < toPts.length; i++) {
+        const p0 = fromPts[i] || fromPts[0];
+        const p1 = toPts[i];
+        ctx.beginPath();
+        ctx.moveTo(p0.x - layer.x, p0.y - layer.y);
+        ctx.lineTo(p1.x - layer.x, p1.y - layer.y);
+        ctx.stroke();
+
+        layer.markSegment(
+          p0.x - layer.x,
+          p0.y - layer.y,
+          p1.x - layer.x,
+          p1.y - layer.y,
+          this.getEffectiveSize() + 2,
+          target
+        );
+      }
 
       ctx.restore();
-
-      layer.markSegment(
-        this.lastX - layer.x,
-        this.lastY - layer.y,
-        x - layer.x,
-        y - layer.y,
-        this.getEffectiveSize() + 2,
-        target
-      );
     }
 
     this.lastX = x;
@@ -197,19 +268,23 @@ export class BrushTool extends BaseTool {
 
     const radius = this.getEffectiveSize() / 2;
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
+    const preset = this.options.preset ?? 'round';
+    const lx = x - layer.x;
+    const ly = y - layer.y;
 
     // Tell history what this dab touched, so the stroke is stored as a rect
     // instead of a full layer copy.
-    layer.markStamp(x - layer.x, y - layer.y, radius + 1, target);
+    const dirtyMargin = preset === 'splatter' ? radius * 1.6 + 2 : radius + 1;
+    layer.markStamp(lx, ly, dirtyMargin, target);
 
-    if (hardness < 0.95 && typeof ctx.createRadialGradient === 'function') {
+    if (hardness < 0.95 && typeof ctx.createRadialGradient === 'function' && preset !== 'calligraphy') {
       try {
         const grad = ctx.createRadialGradient(
-          x - layer.x,
-          y - layer.y,
+          lx,
+          ly,
           radius * hardness,
-          x - layer.x,
-          y - layer.y,
+          lx,
+          ly,
           radius
         );
         grad.addColorStop(0, color);
@@ -222,9 +297,38 @@ export class BrushTool extends BaseTool {
       ctx.fillStyle = color;
     }
 
-    ctx.beginPath();
-    ctx.arc(x - layer.x, y - layer.y, radius, 0, Math.PI * 2);
-    ctx.fill();
+    if (preset === 'calligraphy' && typeof ctx.ellipse === 'function') {
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, radius, Math.max(1, radius * 0.32), -Math.PI / 4, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (preset === 'splatter') {
+      ctx.beginPath();
+      ctx.arc(lx, ly, Math.max(1, radius * 0.65), 0, Math.PI * 2);
+      ctx.fill();
+      // Deterministic-fast micro-droplets around the dab
+      const seed = Math.abs(Math.sin(lx * 12.9898 + ly * 78.233) * 43758.5453);
+      for (let i = 0; i < 3; i++) {
+        const angle = ((seed * (i + 1)) % 1) * Math.PI * 2;
+        const dist = radius * (0.55 + ((seed * (i + 3)) % 0.85));
+        const dropR = Math.max(0.8, radius * (0.15 + ((seed * (i + 5)) % 0.2)));
+        ctx.beginPath();
+        ctx.arc(lx + Math.cos(angle) * dist, ly + Math.sin(angle) * dist, dropR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (preset === 'chalk') {
+      ctx.globalAlpha = this.getEffectiveOpacity() * 0.75;
+      for (let i = 0; i < 3; i++) {
+        const ox = ((i - 1) * radius) * 0.25;
+        const oy = (((i * 2) % 3) - 1) * radius * 0.25;
+        ctx.beginPath();
+        ctx.arc(lx + ox, ly + oy, Math.max(1, radius * 0.75), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.arc(lx, ly, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     ctx.restore();
   }

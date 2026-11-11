@@ -183,8 +183,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       // 2. Draw Live In-progress Selection / Shape Drag
-      if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length > 1) {
-        // Draw live lasso trail
+      if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length >= 1) {
+        // Draw live lasso trail (supports freehand, polygonal rubber-band, and magnetic)
+        const isPoly = state.toolOptions.lassoMode === 'polygonal';
         ctx.save();
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 2 / state.zoom;
@@ -192,6 +193,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
         for (let i = 1; i < state.lassoPoints.length; i++) {
           ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        if (isPoly && state.cursorPos) {
+          ctx.lineTo(state.cursorPos.x, state.cursorPos.y);
         }
         ctx.stroke();
 
@@ -203,7 +207,25 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         for (let i = 1; i < state.lassoPoints.length; i++) {
           ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
         }
+        if (isPoly && state.cursorPos) {
+          ctx.lineTo(state.cursorPos.x, state.cursorPos.y);
+        }
         ctx.stroke();
+
+        if (isPoly) {
+          ctx.setLineDash([]);
+          const r = 3.5 / state.zoom;
+          for (let i = 0; i < state.lassoPoints.length; i++) {
+            const pt = state.lassoPoints[i];
+            ctx.fillStyle = i === 0 ? '#10b981' : '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.2 / state.zoom;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
         ctx.restore();
       } else if (state.activeTool === 'shape-line' && state.startPoint && state.cursorPos) {
         // Draw live line drag
@@ -403,7 +425,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
-      // 4c. Draw Dynamic Smart Alignment Guides (Photoshop Magenta Pink #ec4899)
+      // 4c. Draw Dynamic Smart Alignment Guides & Pixel Distance Badges (Magenta #ec4899)
       if (state.activeSmartGuides && state.activeSmartGuides.length > 0) {
         ctx.save();
         ctx.strokeStyle = '#ec4899';
@@ -420,6 +442,83 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
             ctx.lineTo(guide.pos, 20000);
           }
           ctx.stroke();
+
+          // Figma-style pixel distance measurement badge
+          if (
+            guide.measureLabel &&
+            guide.measureFrom !== undefined &&
+            guide.measureTo !== undefined &&
+            Math.abs(guide.measureTo - guide.measureFrom) > 2
+          ) {
+            ctx.save();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 1.5 / state.zoom;
+            ctx.beginPath();
+            if (guide.type === 'h') {
+              ctx.moveTo(guide.measureFrom, guide.pos);
+              ctx.lineTo(guide.measureTo, guide.pos);
+            } else {
+              ctx.moveTo(guide.pos, guide.measureFrom);
+              ctx.lineTo(guide.pos, guide.measureTo);
+            }
+            ctx.stroke();
+
+            const mid = (guide.measureFrom + guide.measureTo) / 2;
+            const bx = guide.type === 'h' ? mid : guide.pos + 24 / state.zoom;
+            const by = guide.type === 'h' ? guide.pos - 14 / state.zoom : mid;
+            const bw = 42 / state.zoom;
+            const bh = 16 / state.zoom;
+
+            ctx.fillStyle = '#ec4899';
+            ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.max(8, Math.round(9.5 / state.zoom))}px Inter, monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(guide.measureLabel, bx, by);
+            ctx.restore();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 4d. Draw Brush Symmetry Axes Guidelines when active
+      if (
+        state.activeTool === 'brush' &&
+        state.toolOptions.brushSymmetry &&
+        state.toolOptions.brushSymmetry !== 'off' &&
+        state.doc
+      ) {
+        const sym = state.toolOptions.brushSymmetry;
+        const cx = state.doc.width / 2;
+        const cy = state.doc.height / 2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.75)';
+        ctx.lineWidth = 1.2 / state.zoom;
+        ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+
+        if (sym === 'vertical' || sym === 'quad') {
+          ctx.beginPath();
+          ctx.moveTo(cx, 0);
+          ctx.lineTo(cx, state.doc.height);
+          ctx.stroke();
+        }
+        if (sym === 'horizontal' || sym === 'quad') {
+          ctx.beginPath();
+          ctx.moveTo(0, cy);
+          ctx.lineTo(state.doc.width, cy);
+          ctx.stroke();
+        }
+        if (sym === 'radial-6') {
+          const r = Math.hypot(cx, cy);
+          for (let i = 0; i < 3; i++) {
+            const angle = (i * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.moveTo(cx - Math.cos(angle) * r, cy - Math.sin(angle) * r);
+            ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+            ctx.stroke();
+          }
         }
         ctx.restore();
       }

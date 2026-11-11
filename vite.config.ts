@@ -21,11 +21,21 @@ export default defineConfig({
   base: './',
   plugins: [react(), devImageRelay()],
   build: {
+    chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
         entryFileNames: `assets/[name]-[hash]-${buildId}.js`,
         chunkFileNames: `assets/[name]-[hash]-${buildId}.js`,
         assetFileNames: `assets/[name]-[hash]-${buildId}.[ext]`,
+        manualChunks(id) {
+          if (id.includes('node_modules')) {
+            if (id.includes('ag-psd')) return 'vendor-psd';
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('@mediapipe')) return 'vendor-ai';
+            if (id.includes('react') || id.includes('zustand')) return 'vendor-react';
+          }
+          return undefined;
+        },
       },
     },
   },

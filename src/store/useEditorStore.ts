@@ -3,7 +3,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -143,12 +143,12 @@ export interface EditorStore {
   // Guides & Snapping
   guides: Guide[];
   snapToGuides: boolean;
-  activeSmartGuides: { type: 'v' | 'h'; pos: number }[];
+  activeSmartGuides: SmartGuide[];
   addGuide: (guide: Omit<Guide, 'id'>) => void;
   removeGuide: (id: string) => void;
   clearGuides: () => void;
   setSnapToGuides: (snap: boolean) => void;
-  setActiveSmartGuides: (guides: { type: 'v' | 'h'; pos: number }[]) => void;
+  setActiveSmartGuides: (guides: SmartGuide[]) => void;
 
   // Layer Styles
   setLayerStyles: (id: string, styles: LayerStyles) => void;
@@ -224,6 +224,9 @@ export interface EditorStore {
   setLayerLockTransparent: (id: string, lock: boolean) => void;
   setLayerLockPixels: (id: string, lock: boolean) => void;
   setLayerLockPosition: (id: string, lock: boolean) => void;
+  setLayerPosition: (id: string, x: number, y: number, commitHistory?: boolean) => void;
+  flipLayer: (direction: 'horizontal' | 'vertical', id?: string) => void;
+  rotateLayer90: (clockwise?: boolean, id?: string) => void;
   alignLayer: (type: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => void;
   /** Even spacing of layer centres between the outermost layers (Photoshop's Distribute). */
   distributeLayers: (axis: 'horizontal' | 'vertical') => void;
@@ -359,6 +362,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     brushOpacity: 1.0,
     brushSpacing: 0.25,
     brushPressureSize: true,
+    brushSymmetry: 'off',
+    brushPreset: 'round',
+    lassoMode: 'freehand',
     eraserSize: 25,
     tolerance: 32,
     wandTolerance: 32,
@@ -1869,6 +1875,82 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
     },
 
+    setLayerPosition: (id, x, y, commitHistory = true) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === id);
+      if (!layer || layer.locked || layer.lockPosition) return;
+      const nextX = Math.round(Number.isFinite(x) ? x : layer.x);
+      const nextY = Math.round(Number.isFinite(y) ? y : layer.y);
+      if (nextX === layer.x && nextY === layer.y && !commitHistory) return;
+      layer.setPosition(nextX, nextY);
+      set({ layers: [...state.layers], isDirty: true });
+      if (commitHistory) {
+        get().pushHistory(`Position Layer (${layer.name})`);
+      }
+    },
+
+    flipLayer: (direction, id) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === targetId);
+      if (!layer || layer.locked || layer.lockPixels) return;
+
+      const tempCanvas = createCanvas(layer.width, layer.height);
+      const tempCtx = tempCanvas.getContext('2d');
+      if (!tempCtx) return;
+      tempCtx.drawImage(layer.canvas, 0, 0);
+
+      layer.ctx.save();
+      layer.ctx.clearRect(0, 0, layer.width, layer.height);
+      if (direction === 'horizontal') {
+        layer.ctx.translate(layer.width, 0);
+        layer.ctx.scale(-1, 1);
+      } else {
+        layer.ctx.translate(0, layer.height);
+        layer.ctx.scale(1, -1);
+      }
+      layer.ctx.drawImage(tempCanvas, 0, 0);
+      layer.ctx.restore();
+      layer.invalidateRenderCache();
+
+      set({ layers: [...state.layers], isDirty: true });
+      get().pushHistory(`Flip ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'} (${layer.name})`);
+    },
+
+    rotateLayer90: (clockwise = true, id) => {
+      const state = get();
+      const targetId = id || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === targetId);
+      if (!layer || layer.locked || layer.lockPixels) return;
+
+      const origW = layer.width;
+      const origH = layer.height;
+      const tempCanvas = createCanvas(origW, origH);
+      const tempCtx = tempCanvas.getContext('2d');
+      if (!tempCtx) return;
+      tempCtx.drawImage(layer.canvas, 0, 0);
+
+      layer.canvas.width = origH;
+      layer.canvas.height = origW;
+      layer.width = origH;
+      layer.height = origW;
+
+      layer.ctx.save();
+      if (clockwise) {
+        layer.ctx.translate(origH, 0);
+        layer.ctx.rotate(Math.PI / 2);
+      } else {
+        layer.ctx.translate(0, origW);
+        layer.ctx.rotate(-Math.PI / 2);
+      }
+      layer.ctx.drawImage(tempCanvas, 0, 0);
+      layer.ctx.restore();
+      layer.invalidateRenderCache();
+
+      set({ layers: [...state.layers], isDirty: true });
+      get().pushHistory(`Rotate 90° ${clockwise ? 'CW' : 'CCW'} (${layer.name})`);
+    },
+
     alignLayer: (type) => {
       const { activeLayerId, layers, document } = get();
       const layer = layers.find((l) => l.id === activeLayerId);
@@ -2142,7 +2224,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const state = get();
       const count = state.layers.filter((l) => l.isGroup).length;
       const groupLayer = new Layer({
-        name: name || `📁 Group ${count + 1}`,
+        name: name || `Group ${count + 1}`,
         width: state.document.width,
         height: state.document.height,
         isGroup: true,
@@ -2174,7 +2256,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       const count = state.layers.filter((l) => l.isGroup).length;
       const groupLayer = new Layer({
-        name: `📁 Group ${count + 1}`,
+        name: `Group ${count + 1}`,
         width: state.document.width,
         height: state.document.height,
         isGroup: true,

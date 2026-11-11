@@ -3,13 +3,96 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { filterRunner } from '../../core/workers/FilterRunner';
 import { ProAdjustmentParams } from '../../core/workers/filterJob';
-import { X, Sun, Palette, RotateCcw, Loader2 } from 'lucide-react';
+import { X, Sun, Palette, RotateCcw, Loader2, Film } from 'lucide-react';
+
+interface CinematicPreset {
+  id: string;
+  name: string;
+  swatch: string;
+  params: Partial<ProAdjustmentParams>;
+}
+
+const CINEMATIC_PRESETS: CinematicPreset[] = [
+  {
+    id: 'cyberpunk',
+    name: 'Cyberpunk Neon',
+    swatch: 'linear-gradient(135deg, #ec4899, #06b6d4)',
+    params: { exposure: 8, contrast: 28, highlights: 15, shadows: -18, clarity: 22, temperature: -25, tint: 38, vibrance: 45, saturation: 20, hue: -8 },
+  },
+  {
+    id: 'teal-orange',
+    name: 'Teal & Orange',
+    swatch: 'linear-gradient(135deg, #0d9488, #f97316)',
+    params: { exposure: 5, contrast: 22, highlights: -10, shadows: 12, clarity: 18, temperature: 18, tint: -12, vibrance: 35, saturation: 12, hue: 0 },
+  },
+  {
+    id: 'kodachrome',
+    name: 'Kodachrome 64',
+    swatch: 'linear-gradient(135deg, #b91c1c, #f59e0b)',
+    params: { exposure: 4, contrast: 30, highlights: -15, shadows: -10, blacks: -12, clarity: 15, temperature: 22, tint: 8, vibrance: 28, saturation: 10, gamma: 0.95 },
+  },
+  {
+    id: 'matte-noir',
+    name: 'Matte Noir B&W',
+    swatch: 'linear-gradient(135deg, #18181b, #a1a1aa)',
+    params: { exposure: 0, contrast: 38, highlights: 12, shadows: 18, blacks: 22, clarity: 30, saturation: -100, vibrance: -100, gamma: 1.05 },
+  },
+  {
+    id: 'golden-hour',
+    name: 'Golden Hour',
+    swatch: 'linear-gradient(135deg, #f59e0b, #fde047)',
+    params: { exposure: 10, contrast: 12, highlights: 8, shadows: 16, temperature: 42, tint: 10, vibrance: 30, saturation: 14, gamma: 1.05 },
+  },
+  {
+    id: 'fuji-velvia',
+    name: 'Fuji Velvia Vivid',
+    swatch: 'linear-gradient(135deg, #16a34a, #2563eb)',
+    params: { exposure: 2, contrast: 26, whites: 10, blacks: -15, clarity: 20, temperature: -6, vibrance: 48, saturation: 24 },
+  },
+  {
+    id: 'arctic-cold',
+    name: 'Arctic Frost',
+    swatch: 'linear-gradient(135deg, #0284c7, #e0f2fe)',
+    params: { exposure: 12, contrast: 16, highlights: 20, shadows: 8, clarity: 15, temperature: -45, tint: -8, vibrance: 15, saturation: -12 },
+  },
+  {
+    id: 'faded-retro',
+    name: 'Faded Vintage',
+    swatch: 'linear-gradient(135deg, #78716c, #fcd34d)',
+    params: { exposure: 6, contrast: -18, highlights: -20, shadows: 28, blacks: 25, temperature: 20, tint: 6, vibrance: -10, saturation: -22, gamma: 1.1 },
+  },
+  {
+    id: 'high-pop',
+    name: 'HDR Clarity Pop',
+    swatch: 'linear-gradient(135deg, #7c3aed, #f43f5e)',
+    params: { exposure: 6, contrast: 32, highlights: -22, shadows: 26, whites: 18, blacks: -14, clarity: 42, vibrance: 32 },
+  },
+  {
+    id: 'sepia-warmth',
+    name: 'Warm Sepia Tone',
+    swatch: 'linear-gradient(135deg, #78350f, #d97706)',
+    params: { exposure: 4, contrast: 15, shadows: 10, temperature: 58, tint: 16, saturation: -55, vibrance: -20 },
+  },
+  {
+    id: 'emerald-forest',
+    name: 'Emerald Cinema',
+    swatch: 'linear-gradient(135deg, #064e3b, #10b981)',
+    params: { exposure: -4, contrast: 20, shadows: 14, blacks: -10, clarity: 16, temperature: -14, tint: -28, vibrance: 22, hue: -6 },
+  },
+  {
+    id: 'pastel-dream',
+    name: 'Pastel Dream',
+    swatch: 'linear-gradient(135deg, #f9a8d4, #a5b4fc)',
+    params: { exposure: 14, contrast: -14, highlights: -12, shadows: 30, whites: 12, clarity: -15, temperature: 8, tint: 18, vibrance: 20, saturation: -14, gamma: 1.12 },
+  },
+];
 
 export const AdjustmentsModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
 
-  // Active Tab: Light or Color
-  const [activeTab, setActiveTab] = useState<'light' | 'color'>('light');
+  // Active Tab: Light, Color, or Cinematic Presets
+  const [activeTab, setActiveTab] = useState<'light' | 'color' | 'presets'>('light');
+  const [activePresetId, setActivePresetId] = useState<string | null>(null);
 
   // Light adjustments
   const [exposure, setExposure] = useState(0);
@@ -212,6 +295,25 @@ export const AdjustmentsModal: React.FC = () => {
     setHue(0);
   };
 
+  const applyCinematicPreset = (preset: CinematicPreset) => {
+    const p = preset.params;
+    setActivePresetId(preset.id);
+    setExposure(p.exposure ?? 0);
+    setContrast(p.contrast ?? 0);
+    setHighlights(p.highlights ?? 0);
+    setShadows(p.shadows ?? 0);
+    setWhites(p.whites ?? 0);
+    setBlacks(p.blacks ?? 0);
+    setBrightness(p.brightness ?? 0);
+    setGamma(p.gamma ?? 1.0);
+    setClarity(p.clarity ?? 0);
+    setTemperature(p.temperature ?? 0);
+    setTint(p.tint ?? 0);
+    setVibrance(p.vibrance ?? 0);
+    setSaturation(p.saturation ?? 0);
+    setHue(p.hue ?? 0);
+  };
+
   return (
     <div
       onClick={(e) => {
@@ -258,6 +360,18 @@ export const AdjustmentsModal: React.FC = () => {
           >
             <Palette size={13} />
             <span>Color</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('presets')}
+            className={`flex-1 py-2 flex items-center justify-center space-x-1.5 text-xs font-medium cursor-pointer transition-colors ${
+              activeTab === 'presets'
+                ? 'text-pea-bright bg-pea-panel border-b-2 border-pea-accent'
+                : 'text-pea-text/60 hover:text-pea-text'
+            }`}
+          >
+            <Film size={13} />
+            <span>LUT Presets</span>
           </button>
         </div>
 
@@ -421,6 +535,52 @@ export const AdjustmentsModal: React.FC = () => {
                   className="w-full accent-pea-accent cursor-pointer"
                 />
               </div>
+            </div>
+          ) : activeTab === 'presets' ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-pea-text/60 uppercase font-semibold">
+                  1-Click Cinematic Looks
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivePresetId(null);
+                    handleResetLight();
+                    handleResetColor();
+                  }}
+                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
+                >
+                  <RotateCcw size={10} />
+                  <span>Reset All</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {CINEMATIC_PRESETS.map((preset) => {
+                  const isSelected = activePresetId === preset.id;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => applyCinematicPreset(preset)}
+                      className={`flex items-center space-x-2 p-2 rounded border text-left cursor-pointer transition-all ${
+                        isSelected
+                          ? 'bg-pea-accent/20 border-pea-accent text-pea-bright shadow-xs'
+                          : 'bg-pea-darkest/80 border-pea-border hover:border-pea-text/40 text-pea-text hover:text-pea-bright'
+                      }`}
+                    >
+                      <span
+                        className="w-5 h-5 rounded-full shrink-0 border border-white/20 shadow-inner"
+                        style={{ background: preset.swatch }}
+                      />
+                      <span className="text-[11px] font-medium truncate">{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-pea-text/50">
+                Select a look, then fine-tune individual sliders in the Light & Color tabs.
+              </p>
             </div>
           ) : (
             <div className="space-y-3.5">

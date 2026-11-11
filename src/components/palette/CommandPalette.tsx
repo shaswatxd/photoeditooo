@@ -56,9 +56,9 @@ export const CommandPalette: React.FC = () => {
 
     // Edit
     { id: 'edit-remove-bg', title: 'Remove Background (AI)', category: 'Edit', action: () => {
-      notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+      notify('Removing background…', 'info', 2000);
       void store.removeBackground().then((ok) => {
-        if (ok) notify('✨ Background removed successfully!', 'success');
+        if (ok) notify('Background removed', 'success');
         else notify('Could not remove background on active layer', 'warn');
       });
     } },
@@ -76,9 +76,9 @@ export const CommandPalette: React.FC = () => {
     { id: 'sel-inv', title: 'Inverse Selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
     { id: 'sel-workpath', title: 'Make Work Path from Selection', category: 'Select', action: () => store.makeWorkPathFromSelection() },
     { id: 'sel-subject-ai', title: 'Select Subject (AI)', category: 'Select', action: () => {
-      notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+      notify('Isolating subject…', 'info', 2000);
       void store.selectSubject().then((ok) => {
-        if (ok) notify('🎯 Subject selected automatically!', 'success');
+        if (ok) notify('Subject selected', 'success');
         else notify('Could not clearly isolate subject', 'warn');
       });
     } },

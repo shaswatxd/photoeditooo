@@ -3,7 +3,10 @@ export type ElementCategory =
   | 'Social & Creator'
   | 'Gaming & Streaming'
   | 'Sale & Badges'
+  | 'Seals & Stamps'
+  | 'UI & Callouts'
   | 'Arrows & Pointers'
+  | 'Geometric & Shapes'
   | 'VFX & Emojis'
   | 'Frames & Ribbons';
 
@@ -22,7 +25,10 @@ export const ELEMENT_CATEGORIES: ElementCategory[] = [
   'Social & Creator',
   'Gaming & Streaming',
   'Sale & Badges',
+  'Seals & Stamps',
+  'UI & Callouts',
   'Arrows & Pointers',
+  'Geometric & Shapes',
   'VFX & Emojis',
   'Frames & Ribbons',
 ];
@@ -782,6 +788,417 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
       <rect x="8" y="8" width="224" height="64" rx="32" fill="#0d0d1a" stroke="url(#pillGrad)" stroke-width="4" filter="url(#pillGlow)"/>
       <circle cx="32" cy="40" r="6" fill="#f72585"/>
       <circle cx="208" cy="40" r="6" fill="#7209b7"/>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 7. Pro Seals & Stamps
+  // ==========================================
+  {
+    id: 'seal-4k-ultra-hd',
+    title: '4K ULTRA HD Studio Badge',
+    category: 'Seals & Stamps',
+    tags: ['4k', 'ultra hd', 'video', 'resolution', 'cinema', 'badge', 'pro'],
+    width: 220,
+    height: 90,
+    svg: `<svg viewBox="0 0 220 90" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="8" width="212" height="74" rx="10" fill="#0f1117" stroke="#eab308" stroke-width="3"/>
+      <rect x="12" y="16" width="84" height="58" rx="6" fill="#eab308"/>
+      <text x="54" y="56" fill="#0f1117" font-family="Arial, sans-serif" font-weight="900" font-size="38" text-anchor="middle">4K</text>
+      <text x="152" y="42" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="19" letter-spacing="1.5" text-anchor="middle">ULTRA HD</text>
+      <rect x="108" y="52" width="88" height="16" rx="3" fill="#1e293b"/>
+      <text x="152" y="64" fill="#eab308" font-family="Arial, sans-serif" font-weight="700" font-size="10" letter-spacing="2" text-anchor="middle">HDR 60FPS</text>
+    </svg>`,
+  },
+  {
+    id: 'seal-approved-stamp',
+    title: 'APPROVED Grungy Rubber Stamp',
+    category: 'Seals & Stamps',
+    tags: ['approved', 'stamp', 'verified', 'official', 'seal', 'green'],
+    width: 220,
+    height: 100,
+    svg: `<svg viewBox="0 0 220 100" xmlns="http://www.w3.org/2000/svg">
+      <g transform="rotate(-6 110 50)">
+        <rect x="10" y="14" width="200" height="72" rx="10" fill="none" stroke="#10b981" stroke-width="6"/>
+        <rect x="18" y="22" width="184" height="56" rx="5" fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="6,3"/>
+        <text x="110" y="60" fill="#10b981" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="34" letter-spacing="4" text-anchor="middle">APPROVED</text>
+      </g>
+    </svg>`,
+  },
+  {
+    id: 'seal-confidential-stamp',
+    title: 'TOP SECRET Confidential Stamp',
+    category: 'Seals & Stamps',
+    tags: ['top secret', 'confidential', 'classified', 'stamp', 'red', 'alert'],
+    width: 220,
+    height: 100,
+    svg: `<svg viewBox="0 0 220 100" xmlns="http://www.w3.org/2000/svg">
+      <g transform="rotate(-5 110 50)">
+        <rect x="8" y="14" width="204" height="72" rx="8" fill="#ef4444" fill-opacity="0.12" stroke="#ef4444" stroke-width="6"/>
+        <rect x="16" y="22" width="188" height="56" rx="4" fill="none" stroke="#ef4444" stroke-width="2"/>
+        <text x="110" y="60" fill="#ef4444" font-family="'Impact', Arial, sans-serif" font-weight="900" font-size="32" letter-spacing="3" text-anchor="middle">TOP SECRET</text>
+      </g>
+    </svg>`,
+  },
+  {
+    id: 'seal-award-laurel',
+    title: 'Editors Choice Laurel Wreath',
+    category: 'Seals & Stamps',
+    tags: ['award', 'laurel', 'wreath', 'winner', 'gold', 'editors choice', 'cinema'],
+    width: 180,
+    height: 150,
+    svg: `<svg viewBox="0 0 180 150" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 65 125 C 30 110 18 72 28 32 C 36 45 42 75 65 115 Z" fill="#f59e0b" opacity="0.9"/>
+      <path d="M 115 125 C 150 110 162 72 152 32 C 144 45 138 75 115 115 Z" fill="#f59e0b" opacity="0.9"/>
+      <circle cx="90" cy="30" r="5" fill="#fbbf24"/>
+      <polygon points="90,42 94,50 103,50 96,55 98,64 90,59 82,64 84,55 77,50 86,50" fill="#fbbf24"/>
+      <text x="90" y="84" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="14" letter-spacing="2" text-anchor="middle">OFFICIAL</text>
+      <text x="90" y="102" fill="#fbbf24" font-family="Arial, sans-serif" font-weight="900" font-size="16" letter-spacing="1.5" text-anchor="middle">SELECTION</text>
+      <line x1="55" y1="114" x2="125" y2="114" stroke="#fbbf24" stroke-width="2"/>
+    </svg>`,
+  },
+  {
+    id: 'seal-five-stars',
+    title: '5-Star Verified Rating Bar',
+    category: 'Seals & Stamps',
+    tags: ['5 stars', 'rating', 'review', 'stars', 'gold', 'trust', 'badge'],
+    width: 240,
+    height: 70,
+    svg: `<svg viewBox="0 0 240 70" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="6" width="232" height="58" rx="29" fill="#111827" stroke="#374151" stroke-width="2.5"/>
+      <g fill="#fbbf24" transform="translate(22, 19)">
+        <polygon points="16,2 20,11 30,12 22,19 24,29 16,24 8,29 10,19 2,12 12,11"/>
+        <polygon points="56,2 60,11 70,12 62,19 64,29 56,24 48,29 50,19 42,12 52,11"/>
+        <polygon points="96,2 100,11 110,12 102,19 104,29 96,24 88,29 90,19 82,12 92,11"/>
+        <polygon points="136,2 140,11 150,12 142,19 144,29 136,24 128,29 130,19 122,12 132,11"/>
+        <polygon points="176,2 180,11 190,12 182,19 184,29 176,24 168,29 170,19 162,12 172,11"/>
+      </g>
+    </svg>`,
+  },
+  {
+    id: 'seal-100-original',
+    title: '100% Authentic Seal',
+    category: 'Seals & Stamps',
+    tags: ['authentic', '100%', 'original', 'guarantee', 'quality', 'seal'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="75" cy="75" r="66" fill="#0f172a" stroke="#38bdf8" stroke-width="4"/>
+      <circle cx="75" cy="75" r="56" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <text x="75" y="64" fill="#38bdf8" font-family="Arial, sans-serif" font-weight="900" font-size="28" text-anchor="middle">100%</text>
+      <text x="75" y="88" fill="#ffffff" font-family="Arial, sans-serif" font-weight="800" font-size="14" letter-spacing="2" text-anchor="middle">AUTHENTIC</text>
+      <text x="75" y="106" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="700" font-size="10" letter-spacing="1.5" text-anchor="middle">STUDIO GRADE</text>
+    </svg>`,
+  },
+  {
+    id: 'seal-pro-badge',
+    title: 'PRO Edition Metallic Pill',
+    category: 'Seals & Stamps',
+    tags: ['pro', 'edition', 'premium', 'vip', 'badge', 'tag'],
+    width: 160,
+    height: 70,
+    svg: `<svg viewBox="0 0 160 70" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="proPill" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#6366f1"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="8" width="148" height="54" rx="14" fill="url(#proPill)" stroke="#ffffff" stroke-width="2.5"/>
+      <text x="80" y="45" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="30" letter-spacing="4" text-anchor="middle">PRO</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 8. UI, Wireframes & Callouts
+  // ==========================================
+  {
+    id: 'ui-audio-waveform',
+    title: 'Podcast Audio Waveform Player',
+    category: 'UI & Callouts',
+    tags: ['audio', 'waveform', 'music', 'podcast', 'sound', 'player', 'ui'],
+    width: 260,
+    height: 80,
+    svg: `<svg viewBox="0 0 260 80" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="8" width="252" height="64" rx="32" fill="#0f172a" stroke="#334155" stroke-width="2.5"/>
+      <circle cx="38" cy="40" r="20" fill="#3b82f6"/>
+      <polygon points="33,30 33,50 49,40" fill="#ffffff"/>
+      <g fill="#38bdf8">
+        <rect x="74" y="30" width="4" height="20" rx="2"/>
+        <rect x="84" y="22" width="4" height="36" rx="2"/>
+        <rect x="94" y="28" width="4" height="24" rx="2"/>
+        <rect x="104" y="18" width="4" height="44" rx="2"/>
+        <rect x="114" y="25" width="4" height="30" rx="2"/>
+        <rect x="124" y="32" width="4" height="16" rx="2"/>
+        <rect x="134" y="20" width="4" height="40" rx="2"/>
+        <rect x="144" y="26" width="4" height="28" rx="2"/>
+      </g>
+      <g fill="#475569">
+        <rect x="154" y="30" width="4" height="20" rx="2"/>
+        <rect x="164" y="24" width="4" height="32" rx="2"/>
+        <rect x="174" y="32" width="4" height="16" rx="2"/>
+        <rect x="184" y="28" width="4" height="24" rx="2"/>
+        <rect x="194" y="34" width="4" height="12" rx="2"/>
+      </g>
+      <text x="224" y="44" fill="#94a3b8" font-family="monospace" font-weight="700" font-size="13" text-anchor="middle">02:45</text>
+    </svg>`,
+  },
+  {
+    id: 'ui-search-bar',
+    title: 'Modern Search Bar Pill',
+    category: 'UI & Callouts',
+    tags: ['search', 'bar', 'google', 'input', 'ui', 'prompt', 'web'],
+    width: 280,
+    height: 70,
+    svg: `<svg viewBox="0 0 280 70" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="10" width="268" height="50" rx="25" fill="#ffffff" stroke="#cbd5e1" stroke-width="3"/>
+      <circle cx="34" cy="33" r="9" fill="none" stroke="#64748b" stroke-width="3"/>
+      <line x1="41" y1="40" x2="48" y2="47" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+      <text x="62" y="40" fill="#334155" font-family="Arial, sans-serif" font-weight="600" font-size="16">Search anything...</text>
+      <rect x="218" y="18" width="48" height="34" rx="17" fill="#2563eb"/>
+      <path d="M 236 35 L 248 35 M 243 30 L 248 35 L 243 40" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`,
+  },
+  {
+    id: 'ui-location-pin',
+    title: 'Map Location Check-In Pin',
+    category: 'UI & Callouts',
+    tags: ['location', 'map', 'pin', 'gps', 'travel', 'place', 'marker'],
+    width: 120,
+    height: 150,
+    svg: `<svg viewBox="0 0 120 150" xmlns="http://www.w3.org/2000/svg">
+      <ellipse cx="60" cy="136" rx="24" ry="6" fill="#000000" opacity="0.35"/>
+      <path d="M 60 12 C 32 12 12 32 12 60 C 12 94 60 134 60 134 C 60 134 108 94 108 60 C 108 32 88 12 60 12 Z" fill="#ef4444" stroke="#ffffff" stroke-width="4" stroke-linejoin="round"/>
+      <circle cx="60" cy="58" r="18" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'ui-price-callout',
+    title: 'Product Price Callout Tag',
+    category: 'UI & Callouts',
+    tags: ['price', 'tag', 'callout', 'shop', 'product', 'ecommerce', 'label'],
+    width: 200,
+    height: 90,
+    svg: `<svg viewBox="0 0 200 90" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="20" cy="45" r="8" fill="#38bdf8" stroke="#ffffff" stroke-width="3"/>
+      <line x1="28" y1="45" x2="54" y2="45" stroke="#ffffff" stroke-width="2.5"/>
+      <rect x="54" y="14" width="138" height="62" rx="10" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+      <text x="68" y="36" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="700" font-size="11" letter-spacing="1">NEW RELEASE</text>
+      <text x="68" y="62" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="24">$49.99</text>
+    </svg>`,
+  },
+  {
+    id: 'ui-macos-window',
+    title: 'Desktop App Window Frame',
+    category: 'UI & Callouts',
+    tags: ['window', 'macos', 'browser', 'mockup', 'frame', 'ui', 'code'],
+    width: 260,
+    height: 170,
+    svg: `<svg viewBox="0 0 260 170" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="6" width="248" height="158" rx="12" fill="#0f172a" stroke="#334155" stroke-width="3"/>
+      <path d="M 6 18 C 6 11 11 6 18 6 L 242 6 C 249 6 254 11 254 18 L 254 34 L 6 34 Z" fill="#1e293b"/>
+      <circle cx="22" cy="20" r="5" fill="#ef4444"/>
+      <circle cx="38" cy="20" r="5" fill="#f59e0b"/>
+      <circle cx="54" cy="20" r="5" fill="#10b981"/>
+      <line x1="6" y1="34" x2="254" y2="34" stroke="#334155" stroke-width="2"/>
+    </svg>`,
+  },
+  {
+    id: 'ui-notification-toast',
+    title: 'Social Notification Alert Card',
+    category: 'UI & Callouts',
+    tags: ['notification', 'alert', 'message', 'toast', 'social', 'ui'],
+    width: 260,
+    height: 84,
+    svg: `<svg viewBox="0 0 260 84" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="8" width="248" height="68" rx="14" fill="#1e293b" stroke="#475569" stroke-width="2"/>
+      <circle cx="38" cy="42" r="18" fill="#10b981"/>
+      <path d="M 30 42 L 36 48 L 48 36" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="68" y="37" fill="#ffffff" font-family="Arial, sans-serif" font-weight="800" font-size="14">Payment Received</text>
+      <text x="68" y="55" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="500" font-size="12">+$1,250.00 deposited just now</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 9. Geometric, Brutalist & Bauhaus Shapes
+  // ==========================================
+  {
+    id: 'geo-brutalist-star',
+    title: 'Neo-Brutalist 12-Point Starburst',
+    category: 'Geometric & Shapes',
+    tags: ['brutalist', 'starburst', 'geometric', 'y2k', 'spark', 'shape', 'abstract'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="75,5 88,45 125,18 103,55 145,55 110,78 145,102 102,98 122,135 86,108 75,145 64,108 28,135 48,98 5,102 40,78 5,55 47,55 25,18 62,45" fill="#a855f7" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+    </svg>`,
+  },
+  {
+    id: 'geo-swiss-crosshair',
+    title: 'Swiss Design Grid Crosshair',
+    category: 'Geometric & Shapes',
+    tags: ['swiss', 'grid', 'crosshair', 'geometric', 'minimal', 'tech', 'hud'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="75" cy="75" r="56" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+      <circle cx="75" cy="75" r="32" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4,4"/>
+      <line x1="8" y1="75" x2="142" y2="75" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="75" y1="8" x2="75" y2="142" stroke="#38bdf8" stroke-width="2"/>
+      <rect x="69" y="69" width="12" height="12" fill="none" stroke="#ffffff" stroke-width="2"/>
+    </svg>`,
+  },
+  {
+    id: 'geo-wireframe-globe',
+    title: 'Y2K Cyber Wireframe Globe',
+    category: 'Geometric & Shapes',
+    tags: ['globe', 'wireframe', 'y2k', 'cyber', 'world', 'grid', 'geometric'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="75" cy="75" r="62" fill="none" stroke="#38bdf8" stroke-width="3"/>
+      <ellipse cx="75" cy="75" rx="36" ry="62" fill="none" stroke="#38bdf8" stroke-width="2"/>
+      <ellipse cx="75" cy="75" rx="14" ry="62" fill="none" stroke="#38bdf8" stroke-width="1.5"/>
+      <ellipse cx="75" cy="75" rx="62" ry="36" fill="none" stroke="#38bdf8" stroke-width="2"/>
+      <ellipse cx="75" cy="75" rx="62" ry="14" fill="none" stroke="#38bdf8" stroke-width="1.5"/>
+      <line x1="13" y1="75" x2="137" y2="75" stroke="#38bdf8" stroke-width="2"/>
+      <line x1="75" y1="13" x2="75" y2="137" stroke="#38bdf8" stroke-width="2"/>
+    </svg>`,
+  },
+  {
+    id: 'geo-halftone-wave',
+    title: 'Geometric Concentric Rings',
+    category: 'Geometric & Shapes',
+    tags: ['rings', 'circles', 'concentric', 'geometric', 'pattern', 'minimal'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="75" cy="75" r="64" fill="none" stroke="#f43f5e" stroke-width="3"/>
+      <circle cx="75" cy="75" r="50" fill="none" stroke="#f43f5e" stroke-width="3" opacity="0.85"/>
+      <circle cx="75" cy="75" r="36" fill="none" stroke="#f43f5e" stroke-width="3" opacity="0.7"/>
+      <circle cx="75" cy="75" r="22" fill="none" stroke="#f43f5e" stroke-width="3" opacity="0.55"/>
+      <circle cx="75" cy="75" r="8" fill="#f43f5e"/>
+    </svg>`,
+  },
+  {
+    id: 'geo-bauhaus-arch',
+    title: 'Bauhaus Studio Arch & Sun',
+    category: 'Geometric & Shapes',
+    tags: ['bauhaus', 'arch', 'minimal', 'art', 'poster', 'geometric'],
+    width: 140,
+    height: 170,
+    svg: `<svg viewBox="0 0 140 170" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 20 155 L 20 75 A 50 50 0 0 1 120 75 L 120 155 Z" fill="#f97316"/>
+      <circle cx="70" cy="65" r="26" fill="#fef08a"/>
+      <path d="M 40 155 A 30 30 0 0 1 100 155 Z" fill="#0f172a"/>
+    </svg>`,
+  },
+  {
+    id: 'geo-synthwave-sun',
+    title: 'Synthwave Retro Horizon Sun',
+    category: 'Geometric & Shapes',
+    tags: ['synthwave', 'retrowave', 'sun', 'sunset', '80s', 'neon', 'vaporwave'],
+    width: 160,
+    height: 160,
+    svg: `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="synthSun" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="50%" stop-color="#f97316"/>
+          <stop offset="100%" stop-color="#ec4899"/>
+        </linearGradient>
+        <clipPath id="sunClip">
+          <circle cx="80" cy="80" r="64"/>
+        </clipPath>
+      </defs>
+      <g clip-path="url(#sunClip)">
+        <rect x="10" y="10" width="140" height="78" fill="url(#synthSun)"/>
+        <rect x="10" y="92" width="140" height="10" fill="url(#synthSun)"/>
+        <rect x="10" y="107" width="140" height="9" fill="url(#synthSun)"/>
+        <rect x="10" y="121" width="140" height="7" fill="url(#synthSun)"/>
+        <rect x="10" y="133" width="140" height="6" fill="url(#synthSun)"/>
+      </g>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 10. Additional Arrows, Frames & Camera Overlays
+  // ==========================================
+  {
+    id: 'arrow-dashed-loop',
+    title: 'Dashed Loop Motion Arrow',
+    category: 'Arrows & Pointers',
+    tags: ['arrow', 'dashed', 'loop', 'curve', 'tutorial', 'pointer'],
+    width: 180,
+    height: 120,
+    svg: `<svg viewBox="0 0 180 120" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 18 95 C 45 25, 115 25, 152 68" fill="none" stroke="#38bdf8" stroke-width="5" stroke-dasharray="10,7" stroke-linecap="round"/>
+      <polygon points="164,80 136,72 156,52" fill="#38bdf8"/>
+    </svg>`,
+  },
+  {
+    id: 'arrow-dimension-line',
+    title: 'Technical Dimension Spec Line',
+    category: 'Arrows & Pointers',
+    tags: ['dimension', 'measure', 'spec', 'blueprint', 'arrow', 'technical'],
+    width: 240,
+    height: 60,
+    svg: `<svg viewBox="0 0 240 60" xmlns="http://www.w3.org/2000/svg">
+      <line x1="16" y1="14" x2="16" y2="46" stroke="#38bdf8" stroke-width="3"/>
+      <line x1="224" y1="14" x2="224" y2="46" stroke="#38bdf8" stroke-width="3"/>
+      <line x1="22" y1="30" x2="82" y2="30" stroke="#38bdf8" stroke-width="2.5"/>
+      <line x1="158" y1="30" x2="218" y2="30" stroke="#38bdf8" stroke-width="2.5"/>
+      <polygon points="18,30 30,24 30,36" fill="#38bdf8"/>
+      <polygon points="222,30 210,24 210,36" fill="#38bdf8"/>
+      <rect x="86" y="16" width="68" height="28" rx="4" fill="#0f172a" stroke="#38bdf8" stroke-width="2"/>
+      <text x="120" y="34" fill="#ffffff" font-family="monospace" font-weight="700" font-size="13" text-anchor="middle">1920 px</text>
+    </svg>`,
+  },
+  {
+    id: 'frame-viewfinder-rec',
+    title: 'DSLR Camera Viewfinder Overlay',
+    category: 'Frames & Ribbons',
+    tags: ['camera', 'viewfinder', 'rec', 'dslr', 'frame', 'overlay', 'video'],
+    width: 240,
+    height: 160,
+    svg: `<svg viewBox="0 0 240 160" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 14 40 L 14 14 L 40 14 M 200 14 L 226 14 L 226 40 M 14 120 L 14 146 L 40 146 M 200 146 L 226 146 L 226 120" fill="none" stroke="#ffffff" stroke-width="3.5"/>
+      <line x1="110" y1="80" x2="130" y2="80" stroke="#ffffff" stroke-width="1.5" opacity="0.8"/>
+      <line x1="120" y1="70" x2="120" y2="90" stroke="#ffffff" stroke-width="1.5" opacity="0.8"/>
+      <circle cx="32" cy="30" r="6" fill="#ef4444"/>
+      <text x="44" y="34" fill="#ffffff" font-family="monospace" font-weight="700" font-size="12">REC</text>
+      <text x="180" y="34" fill="#ffffff" font-family="monospace" font-weight="700" font-size="11">ISO 400</text>
+      <text x="26" y="136" fill="#ffffff" font-family="monospace" font-weight="700" font-size="11">1/120  F2.8</text>
+      <rect x="188" y="125" width="24" height="12" rx="2" fill="none" stroke="#ffffff" stroke-width="2"/>
+      <rect x="191" y="128" width="16" height="6" fill="#10b981"/>
+    </svg>`,
+  },
+  {
+    id: 'frame-polaroid-card',
+    title: 'Instant Polaroid Photo Frame',
+    category: 'Frames & Ribbons',
+    tags: ['polaroid', 'instant', 'photo', 'frame', 'border', 'vintage'],
+    width: 180,
+    height: 220,
+    svg: `<svg viewBox="0 0 180 220" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="10" width="160" height="200" rx="4" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="22" y="22" width="136" height="136" fill="#0f172a" fill-opacity="0.15" stroke="#94a3b8" stroke-width="1.5"/>
+    </svg>`,
+  },
+  {
+    id: 'frame-luxury-gold',
+    title: 'Art Deco Luxury Gold Frame',
+    category: 'Frames & Ribbons',
+    tags: ['gold', 'luxury', 'art deco', 'frame', 'border', 'vintage', 'elegant'],
+    width: 200,
+    height: 200,
+    svg: `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <rect x="12" y="12" width="176" height="176" fill="none" stroke="#eab308" stroke-width="3"/>
+      <rect x="20" y="20" width="160" height="160" fill="none" stroke="#eab308" stroke-width="1.5"/>
+      <rect x="12" y="12" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
+      <rect x="166" y="12" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
+      <rect x="12" y="166" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
+      <rect x="166" y="166" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
     </svg>`,
   },
 ];

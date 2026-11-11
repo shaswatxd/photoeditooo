@@ -288,6 +288,59 @@ export const ExportModal: React.FC = () => {
     }
   };
 
+  const handleBatchRetinaExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const source = renderSourceCanvas();
+      if (!source) throw new Error('Unable to render export canvas');
+      const safeBase = sanitizeFilename(filename, 'export');
+      const q = Math.max(0.01, Math.min(1.0, quality / 100));
+      const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+      const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+
+      for (const scale of [1, 2]) {
+        const w = Math.max(1, Math.round(doc.width * scale));
+        const h = Math.max(1, Math.round(doc.height * scale));
+        const targetCanvas = createCanvas(w, h);
+        const tCtx = targetCanvas.getContext('2d');
+        if (!tCtx) continue;
+        if (useMatte || format === 'jpeg') {
+          tCtx.fillStyle = matte;
+          tCtx.fillRect(0, 0, w, h);
+        }
+        tCtx.imageSmoothingEnabled = true;
+        tCtx.imageSmoothingQuality = 'high';
+        tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, w, h);
+
+        const suffix = scale === 1 ? '@1x' : '@2x';
+        if (typeof targetCanvas.toBlob === 'function') {
+          await new Promise<void>((resolve) => {
+            targetCanvas.toBlob((blob) => {
+              if (blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.download = `${safeBase}${suffix}.${ext}`;
+                a.href = url;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+              }
+              resolve();
+            }, mime, q);
+          });
+        }
+      }
+      notify(`Exported ${safeBase}@1x and @2x pack!`, 'success');
+      openModal(null);
+    } catch (err: any) {
+      notify(`Batch export failed: ${err.message || 'Unknown error'}`, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
   if (modalOpen !== 'export-as') return null;
 
   const formatFileSize = (bytes: number | null): string => {
@@ -588,6 +641,18 @@ export const ExportModal: React.FC = () => {
             >
               Cancel
             </button>
+            {['png', 'jpeg', 'webp'].includes(format) && (
+              <button
+                type="button"
+                onClick={handleBatchRetinaExport}
+                disabled={isExporting}
+                title="Batch export both @1x and @2x Retina versions"
+                className="flex items-center space-x-1 px-3 py-1.5 rounded bg-pea-panel hover:bg-pea-hover border border-pea-accent/50 text-pea-bright text-xs cursor-pointer transition-colors disabled:opacity-50"
+              >
+                <Download size={12} className="text-pea-accent" />
+                <span>Export 1x + 2x Pack</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExport}

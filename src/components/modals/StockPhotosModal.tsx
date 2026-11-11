@@ -8,7 +8,7 @@ import {
   PlusSquare,
   Image as ImageIcon,
   Loader2,
-  Sparkles,
+  CheckCircle2,
   RotateCw,
 } from 'lucide-react';
 
@@ -436,6 +436,46 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
     width: 1920,
     height: 1280,
   },
+  {
+    id: 'nature-10',
+    title: 'Aurora Borealis Night Sky',
+    author: 'Vincent Guth',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'urban-8',
+    title: 'Tokyo Shibuya Crossing Night',
+    author: 'Jezael Melgoza',
+    category: 'Urban',
+    thumbUrl: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'texture-7',
+    title: 'Dark Obsidian Marble Vein',
+    author: 'Scott Webb',
+    category: 'Textures',
+    thumbUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'tech-7',
+    title: 'Mechanical Keyboard RGB Macro',
+    author: 'Paul Esch-Laurent',
+    category: 'Tech',
+    thumbUrl: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1587829741301-dc798b83add3?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
 ];
 
 const CATEGORIES: Array<StockPhoto['category']> = [
@@ -553,7 +593,7 @@ export const StockPhotosModal: React.FC = () => {
     if (!query) {
       // Fast, guaranteed-working rotation of the verified curated photo catalog
       setLiveResults([]);
-      setStatusMessage('✨ Refreshed with new curated high-resolution photos!');
+      setStatusMessage('Refreshed curated high-resolution photo catalog');
       setTimeout(() => setStatusMessage(null), 2500);
       setIsRefreshing(false);
       return;
@@ -598,7 +638,7 @@ export const StockPhotosModal: React.FC = () => {
         }
         if (fresh.length > 0) {
           setLiveResults(fresh);
-          setStatusMessage(`✨ Loaded ${fresh.length} fresh photos for "${query}"!`);
+          setStatusMessage(`Loaded ${fresh.length} fresh photos for "${query}"`);
           setTimeout(() => setStatusMessage(null), 3000);
           return;
         }
@@ -607,7 +647,7 @@ export const StockPhotosModal: React.FC = () => {
     } catch {
       // Fallback: rotate curated photo pool
       setLiveResults([]);
-      setStatusMessage('✨ Rotated curated photo catalog');
+      setStatusMessage('Rotated curated photo catalog');
       setTimeout(() => setStatusMessage(null), 2500);
     } finally {
       setIsRefreshing(false);
@@ -718,16 +758,16 @@ export const StockPhotosModal: React.FC = () => {
         className="bg-pea-darker border border-pea-border rounded-lg shadow-2xl flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-pea-border bg-pea-darkest/60 shrink-0">
-          <div className="flex items-center space-x-2">
-            <div className="w-7 h-7 rounded-md bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-              <ImageIcon size={16} />
+        <div className="flex items-center justify-between px-4 py-3 border-b border-pea-border bg-pea-darker shrink-0">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-7 h-7 rounded-xs bg-pea-darkest text-sky-400 flex items-center justify-center border border-pea-border">
+              <ImageIcon size={15} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-pea-bright flex items-center space-x-1.5">
-                <span>Free Stock Photos &amp; Textures</span>
-                <span className="text-[10px] font-normal px-2 py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-500/30">
-                  Royalty-Free
+              <h2 className="text-sm font-bold text-pea-bright flex items-center space-x-2">
+                <span>Stock Photos &amp; Studio Textures</span>
+                <span className="text-[10px] font-mono px-2 py-0.5 rounded-xs bg-pea-darkest text-sky-400 border border-pea-border">
+                  Royalty-Free HD
                 </span>
               </h2>
               <p className="text-[11px] text-pea-text/70">
@@ -739,23 +779,23 @@ export const StockPhotosModal: React.FC = () => {
             onClick={() => openModal(null)}
             title="Close (Esc)"
             aria-label="Close"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-pea-text hover:text-white hover:bg-pea-hover cursor-pointer transition-colors"
+            className="w-8 h-8 rounded-xs flex items-center justify-center text-pea-text hover:text-white hover:bg-pea-hover cursor-pointer transition-colors"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Search & Category Filter Toolbar */}
-        <div className="p-3 border-b border-pea-border bg-pea-darkest/30 space-y-2.5 shrink-0">
+        <div className="p-3 border-b border-pea-border bg-pea-darkest/50 space-y-2.5 shrink-0">
           <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-pea-text/60" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-pea-text/60" />
             <input
               ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search nature, neon, studio, architecture, textures, sun..."
-              className="w-full pl-9 pr-14 py-2 bg-pea-dark border border-pea-border rounded-md text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-sky-500 transition-colors"
+              placeholder="Search nature, neon, studio, architecture, textures, cyberpunk, mountains..."
+              className="w-full pl-9 pr-14 py-1.5 bg-pea-darkest border border-pea-border rounded-xs text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-pea-accent transition-colors"
             />
             {isSearchingOnline && (
               <Loader2 size={14} className="animate-spin text-sky-400 absolute right-8 top-1/2 -translate-y-1/2" />
@@ -782,10 +822,10 @@ export const StockPhotosModal: React.FC = () => {
                     setLiveResults([]);
                     setFailedImages({});
                   }}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer min-h-[30px] touch-manipulation ${
+                  className={`px-2.5 py-1 rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer touch-manipulation ${
                     selectedCategory === cat
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'bg-pea-dark text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border/60'
+                      ? 'bg-pea-accent text-white font-semibold'
+                      : 'bg-pea-darker text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border'
                   }`}
                 >
                   {cat}
@@ -798,19 +838,19 @@ export const StockPhotosModal: React.FC = () => {
               type="button"
               onClick={handleRefreshPhotos}
               disabled={isRefreshing}
-              className="flex items-center space-x-1.5 px-3 py-1 bg-gradient-to-r from-emerald-900/60 to-teal-900/60 hover:from-emerald-800/80 hover:to-teal-800/80 border border-emerald-500/40 text-emerald-200 hover:text-white rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
+              className="flex items-center space-x-1.5 px-2.5 py-1 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer disabled:opacity-50"
               title="Get a fresh batch of photos"
             >
-              <RotateCw size={13} className={isRefreshing ? 'animate-spin text-emerald-300' : 'text-emerald-400'} />
-              <span>{isRefreshing ? 'Refreshing...' : 'Refresh Photos'}</span>
+              <RotateCw size={12} className={isRefreshing ? 'animate-spin text-sky-400' : 'text-sky-400'} />
+              <span>{isRefreshing ? 'Refreshing...' : 'Shuffle / Refresh'}</span>
             </button>
           </div>
         </div>
 
         {/* Status banner if loading or updating */}
         {statusMessage && (
-          <div className="px-4 py-1.5 bg-sky-950/60 border-b border-sky-500/30 text-[11px] text-sky-300 flex items-center space-x-2">
-            <Sparkles size={12} className="text-sky-400" />
+          <div className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-[11px] text-sky-300 flex items-center space-x-2">
+            <CheckCircle2 size={12} className="text-sky-400" />
             <span>{statusMessage}</span>
           </div>
         )}

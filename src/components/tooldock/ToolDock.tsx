@@ -18,7 +18,7 @@ import {
   Sun,
   Flame,
   Droplets,
-  Sparkles,
+  Triangle,
   PaintBucket,
   PenTool as PenIcon,
   Type,
@@ -106,7 +106,7 @@ export const ToolDock: React.FC = () => {
       hotkey: 'R',
       icon:
         activeTool === 'sharpen' ? (
-          <Sparkles size={15} />
+          <Triangle size={15} />
         ) : activeTool === 'smudge' ? (
           <Hand size={15} />
         ) : (

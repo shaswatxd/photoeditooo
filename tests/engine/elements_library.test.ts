@@ -40,6 +40,16 @@ describe('Creator Elements & Stickers Library', () => {
 
     const verified = CREATOR_ELEMENTS.find((el) => el.id === 'verified-tick');
     expect(verified).toBeDefined();
+
+    // Verify new pro studio categories and assets
+    const ultraHd = CREATOR_ELEMENTS.find((el) => el.id === 'seal-4k-ultra-hd');
+    expect(ultraHd?.category).toBe('Seals & Stamps');
+
+    const waveform = CREATOR_ELEMENTS.find((el) => el.id === 'ui-audio-waveform');
+    expect(waveform?.category).toBe('UI & Callouts');
+
+    const brutalist = CREATOR_ELEMENTS.find((el) => el.id === 'geo-brutalist-star');
+    expect(brutalist?.category).toBe('Geometric & Shapes');
   });
 
   it('shuffles elements deterministically on refresh', () => {

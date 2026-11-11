@@ -1,11 +1,8 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
-import { Guide } from '../../types/editor';
+import { Guide, SmartGuide } from '../../types/editor';
 
-export interface SmartGuideLine {
-  type: 'v' | 'h';
-  pos: number;
-}
+export type SmartGuideLine = SmartGuide;
 
 export interface SnapOptions {
   enabled: boolean;
@@ -109,7 +106,6 @@ export class TransformTool extends BaseTool {
 
       if (snappedXGuide !== null) {
         newX = snapX;
-        currentActiveGuides.push({ type: 'v', pos: Math.round(snappedXGuide) });
       }
 
       // 2. Gather all candidate Y target lines
@@ -166,7 +162,60 @@ export class TransformTool extends BaseTool {
 
       if (snappedYGuide !== null) {
         newY = snapY;
-        currentActiveGuides.push({ type: 'h', pos: Math.round(snappedYGuide) });
+      }
+
+      const finalX = Math.round(newX);
+      const finalY = Math.round(newY);
+      const midY = Math.round(finalY + h / 2);
+
+      if (snappedXGuide !== null) {
+        currentActiveGuides.push({
+          type: 'v',
+          pos: Math.round(snappedXGuide),
+          measureFrom: finalY > 0 ? 0 : undefined,
+          measureTo: finalY > 0 ? finalY : undefined,
+          measureLabel: finalY > 4 ? `${finalY} px` : undefined,
+        });
+      }
+
+      if (snappedYGuide !== null) {
+        currentActiveGuides.push({
+          type: 'h',
+          pos: Math.round(snappedYGuide),
+          measureFrom: finalX > 0 ? 0 : undefined,
+          measureTo: finalX > 0 ? finalX : undefined,
+          measureLabel: finalX > 4 ? `${finalX} px` : undefined,
+        });
+      }
+
+      // Also emit live gap distance to nearest sibling layer if aligned on one axis
+      if (this.snapOptions.siblingLayers) {
+        for (const s of this.snapOptions.siblingLayers) {
+          const vOverlap = finalY < s.y + s.height && finalY + h > s.y;
+          if (vOverlap) {
+            if (finalX > s.x + s.width && finalX - (s.x + s.width) <= 300) {
+              const gap = Math.round(finalX - (s.x + s.width));
+              currentActiveGuides.push({
+                type: 'h',
+                pos: midY,
+                measureFrom: Math.round(s.x + s.width),
+                measureTo: finalX,
+                measureLabel: `${gap} px`,
+              });
+              break;
+            } else if (s.x > finalX + w && s.x - (finalX + w) <= 300) {
+              const gap = Math.round(s.x - (finalX + w));
+              currentActiveGuides.push({
+                type: 'h',
+                pos: midY,
+                measureFrom: Math.round(finalX + w),
+                measureTo: Math.round(s.x),
+                measureLabel: `${gap} px`,
+              });
+              break;
+            }
+          }
+        }
       }
     }
 

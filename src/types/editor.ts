@@ -159,6 +159,15 @@ export interface Guide {
   pos: number;
 }
 
+export interface SmartGuide {
+  type: 'h' | 'v';
+  pos: number;
+  /** Optional Figma-style pixel distance measurement segment along the orthogonal axis */
+  measureFrom?: number;
+  measureTo?: number;
+  measureLabel?: string;
+}
+
 export interface TextData {
   text: string;
   fontSize: number;
@@ -241,6 +250,12 @@ export interface ToolOptions {
   brushSpacing?: number;
   /** Scale dab size with stylus/touch pressure. */
   brushPressureSize?: boolean;
+  /** Symmetry painting mode around canvas center. */
+  brushSymmetry?: 'off' | 'vertical' | 'horizontal' | 'quad' | 'radial-6';
+  /** Brush tip preset. */
+  brushPreset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter';
+  /** Lasso tool interaction mode. */
+  lassoMode?: 'freehand' | 'polygonal' | 'magnetic';
   eraserSize: number;
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand
