@@ -29,6 +29,7 @@ import { PromptModal } from './components/modals/PromptModal';
 import { AboutModal } from './components/modals/AboutModal';
 import { StockPhotosModal } from './components/modals/StockPhotosModal';
 import { ElementsModal } from './components/modals/ElementsModal';
+import { SocialResizerModal } from './components/modals/SocialResizerModal';
 import { OpenUrlModal } from './components/modals/OpenUrlModal';
 import { ExportModal } from './components/modals/ExportModal';
 import { CommandPalette } from './components/palette/CommandPalette';
@@ -579,6 +580,7 @@ export const App: React.FC = () => {
       <AboutModal />
       <StockPhotosModal />
       <ElementsModal />
+      <SocialResizerModal />
       <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={() => fileInputRef.current?.click()} />
       <RecoveryModal
         snapshot={recoverySnapshot}

@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
-import { layoutCurvedText } from '../../utils/textLayout';
+import { layoutCurvedText, layoutWarpedText } from '../../utils/textLayout';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
+import { TextWarpStyle } from '../../types/editor';
 
 export const TextEditorModal: React.FC = () => {
   const { modalOpen, openModal, layers, editingTextLayerId, activeLayerId, updateTextLayer } =
@@ -31,6 +32,9 @@ export const TextEditorModal: React.FC = () => {
   const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
   const [lineHeight, setLineHeight] = useState(45);
   const [curve, setCurve] = useState(0);
+  const [warpStyle, setWarpStyle] = useState<TextWarpStyle>('none');
+  const [warpBend, setWarpBend] = useState(30);
+  const [warpDistortH, setWarpDistortH] = useState(0);
 
   // Stroke / Outline
   const [strokeEnabled, setStrokeEnabled] = useState(false);
@@ -77,6 +81,9 @@ export const TextEditorModal: React.FC = () => {
       setAlign(td.align || 'left');
       setLineHeight(td.lineHeight || Math.round((td.fontSize || 36) * 1.25));
       setCurve(td.curve ?? 0);
+      setWarpStyle(td.warpStyle || (td.curve ? 'arc' : 'none'));
+      setWarpBend(td.warpBend ?? (td.curve || 30));
+      setWarpDistortH(td.warpDistortH ?? 0);
 
       // Stroke
       const sWidth = td.strokeWidth ?? 0;
@@ -141,7 +148,58 @@ export const TextEditorModal: React.FC = () => {
 
     const startY = 16 / scale;
 
-    if (curve !== 0) {
+    if (warpStyle !== 'none') {
+      const singleLine = (text || 'Sample Text').replace(/\n/g, ' ');
+      const chars = Array.from(singleLine);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      const glyphs = layoutWarpedText(
+        chars,
+        widths,
+        warpStyle,
+        warpBend,
+        warpDistortH,
+        0,
+        canvas.width / 2 / scale,
+        startY + fontSize * 0.65,
+        fontSize
+      );
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      if (hasSt) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.miterLimit = 2;
+        for (const glyph of glyphs) {
+          ctx.save();
+          ctx.translate(glyph.x, glyph.y);
+          ctx.rotate(glyph.rotation);
+          if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+            ctx.scale(glyph.scaleX, glyph.scaleY);
+          }
+          ctx.strokeText(glyph.char, -glyph.width / 2, 0);
+          ctx.restore();
+        }
+      }
+
+      if (hasSt && hasSh) {
+        ctx.shadowColor = 'transparent';
+      }
+
+      for (const glyph of glyphs) {
+        ctx.save();
+        ctx.translate(glyph.x, glyph.y);
+        ctx.rotate(glyph.rotation);
+        if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+          ctx.scale(glyph.scaleX, glyph.scaleY);
+        }
+        ctx.fillText(glyph.char, -glyph.width / 2, 0);
+        ctx.restore();
+      }
+    } else if (curve !== 0) {
       const curvedText = (text || 'Sample Text').replace(/\n/g, ' ');
       const chars = Array.from(curvedText);
       const widths = chars.map((ch) => ctx.measureText(ch).width);
@@ -243,7 +301,10 @@ export const TextEditorModal: React.FC = () => {
       italic,
       align,
       lineHeight,
-      curve,
+      curve: warpStyle === 'none' ? curve : 0,
+      warpStyle: warpStyle !== 'none' ? warpStyle : undefined,
+      warpBend: warpStyle !== 'none' ? warpBend : undefined,
+      warpDistortH: warpStyle !== 'none' ? warpDistortH : undefined,
       strokeColor: strokeEnabled ? strokeColor : undefined,
       strokeWidth: strokeEnabled ? strokeWidth : 0,
       shadowColor: shadowEnabled ? shadowColor : undefined,
@@ -367,10 +428,10 @@ export const TextEditorModal: React.FC = () => {
             <div className="flex flex-wrap gap-1.5">
               {[
                 { id: 'clean', label: 'Clean Standard' },
-                { id: 'youtube', label: '🎬 YouTube Bold' },
-                { id: 'neon', label: '⚡ Cyber Neon' },
-                { id: 'retro', label: '🌴 Retro Pop' },
-                { id: 'luxury', label: '✨ Luxury Gold' },
+                { id: 'youtube', label: 'Bold Poster' },
+                { id: 'neon', label: 'Cyber Neon' },
+                { id: 'retro', label: 'Retro Pop' },
+                { id: 'luxury', label: 'Luxury Serif' },
               ].map((p) => (
                 <button
                   key={p.id}
@@ -521,27 +582,105 @@ export const TextEditorModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Curved text */}
-              <div className="flex items-center space-x-2 pt-1">
-                <span className="text-[10px] text-pea-text/60 w-10">Curve:</span>
-                <input
-                  type="range"
-                  min={-100}
-                  max={100}
-                  step={1}
-                  value={curve}
-                  onChange={(e) => setCurve(Number(e.target.value))}
-                  aria-label="Text curve"
-                  className="flex-1 accent-pea-accent cursor-pointer"
-                />
-                <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{curve}</span>
-                <button
-                  type="button"
-                  onClick={() => setCurve(0)}
-                  className="text-[10px] px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
-                >
-                  Reset
-                </button>
+              {/* Text Warp & Curved Path Studio */}
+              <div className="pt-2 border-t border-pea-border/50 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider">
+                    Text Warp &amp; Deformation
+                  </span>
+                  {warpStyle !== 'none' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWarpStyle('none');
+                        setCurve(0);
+                      }}
+                      className="text-[10px] text-pea-accent hover:underline cursor-pointer"
+                    >
+                      Reset to Straight
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { id: 'none', label: 'Straight' },
+                    { id: 'arc', label: 'Arc' },
+                    { id: 'arch', label: 'Arch' },
+                    { id: 'bulge', label: 'Bulge' },
+                    { id: 'wave', label: 'Wave' },
+                    { id: 'flag', label: 'Flag' },
+                    { id: 'circle', label: 'Circle (Badge)' },
+                    { id: 'fisheye', label: 'Fisheye' },
+                  ].map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setWarpStyle(w.id as any)}
+                      className={`px-2 py-0.5 rounded-2xs text-[10px] border transition-colors cursor-pointer ${
+                        warpStyle === w.id
+                          ? 'bg-pea-accent text-white border-pea-accent font-medium'
+                          : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
+                </div>
+
+                {warpStyle !== 'none' ? (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-[10px] text-pea-text/60 w-12">Bend:</span>
+                      <input
+                        type="range"
+                        min={-100}
+                        max={100}
+                        step={1}
+                        value={warpBend}
+                        onChange={(e) => setWarpBend(Number(e.target.value))}
+                        className="flex-1 accent-pea-accent cursor-pointer"
+                      />
+                      <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{warpBend}%</span>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <span className="text-[10px] text-pea-text/60 w-12">Distort:</span>
+                      <input
+                        type="range"
+                        min={-100}
+                        max={100}
+                        step={1}
+                        value={warpDistortH}
+                        onChange={(e) => setWarpDistortH(Number(e.target.value))}
+                        className="flex-1 accent-pea-accent cursor-pointer"
+                      />
+                      <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{warpDistortH}%</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center space-x-2 pt-0.5">
+                    <span className="text-[10px] text-pea-text/60 w-12">Curve:</span>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={1}
+                      value={curve}
+                      onChange={(e) => setCurve(Number(e.target.value))}
+                      aria-label="Text curve"
+                      className="flex-1 accent-pea-accent cursor-pointer"
+                    />
+                    <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{curve}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCurve(0)}
+                      className="text-[10px] px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>

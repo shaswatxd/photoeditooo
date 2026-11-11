@@ -168,6 +168,8 @@ export interface SmartGuide {
   measureLabel?: string;
 }
 
+export type TextWarpStyle = 'none' | 'arc' | 'arch' | 'bulge' | 'wave' | 'flag' | 'circle' | 'fisheye';
+
 export interface TextData {
   text: string;
   fontSize: number;
@@ -180,6 +182,11 @@ export interface TextData {
   letterSpacing?: number;
   /** Curved text: -100..100. 0 = straight, positive arches up, negative down. */
   curve?: number;
+  /** Pro Text Warp configuration */
+  warpStyle?: TextWarpStyle;
+  warpBend?: number; // -100..100 bend amount
+  warpDistortH?: number; // -100..100 horizontal perspective distortion
+  warpDistortV?: number; // -100..100 vertical perspective distortion
   /** Stroke/outline styling */
   strokeColor?: string;
   strokeWidth?: number;

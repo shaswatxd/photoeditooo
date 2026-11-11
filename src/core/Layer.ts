@@ -1,5 +1,5 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, ShapeData, SmartFilter } from '../types/editor';
-import { layoutCurvedText } from '../utils/textLayout';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, TextWarpStyle, ShapeData, SmartFilter } from '../types/editor';
+import { layoutCurvedText, layoutWarpedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 import { applyFilterToPixels, type FilterId } from './workers/filterJob';
 
@@ -756,6 +756,22 @@ export class Layer {
     const lines = (td.text || '').split('\n');
     const lh = td.lineHeight || td.fontSize * 1.25;
 
+    const warpStyle = td.warpStyle;
+    const bend = td.warpBend ?? td.curve ?? 0;
+    if (warpStyle && warpStyle !== 'none' && lines.length > 0) {
+      this.renderWarpedText(
+        ctx,
+        lines.join(' '),
+        warpStyle,
+        bend,
+        td.warpDistortH ?? 0,
+        td.warpDistortV ?? 0
+      );
+      ctx.restore();
+      this.invalidateRenderCache();
+      return;
+    }
+
     const curve = Math.max(-100, Math.min(100, td.curve ?? 0));
     if (curve !== 0 && lines.length > 0) {
       this.renderCurvedText(ctx, lines.join(' '), curve);
@@ -792,6 +808,78 @@ export class Layer {
 
     ctx.restore();
     this.invalidateRenderCache();
+  }
+
+  /** Lays out glyphs using the Photoshop/Photopea vector warp engine (arc, arch, bulge, wave, flag, circle, fisheye). */
+  private renderWarpedText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    style: TextWarpStyle,
+    bend: number,
+    hDistort: number,
+    vDistort: number
+  ): void {
+    const td = this.textData;
+    if (!td) return;
+
+    const chars = Array.from(text);
+    if (chars.length === 0) return;
+
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const glyphs = layoutWarpedText(
+      chars,
+      widths,
+      style,
+      bend,
+      hDistort,
+      vDistort,
+      this.width / 2,
+      this.height / 2,
+      td.fontSize
+    );
+    if (glyphs.length === 0) return;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const hasStroke = Boolean((td.strokeWidth ?? 0) > 0);
+    const hasShadow = Boolean(
+      td.shadowColor &&
+        ((td.shadowBlur ?? 0) > 0 || (td.shadowOffsetX ?? 0) !== 0 || (td.shadowOffsetY ?? 0) !== 0)
+    );
+
+    if (hasStroke && typeof ctx.strokeText === 'function') {
+      ctx.strokeStyle = td.strokeColor || '#000000';
+      ctx.lineWidth = td.strokeWidth!;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.miterLimit = 2;
+      for (const glyph of glyphs) {
+        ctx.save();
+        ctx.translate(glyph.x, glyph.y);
+        ctx.rotate(glyph.rotation);
+        if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+          ctx.scale(glyph.scaleX, glyph.scaleY);
+        }
+        ctx.strokeText(glyph.char, -glyph.width / 2, 0);
+        ctx.restore();
+      }
+    }
+
+    if (hasStroke && hasShadow) {
+      ctx.shadowColor = 'transparent';
+    }
+
+    for (const glyph of glyphs) {
+      ctx.save();
+      ctx.translate(glyph.x, glyph.y);
+      ctx.rotate(glyph.rotation);
+      if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+        ctx.scale(glyph.scaleX, glyph.scaleY);
+      }
+      ctx.fillText(glyph.char, -glyph.width / 2, 0);
+      ctx.restore();
+    }
   }
 
   /** Lays out glyphs along a circular arc (curved text). */

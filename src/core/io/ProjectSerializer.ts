@@ -158,6 +158,46 @@ export class ProjectSerializer {
         typeof raw.curve === 'number' && Number.isFinite(raw.curve)
           ? Math.max(-100, Math.min(100, raw.curve))
           : undefined,
+      warpStyle:
+        raw.warpStyle === 'arc' ||
+        raw.warpStyle === 'arch' ||
+        raw.warpStyle === 'bulge' ||
+        raw.warpStyle === 'wave' ||
+        raw.warpStyle === 'flag' ||
+        raw.warpStyle === 'circle' ||
+        raw.warpStyle === 'fisheye'
+          ? raw.warpStyle
+          : undefined,
+      warpBend:
+        typeof raw.warpBend === 'number' && Number.isFinite(raw.warpBend)
+          ? Math.max(-100, Math.min(100, raw.warpBend))
+          : undefined,
+      warpDistortH:
+        typeof raw.warpDistortH === 'number' && Number.isFinite(raw.warpDistortH)
+          ? Math.max(-100, Math.min(100, raw.warpDistortH))
+          : undefined,
+      warpDistortV:
+        typeof raw.warpDistortV === 'number' && Number.isFinite(raw.warpDistortV)
+          ? Math.max(-100, Math.min(100, raw.warpDistortV))
+          : undefined,
+      strokeColor: typeof raw.strokeColor === 'string' ? raw.strokeColor.slice(0, 40) : undefined,
+      strokeWidth:
+        typeof raw.strokeWidth === 'number' && Number.isFinite(raw.strokeWidth)
+          ? Math.max(0, Math.min(200, raw.strokeWidth))
+          : undefined,
+      shadowColor: typeof raw.shadowColor === 'string' ? raw.shadowColor.slice(0, 40) : undefined,
+      shadowBlur:
+        typeof raw.shadowBlur === 'number' && Number.isFinite(raw.shadowBlur)
+          ? Math.max(0, Math.min(200, raw.shadowBlur))
+          : undefined,
+      shadowOffsetX:
+        typeof raw.shadowOffsetX === 'number' && Number.isFinite(raw.shadowOffsetX)
+          ? Math.max(-500, Math.min(500, raw.shadowOffsetX))
+          : undefined,
+      shadowOffsetY:
+        typeof raw.shadowOffsetY === 'number' && Number.isFinite(raw.shadowOffsetY)
+          ? Math.max(-500, Math.min(500, raw.shadowOffsetY))
+          : undefined,
     };
   }
 

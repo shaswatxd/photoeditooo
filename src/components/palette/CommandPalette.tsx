@@ -53,6 +53,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'file-stock-photos', title: 'Search Free Stock Photos...', category: 'File', action: () => store.openModal('stock-photos') },
     { id: 'file-elements', title: 'Stickers, Badges & Creator Graphics...', category: 'File', action: () => store.openModal('elements') },
     { id: 'file-canvas-size', title: 'Canvas Size...', category: 'File', action: () => store.openModal('canvas-size') },
+    { id: 'file-social-resizer', title: 'Social Media Smart Resizer (Instagram, YouTube, X, TikTok, LinkedIn)...', category: 'File', action: () => store.openModal('social-resizer') },
 
     // Edit
     { id: 'edit-remove-bg', title: 'Remove Background (AI)', category: 'Edit', action: () => {
