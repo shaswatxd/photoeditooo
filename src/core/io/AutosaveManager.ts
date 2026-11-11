@@ -135,7 +135,7 @@ export class AutosaveManager {
     this.storage = storage;
     this.options = {
       intervalMs: options.intervalMs ?? 20_000,
-      maxBytes: options.maxBytes ?? 64 * 1024 * 1024,
+      maxBytes: options.maxBytes ?? 128 * 1024 * 1024,
       ...options,
     };
     this.intervalMs = this.options.intervalMs;

@@ -79,8 +79,8 @@ const MAX_AGGREGATE_PIXELS = 64_000_000;
 const SUPPORTED_MAJOR_VERSION = 1;
 const MAX_TEXT_LENGTH = 20_000;
 
-/** Layer pixels (mask counted twice) an incremental autosave will encode. */
-export const AUTOSAVE_MAX_PIXELS = 32_000_000;
+/** Layer pixels (mask counted twice) an incremental autosave will encode (raised to 120 MP for multi-layer pro projects). */
+export const AUTOSAVE_MAX_PIXELS = 120_000_000;
 
 /**
  * Thrown before any encoding work when a document is too large to snapshot on
