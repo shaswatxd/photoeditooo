@@ -543,7 +543,7 @@ export const App: React.FC = () => {
       {/* Bottom Status Bar */}
       <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
         <div className="flex items-center space-x-3 font-mono">
-          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo Pro'}</span>
+          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo'}</span>
           <span className="text-pea-border">|</span>
           <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
           <span className="text-pea-border">|</span>

@@ -239,14 +239,14 @@ export const ExportModal: React.FC = () => {
         const bytes = TiffEncoder.encodeCanvas(targetCanvas, {
           dpi,
           alpha: !useMatte,
-          software: 'PhotoEditooo Pro',
+          software: 'PhotoEditooo',
         });
         downloadBytes(bytes, `${safeBase}.tiff`, 'image/tiff');
       } else if (format === 'pdf') {
         const bytes = await PdfExporter.encodeCanvas(targetCanvas, {
           dpi,
           title: safeBase,
-          software: 'PhotoEditooo Pro',
+          software: 'PhotoEditooo',
           jpegQuality: q,
         });
         downloadBytes(bytes, `${safeBase}.pdf`, 'application/pdf');
