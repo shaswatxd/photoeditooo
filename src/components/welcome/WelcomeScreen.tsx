@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
-import { DEVELOPER_CREDIT } from '../../config/appInfo';
 import {
   PlusCircle,
   FolderOpen,
@@ -13,7 +12,6 @@ import {
   Monitor,
   Share2,
   Printer,
-  Heart,
   Image as ImageIcon,
   Scissors,
   Scan,
@@ -321,14 +319,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Footer credit */}
-        <div className="text-center pb-1 text-[11px] text-pea-text/60">
-          <span className="inline-flex items-center space-x-1.5">
-            <Heart size={11} className="text-pink-400" />
-            <span>{DEVELOPER_CREDIT}</span>
-          </span>
         </div>
 
       </div>

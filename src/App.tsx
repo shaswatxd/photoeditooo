@@ -53,7 +53,7 @@ import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
-import { DEVELOPER_CREDIT, APP_VERSION } from './config/appInfo';
+import { APP_VERSION } from './config/appInfo';
 
 export const App: React.FC = () => {
   const store = useEditorStore();
@@ -553,8 +553,6 @@ export const App: React.FC = () => {
           <span>Space + Drag to Pan</span>
           <span>•</span>
           <span>Scroll to Zoom</span>
-          <span>•</span>
-          <span>{DEVELOPER_CREDIT}</span>
         </div>
       </div>
 
