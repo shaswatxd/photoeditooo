@@ -1424,7 +1424,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
         <button
           onClick={() => store.openModal('settings')}
-          title="Settings (Ctrl+,) — Developed by ShaswatCrafts"
+          title="Settings (Ctrl+,)"
           aria-label="Open settings"
           className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
         >

@@ -176,7 +176,7 @@ export const CommandPalette: React.FC = () => {
 
     // Settings & credits
     { id: 'app-settings', title: 'Settings (autosave, performance, privacy)...', category: 'Settings', shortcut: 'Ctrl+,', action: () => store.openModal('settings') },
-    { id: 'app-about', title: 'About PhotoEditooo — Developed by ShaswatCrafts', category: 'Settings', action: () => store.openModal('about') },
+    { id: 'app-about', title: 'About PhotoEditooo', category: 'Settings', action: () => store.openModal('about') },
   ], [store]);
 
   const filteredCommands = useMemo(() => {
