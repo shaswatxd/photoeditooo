@@ -49,7 +49,7 @@ export const AboutModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <PhotoeditoooLogo />
             <span className="text-[10px] uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-xs bg-blue-500/20 text-blue-400 border border-blue-500/30">
-              v{APP_VERSION} Pro
+              v{APP_VERSION}
             </span>
           </div>
           <button
