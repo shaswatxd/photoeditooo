@@ -151,7 +151,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
               rel="noopener noreferrer"
               className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-pea-darker border border-pea-border/80 hover:border-pea-accent/50 text-[11px] text-pea-text/75 hover:text-pea-bright transition-all cursor-pointer shadow-xs group"
             >
-              <span>Developed by</span>
+              <span>Crafted by</span>
               <span className="text-sky-400 font-semibold group-hover:underline">ShaswatCrafts</span>
               <span className="text-pea-border">·</span>
               <span className="text-pea-text/50 flex items-center gap-1">

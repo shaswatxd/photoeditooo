@@ -457,9 +457,14 @@ export const SettingsModal: React.FC = () => {
                   <Heart size={16} className="text-pink-400 shrink-0" />
                   <div>
                     <p className="text-xs font-semibold text-pea-bright">{DEVELOPER_CREDIT}</p>
-                    <p className="text-[11px] text-pea-text/70">
-                      Designed and built by {DEVELOPER_NAME}.
-                    </p>
+                    <a
+                      href="https://shaswatcrafts.vercel.app"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] text-pea-text/70 hover:text-pea-bright hover:underline"
+                    >
+                      shaswatcrafts.vercel.app
+                    </a>
                   </div>
                 </div>
 
