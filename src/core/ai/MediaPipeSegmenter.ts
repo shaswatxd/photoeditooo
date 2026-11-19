@@ -55,7 +55,7 @@ const segmenterCache = new Map<SegmentEngine, Promise<SegmenterLike>>();
 function appBase(): string {
   if (import.meta.env.DEV) return '';
   try {
-    return new URL('../', import.meta.url).href.replace(/\/$/, '');
+    return new URL(/* @vite-ignore */ '../', import.meta.url).href.replace(/\/$/, '');
   } catch {
     return '';
   }

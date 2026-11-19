@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { MenuBar } from './components/menubar/MenuBar';
@@ -6,42 +6,12 @@ import { ToolOptionsBar } from './components/toolbar/ToolOptionsBar';
 import { ToolDock } from './components/tooldock/ToolDock';
 import { RightSidebar } from './components/panels/RightSidebar';
 import { DocumentViewport } from './components/viewport/DocumentViewport';
-import { NewDocumentModal } from './components/modals/NewDocumentModal';
-import { AdjustmentsModal } from './components/modals/AdjustmentsModal';
-import { CanvasSizeModal } from './components/modals/CanvasSizeModal';
-import { ImageSizeModal } from './components/modals/ImageSizeModal';
-import { FillModal } from './components/modals/FillModal';
-import { KeyboardShortcutsModal } from './components/modals/KeyboardShortcutsModal';
-import { ColorPickerModal } from './components/modals/ColorPickerModal';
-import { LevelsModal } from './components/modals/LevelsModal';
-import { CurvesModal } from './components/modals/CurvesModal';
-import { ColorGradingModal } from './components/modals/ColorGradingModal';
-import { SelectAndMaskModal } from './components/modals/SelectAndMaskModal';
-import { LiquifyModal } from './components/modals/LiquifyModal';
-import { LayerStylesModal } from './components/modals/LayerStylesModal';
-import { FilterGalleryModal } from './components/modals/FilterGalleryModal';
-import { ColorRangeModal } from './components/modals/ColorRangeModal';
-import { TextEditorModal } from './components/modals/TextEditorModal';
-import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
-import { RecoveryModal } from './components/modals/RecoveryModal';
-import { SettingsModal } from './components/modals/SettingsModal';
-import { PromptModal } from './components/modals/PromptModal';
-import { AboutModal } from './components/modals/AboutModal';
-import { StockPhotosModal } from './components/modals/StockPhotosModal';
-import { ElementsModal } from './components/modals/ElementsModal';
-import { SocialResizerModal } from './components/modals/SocialResizerModal';
-import { OpenUrlModal } from './components/modals/OpenUrlModal';
-import { ExportModal } from './components/modals/ExportModal';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
-import { PsdHandler } from './core/io/PsdHandler';
-import { SvgExporter } from './core/io/SvgExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
-import { TiffEncoder } from './core/io/TiffEncoder';
-import { PdfExporter } from './core/io/PdfExporter';
 import { downloadBytes } from './core/io/download';
 import { Compositor } from './core/Compositor';
 import {
@@ -54,6 +24,89 @@ import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
+
+const NewDocumentModal = lazy(() =>
+  import('./components/modals/NewDocumentModal').then((m) => ({ default: m.NewDocumentModal }))
+);
+const AdjustmentsModal = lazy(() =>
+  import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
+);
+const CanvasSizeModal = lazy(() =>
+  import('./components/modals/CanvasSizeModal').then((m) => ({ default: m.CanvasSizeModal }))
+);
+const ImageSizeModal = lazy(() =>
+  import('./components/modals/ImageSizeModal').then((m) => ({ default: m.ImageSizeModal }))
+);
+const FillModal = lazy(() =>
+  import('./components/modals/FillModal').then((m) => ({ default: m.FillModal }))
+);
+const KeyboardShortcutsModal = lazy(() =>
+  import('./components/modals/KeyboardShortcutsModal').then((m) => ({
+    default: m.KeyboardShortcutsModal,
+  }))
+);
+const ColorPickerModal = lazy(() =>
+  import('./components/modals/ColorPickerModal').then((m) => ({ default: m.ColorPickerModal }))
+);
+const LevelsModal = lazy(() =>
+  import('./components/modals/LevelsModal').then((m) => ({ default: m.LevelsModal }))
+);
+const CurvesModal = lazy(() =>
+  import('./components/modals/CurvesModal').then((m) => ({ default: m.CurvesModal }))
+);
+const ColorGradingModal = lazy(() =>
+  import('./components/modals/ColorGradingModal').then((m) => ({ default: m.ColorGradingModal }))
+);
+const SelectAndMaskModal = lazy(() =>
+  import('./components/modals/SelectAndMaskModal').then((m) => ({ default: m.SelectAndMaskModal }))
+);
+const LiquifyModal = lazy(() =>
+  import('./components/modals/LiquifyModal').then((m) => ({ default: m.LiquifyModal }))
+);
+const LayerStylesModal = lazy(() =>
+  import('./components/modals/LayerStylesModal').then((m) => ({ default: m.LayerStylesModal }))
+);
+const FilterGalleryModal = lazy(() =>
+  import('./components/modals/FilterGalleryModal').then((m) => ({ default: m.FilterGalleryModal }))
+);
+const ColorRangeModal = lazy(() =>
+  import('./components/modals/ColorRangeModal').then((m) => ({ default: m.ColorRangeModal }))
+);
+const TextEditorModal = lazy(() =>
+  import('./components/modals/TextEditorModal').then((m) => ({ default: m.TextEditorModal }))
+);
+const ConfirmDiscardModal = lazy(() =>
+  import('./components/modals/ConfirmDiscardModal').then((m) => ({
+    default: m.ConfirmDiscardModal,
+  }))
+);
+const RecoveryModal = lazy(() =>
+  import('./components/modals/RecoveryModal').then((m) => ({ default: m.RecoveryModal }))
+);
+const SettingsModal = lazy(() =>
+  import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal }))
+);
+const PromptModal = lazy(() =>
+  import('./components/modals/PromptModal').then((m) => ({ default: m.PromptModal }))
+);
+const AboutModal = lazy(() =>
+  import('./components/modals/AboutModal').then((m) => ({ default: m.AboutModal }))
+);
+const StockPhotosModal = lazy(() =>
+  import('./components/modals/StockPhotosModal').then((m) => ({ default: m.StockPhotosModal }))
+);
+const ElementsModal = lazy(() =>
+  import('./components/modals/ElementsModal').then((m) => ({ default: m.ElementsModal }))
+);
+const SocialResizerModal = lazy(() =>
+  import('./components/modals/SocialResizerModal').then((m) => ({ default: m.SocialResizerModal }))
+);
+const OpenUrlModal = lazy(() =>
+  import('./components/modals/OpenUrlModal').then((m) => ({ default: m.OpenUrlModal }))
+);
+const ExportModal = lazy(() =>
+  import('./components/modals/ExportModal').then((m) => ({ default: m.ExportModal }))
+);
 
 export const App: React.FC = () => {
   const store = useEditorStore();
@@ -320,7 +373,10 @@ export const App: React.FC = () => {
 
         // 1. PSD format
         if (fileName.endsWith('.psd')) {
-          const buffer = await file.arrayBuffer();
+          const [{ PsdHandler }, buffer] = await Promise.all([
+            import('./core/io/PsdHandler'),
+            file.arrayBuffer(),
+          ]);
           const parsed = await PsdHandler.parsePsd(buffer);
 
           store.openDocumentSafe({
@@ -443,11 +499,13 @@ export const App: React.FC = () => {
 
     try {
       if (format === 'psd') {
+        const { PsdHandler } = await import('./core/io/PsdHandler');
         const warnings = PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
         for (const warning of warnings) {
           notify(warning, 'warn', 7000);
         }
       } else if (format === 'svg') {
+        const { SvgExporter } = await import('./core/io/SvgExporter');
         const warnings = SvgExporter.download(layers, doc.width, doc.height, baseName);
         for (const warning of warnings) {
           notify(warning, 'warn', 7000);
@@ -461,9 +519,11 @@ export const App: React.FC = () => {
 
         const software = `PhotoEditooo ${APP_VERSION}`;
         if (format === 'tiff') {
+          const { TiffEncoder } = await import('./core/io/TiffEncoder');
           const bytes = TiffEncoder.encodeCanvas(exportCanvas, { dpi: 300, software });
           downloadBytes(bytes, `${baseName}.tiff`, 'image/tiff');
         } else {
+          const { PdfExporter } = await import('./core/io/PdfExporter');
           const bytes = await PdfExporter.encodeCanvas(exportCanvas, {
             dpi: 300,
             title: baseName,
@@ -556,39 +616,45 @@ export const App: React.FC = () => {
         </div>
       </div>
 
-      {/* Floating Dialog Modals */}
-      <NewDocumentModal />
-      <AdjustmentsModal />
-      <LevelsModal />
-      <CurvesModal />
-      <ColorGradingModal />
-      <SelectAndMaskModal />
-      <LiquifyModal />
-      <CanvasSizeModal />
-      <ImageSizeModal />
-      <FillModal />
-      <KeyboardShortcutsModal />
-      <ColorPickerModal />
-      <LayerStylesModal />
-      <FilterGalleryModal />
-      <ColorRangeModal />
-      <TextEditorModal />
-      <ConfirmDiscardModal />
-      <PromptModal />
-      <AboutModal />
-      <StockPhotosModal />
-      <ElementsModal />
-      <SocialResizerModal />
-      <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={() => fileInputRef.current?.click()} />
-      <RecoveryModal
-        snapshot={recoverySnapshot}
-        isRecovering={isRecovering}
-        error={recoveryError}
-        onRecover={() => void handleRecoverSession()}
-        onDiscard={handleDiscardRecovery}
-      />
-      <SettingsModal />
-      <ExportModal />
+      {/* Floating Dialog Modals (lazy-loaded on demand) */}
+      <Suspense fallback={null}>
+        {store.modalOpen === 'new-doc' && <NewDocumentModal />}
+        {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
+        {store.modalOpen === 'levels' && <LevelsModal />}
+        {store.modalOpen === 'curves' && <CurvesModal />}
+        {store.modalOpen === 'color-grading' && <ColorGradingModal />}
+        {store.modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
+        {store.modalOpen === 'liquify' && <LiquifyModal />}
+        {store.modalOpen === 'canvas-size' && <CanvasSizeModal />}
+        {store.modalOpen === 'image-size' && <ImageSizeModal />}
+        {store.modalOpen === 'fill' && <FillModal />}
+        {store.modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
+        {store.colorPickerOpen && <ColorPickerModal />}
+        {store.modalOpen === 'layer-styles' && <LayerStylesModal />}
+        {store.modalOpen === 'filter-gallery' && <FilterGalleryModal />}
+        {store.modalOpen === 'color-range' && <ColorRangeModal />}
+        {store.modalOpen === 'text-editor' && <TextEditorModal />}
+        {store.discardConfirmation?.isOpen && <ConfirmDiscardModal />}
+        {store.promptModal?.isOpen && <PromptModal />}
+        {store.modalOpen === 'about' && <AboutModal />}
+        {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
+        {store.modalOpen === 'elements' && <ElementsModal />}
+        {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
+        {store.modalOpen === 'open-url' && (
+          <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={() => fileInputRef.current?.click()} />
+        )}
+        {recoverySnapshot && (
+          <RecoveryModal
+            snapshot={recoverySnapshot}
+            isRecovering={isRecovering}
+            error={recoveryError}
+            onRecover={() => void handleRecoverSession()}
+            onDiscard={handleDiscardRecovery}
+          />
+        )}
+        {store.modalOpen === 'settings' && <SettingsModal />}
+        {store.modalOpen === 'export-as' && <ExportModal />}
+      </Suspense>
       <GlobalContextMenu />
       <CommandPalette />
       <ToastContainer />

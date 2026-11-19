@@ -2,8 +2,6 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-const buildId = Date.now().toString(36);
-
 /**
  * `vite dev` does not run edge functions, so the same-origin image relay is
  * mounted here. "Open from URL" then behaves locally exactly as in production.
@@ -24,9 +22,9 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
-        entryFileNames: `assets/[name]-[hash]-${buildId}.js`,
-        chunkFileNames: `assets/[name]-[hash]-${buildId}.js`,
-        assetFileNames: `assets/[name]-[hash]-${buildId}.[ext]`,
+        entryFileNames: 'assets/[name]-[hash].js',
+        chunkFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash].[ext]',
         manualChunks(id) {
           if (id.includes('node_modules')) {
             if (id.includes('ag-psd')) return 'vendor-psd';

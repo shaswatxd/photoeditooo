@@ -44,49 +44,49 @@ export const RightSidebar: React.FC = () => {
       {/* Top Half: History, Color, Properties */}
       <div className="h-56 flex flex-col min-h-0 border-b border-pea-border">
         {/* Tabs header */}
-        <div className="flex bg-pea-darker border-b border-pea-border text-xs">
+        <div className="flex bg-pea-darker border-b border-pea-border text-[11px]">
           <button
             onClick={() => setSecondaryTab('history')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-auto py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1 border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
               secondaryTab === 'history'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            <History size={12} />
+            <History size={11} className="shrink-0" />
             <span>History</span>
           </button>
           <button
             onClick={() => setSecondaryTab('color')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-auto py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1 border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
               secondaryTab === 'color'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            <Palette size={12} />
+            <Palette size={11} className="shrink-0" />
             <span>Color</span>
           </button>
           <button
             onClick={() => setSecondaryTab('properties')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 border-r border-pea-border font-medium transition-colors ${
+            className={`flex-auto py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1 border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
               secondaryTab === 'properties'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            <Sliders size={12} />
+            <Sliders size={11} className="shrink-0" />
             <span>Info</span>
           </button>
           <button
             onClick={() => setSecondaryTab('histogram')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1 font-medium transition-colors ${
+            className={`flex-auto py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1 font-medium whitespace-nowrap transition-colors ${
               secondaryTab === 'histogram'
                 ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
                 : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            <BarChart2 size={12} />
+            <BarChart2 size={11} className="shrink-0" />
             <span>Histogram</span>
           </button>
         </div>

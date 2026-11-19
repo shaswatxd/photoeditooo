@@ -100,8 +100,8 @@ export const ToolOptionsBar: React.FC = () => {
 
   if (transformState.active) {
     return (
-      <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-2 sm:px-3 text-xs text-pea-text select-none overflow-x-auto">
-        <div className="flex items-center space-x-4 shrink-0">
+      <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
+        <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap">
           <span className="font-semibold text-amber-400 uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
             <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
           </span>
@@ -211,7 +211,7 @@ export const ToolOptionsBar: React.FC = () => {
         </div>
 
         {/* Right zoom controls */}
-        <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60">
+        <div className="flex items-center space-x-1 sm:space-x-1.5 pl-2 sm:pl-3 border-l border-pea-border/60 shrink-0">
           <button
             onClick={() => setZoom(zoom / 1.2)}
             title="Zoom Out (Ctrl -)"
@@ -245,9 +245,9 @@ export const ToolOptionsBar: React.FC = () => {
   }
 
   return (
-    <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-2 sm:px-3 text-xs text-pea-text select-none overflow-x-auto">
+    <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
       {/* Left tool options */}
-      <div className="flex items-center space-x-4 shrink-0">
+      <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap">
         <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none">
           {activeTool.replace('-', ' ')}
         </span>
@@ -1379,21 +1379,21 @@ export const ToolOptionsBar: React.FC = () => {
       </div>
 
       {/* Right zoom & Before/After comparison controls */}
-      <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60 shrink-0">
+      <div className="flex items-center space-x-1 sm:space-x-1.5 pl-2 sm:pl-3 border-l border-pea-border/60 shrink-0">
         {hasDocument && (
           <button
             type="button"
             onClick={() => toggleBeforeAfter()}
             title="Toggle Before / After Split Comparison"
             aria-pressed={beforeAfterMode === 'split'}
-            className={`px-2 py-0.5 rounded-xs border text-[11px] flex items-center space-x-1 cursor-pointer transition-colors mr-1 ${
+            className={`px-2 py-0.5 rounded-xs border text-[11px] flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
               beforeAfterMode === 'split'
                 ? 'bg-pea-accent text-white border-pea-accent font-medium'
                 : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
             }`}
           >
             <Columns2 size={12} />
-            <span className="hidden md:inline">Compare</span>
+            <span className="hidden lg:inline">Compare</span>
           </button>
         )}
         <button
