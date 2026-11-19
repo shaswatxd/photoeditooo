@@ -16,6 +16,7 @@ import {
   applySubjectMatte,
   matteToDocumentMask,
 } from '../core/ai/SubjectMatte';
+import { runWithProgress } from './useProgressStore';
 
 export interface HistoryPushOptions {
   /**
@@ -3346,50 +3347,67 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       set({ aiBusy: true });
       try {
-        const matte = await computeSubjectMatte(activeLayer);
-        if (matte) {
-          const { mask, hasPixels } = matteToDocumentMask(
-            matte,
-            activeLayer.x,
-            activeLayer.y,
-            state.document.width,
-            state.document.height
-          );
-          if (hasPixels) {
-            const current = get();
-            current.selectionMask.syncFromMaskData(
-              mask,
-              current.document.width,
-              current.document.height
+        return await runWithProgress(
+          {
+            label: 'Selecting Subject',
+            detail: 'Starting on-device AI segmentation…',
+            percent: 8,
+            completeDetail: 'Subject selected',
+          },
+          async ({ report, reportAndYield }) => {
+            try {
+              const matte = await computeSubjectMatte(activeLayer, (pct, detail) =>
+                report(pct, detail)
+              );
+              if (matte) {
+                await reportAndYield(94, 'Building selection mask…');
+                const { mask, hasPixels } = matteToDocumentMask(
+                  matte,
+                  activeLayer.x,
+                  activeLayer.y,
+                  state.document.width,
+                  state.document.height
+                );
+                if (hasPixels) {
+                  const current = get();
+                  current.selectionMask.syncFromMaskData(
+                    mask,
+                    current.document.width,
+                    current.document.height
+                  );
+                  set({ selectionMask: current.selectionMask, isDirty: true });
+                  get().pushHistory('Select Subject (AI)');
+                  return true;
+                }
+              }
+            } catch {
+              // Model unavailable (offline / old browser) — use the saliency pass.
+            }
+
+            await reportAndYield(72, 'Running fallback subject detection…');
+            const res = SmartSegmentation.selectSubject(
+              activeLayer,
+              state.document.width,
+              state.document.height
             );
-            set({ selectionMask: current.selectionMask, isDirty: true });
-            get().pushHistory('Select Subject (AI)');
+            if (!res || res.bounds.width === 0 || res.bounds.height === 0) {
+              return false;
+            }
+
+            report(95, 'Applying selection…');
+            state.selectionMask.syncFromMaskData(
+              res.maskData,
+              state.document.width,
+              state.document.height
+            );
+            set({ selectionMask: state.selectionMask, isDirty: true });
+            get().pushHistory('Select Subject');
             return true;
           }
-        }
-      } catch {
-        // Model unavailable (offline / old browser) — use the saliency pass.
+        );
       } finally {
         set({ aiBusy: false });
       }
-
-      const res = SmartSegmentation.selectSubject(
-        activeLayer,
-        state.document.width,
-        state.document.height
-      );
-      if (!res || res.bounds.width === 0 || res.bounds.height === 0) {
-        return false;
-      }
-
-      state.selectionMask.syncFromMaskData(
-        res.maskData,
-        state.document.width,
-        state.document.height
-      );
-      set({ selectionMask: state.selectionMask, isDirty: true });
-      get().pushHistory('Select Subject');
-      return true;
     },
 
     removeBackground: async () => {
@@ -3399,28 +3417,47 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       set({ aiBusy: true });
       try {
-        const matte = await computeSubjectMatte(activeLayer);
-        if (matte && applySubjectMatte(activeLayer, matte)) {
-          set({ layers: [...get().layers], isDirty: true });
-          get().pushHistory('Remove Background (AI)');
-          return true;
-        }
-      } catch {
-        // Model unavailable (offline / old browser) — use the saliency pass.
+        return await runWithProgress(
+          {
+            label: 'Removing Background',
+            detail: 'Starting on-device AI segmentation…',
+            percent: 8,
+            completeDetail: 'Background removed',
+          },
+          async ({ report, reportAndYield }) => {
+            try {
+              const matte = await computeSubjectMatte(activeLayer, (pct, detail) =>
+                report(pct, detail)
+              );
+              if (matte) {
+                await reportAndYield(94, 'Removing background pixels…');
+                if (applySubjectMatte(activeLayer, matte)) {
+                  set({ layers: [...get().layers], isDirty: true });
+                  get().pushHistory('Remove Background (AI)');
+                  return true;
+                }
+              }
+            } catch {
+              // Model unavailable (offline / old browser) — use the saliency pass.
+            }
+
+            await reportAndYield(72, 'Running fallback background removal…');
+            const success = SmartSegmentation.removeBackground(
+              activeLayer,
+              state.document.width,
+              state.document.height
+            );
+            if (success) {
+              report(96, 'Updating layer…');
+              set({ layers: [...state.layers], isDirty: true });
+              get().pushHistory('Remove Background');
+            }
+            return success;
+          }
+        );
       } finally {
         set({ aiBusy: false });
       }
-
-      const success = SmartSegmentation.removeBackground(
-        activeLayer,
-        state.document.width,
-        state.document.height
-      );
-      if (success) {
-        set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Remove Background');
-      }
-      return success;
     },
 
     contentAwareFill: () => {

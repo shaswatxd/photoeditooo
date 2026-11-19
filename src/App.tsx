@@ -9,6 +9,11 @@ import { DocumentViewport } from './components/viewport/DocumentViewport';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
+import {
+  OperationProgressOverlay,
+  StatusBarProgress,
+} from './components/common/OperationProgressOverlay';
+import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
@@ -368,60 +373,81 @@ export const App: React.FC = () => {
 
   const processIncomingFile = async (file: File) => {
     const executeLoad = async () => {
+      const fileName = file.name.toLowerCase();
+      const label = fileName.endsWith('.psd')
+        ? 'Opening PSD Document'
+        : fileName.endsWith('.json') || fileName.endsWith('.photoeditooo')
+        ? 'Opening Project'
+        : 'Opening Image';
+
       try {
-        const fileName = file.name.toLowerCase();
+        await runWithProgress(
+          {
+            label,
+            detail: `Reading ${file.name}…`,
+            percent: 15,
+            completeDetail: 'Document ready',
+          },
+          async ({ report, reportAndYield }) => {
+            // 1. PSD format
+            if (fileName.endsWith('.psd')) {
+              const [{ PsdHandler }, buffer] = await Promise.all([
+                import('./core/io/PsdHandler'),
+                file.arrayBuffer(),
+              ]);
+              await reportAndYield(55, 'Parsing PSD layers & masks…');
+              const parsed = await PsdHandler.parsePsd(buffer);
+              report(90, 'Loading workspace…');
 
-        // 1. PSD format
-        if (fileName.endsWith('.psd')) {
-          const [{ PsdHandler }, buffer] = await Promise.all([
-            import('./core/io/PsdHandler'),
-            file.arrayBuffer(),
-          ]);
-          const parsed = await PsdHandler.parsePsd(buffer);
+              store.openDocumentSafe({
+                name: file.name,
+                width: parsed.width,
+                height: parsed.height,
+                layers: parsed.layers,
+                activeLayerId: parsed.layers[0]?.id,
+              });
+              notify(`Loaded PSD: ${file.name}`, 'success');
+              for (const warning of parsed.warnings) {
+                notify(warning, 'warn', 7000);
+              }
+              reportCanvasWarnings();
+              return;
+            }
 
-          store.openDocumentSafe({
-            name: file.name,
-            width: parsed.width,
-            height: parsed.height,
-            layers: parsed.layers,
-            activeLayerId: parsed.layers[0]?.id,
-          });
-          notify(`Loaded PSD: ${file.name}`, 'success');
-          for (const warning of parsed.warnings) {
-            notify(warning, 'warn', 7000);
+            // 2. Project JSON format
+            if (fileName.endsWith('.json') || fileName.endsWith('.photoeditooo')) {
+              const text = await file.text();
+              await reportAndYield(55, 'Deserializing layers…');
+              const project = await ProjectSerializer.deserialize(text);
+              report(90, 'Loading workspace…');
+
+              store.openDocumentSafe({
+                name: project.name,
+                width: project.width,
+                height: project.height,
+                layers: project.layers,
+                activeLayerId: project.activeLayerId || project.layers[0]?.id,
+              });
+              notify(`Loaded Project: ${project.name}`, 'success');
+              reportCanvasWarnings();
+              return;
+            }
+
+            // 3. Standard Raster Image (PNG, JPG, WEBP, SVG)
+            report(45, 'Decoding image pixels…');
+            const layer = await ImageLoader.loadFileToLayer(file);
+            report(90, 'Loading workspace…');
+            store.openDocumentSafe({
+              name: file.name,
+              width: layer.width,
+              height: layer.height,
+              layers: [layer],
+              activeLayerId: layer.id,
+            });
+            notify(`Loaded Image: ${file.name}`, 'success');
+            reportCanvasWarnings();
           }
-          reportCanvasWarnings();
-          return;
-        }
-
-        // 2. Project JSON format
-        if (fileName.endsWith('.json') || fileName.endsWith('.photoeditooo')) {
-          const text = await file.text();
-          const project = await ProjectSerializer.deserialize(text);
-
-          store.openDocumentSafe({
-            name: project.name,
-            width: project.width,
-            height: project.height,
-            layers: project.layers,
-            activeLayerId: project.activeLayerId || project.layers[0]?.id,
-          });
-          notify(`Loaded Project: ${project.name}`, 'success');
-          reportCanvasWarnings();
-          return;
-        }
-
-        // 3. Standard Raster Image (PNG, JPG, WEBP, SVG)
-        const layer = await ImageLoader.loadFileToLayer(file);
-        store.openDocumentSafe({
-          name: file.name,
-          width: layer.width,
-          height: layer.height,
-          layers: [layer],
-          activeLayerId: layer.id,
-        });
-        notify(`Loaded Image: ${file.name}`, 'success');
-        reportCanvasWarnings();
+        );
       } catch (err: any) {
         console.error('Failed to load file:', err);
         notify('Could not open file: ' + (err?.message || 'Unsupported format'), 'error');
@@ -458,8 +484,19 @@ export const App: React.FC = () => {
 
     const executeOpenUrl = async () => {
       try {
-        const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
-        applyLayer(layer);
+        await runWithProgress(
+          {
+            label: 'Loading Image from URL',
+            detail: `Fetching ${parsedName}…`,
+            percent: null,
+            completeDetail: 'Image loaded',
+          },
+          async ({ report }) => {
+            const layer = await ImageLoader.loadUrlToLayer(url, parsedName);
+            report(92, 'Opening document…');
+            applyLayer(layer);
+          }
+        );
       } catch (err: any) {
         console.error('Failed to load URL image:', err);
         const msg = String(err?.message || '');
@@ -498,50 +535,74 @@ export const App: React.FC = () => {
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
 
     try {
-      if (format === 'psd') {
-        const { PsdHandler } = await import('./core/io/PsdHandler');
-        const warnings = PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
-        for (const warning of warnings) {
-          notify(warning, 'warn', 7000);
-        }
-      } else if (format === 'svg') {
-        const { SvgExporter } = await import('./core/io/SvgExporter');
-        const warnings = SvgExporter.download(layers, doc.width, doc.height, baseName);
-        for (const warning of warnings) {
-          notify(warning, 'warn', 7000);
-        }
-      } else if (format === 'tiff' || format === 'pdf') {
-        // Print formats: flatten the composite, then encode at 300 DPI.
-        const exportCanvas = createCanvas(doc.width, doc.height);
-        const exportCtx = exportCanvas.getContext('2d');
-        if (!exportCtx) throw new Error('Could not create the export canvas');
-        Compositor.compositeLayers(layers, exportCtx, doc.width, doc.height);
+      await runWithProgress(
+        {
+          label: `Exporting ${format.toUpperCase()}`,
+          detail: 'Compositing layers…',
+          percent: 20,
+          completeDetail: `Saved ${baseName}.${format}`,
+        },
+        async ({ report, reportAndYield }) => {
+          if (format === 'psd') {
+            await reportAndYield(45, 'Encoding PSD layers…');
+            const { PsdHandler } = await import('./core/io/PsdHandler');
+            const warnings = PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
+            for (const warning of warnings) {
+              notify(warning, 'warn', 7000);
+            }
+          } else if (format === 'svg') {
+            await reportAndYield(45, 'Building SVG vectors…');
+            const { SvgExporter } = await import('./core/io/SvgExporter');
+            const warnings = SvgExporter.download(layers, doc.width, doc.height, baseName);
+            for (const warning of warnings) {
+              notify(warning, 'warn', 7000);
+            }
+          } else if (format === 'tiff' || format === 'pdf') {
+            // Print formats: flatten the composite, then encode at 300 DPI.
+            await reportAndYield(40, 'Flattening canvas at 300 DPI…');
+            const exportCanvas = createCanvas(doc.width, doc.height);
+            const exportCtx = exportCanvas.getContext('2d');
+            if (!exportCtx) throw new Error('Could not create the export canvas');
+            Compositor.compositeLayers(layers, exportCtx, doc.width, doc.height);
 
-        const software = `PhotoEditooo ${APP_VERSION}`;
-        if (format === 'tiff') {
-          const { TiffEncoder } = await import('./core/io/TiffEncoder');
-          const bytes = TiffEncoder.encodeCanvas(exportCanvas, { dpi: 300, software });
-          downloadBytes(bytes, `${baseName}.tiff`, 'image/tiff');
-        } else {
-          const { PdfExporter } = await import('./core/io/PdfExporter');
-          const bytes = await PdfExporter.encodeCanvas(exportCanvas, {
-            dpi: 300,
-            title: baseName,
-            software,
-          });
-          downloadBytes(bytes, `${baseName}.pdf`, 'application/pdf');
+            const software = `PhotoEditooo ${APP_VERSION}`;
+            if (format === 'tiff') {
+              await reportAndYield(72, 'Encoding TIFF image…');
+              const { TiffEncoder } = await import('./core/io/TiffEncoder');
+              const bytes = TiffEncoder.encodeCanvas(exportCanvas, { dpi: 300, software });
+              downloadBytes(bytes, `${baseName}.tiff`, 'image/tiff');
+            } else {
+              await reportAndYield(72, 'Encoding PDF document…');
+              const { PdfExporter } = await import('./core/io/PdfExporter');
+              const bytes = await PdfExporter.encodeCanvas(exportCanvas, {
+                dpi: 300,
+                title: baseName,
+                software,
+              });
+              downloadBytes(bytes, `${baseName}.pdf`, 'application/pdf');
+            }
+          } else if (format === 'json') {
+            await reportAndYield(50, 'Serializing project…');
+            ProjectSerializer.downloadProject({
+              name: baseName,
+              width: doc.width,
+              height: doc.height,
+              layers,
+              activeLayerId: store.activeLayerId,
+            });
+          } else {
+            await reportAndYield(55, `Encoding ${format.toUpperCase()} image…`);
+            await ImageExporter.downloadImage(
+              layers,
+              doc.width,
+              doc.height,
+              baseName,
+              format as ExportFormat
+            );
+          }
+          report(95, 'Starting download…');
         }
-      } else if (format === 'json') {
-        ProjectSerializer.downloadProject({
-          name: baseName,
-          width: doc.width,
-          height: doc.height,
-          layers,
-          activeLayerId: store.activeLayerId,
-        });
-      } else {
-        await ImageExporter.downloadImage(layers, doc.width, doc.height, baseName, format as ExportFormat);
-      }
+      );
       store.setDirty(false);
       // Keep the crash-recovery slot: exporting is not a guarantee that the tab
       // survives the next minute, and the snapshot is the only copy of unsaved work.
@@ -609,10 +670,11 @@ export const App: React.FC = () => {
           <span className="text-pea-border">|</span>
           <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
         </div>
-        <div className="hidden sm:flex items-center space-x-3 text-[10px] text-pea-text/50">
-          <span>Space + Drag to Pan</span>
-          <span>•</span>
-          <span>Scroll to Zoom</span>
+        <div className="flex items-center space-x-3 text-[10px] text-pea-text/50">
+          <StatusBarProgress />
+          <span className="hidden sm:inline">Space + Drag to Pan</span>
+          <span className="hidden sm:inline">•</span>
+          <span className="hidden sm:inline">Scroll to Zoom</span>
         </div>
       </div>
 
@@ -657,6 +719,7 @@ export const App: React.FC = () => {
       </Suspense>
       <GlobalContextMenu />
       <CommandPalette />
+      <OperationProgressOverlay />
       <ToastContainer />
     </div>
   );

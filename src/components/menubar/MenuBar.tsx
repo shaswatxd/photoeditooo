@@ -7,6 +7,7 @@ import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
 import { Layers, Settings, Search } from 'lucide-react';
 
 interface MenuBarProps {
@@ -61,48 +62,84 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
   const applyActiveLayerFilter = (name: string, filterFn: (imgData: ImageData) => void) => {
     if (!activeLayer || activeLayer.locked) return;
-    const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-    filterFn(imgData);
-    activeLayer.ctx.putImageData(imgData, 0, 0);
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Filter: ${name}`);
+    void runWithProgress(
+      {
+        label: `Applying ${name}`,
+        detail: 'Reading layer pixels…',
+        percent: 18,
+        completeDetail: `${name} applied`,
+      },
+      async ({ report, reportAndYield }) => {
+        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+        await reportAndYield(52, `Processing ${name}…`);
+        filterFn(imgData);
+        report(88, 'Updating canvas…');
+        activeLayer.ctx.putImageData(imgData, 0, 0);
+        useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+        useEditorStore.getState().pushHistory(`Filter: ${name}`);
+      }
+    );
   };
 
   /** Red-eye fix for the active layer, limited to the selection when there is one. */
   const applyRedEyeRemoval = () => {
     if (!activeLayer || activeLayer.locked) return;
 
-    const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-    const mask = store.selectionMask;
-    const useMask = Boolean(mask && mask.hasSelection());
-    const fixed = Adjustments.applyRedEye(
-      imgData,
-      useMask ? (x, y) => mask.isInside(x + activeLayer.x, y + activeLayer.y) : undefined,
-      activeLayer.width
+    void runWithProgress(
+      {
+        label: 'Red Eye Removal',
+        detail: 'Scanning layer for red-eye pixels…',
+        percent: 20,
+        completeDetail: 'Red-eye scan complete',
+      },
+      async ({ report, reportAndYield }) => {
+        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+        const mask = store.selectionMask;
+        const useMask = Boolean(mask && mask.hasSelection());
+        await reportAndYield(58, 'Correcting red-eye regions…');
+        const fixed = Adjustments.applyRedEye(
+          imgData,
+          useMask ? (x, y) => mask.isInside(x + activeLayer.x, y + activeLayer.y) : undefined,
+          activeLayer.width
+        );
+
+        if (fixed === 0) {
+          notify('No red-eye pixels found on this layer', 'info');
+          return;
+        }
+
+        report(90, 'Updating layer…');
+        activeLayer.ctx.putImageData(imgData, 0, 0);
+        activeLayer.invalidateRenderCache();
+        useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+        useEditorStore.getState().pushHistory(`Filter: Red Eye Removal (${fixed} px)`);
+        notify(`Red-eye removed from ${fixed.toLocaleString()} pixels`, 'success');
+      }
     );
-
-    if (fixed === 0) {
-      notify('No red-eye pixels found on this layer', 'info');
-      return;
-    }
-
-    activeLayer.ctx.putImageData(imgData, 0, 0);
-    activeLayer.invalidateRenderCache();
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Filter: Red Eye Removal (${fixed} px)`);
-    notify(`Red-eye removed from ${fixed.toLocaleString()} pixels`, 'success');
   };
 
   /** Scales the document into a social preset and downloads it. */
   const exportPreset = async (preset: (typeof SOCIAL_PRESETS)[number]) => {
     if (!store.hasDocument) return;
-    const ok = await ImageExporter.downloadPreset(
-      store.layers,
-      store.document.width,
-      store.document.height,
-      preset,
-      store.document.name.replace(/\.[^/.]+$/, ''),
-      'png'
+    const ok = await runWithProgress(
+      {
+        label: `Exporting ${preset.label}`,
+        detail: `Rendering ${preset.width}×${preset.height} PNG…`,
+        percent: 30,
+        completeDetail: 'Export complete',
+      },
+      async ({ report }) => {
+        const exported = await ImageExporter.downloadPreset(
+          store.layers,
+          store.document.width,
+          store.document.height,
+          preset,
+          store.document.name.replace(/\.[^/.]+$/, ''),
+          'png'
+        );
+        report(95, 'Starting download…');
+        return exported;
+      }
     );
     if (ok) {
       notify(`Exported ${preset.label} (${preset.width}×${preset.height})`, 'success');
@@ -366,7 +403,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // offered by the Edit menu, the Select menu and the phone menus, so each of
   // them must behave (and report) identically.
   const handleRemoveBackground = () => {
-    notify('Removing background…', 'info', 2000);
     void store.removeBackground().then((ok) => {
       if (ok) notify('Background removed', 'success');
       else notify('Could not remove background on active layer', 'warn');
@@ -374,7 +410,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   };
 
   const handleSelectSubject = () => {
-    notify('Isolating subject…', 'info', 2000);
     void store.selectSubject().then((ok) => {
       if (ok) notify('Subject selected', 'success');
       else notify('Could not clearly isolate subject', 'warn');
@@ -408,27 +443,60 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Blur Background (Portrait Bokeh AI)...',
       disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
       onClick: () => {
-        const ok = store.blurBackground(10);
-        if (ok) notify('Portrait background blur applied', 'success');
-        else notify('Could not detect distinct background', 'warn');
+        void runWithProgress(
+          {
+            label: 'Blurring Background',
+            detail: 'Isolating foreground subject…',
+            percent: 25,
+            completeDetail: 'Background bokeh applied',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(60, 'Applying portrait bokeh blur…');
+            const ok = store.blurBackground(10);
+            if (ok) notify('Portrait background blur applied', 'success');
+            else notify('Could not detect distinct background', 'warn');
+          }
+        );
       },
     },
     {
       label: 'Replace Background with Studio Backdrop...',
       disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
       onClick: () => {
-        const ok = store.replaceBackground(245, 245, 248);
-        if (ok) notify('Replaced background with studio backdrop', 'success');
-        else notify('Could not detect distinct subject', 'warn');
+        void runWithProgress(
+          {
+            label: 'Replacing Background',
+            detail: 'Detecting subject silhouette…',
+            percent: 25,
+            completeDetail: 'Studio backdrop applied',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(62, 'Compositing studio backdrop…');
+            const ok = store.replaceBackground(245, 245, 248);
+            if (ok) notify('Replaced background with studio backdrop', 'success');
+            else notify('Could not detect distinct subject', 'warn');
+          }
+        );
       },
     },
     {
       label: 'Privacy Face Blur (AI)...',
       disabled: !store.hasDocument || isLayerLocked,
       onClick: () => {
-        const ok = store.blurFaces(14);
-        if (ok) notify('Detected facial regions blurred for privacy', 'success');
-        else notify('No prominent faces detected on this layer', 'info');
+        void runWithProgress(
+          {
+            label: 'Privacy Face Blur',
+            detail: 'Scanning for facial regions…',
+            percent: 25,
+            completeDetail: 'Face blur complete',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(65, 'Blurring detected faces…');
+            const ok = store.blurFaces(14);
+            if (ok) notify('Detected facial regions blurred for privacy', 'success');
+            else notify('No prominent faces detected on this layer', 'info');
+          }
+        );
       },
     },
     {
@@ -464,9 +532,20 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Content-Aware Fill...',
       disabled: isLayerLocked || !store.selectionMask.hasSelection(),
       onClick: () => {
-        const ok = store.contentAwareFill();
-        if (ok) notify('Content-Aware Fill applied', 'success');
-        else notify('Could not perform Content-Aware Fill on empty selection', 'warn');
+        void runWithProgress(
+          {
+            label: 'Content-Aware Fill',
+            detail: 'Analyzing surrounding pixels…',
+            percent: 25,
+            completeDetail: 'Fill complete',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(60, 'Synthesizing texture fill…');
+            const ok = store.contentAwareFill();
+            if (ok) notify('Content-Aware Fill applied', 'success');
+            else notify('Could not perform Content-Aware Fill on empty selection', 'warn');
+          }
+        );
       },
     },
     { divider: true },
@@ -878,9 +957,20 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Create Layer Mask from Subject (AI)',
       disabled: !store.hasDocument || isLayerLocked,
       onClick: () => {
-        const ok = store.createMaskFromSubject();
-        if (ok) notify('Created Layer Mask from AI Subject', 'success');
-        else notify('Could not clearly isolate subject', 'warn');
+        void runWithProgress(
+          {
+            label: 'Creating Subject Mask',
+            detail: 'Detecting primary subject…',
+            percent: 28,
+            completeDetail: 'Layer mask created',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(68, 'Generating layer mask…');
+            const ok = store.createMaskFromSubject();
+            if (ok) notify('Created Layer Mask from AI Subject', 'success');
+            else notify('Could not clearly isolate subject', 'warn');
+          }
+        );
       },
     },
     {
@@ -1430,18 +1520,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         >
           <Settings size={13} />
         </button>
-        <a
-          href="https://github.com/shaswatxd"
-          target="_blank"
-          rel="noopener noreferrer"
-          title="ShaswatCrafts on GitHub"
-          aria-label="ShaswatCrafts on GitHub"
-          className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
-        >
-          <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
-            <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
-          </svg>
-        </a>
 
         {/* Mobile right sidebar toggle */}
         <div className="flex items-center md:hidden">

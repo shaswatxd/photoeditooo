@@ -57,6 +57,33 @@ body {
   display: none;
 }
 
+@keyframes progress-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes progress-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(200%);
+  }
+}
+
+.progress-bar-indeterminate {
+  width: 40%;
+  animation: progress-indeterminate 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.progress-bar-shimmer {
+  animation: progress-shimmer 1.6s linear infinite;
+}
+
 /* Full-height shell: 100vh is the fallback, 100dvh tracks the mobile browser chrome
    so the status bar is not hidden behind the iOS/Android address bar. */
 .app-shell {

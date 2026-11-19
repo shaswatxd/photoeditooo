@@ -7,6 +7,7 @@ import { PdfExporter } from '../../core/io/PdfExporter';
 import { SvgExporter } from '../../core/io/SvgExporter';
 import { downloadBytes } from '../../core/io/download';
 import { notify } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
 import { X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'tiff' | 'pdf' | 'svg';
@@ -216,68 +217,85 @@ export const ExportModal: React.FC = () => {
     setIsExporting(true);
 
     try {
-      const source = renderSourceCanvas();
-      if (!source) throw new Error('Unable to render export canvas');
-
-      // Create target output canvas scaled to requested width and height
-      const targetCanvas = createCanvas(width, height);
-      const tCtx = targetCanvas.getContext('2d');
-      if (!tCtx) throw new Error('Unable to initialize export context');
-
-      if (useMatte || format === 'jpeg') {
-        tCtx.fillStyle = matte;
-        tCtx.fillRect(0, 0, width, height);
-      }
-      tCtx.imageSmoothingEnabled = true;
-      tCtx.imageSmoothingQuality = 'high';
-      tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, width, height);
-
       const safeBase = sanitizeFilename(filename, 'export');
-      const q = Math.max(0.01, Math.min(1.0, quality / 100));
+      await runWithProgress(
+        {
+          label: `Exporting ${format.toUpperCase()}`,
+          detail: 'Compositing layers…',
+          percent: 20,
+          completeDetail: `Saved ${safeBase}.${format === 'jpeg' ? 'jpg' : format}`,
+        },
+        async ({ report, reportAndYield }) => {
+          const source = renderSourceCanvas();
+          if (!source) throw new Error('Unable to render export canvas');
 
-      if (format === 'tiff') {
-        const bytes = TiffEncoder.encodeCanvas(targetCanvas, {
-          dpi,
-          alpha: !useMatte,
-          software: 'PhotoEditooo',
-        });
-        downloadBytes(bytes, `${safeBase}.tiff`, 'image/tiff');
-      } else if (format === 'pdf') {
-        const bytes = await PdfExporter.encodeCanvas(targetCanvas, {
-          dpi,
-          title: safeBase,
-          software: 'PhotoEditooo',
-          jpegQuality: q,
-        });
-        downloadBytes(bytes, `${safeBase}.pdf`, 'application/pdf');
-      } else if (format === 'svg') {
-        SvgExporter.download(layers, width, height, safeBase);
-      } else {
-        const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-        const ext = format === 'jpeg' ? 'jpg' : format;
+          await reportAndYield(48, `Scaling to ${width}×${height} px…`);
+          // Create target output canvas scaled to requested width and height
+          const targetCanvas = createCanvas(width, height);
+          const tCtx = targetCanvas.getContext('2d');
+          if (!tCtx) throw new Error('Unable to initialize export context');
 
-        if (typeof targetCanvas.toBlob === 'function') {
-          targetCanvas.toBlob((blob) => {
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.download = `${safeBase}.${ext}`;
-            a.href = url;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }, mime, q);
-        } else if (typeof targetCanvas.toDataURL === 'function') {
-          const dataUrl = targetCanvas.toDataURL(mime, q);
-          const a = document.createElement('a');
-          a.download = `${safeBase}.${ext}`;
-          a.href = dataUrl;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
+          if (useMatte || format === 'jpeg') {
+            tCtx.fillStyle = matte;
+            tCtx.fillRect(0, 0, width, height);
+          }
+          tCtx.imageSmoothingEnabled = true;
+          tCtx.imageSmoothingQuality = 'high';
+          tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, width, height);
+
+          const q = Math.max(0.01, Math.min(1.0, quality / 100));
+          await reportAndYield(74, `Encoding ${format.toUpperCase()}…`);
+
+          if (format === 'tiff') {
+            const bytes = TiffEncoder.encodeCanvas(targetCanvas, {
+              dpi,
+              alpha: !useMatte,
+              software: 'PhotoEditooo',
+            });
+            downloadBytes(bytes, `${safeBase}.tiff`, 'image/tiff');
+          } else if (format === 'pdf') {
+            const bytes = await PdfExporter.encodeCanvas(targetCanvas, {
+              dpi,
+              title: safeBase,
+              software: 'PhotoEditooo',
+              jpegQuality: q,
+            });
+            downloadBytes(bytes, `${safeBase}.pdf`, 'application/pdf');
+          } else if (format === 'svg') {
+            SvgExporter.download(layers, width, height, safeBase);
+          } else {
+            const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+            const ext = format === 'jpeg' ? 'jpg' : format;
+
+            if (typeof targetCanvas.toBlob === 'function') {
+              await new Promise<void>((resolve) => {
+                targetCanvas.toBlob((blob) => {
+                  if (blob) {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.download = `${safeBase}.${ext}`;
+                    a.href = url;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  }
+                  resolve();
+                }, mime, q);
+              });
+            } else if (typeof targetCanvas.toDataURL === 'function') {
+              const dataUrl = targetCanvas.toDataURL(mime, q);
+              const a = document.createElement('a');
+              a.download = `${safeBase}.${ext}`;
+              a.href = dataUrl;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+            }
+          }
+          report(96, 'Starting download…');
         }
-      }
+      );
 
       notify(`Successfully exported ${safeBase}.${format === 'jpeg' ? 'jpg' : format}`, 'success');
       openModal(null);
@@ -292,46 +310,61 @@ export const ExportModal: React.FC = () => {
     if (isExporting) return;
     setIsExporting(true);
     try {
-      const source = renderSourceCanvas();
-      if (!source) throw new Error('Unable to render export canvas');
       const safeBase = sanitizeFilename(filename, 'export');
-      const q = Math.max(0.01, Math.min(1.0, quality / 100));
-      const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-      const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+      await runWithProgress(
+        {
+          label: 'Exporting 1x + 2x Retina Pack',
+          detail: 'Compositing source canvas…',
+          percent: 15,
+          completeDetail: 'Retina pack exported',
+        },
+        async ({ report, reportAndYield }) => {
+          const source = renderSourceCanvas();
+          if (!source) throw new Error('Unable to render export canvas');
+          const q = Math.max(0.01, Math.min(1.0, quality / 100));
+          const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+          const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
 
-      for (const scale of [1, 2]) {
-        const w = Math.max(1, Math.round(doc.width * scale));
-        const h = Math.max(1, Math.round(doc.height * scale));
-        const targetCanvas = createCanvas(w, h);
-        const tCtx = targetCanvas.getContext('2d');
-        if (!tCtx) continue;
-        if (useMatte || format === 'jpeg') {
-          tCtx.fillStyle = matte;
-          tCtx.fillRect(0, 0, w, h);
-        }
-        tCtx.imageSmoothingEnabled = true;
-        tCtx.imageSmoothingQuality = 'high';
-        tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, w, h);
+          for (const scale of [1, 2]) {
+            const w = Math.max(1, Math.round(doc.width * scale));
+            const h = Math.max(1, Math.round(doc.height * scale));
+            await reportAndYield(
+              scale === 1 ? 38 : 75,
+              `Encoding @${scale}x (${w}×${h} px)…`
+            );
+            const targetCanvas = createCanvas(w, h);
+            const tCtx = targetCanvas.getContext('2d');
+            if (!tCtx) continue;
+            if (useMatte || format === 'jpeg') {
+              tCtx.fillStyle = matte;
+              tCtx.fillRect(0, 0, w, h);
+            }
+            tCtx.imageSmoothingEnabled = true;
+            tCtx.imageSmoothingQuality = 'high';
+            tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, w, h);
 
-        const suffix = scale === 1 ? '@1x' : '@2x';
-        if (typeof targetCanvas.toBlob === 'function') {
-          await new Promise<void>((resolve) => {
-            targetCanvas.toBlob((blob) => {
-              if (blob) {
-                const url = URL.createObjectURL(blob);
-                const a = document.createElement('a');
-                a.download = `${safeBase}${suffix}.${ext}`;
-                a.href = url;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                setTimeout(() => URL.revokeObjectURL(url), 1000);
-              }
-              resolve();
-            }, mime, q);
-          });
+            const suffix = scale === 1 ? '@1x' : '@2x';
+            if (typeof targetCanvas.toBlob === 'function') {
+              await new Promise<void>((resolve) => {
+                targetCanvas.toBlob((blob) => {
+                  if (blob) {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.download = `${safeBase}${suffix}.${ext}`;
+                    a.href = url;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  }
+                  resolve();
+                }, mime, q);
+              });
+            }
+          }
+          report(98, 'Downloads triggered…');
         }
-      }
+      );
       notify(`Exported ${safeBase}@1x and @2x pack!`, 'success');
       openModal(null);
     } catch (err: any) {

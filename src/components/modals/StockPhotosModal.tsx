@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ImageLoader } from '../../core/io/ImageLoader';
+import { runWithProgress } from '../../store/useProgressStore';
 import {
   X,
   Search,
@@ -17,7 +18,18 @@ export interface StockPhoto {
   title: string;
   author: string;
   authorUrl?: string;
-  category: 'All' | 'Nature' | 'Urban' | 'Portraits' | 'Textures' | 'Tech' | 'Studio';
+  category:
+    | 'All'
+    | 'Nature'
+    | 'Urban'
+    | 'Portraits'
+    | 'Textures'
+    | 'Tech'
+    | 'Studio'
+    | 'Food'
+    | 'Cars'
+    | 'Space'
+    | 'Abstract';
   thumbUrl: string;
   fullUrl: string;
   width: number;
@@ -476,6 +488,336 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
     width: 1920,
     height: 1280,
   },
+
+  // Food & Culinary
+  {
+    id: 'food-1',
+    title: 'Artisan Espresso Latte Art',
+    author: 'Nathan Dumlao',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1509042239860-f550ce710b93?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-2',
+    title: 'Gourmet Brioche Burger',
+    author: 'amirali mirhashemian',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-3',
+    title: 'Wood-Fired Neapolitan Pizza',
+    author: 'Ivan Torres',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-4',
+    title: 'Fresh Salmon Sushi Platter',
+    author: 'Mahmoud Fawzy',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-5',
+    title: 'Berry Pancakes Morning Stack',
+    author: 'Chad Montano',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1567620905732-2d1ec7ab7445?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-6',
+    title: 'Spiced Ramen Noodle Bowl',
+    author: 'Michele Blackwell',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-7',
+    title: 'Artisan Croissants Bakery',
+    author: 'Kavita Joshi',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'food-8',
+    title: 'Fresh Tropical Smoothie Bowl',
+    author: 'Brenda Godinez',
+    category: 'Food',
+    thumbUrl: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+
+  // Cars & Automotive
+  {
+    id: 'cars-1',
+    title: 'Matte Black Supercar Profile',
+    author: 'Campbell',
+    category: 'Cars',
+    thumbUrl: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'cars-2',
+    title: 'Red Sports Coupe Mountain Road',
+    author: 'Joey Banks',
+    category: 'Cars',
+    thumbUrl: 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1544636331-e26879cd4d9b?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'cars-3',
+    title: 'Neon Night Drift Street Car',
+    author: 'Stefan Rodriguez',
+    category: 'Cars',
+    thumbUrl: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'cars-4',
+    title: 'Vintage Classic Muscle Car',
+    author: 'Peter Broomfield',
+    category: 'Cars',
+    thumbUrl: 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1552519507-da3b142c6e3d?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'cars-5',
+    title: 'Cafe Racer Custom Motorcycle',
+    author: 'Harley-Davidson',
+    category: 'Cars',
+    thumbUrl: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1558981403-c5f9899a28bc?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'cars-6',
+    title: 'Luxury Cockpit Steering Wheel',
+    author: 'Samuele Errico Piccarini',
+    category: 'Cars',
+    thumbUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1549317661-bd32c8ce0db2?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+
+  // Space & Cosmos
+  {
+    id: 'space-1',
+    title: 'Milky Way Deep Starfield',
+    author: 'Jeremy Thomas',
+    category: 'Space',
+    thumbUrl: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'space-2',
+    title: 'Planet Earth From Orbit',
+    author: 'NASA',
+    category: 'Space',
+    thumbUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'space-3',
+    title: 'Crimson Nebula Star Cluster',
+    author: 'Bryan Goff',
+    category: 'Space',
+    thumbUrl: 'https://images.unsplash.com/photo-1464802686167-b939a6910659?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1464802686167-b939a6910659?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'space-4',
+    title: 'Full Moon Crater Detail',
+    author: 'Ganapathy Kumar',
+    category: 'Space',
+    thumbUrl: 'https://images.unsplash.com/photo-1522030299830-16b8d3d049fe?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1522030299830-16b8d3d049fe?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'space-5',
+    title: 'Astronaut Spacewalk Horizon',
+    author: 'NASA',
+    category: 'Space',
+    thumbUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'space-6',
+    title: 'Night Sky Silhouette Stargazer',
+    author: 'Greg Rakozy',
+    category: 'Space',
+    thumbUrl: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+
+  // Abstract & 3D Art
+  {
+    id: 'abstract-1',
+    title: '3D Iridescent Ribbon Flow',
+    author: 'Milad Fakurian',
+    category: 'Abstract',
+    thumbUrl: 'https://images.unsplash.com/photo-1618005198919-d3d4b5a92ead?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1618005198919-d3d4b5a92ead?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'abstract-2',
+    title: 'Holographic Silk Mesh Gradient',
+    author: 'Codioful',
+    category: 'Abstract',
+    thumbUrl: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1557682250-33bd709cbe85?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'abstract-3',
+    title: 'Neon Laser Light Trails',
+    author: 'Efe Kurnaz',
+    category: 'Abstract',
+    thumbUrl: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'abstract-4',
+    title: 'Frosted Glass Prism Waves',
+    author: 'Pawel Czerwinski',
+    category: 'Abstract',
+    thumbUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'abstract-5',
+    title: 'Golden Liquid Smoke Macro',
+    author: 'Pawel Czerwinski',
+    category: 'Abstract',
+    thumbUrl: 'https://images.unsplash.com/photo-1604076913837-52ab5629fba9?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1604076913837-52ab5629fba9?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'abstract-6',
+    title: 'Vibrant Acrylic Ink Splash',
+    author: 'Joel Filipe',
+    category: 'Abstract',
+    thumbUrl: 'https://images.unsplash.com/photo-1518640467707-6811f4a6ab73?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1518640467707-6811f4a6ab73?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+
+  // Extra Portraits, Nature, Urban & Studio
+  {
+    id: 'portrait-8',
+    title: 'Editorial Fashion Studio Close-Up',
+    author: 'Oladimeji Odunsi',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'portrait-9',
+    title: 'Neon Cyberpunk Street Portrait',
+    author: 'Alexandr Ivanov',
+    category: 'Portraits',
+    thumbUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'nature-11',
+    title: 'Desert Sand Dunes Sunset',
+    author: 'Mark Boss',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1509316975850-ff9c5deb0cd9?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'nature-12',
+    title: 'Tropical Emerald Waterfall',
+    author: 'Jeffrey Workman',
+    category: 'Nature',
+    thumbUrl: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'urban-9',
+    title: 'Golden Gate Fog Bridge',
+    author: 'Joseph Barrientos',
+    category: 'Urban',
+    thumbUrl: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
+  {
+    id: 'studio-7',
+    title: 'Minimal Product Podium Pastel',
+    author: 'Mockup Graphics',
+    category: 'Studio',
+    thumbUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=400&q=75',
+    fullUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1920&q=85',
+    width: 1920,
+    height: 1280,
+  },
 ];
 
 const CATEGORIES: Array<StockPhoto['category']> = [
@@ -486,7 +828,89 @@ const CATEGORIES: Array<StockPhoto['category']> = [
   'Textures',
   'Tech',
   'Studio',
+  'Food',
+  'Cars',
+  'Space',
+  'Abstract',
 ];
+
+const CATEGORY_PHOTO_SEEDS: Record<StockPhoto['category'], string[]> = {
+  All: ['landscape', 'cityscape', 'architecture', 'sunset', 'ocean', 'forest'],
+  Nature: ['mountain landscape', 'waterfall forest', 'ocean sunset', 'aurora night sky', 'desert dunes', 'autumn forest'],
+  Urban: ['city skyline night', 'tokyo street neon', 'modern architecture', 'bridge city fog', 'street photography'],
+  Portraits: ['portrait photography', 'fashion portrait', 'street portrait', 'silhouette sunset'],
+  Textures: ['marble texture', 'concrete texture', 'wood grain macro', 'water ripples', 'stone texture'],
+  Tech: ['neon cyberpunk', 'computer setup', 'circuit board', 'server room', 'futuristic lights'],
+  Studio: ['minimalist still life', 'botanical shadow', 'pastel interior', 'ceramic minimalist'],
+  Food: ['coffee latte art', 'gourmet burger', 'sushi platter', 'artisan bakery', 'italian pizza'],
+  Cars: ['sports car', 'classic vintage car', 'motorcycle road', 'supercar racing'],
+  Space: ['milky way galaxy', 'nebula space', 'full moon crater', 'planet earth orbit'],
+  Abstract: ['abstract fluid art', 'colorful smoke', 'neon light trails', 'prism rainbow'],
+};
+
+async function fetchPicsumBatch(page: number, limit = 20): Promise<StockPhoto[]> {
+  const res = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=${limit}`);
+  if (!res.ok) throw new Error('Picsum fetch failed');
+  const rows = (await res.json()) as Array<{
+    id: string;
+    author: string;
+    width: number;
+    height: number;
+  }>;
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => ({
+    id: `picsum-${row.id}`,
+    title: `Editorial Photo #${row.id}`,
+    author: row.author || 'Picsum Photographer',
+    category: 'All',
+    thumbUrl: `https://picsum.photos/id/${row.id}/480/340`,
+    fullUrl: `https://picsum.photos/id/${row.id}/1920/1280`,
+    width: Math.min(1920, row.width || 1920),
+    height: Math.min(1280, row.height || 1280),
+  }));
+}
+
+async function fetchWikimediaBatch(
+  query: string,
+  offset: number,
+  category: StockPhoto['category'],
+  limit = 20
+): Promise<StockPhoto[]> {
+  const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
+    query + ' filetype:bitmap'
+  )}&gsroffset=${offset}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
+
+  const res = await fetch(endpoint);
+  if (!res.ok) throw new Error('Wikimedia fetch failed');
+  const data = await res.json();
+  const pages = data?.query?.pages;
+  if (!pages || typeof pages !== 'object') return [];
+
+  const results: StockPhoto[] = [];
+  for (const key of Object.keys(pages)) {
+    const page = pages[key];
+    const info = page?.imageinfo?.[0];
+    if (info && info.url && info.mime && info.mime.startsWith('image/')) {
+      if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
+      const w = info.width || 1920;
+      const h = info.height || 1080;
+      const cleanTitle = (page.title || 'Wikimedia Photo')
+        .replace(/^File:/i, '')
+        .replace(/\.[^.]+$/, '');
+      results.push({
+        id: `wiki-${page.pageid}`,
+        title: cleanTitle.length > 32 ? cleanTitle.slice(0, 32) + '...' : cleanTitle,
+        author: 'Wikimedia Commons',
+        category,
+        thumbUrl: info.thumburl || info.url,
+        fullUrl: info.url,
+        width: w,
+        height: h,
+      });
+    }
+  }
+  return results;
+}
 
 export const StockPhotosModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
@@ -502,6 +926,8 @@ export const StockPhotosModal: React.FC = () => {
   const [liveResults, setLiveResults] = useState<StockPhoto[]>([]);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [livePage, setLivePage] = useState(1);
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
@@ -583,76 +1009,94 @@ export const StockPhotosModal: React.FC = () => {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  // Handle Refresh / Shuffle Photos
+  // Handle Refresh / Fetch Brand-New Batch (works for All, every Category, and Search)
   const handleRefreshPhotos = useCallback(async () => {
     setIsRefreshing(true);
     setFailedImages({});
-    setRefreshCount((c) => c + 1);
+    const nextRefresh = refreshCount + 1;
+    setRefreshCount(nextRefresh);
 
     const query = searchQuery.trim();
-    if (!query) {
-      // Fast, guaranteed-working rotation of the verified curated photo catalog
-      setLiveResults([]);
-      setStatusMessage('Refreshed curated high-resolution photo catalog');
-      setTimeout(() => setStatusMessage(null), 2500);
-      setIsRefreshing(false);
-      return;
-    }
-
-    setStatusMessage(`Searching fresh photos for "${query}"...`);
+    const statusLabel = query || (selectedCategory === 'All' ? 'curated feed' : selectedCategory);
+    setStatusMessage(`Fetching fresh HD photos for "${statusLabel}"...`);
 
     try {
-      // Random offset so each click gets a genuinely different batch of photos
-      const randomOffset = Math.floor(Math.random() * 30);
+      let fresh: StockPhoto[] = [];
+      if (!query && selectedCategory === 'All') {
+        // Picsum has 40+ pages of crisp real photography
+        const randomPage = 1 + Math.floor(Math.random() * 35);
+        fresh = await fetchPicsumBatch(randomPage, 20);
+        setLivePage(randomPage);
+      } else {
+        const seeds = CATEGORY_PHOTO_SEEDS[selectedCategory] || CATEGORY_PHOTO_SEEDS.All;
+        const effectiveQuery = query || seeds[nextRefresh % seeds.length];
+        const randomOffset = Math.floor(Math.random() * 40);
+        fresh = await fetchWikimediaBatch(effectiveQuery, randomOffset, selectedCategory, 20);
+        setLivePage(1);
+      }
 
-      const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-        query + ' filetype:bitmap'
-      )}&gsroffset=${randomOffset}&gsrlimit=20&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
-
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error('Refresh failed');
-      const data = await res.json();
-      const pages = data?.query?.pages;
-
-      if (pages && typeof pages === 'object') {
-        const fresh: StockPhoto[] = [];
-        for (const key of Object.keys(pages)) {
-          const page = pages[key];
-          const info = page?.imageinfo?.[0];
-          if (info && info.url && info.mime && info.mime.startsWith('image/')) {
-            if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
-            const w = info.width || 1920;
-            const h = info.height || 1080;
-            const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
-            fresh.push({
-              id: `refresh-${page.pageid}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              title: cleanTitle.length > 30 ? cleanTitle.slice(0, 30) + '...' : cleanTitle,
-              author: 'Wikimedia Commons',
-              category: selectedCategory,
-              thumbUrl: info.thumburl || info.url,
-              fullUrl: info.url,
-              width: w,
-              height: h,
-            });
-          }
-        }
-        if (fresh.length > 0) {
-          setLiveResults(fresh);
-          setStatusMessage(`Loaded ${fresh.length} fresh photos for "${query}"`);
-          setTimeout(() => setStatusMessage(null), 3000);
-          return;
-        }
+      if (fresh.length > 0) {
+        setLiveResults(fresh);
+        setStatusMessage(`Loaded ${fresh.length} fresh HD photos`);
+        setTimeout(() => setStatusMessage(null), 2800);
+        return;
       }
       throw new Error('No photos returned');
     } catch {
-      // Fallback: rotate curated photo pool
+      // Offline fallback: rotate curated photo pool
       setLiveResults([]);
-      setStatusMessage('Rotated curated photo catalog');
+      setStatusMessage('Rotated curated high-resolution photo catalog');
       setTimeout(() => setStatusMessage(null), 2500);
     } finally {
       setIsRefreshing(false);
     }
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, refreshCount]);
+
+  // Handle Load More Unlimited Photos (appends fresh unique HD photos)
+  const handleLoadMorePhotos = useCallback(async () => {
+    if (isLoadingMore) return;
+    setIsLoadingMore(true);
+    const nextPage = livePage + 1;
+
+    try {
+      const query = searchQuery.trim();
+      let more: StockPhoto[] = [];
+
+      if (!query && selectedCategory === 'All') {
+        more = await fetchPicsumBatch(nextPage, 20);
+      } else {
+        const seeds = CATEGORY_PHOTO_SEEDS[selectedCategory] || CATEGORY_PHOTO_SEEDS.All;
+        const effectiveQuery = query || seeds[(nextPage + refreshCount) % seeds.length];
+        const offset = ((nextPage - 1) % 5) * 20;
+        more = await fetchWikimediaBatch(effectiveQuery, offset, selectedCategory, 20);
+      }
+
+      if (more.length > 0) {
+        setLiveResults((prev) => {
+          const base =
+            prev.length > 0
+              ? prev
+              : selectedCategory === 'All'
+              ? CURATED_STOCK_PHOTOS
+              : CURATED_STOCK_PHOTOS.filter((p) => p.category === selectedCategory);
+          const seen = new Set(base.map((p) => p.id));
+          const unique = more.filter((p) => !seen.has(p.id));
+          return [...base, ...unique];
+        });
+        setLivePage(nextPage);
+        setStatusMessage(`Loaded ${more.length} more HD photos`);
+        setTimeout(() => setStatusMessage(null), 2200);
+      } else {
+        setStatusMessage('No more photos for this query — try Refresh New');
+        setTimeout(() => setStatusMessage(null), 2500);
+      }
+    } catch {
+      setStatusMessage('Could not fetch more photos (check internet connection)');
+      setTimeout(() => setStatusMessage(null), 2500);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, livePage, searchQuery, selectedCategory, refreshCount]);
 
   // Filter curated library & combine with dynamic results
   const displayedPhotos = useMemo(() => {
@@ -692,30 +1136,34 @@ export const StockPhotosModal: React.FC = () => {
     try {
       setLoadingPhotoId(photo.id);
       setStatusMessage(`Loading ${photo.title}...`);
-      const layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
-      openDocumentSafe({
-        name: photo.title,
-        width: layer.width,
-        height: layer.height,
-        layers: [layer],
-        activeLayerId: layer.id,
-      });
-      openModal(null);
-    } catch {
-      // If fullUrl fails, fallback to thumbUrl
-      try {
-        const layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
-        openDocumentSafe({
-          name: photo.title,
-          width: layer.width,
-          height: layer.height,
-          layers: [layer],
-          activeLayerId: layer.id,
-        });
-        openModal(null);
-      } catch (err: any) {
-        setStatusMessage(`Could not load image: ${err?.message || 'Network error'}`);
-      }
+      await runWithProgress(
+        {
+          label: 'Downloading Stock Photo',
+          detail: `Fetching ${photo.title} (HD)…`,
+          percent: 30,
+          completeDetail: 'Photo ready',
+        },
+        async ({ report }) => {
+          let layer;
+          try {
+            layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
+          } catch {
+            report(55, 'Retrying with standard resolution…');
+            layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
+          }
+          report(92, 'Opening project…');
+          openDocumentSafe({
+            name: photo.title,
+            width: layer.width,
+            height: layer.height,
+            layers: [layer],
+            activeLayerId: layer.id,
+          });
+          openModal(null);
+        }
+      );
+    } catch (err: any) {
+      setStatusMessage(`Could not load image: ${err?.message || 'Network error'}`);
     } finally {
       setLoadingPhotoId(null);
     }
@@ -729,17 +1177,28 @@ export const StockPhotosModal: React.FC = () => {
     try {
       setLoadingPhotoId(photo.id);
       setStatusMessage(`Inserting ${photo.title} as layer...`);
-      const layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
-      addLayer(layer);
-      openModal(null);
-    } catch {
-      try {
-        const layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
-        addLayer(layer);
-        openModal(null);
-      } catch (err: any) {
-        setStatusMessage(`Could not insert layer: ${err?.message || 'Network error'}`);
-      }
+      await runWithProgress(
+        {
+          label: 'Inserting Stock Photo',
+          detail: `Downloading ${photo.title}…`,
+          percent: 30,
+          completeDetail: 'Layer inserted',
+        },
+        async ({ report }) => {
+          let layer;
+          try {
+            layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
+          } catch {
+            report(55, 'Retrying with standard resolution…');
+            layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
+          }
+          report(92, 'Adding layer to canvas…');
+          addLayer(layer);
+          openModal(null);
+        }
+      );
+    } catch (err: any) {
+      setStatusMessage(`Could not insert layer: ${err?.message || 'Network error'}`);
     } finally {
       setLoadingPhotoId(null);
     }
@@ -764,14 +1223,11 @@ export const StockPhotosModal: React.FC = () => {
               <ImageIcon size={15} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-pea-bright flex items-center space-x-2">
-                <span>Stock Photos &amp; Studio Textures</span>
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-xs bg-pea-darkest text-sky-400 border border-pea-border">
-                  Royalty-Free HD
-                </span>
+              <h2 className="text-sm font-semibold text-pea-bright">
+                Stock Photos
               </h2>
               <p className="text-[11px] text-pea-text/70">
-                Search &amp; explore high-resolution photography ready to open as project or insert into layers
+                Browse royalty-free photos to open or insert as a layer
               </p>
             </div>
           </div>
@@ -794,7 +1250,7 @@ export const StockPhotosModal: React.FC = () => {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search nature, neon, studio, architecture, textures, cyberpunk, mountains..."
+              placeholder="Search photos..."
               className="w-full pl-9 pr-14 py-1.5 bg-pea-darkest border border-pea-border rounded-xs text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-pea-accent transition-colors"
             />
             {isSearchingOnline && (
@@ -833,16 +1289,16 @@ export const StockPhotosModal: React.FC = () => {
               ))}
             </div>
 
-            {/* Refresh / Shuffle Photos Button */}
+            {/* Refresh Button */}
             <button
               type="button"
               onClick={handleRefreshPhotos}
               disabled={isRefreshing}
               className="flex items-center space-x-1.5 px-2.5 py-1 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-              title="Get a fresh batch of photos"
+              title="Refresh photos"
             >
-              <RotateCw size={12} className={isRefreshing ? 'animate-spin text-sky-400' : 'text-sky-400'} />
-              <span>{isRefreshing ? 'Refreshing...' : 'Shuffle / Refresh'}</span>
+              <RotateCw size={12} className={isRefreshing ? 'animate-spin text-pea-text' : 'text-pea-text'} />
+              <span>{isRefreshing ? 'Loading…' : 'Refresh'}</span>
             </button>
           </div>
         </div>
@@ -975,12 +1431,29 @@ export const StockPhotosModal: React.FC = () => {
               })}
             </div>
           )}
+
+          {/* Load More */}
+          <div className="mt-5 mb-2 flex justify-center">
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={() => void handleLoadMorePhotos()}
+              className="px-4 py-1.5 rounded-xs bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright text-xs font-medium flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isLoadingMore ? (
+                <Loader2 size={13} className="animate-spin text-pea-text" />
+              ) : (
+                <PlusSquare size={13} className="text-pea-text" />
+              )}
+              <span>{isLoadingMore ? 'Loading…' : 'Load More'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Footer */}
         <div className="px-4 py-2.5 bg-pea-darkest border-t border-pea-border flex items-center justify-between text-xs text-pea-text/60 shrink-0">
           <div className="flex items-center space-x-2">
-            <span>High-resolution royalty-free photos curated for PhotoEditooo</span>
+            <span>{displayedPhotos.length} photos</span>
             {isRefreshing && (
               <span className="text-emerald-400 flex items-center space-x-1">
                 <Loader2 size={11} className="animate-spin" />

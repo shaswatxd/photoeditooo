@@ -24,6 +24,7 @@ import {
   Scan,
   Scissors,
   Columns2,
+  Loader2,
 } from 'lucide-react';
 import { notify } from '../common/ToastContainer';
 import { SelectionMode } from '../../types/editor';
@@ -341,15 +342,18 @@ export const ToolOptionsBar: React.FC = () => {
                 disabled={aiBusy}
                 onClick={async () => {
                   if (aiBusy) return;
-                  notify('Isolating subject with on-device model…', 'info', 2000);
                   const ok = await selectSubject();
                   if (ok) notify('Subject selected', 'success');
                   else notify('Could not clearly isolate subject', 'warn');
                 }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Isolate the primary subject (Select Subject)"
               >
-                <Scan size={11} className="text-sky-400" />
+                {aiBusy ? (
+                  <Loader2 size={11} className="text-sky-400 animate-spin" />
+                ) : (
+                  <Scan size={11} className="text-sky-400" />
+                )}
                 <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
               </button>
               <button
@@ -357,15 +361,18 @@ export const ToolOptionsBar: React.FC = () => {
                 disabled={aiBusy}
                 onClick={async () => {
                   if (aiBusy) return;
-                  notify('Removing background…', 'info', 2000);
                   const ok = await removeBackground();
                   if (ok) notify('Background removed', 'success');
                   else notify('Could not remove background on active layer', 'warn');
                 }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Remove Background on active layer"
               >
-                <Scissors size={11} className="text-pea-text" />
+                {aiBusy ? (
+                  <Loader2 size={11} className="text-sky-400 animate-spin" />
+                ) : (
+                  <Scissors size={11} className="text-pea-text" />
+                )}
                 <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
               </button>
             </div>
@@ -419,7 +426,6 @@ export const ToolOptionsBar: React.FC = () => {
                 disabled={aiBusy}
                 onClick={async () => {
                   if (aiBusy) return;
-                  notify('Isolating subject with on-device model…', 'info', 2000);
                   const ok = await selectSubject();
                   if (ok) notify('Subject selected', 'success');
                   else notify('Could not clearly isolate subject', 'warn');
@@ -427,7 +433,11 @@ export const ToolOptionsBar: React.FC = () => {
                 className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Isolate the primary subject with on-device segmentation"
               >
-                <Scan size={11} className={aiBusy ? 'text-sky-400 animate-pulse' : 'text-sky-400'} />
+                {aiBusy ? (
+                  <Loader2 size={11} className="text-sky-400 animate-spin" />
+                ) : (
+                  <Scan size={11} className="text-sky-400" />
+                )}
                 <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
               </button>
               <button
@@ -435,7 +445,6 @@ export const ToolOptionsBar: React.FC = () => {
                 disabled={aiBusy}
                 onClick={async () => {
                   if (aiBusy) return;
-                  notify('Removing background…', 'info', 2000);
                   const ok = await removeBackground();
                   if (ok) notify('Background removed', 'success');
                   else notify('Could not remove background on active layer', 'warn');
@@ -443,7 +452,11 @@ export const ToolOptionsBar: React.FC = () => {
                 className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Remove background on active layer (runs 100% offline in-browser)"
               >
-                <Scissors size={11} className={aiBusy ? 'text-pea-text animate-pulse' : 'text-pea-text'} />
+                {aiBusy ? (
+                  <Loader2 size={11} className="text-sky-400 animate-spin" />
+                ) : (
+                  <Scissors size={11} className="text-pea-text" />
+                )}
                 <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
               </button>
             </div>

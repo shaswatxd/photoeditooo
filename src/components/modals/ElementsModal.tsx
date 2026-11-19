@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   X,
@@ -9,6 +9,7 @@ import {
   RotateCw,
   Code2,
   Sliders,
+  Loader2,
 } from 'lucide-react';
 import {
   CREATOR_ELEMENTS,
@@ -17,8 +18,14 @@ import {
   CreatorElement,
   shuffleElements,
 } from '../../data/creatorElements';
+import {
+  fetchOnlineElements,
+  getSeedForCategory,
+  resolveElementSvg,
+} from '../../core/io/OnlineElements';
 import { Layer } from '../../core/Layer';
 import { notify } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
 
 interface PlacementOptions {
   scalePercent: number;
@@ -40,7 +47,7 @@ function applySvgTint(svg: string, tintEnabled: boolean, tintColor: string): str
 }
 
 /**
- * Converts an SVG string into a Layer sized for the canvas.
+ * Converts an SVG string (or remote SVG URL) into a Layer sized for the canvas.
  */
 async function svgElementToLayer(
   element: CreatorElement,
@@ -48,6 +55,8 @@ async function svgElementToLayer(
   targetHeight: number,
   options: PlacementOptions
 ): Promise<Layer> {
+  const rawSvg = await resolveElementSvg(element);
+
   return new Promise((resolve, reject) => {
     const ratioFactor = Math.max(0.15, Math.min(0.95, options.scalePercent / 100));
     const maxDimension = Math.min(targetWidth, targetHeight) * ratioFactor;
@@ -63,7 +72,7 @@ async function svgElementToLayer(
     renderW = Math.max(64, renderW);
     renderH = Math.max(64, renderH);
 
-    const processedSvg = applySvgTint(element.svg, options.tintEnabled, options.tintColor);
+    const processedSvg = applySvgTint(rawSvg, options.tintEnabled, options.tintColor);
     const blob = new Blob([processedSvg], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const img = new Image();
@@ -125,7 +134,11 @@ export const ElementsModal: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<ElementCategory>('All');
   const [isInserting, setIsInserting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
+  const [onlineBatchStep, setOnlineBatchStep] = useState(0);
+  const [onlineElements, setOnlineElements] = useState<CreatorElement[]>([]);
 
   // Placement customization controls
   const [scalePercent, setScalePercent] = useState(45);
@@ -141,6 +154,37 @@ export const ElementsModal: React.FC = () => {
   );
 
   const isOpen = modalOpen === 'elements';
+
+  // Live online search across 200,000+ Iconify vector stickers & icons
+  useEffect(() => {
+    if (!isOpen) return;
+    const trimmed = search.trim();
+    if (trimmed.length < 2) return;
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsSearchingOnline(true);
+      try {
+        const fetched = await fetchOnlineElements(trimmed, {
+          category: selectedCategory,
+          start: 0,
+          limit: 24,
+          signal: controller.signal,
+        });
+        setOnlineElements(fetched);
+        setOnlineBatchStep(1);
+      } catch {
+        // Ignore aborts / offline errors and keep local elements usable
+      } finally {
+        setIsSearchingOnline(false);
+      }
+    }, 350);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, search, selectedCategory]);
 
   const placementOptions: PlacementOptions = {
     scalePercent,
@@ -162,19 +206,79 @@ export const ElementsModal: React.FC = () => {
       return matchCat && matchSearch;
     });
 
-    return shuffleElements(base, refreshCount);
-  }, [search, selectedCategory, refreshCount]);
+    const localShuffled = shuffleElements(base, refreshCount);
+    if (onlineElements.length === 0) return localShuffled;
+
+    // Show fresh online elements first when user searched or refreshed, deduplicated by id
+    const seen = new Set<string>();
+    const merged: CreatorElement[] = [];
+    for (const item of [...onlineElements, ...localShuffled]) {
+      if (!seen.has(item.id)) {
+        seen.add(item.id);
+        merged.push(item);
+      }
+    }
+    return merged;
+  }, [search, selectedCategory, refreshCount, onlineElements]);
+
+  const handleRefreshStickers = useCallback(async () => {
+    setIsRefreshing(true);
+    const nextStep = refreshCount + 1;
+    setRefreshCount(nextStep);
+
+    try {
+      const query = search.trim() || getSeedForCategory(selectedCategory, nextStep);
+      const fresh = await fetchOnlineElements(query, {
+        category: selectedCategory,
+        start: 0,
+        limit: 24,
+      });
+      if (fresh.length > 0) {
+        setOnlineElements(fresh);
+        setOnlineBatchStep(1);
+        notify(`Loaded ${fresh.length} items for "${query}"`, 'info', 2000);
+      } else {
+        notify('Refreshed elements', 'info', 1800);
+      }
+    } catch {
+      notify('Refreshed local elements', 'info', 1800);
+    } finally {
+      setIsRefreshing(false);
+    }
+  }, [refreshCount, search, selectedCategory]);
+
+  const handleLoadMoreStickers = useCallback(async () => {
+    if (isLoadingMore) return;
+    setIsLoadingMore(true);
+    try {
+      const nextStep = onlineBatchStep + 1;
+      const trimmed = search.trim();
+      const query = trimmed || getSeedForCategory(selectedCategory, nextStep + refreshCount);
+      const start = trimmed ? nextStep * 24 : (nextStep % 4) * 24;
+      const more = await fetchOnlineElements(query, {
+        category: selectedCategory,
+        start,
+        limit: 24,
+      });
+
+      if (more.length > 0) {
+        setOnlineElements((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          const unique = more.filter((m) => !seen.has(m.id));
+          return [...prev, ...unique];
+        });
+        setOnlineBatchStep(nextStep);
+      } else {
+        notify('Try Refresh or another keyword for more stickers', 'info', 2200);
+      }
+    } catch {
+      notify('Could not load more online stickers (check internet)', 'warn', 2500);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, onlineBatchStep, search, selectedCategory, refreshCount]);
 
   if (!isOpen) return null;
-
-  const handleRefreshStickers = () => {
-    setIsRefreshing(true);
-    setRefreshCount((c) => c + 1);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      notify('Shuffled vector stickers & badges', 'info', 2000);
-    }, 250);
-  };
 
   const handleInsertAsLayer = async (element: CreatorElement) => {
     setIsInserting(true);
@@ -184,7 +288,19 @@ export const ElementsModal: React.FC = () => {
         return;
       }
 
-      const layer = await svgElementToLayer(element, doc.width, doc.height, placementOptions);
+      const layer = await runWithProgress(
+        {
+          label: 'Inserting Vector Asset',
+          detail: element.isOnline ? `Downloading "${element.title}"…` : `Rendering "${element.title}"…`,
+          percent: 35,
+          completeDetail: 'Layer inserted',
+        },
+        async ({ report }) => {
+          const created = await svgElementToLayer(element, doc.width, doc.height, placementOptions);
+          report(92, 'Adding to canvas…');
+          return created;
+        }
+      );
       addLayer(layer);
       setActiveTool('move');
       notify(`Added "${element.title}" as layer`, 'success', 2500);
@@ -201,7 +317,19 @@ export const ElementsModal: React.FC = () => {
     try {
       const canvasW = 1280;
       const canvasH = Math.round(canvasW / ((element.width || 200) / (element.height || 200)));
-      const layer = await svgElementToLayer(element, canvasW, canvasH, placementOptions);
+      const layer = await runWithProgress(
+        {
+          label: 'Opening Vector Project',
+          detail: element.isOnline ? `Downloading "${element.title}"…` : `Rendering "${element.title}"…`,
+          percent: 35,
+          completeDetail: 'Project ready',
+        },
+        async ({ report }) => {
+          const created = await svgElementToLayer(element, canvasW, canvasH, placementOptions);
+          report(92, 'Opening workspace…');
+          return created;
+        }
+      );
 
       openDocumentSafe({
         name: element.title,
@@ -255,16 +383,11 @@ export const ElementsModal: React.FC = () => {
               <Shapes size={16} />
             </div>
             <div>
-              <div className="flex items-center space-x-2">
-                <h2 className="text-sm font-bold text-pea-bright">
-                  Vector Stickers, Studio Badges &amp; UI Assets
-                </h2>
-                <span className="text-[10px] px-2 py-0.5 rounded-xs bg-pea-darkest text-sky-400 border border-pea-border font-mono">
-                  {CREATOR_ELEMENTS.length} Vector Assets
-                </span>
-              </div>
+              <h2 className="text-sm font-semibold text-pea-bright">
+                Elements &amp; Stickers
+              </h2>
               <p className="text-[11px] text-pea-muted">
-                Resolution-independent SVG badges, seals, UI components, callouts &amp; frames
+                Search and insert SVG stickers, icons, and badges
               </p>
             </div>
           </div>
@@ -438,13 +561,19 @@ export const ElementsModal: React.FC = () => {
                   autoFocus
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search youtube, 4k, approved, seal, audio, price, brutalist, wireframe, sale, arrow, hud..."
-                  className="w-full bg-pea-darkest border border-pea-border rounded-xs pl-9 pr-8 py-1.5 text-pea-bright text-xs sm:text-sm focus:outline-none focus:border-pea-accent transition-colors"
+                  placeholder="Search stickers, icons, badges..."
+                  className="w-full bg-pea-darkest border border-pea-border rounded-xs pl-9 pr-14 py-1.5 text-pea-bright text-xs sm:text-sm focus:outline-none focus:border-pea-accent transition-colors"
                 />
+                {isSearchingOnline && (
+                  <Loader2 size={14} className="animate-spin text-sky-400 absolute right-8" />
+                )}
                 {search && (
                   <button
                     type="button"
-                    onClick={() => setSearch('')}
+                    onClick={() => {
+                      setSearch('');
+                      setOnlineElements([]);
+                    }}
                     className="absolute right-2.5 text-pea-muted hover:text-pea-bright cursor-pointer"
                   >
                     <X size={14} />
@@ -461,7 +590,11 @@ export const ElementsModal: React.FC = () => {
                       <button
                         key={cat}
                         type="button"
-                        onClick={() => setSelectedCategory(cat)}
+                        onClick={() => {
+                          setSelectedCategory(cat);
+                          setOnlineElements([]);
+                          setOnlineBatchStep(0);
+                        }}
                         className={`px-2.5 py-1 rounded-xs whitespace-nowrap transition-colors cursor-pointer font-medium ${
                           isActive
                             ? 'bg-pea-accent text-white font-semibold'
@@ -474,16 +607,16 @@ export const ElementsModal: React.FC = () => {
                   })}
                 </div>
 
-                {/* Shuffle Stickers Button */}
+                {/* Refresh Button */}
                 <button
                   type="button"
-                  onClick={handleRefreshStickers}
+                  onClick={() => void handleRefreshStickers()}
                   disabled={isRefreshing}
                   className="flex items-center space-x-1.5 px-2.5 py-1 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                  title="Shuffle stickers order"
+                  title="Refresh elements"
                 >
-                  <RotateCw size={12} className={isRefreshing ? 'animate-spin text-sky-400' : 'text-sky-400'} />
-                  <span>{isRefreshing ? 'Shuffling...' : 'Shuffle'}</span>
+                  <RotateCw size={12} className={isRefreshing ? 'animate-spin text-pea-text' : 'text-pea-text'} />
+                  <span>{isRefreshing ? 'Loading…' : 'Refresh'}</span>
                 </button>
               </div>
             </div>
@@ -518,13 +651,24 @@ export const ElementsModal: React.FC = () => {
                         title={`Click to insert "${element.title}"`}
                         className="w-full h-28 flex items-center justify-center p-2.5 rounded-xs bg-[#0b0c10] border border-pea-border/40 cursor-pointer overflow-hidden relative group-hover:bg-[#151720] transition-colors"
                       >
-                        <div
-                          className="w-full h-full flex items-center justify-center pointer-events-none transition-transform group-hover:scale-105 [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-full [&_svg]:max-h-[84px] [&_svg]:object-contain"
-                          style={{ opacity: opacityPercent / 100 }}
-                          dangerouslySetInnerHTML={{
-                            __html: applySvgTint(element.svg, tintEnabled, tintColor),
-                          }}
-                        />
+                        {element.svgUrl ? (
+                          <img
+                            src={element.svgUrl}
+                            alt={element.title}
+                            loading="lazy"
+                            decoding="async"
+                            style={{ opacity: opacityPercent / 100 }}
+                            className="w-16 h-16 object-contain pointer-events-none transition-transform group-hover:scale-105"
+                          />
+                        ) : (
+                          <div
+                            className="w-full h-full flex items-center justify-center pointer-events-none transition-transform group-hover:scale-105 [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-full [&_svg]:max-h-[84px] [&_svg]:object-contain"
+                            style={{ opacity: opacityPercent / 100 }}
+                            dangerouslySetInnerHTML={{
+                              __html: applySvgTint(element.svg, tintEnabled, tintColor),
+                            }}
+                          />
+                        )}
 
                         {/* Quick Insert Overlay on Hover */}
                         <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 p-2">
@@ -572,6 +716,23 @@ export const ElementsModal: React.FC = () => {
                   ))}
                 </div>
               )}
+
+              {/* Load More */}
+              <div className="mt-5 mb-2 flex justify-center">
+                <button
+                  type="button"
+                  disabled={isLoadingMore}
+                  onClick={() => void handleLoadMoreStickers()}
+                  className="px-4 py-1.5 rounded-xs bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright text-xs font-medium flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isLoadingMore ? (
+                    <Loader2 size={13} className="animate-spin text-pea-text" />
+                  ) : (
+                    <Plus size={13} className="text-pea-text" />
+                  )}
+                  <span>{isLoadingMore ? 'Loading…' : 'Load More'}</span>
+                </button>
+              </div>
             </div>
           </>
         )}
@@ -579,7 +740,7 @@ export const ElementsModal: React.FC = () => {
         {/* Footer */}
         <div className="px-4 py-2.5 bg-pea-darker border-t border-pea-border flex items-center justify-between text-xs">
           <span className="text-pea-muted hidden sm:inline">
-            Showing {filteredElements.length} of {CREATOR_ELEMENTS.length} crisp SVG elements
+            {filteredElements.length} items
           </span>
           <div className="flex items-center space-x-2 ml-auto">
             <button

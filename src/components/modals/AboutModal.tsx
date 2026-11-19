@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
-import { APP_VERSION, DEVELOPER_CREDIT, DEVELOPER_NAME, APP_LICENSE } from '../../config/appInfo';
-import { X, ShieldCheck, Layers, Cpu, Sparkles, Heart } from 'lucide-react';
+import { APP_VERSION, APP_LICENSE } from '../../config/appInfo';
+import { X, ShieldCheck, Layers, Cpu, Sparkles } from 'lucide-react';
 
 export const AboutModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
@@ -109,15 +109,8 @@ export const AboutModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center space-x-2 px-2.5 py-2 rounded-xs bg-pea-accent/10 border border-pea-accent/40">
-            <Heart size={14} className="text-pink-400 shrink-0" />
-            <p className="text-[11px] text-pea-bright font-medium">{DEVELOPER_CREDIT}</p>
-          </div>
-
           <div className="pt-2 border-t border-pea-border/60 flex items-center justify-between text-[11px] text-pea-text">
-            <span>
-              {APP_LICENSE} License © 2026 {DEVELOPER_NAME}
-            </span>
+            <span>{APP_LICENSE} License © 2026 PhotoEditooo</span>
             <button
               type="button"
               onClick={() => openModal(null)}

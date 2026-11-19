@@ -6,6 +6,7 @@ import {
   FilterParams,
 } from '../../core/workers/filterJob';
 import { filterRunner } from '../../core/workers/FilterRunner';
+import { runWithProgress } from '../../store/useProgressStore';
 import { notify } from '../common/ToastContainer';
 import { X, ZoomIn, ZoomOut, Maximize2, Sliders, Loader2 } from 'lucide-react';
 
@@ -221,23 +222,49 @@ export const FilterGalleryModal: React.FC = () => {
     setIsApplying(true);
     setApplyError(null);
 
+    const filterLabel = selectedFilter
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+
     try {
-      const width = activeLayer.width;
-      const height = activeLayer.height;
-      const imgData = activeLayer.ctx.getImageData(0, 0, width, height);
+      const result = await runWithProgress(
+        {
+          label: `Applying ${filterLabel}`,
+          detail: 'Reading full-resolution layer…',
+          percent: 20,
+          cancellable: true,
+          onCancel: () => filterRunner.cancel(),
+          completeDetail: `${filterLabel} applied`,
+        },
+        async ({ report, reportAndYield }) => {
+          const width = activeLayer.width;
+          const height = activeLayer.height;
+          const imgData = activeLayer.ctx.getImageData(0, 0, width, height);
 
-      const result = await filterRunner.run(imgData.data, width, height, {
-        kind: 'filter',
-        filter: selectedFilter,
-        params,
-      });
+          await reportAndYield(
+            48,
+            filterRunner.isWorkerEnabled()
+              ? 'Processing filter in background worker…'
+              : 'Processing filter…'
+          );
 
-      const output = new ImageData(new Uint8ClampedArray(result.pixels), width, height);
-      activeLayer.ctx.putImageData(output, 0, 0);
-      activeLayer.invalidateRenderCache();
+          const runResult = await filterRunner.run(imgData.data, width, height, {
+            kind: 'filter',
+            filter: selectedFilter,
+            params,
+          });
 
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      pushHistory(`Filter Gallery (${selectedFilter})`);
+          report(90, 'Updating layer pixels…');
+          const output = new ImageData(new Uint8ClampedArray(runResult.pixels), width, height);
+          activeLayer.ctx.putImageData(output, 0, 0);
+          activeLayer.invalidateRenderCache();
+
+          useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+          pushHistory(`Filter Gallery (${selectedFilter})`);
+          return runResult;
+        }
+      );
 
       setLastDuration(result.durationMs);
       notify(

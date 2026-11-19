@@ -5,9 +5,12 @@ export type ElementCategory =
   | 'Sale & Badges'
   | 'Seals & Stamps'
   | 'UI & Callouts'
+  | 'Typography & Titles'
+  | 'Mockups & Devices'
   | 'Arrows & Pointers'
   | 'Geometric & Shapes'
   | 'VFX & Emojis'
+  | 'Festive & Lifestyle'
   | 'Frames & Ribbons';
 
 export interface CreatorElement {
@@ -18,6 +21,10 @@ export interface CreatorElement {
   width: number;
   height: number;
   svg: string;
+  /** Optional remote SVG URL for live unlimited Iconify vector assets. */
+  svgUrl?: string;
+  /** Marks elements loaded dynamically from the online vector catalog. */
+  isOnline?: boolean;
 }
 
 export const ELEMENT_CATEGORIES: ElementCategory[] = [
@@ -27,9 +34,12 @@ export const ELEMENT_CATEGORIES: ElementCategory[] = [
   'Sale & Badges',
   'Seals & Stamps',
   'UI & Callouts',
+  'Typography & Titles',
+  'Mockups & Devices',
   'Arrows & Pointers',
   'Geometric & Shapes',
   'VFX & Emojis',
+  'Festive & Lifestyle',
   'Frames & Ribbons',
 ];
 
@@ -1199,6 +1209,577 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
       <rect x="166" y="12" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
       <rect x="12" y="166" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
       <rect x="166" y="166" width="22" height="22" fill="none" stroke="#eab308" stroke-width="2.5"/>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 10. Extra Social & Creator Components
+  // ==========================================
+  {
+    id: 'social-whatsapp-badge',
+    title: 'WhatsApp Chat Badge',
+    category: 'Social & Creator',
+    tags: ['whatsapp', 'chat', 'message', 'social', 'contact', 'green'],
+    width: 120,
+    height: 120,
+    svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="waGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#4ade80"/>
+          <stop offset="100%" stop-color="#16a34a"/>
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="50" fill="url(#waGrad)"/>
+      <path d="M 60 28 C 42 28 28 42 28 59 C 28 65 30 71 33 76 L 28 92 L 45 87 C 50 90 55 91 60 91 C 78 91 92 77 92 59 C 92 42 78 28 60 28 Z" fill="none" stroke="#ffffff" stroke-width="6" stroke-linejoin="round"/>
+      <path d="M 48 47 C 46 47 44 50 44 53 C 44 62 54 73 66 75 C 70 76 74 73 75 70 C 75 68 74 66 71 65 L 66 63 C 64 62 63 63 61 65 C 58 64 54 60 53 57 C 55 55 55 54 54 52 L 52 48 C 51 47 50 47 48 47 Z" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'social-x-badge',
+    title: 'X (Twitter) Dark Icon',
+    category: 'Social & Creator',
+    tags: ['x', 'twitter', 'social', 'post', 'handle', 'creator'],
+    width: 120,
+    height: 120,
+    svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="10" width="100" height="100" rx="24" fill="#09090b" stroke="#3f3f46" stroke-width="3"/>
+      <path d="M 34 32 L 50 32 L 62 50 L 77 32 L 87 32 L 67 56 L 90 88 L 74 88 L 60 67 L 42 88 L 32 88 L 54 62 Z" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'social-linkedin-badge',
+    title: 'LinkedIn Pro Badge',
+    category: 'Social & Creator',
+    tags: ['linkedin', 'work', 'business', 'career', 'social', 'profile'],
+    width: 120,
+    height: 120,
+    svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="10" width="100" height="100" rx="22" fill="#0a66c2"/>
+      <circle cx="38" cy="39" r="7" fill="#ffffff"/>
+      <rect x="32" y="52" width="12" height="36" rx="2" fill="#ffffff"/>
+      <path d="M 54 52 L 65 52 L 65 57 C 68 53 73 51 79 51 C 89 51 94 58 94 69 L 94 88 L 82 88 L 82 71 C 82 65 79 62 74 62 C 69 62 66 65 66 71 L 66 88 L 54 88 Z" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'social-discord-pill',
+    title: 'Join Discord Community Pill',
+    category: 'Social & Creator',
+    tags: ['discord', 'community', 'gaming', 'server', 'join', 'pill'],
+    width: 300,
+    height: 82,
+    svg: `<svg viewBox="0 0 300 82" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="discGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#5865f2"/>
+          <stop offset="100%" stop-color="#4752c4"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="8" width="288" height="66" rx="33" fill="url(#discGrad)"/>
+      <circle cx="48" cy="41" r="20" fill="#ffffff" fill-opacity="0.18"/>
+      <circle cx="42" cy="41" r="4" fill="#ffffff"/>
+      <circle cx="54" cy="41" r="4" fill="#ffffff"/>
+      <path d="M 38 51 Q 48 56 58 51" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+      <text x="82" y="48" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="1">JOIN DISCORD</text>
+    </svg>`,
+  },
+  {
+    id: 'social-bell-notify',
+    title: 'Notification Bell Ring Badge',
+    category: 'Social & Creator',
+    tags: ['bell', 'notify', 'youtube', 'alert', 'subscribe', 'ring'],
+    width: 120,
+    height: 120,
+    svg: `<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="60" cy="60" r="50" fill="#1e293b" stroke="#f59e0b" stroke-width="4"/>
+      <path d="M 60 28 C 46 28 38 38 38 52 L 38 68 L 30 78 L 90 78 L 82 68 L 82 52 C 82 38 74 28 60 28 Z" fill="#fbbf24"/>
+      <circle cx="60" cy="86" r="7" fill="#f59e0b"/>
+      <circle cx="84" cy="36" r="10" fill="#ef4444" stroke="#1e293b" stroke-width="3"/>
+    </svg>`,
+  },
+  {
+    id: 'social-link-in-bio',
+    title: 'Link In Bio Pill',
+    category: 'Social & Creator',
+    tags: ['link', 'bio', 'instagram', 'reels', 'tiktok', 'cta', 'pill'],
+    width: 280,
+    height: 76,
+    svg: `<svg viewBox="0 0 280 76" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="bioGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#ec4899"/>
+          <stop offset="100%" stop-color="#8b5cf6"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="8" width="268" height="60" rx="30" fill="url(#bioGrad)"/>
+      <circle cx="40" cy="38" r="16" fill="#ffffff" fill-opacity="0.22"/>
+      <path d="M 34 38 L 46 38 M 41 32 L 47 38 L 41 44" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="72" y="45" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="1.2">LINK IN BIO</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 11. Typography & Titles
+  // ==========================================
+  {
+    id: 'typo-breaking-news',
+    title: 'Breaking News Banner',
+    category: 'Typography & Titles',
+    tags: ['breaking', 'news', 'headline', 'ticker', 'banner', 'youtube', 'thumbnail'],
+    width: 360,
+    height: 86,
+    svg: `<svg viewBox="0 0 360 86" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="10" width="352" height="66" rx="6" fill="#dc2626"/>
+      <polygon points="4,10 132,10 116,76 4,76" fill="#991b1b"/>
+      <circle cx="28" cy="43" r="8" fill="#fef08a"/>
+      <text x="44" y="51" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="22">LIVE</text>
+      <text x="136" y="52" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="26" letter-spacing="1">BREAKING NEWS</text>
+    </svg>`,
+  },
+  {
+    id: 'typo-vs-battle',
+    title: 'VS Battle Emblem',
+    category: 'Typography & Titles',
+    tags: ['vs', 'versus', 'battle', 'compare', 'comparison', 'thumbnail', 'gaming'],
+    width: 180,
+    height: 180,
+    svg: `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="vsGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f97316"/>
+          <stop offset="100%" stop-color="#ef4444"/>
+        </linearGradient>
+      </defs>
+      <polygon points="90,10 162,48 162,132 90,170 18,132 18,48" fill="#0f172a" stroke="url(#vsGrad)" stroke-width="7"/>
+      <line x1="114" y1="24" x2="66" y2="156" stroke="#facc15" stroke-width="5" stroke-linecap="round"/>
+      <text x="90" y="108" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-style="italic" font-size="60">VS</text>
+    </svg>`,
+  },
+  {
+    id: 'typo-top-10',
+    title: 'TOP 10 Thumbnail Ribbon',
+    category: 'Typography & Titles',
+    tags: ['top 10', 'list', 'ranking', 'youtube', 'thumbnail', 'title'],
+    width: 220,
+    height: 90,
+    svg: `<svg viewBox="0 0 220 90" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="12,12 210,12 196,78 4,78" fill="#facc15" stroke="#09090b" stroke-width="5"/>
+      <text x="108" y="57" text-anchor="middle" fill="#09090b" font-family="Arial, sans-serif" font-weight="900" font-style="italic" font-size="38" letter-spacing="1">TOP 10</text>
+    </svg>`,
+  },
+  {
+    id: 'typo-before-after',
+    title: 'Before / After Split Pill',
+    category: 'Typography & Titles',
+    tags: ['before', 'after', 'compare', 'edit', 'retouch', 'retouching', 'pill'],
+    width: 300,
+    height: 74,
+    svg: `<svg viewBox="0 0 300 74" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="10" width="288" height="54" rx="27" fill="#18181b" stroke="#3f3f46" stroke-width="2.5"/>
+      <path d="M 150 10 L 267 10 A 27 27 0 0 1 267 64 L 150 64 Z" fill="#0ea5e9"/>
+      <text x="78" y="44" text-anchor="middle" fill="#e4e4e7" font-family="Arial, sans-serif" font-weight="800" font-size="18" letter-spacing="1">BEFORE</text>
+      <text x="222" y="44" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="18" letter-spacing="1">AFTER</text>
+    </svg>`,
+  },
+  {
+    id: 'typo-pro-tip',
+    title: 'PRO TIP Callout Tag',
+    category: 'Typography & Titles',
+    tags: ['pro tip', 'tutorial', 'guide', 'note', 'highlight', 'badge'],
+    width: 240,
+    height: 76,
+    svg: `<svg viewBox="0 0 240 76" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="10" width="228" height="56" rx="14" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
+      <rect x="14" y="18" width="66" height="40" rx="8" fill="#38bdf8"/>
+      <text x="47" y="45" text-anchor="middle" fill="#0f172a" font-family="Arial, sans-serif" font-weight="900" font-size="20">PRO</text>
+      <text x="152" y="46" text-anchor="middle" fill="#f8fafc" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="2">TIP ★</text>
+    </svg>`,
+  },
+  {
+    id: 'typo-new-episode',
+    title: 'NEW EPISODE Podcast Tag',
+    category: 'Typography & Titles',
+    tags: ['podcast', 'new episode', 'audio', 'show', 'series', 'banner'],
+    width: 300,
+    height: 78,
+    svg: `<svg viewBox="0 0 300 78" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="epGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#7c3aed"/>
+          <stop offset="100%" stop-color="#ec4899"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="10" width="288" height="58" rx="12" fill="url(#epGrad)"/>
+      <circle cx="36" cy="39" r="8" fill="#fef08a"/>
+      <text x="56" y="46" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="1.5">NEW EPISODE</text>
+    </svg>`,
+  },
+  {
+    id: 'typo-tutorial-tag',
+    title: 'STEP-BY-STEP Tutorial Pill',
+    category: 'Typography & Titles',
+    tags: ['tutorial', 'how to', 'course', 'education', 'youtube', 'tag'],
+    width: 260,
+    height: 74,
+    svg: `<svg viewBox="0 0 260 74" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="10" width="248" height="54" rx="27" fill="#10b981"/>
+      <text x="130" y="44" text-anchor="middle" fill="#052e16" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="2">TUTORIAL</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 12. Mockups & Devices
+  // ==========================================
+  {
+    id: 'mockup-smartphone',
+    title: 'Modern Smartphone Frame',
+    category: 'Mockups & Devices',
+    tags: ['phone', 'iphone', 'mobile', 'device', 'mockup', 'ui', 'frame'],
+    width: 180,
+    height: 340,
+    svg: `<svg viewBox="0 0 180 340" xmlns="http://www.w3.org/2000/svg">
+      <rect x="10" y="10" width="160" height="320" rx="28" fill="#0f172a" stroke="#64748b" stroke-width="5"/>
+      <rect x="20" y="20" width="140" height="300" rx="20" fill="#1e293b" fill-opacity="0.35" stroke="#334155" stroke-width="1.5"/>
+      <rect x="62" y="28" width="56" height="14" rx="7" fill="#020617"/>
+      <rect x="62" y="308" width="56" height="4" rx="2" fill="#94a3b8"/>
+    </svg>`,
+  },
+  {
+    id: 'mockup-browser-window',
+    title: 'macOS Browser Window Frame',
+    category: 'Mockups & Devices',
+    tags: ['browser', 'window', 'macos', 'web', 'desktop', 'mockup', 'ui'],
+    width: 340,
+    height: 220,
+    svg: `<svg viewBox="0 0 340 220" xmlns="http://www.w3.org/2000/svg">
+      <rect x="8" y="8" width="324" height="204" rx="12" fill="#0f172a" stroke="#475569" stroke-width="2.5"/>
+      <path d="M 8 20 A 12 12 0 0 1 20 8 L 320 8 A 12 12 0 0 1 332 20 L 332 38 L 8 38 Z" fill="#1e293b"/>
+      <circle cx="26" cy="23" r="5" fill="#ef4444"/>
+      <circle cx="44" cy="23" r="5" fill="#f59e0b"/>
+      <circle cx="62" cy="23" r="5" fill="#22c55e"/>
+      <rect x="92" y="16" width="160" height="14" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+      <rect x="18" y="48" width="304" height="154" rx="6" fill="#020617" fill-opacity="0.35" stroke="#334155" stroke-dasharray="6 4"/>
+    </svg>`,
+  },
+  {
+    id: 'mockup-music-player',
+    title: 'Music Player Card Widget',
+    category: 'Mockups & Devices',
+    tags: ['music', 'player', 'spotify', 'card', 'widget', 'audio', 'ui'],
+    width: 320,
+    height: 120,
+    svg: `<svg viewBox="0 0 320 120" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="6" width="308" height="108" rx="18" fill="#0f172a" fill-opacity="0.92" stroke="#334155" stroke-width="2"/>
+      <rect x="20" y="20" width="80" height="80" rx="12" fill="#6366f1"/>
+      <circle cx="60" cy="60" r="20" fill="#ffffff" fill-opacity="0.25"/>
+      <circle cx="60" cy="60" r="6" fill="#ffffff"/>
+      <text x="116" y="44" fill="#f8fafc" font-family="Arial, sans-serif" font-weight="800" font-size="18">NOW PLAYING</text>
+      <text x="116" y="65" fill="#94a3b8" font-family="Arial, sans-serif" font-size="13">Studio Chill Beats</text>
+      <rect x="116" y="82" width="180" height="6" rx="3" fill="#334155"/>
+      <rect x="116" y="82" width="112" height="6" rx="3" fill="#38bdf8"/>
+      <circle cx="228" cy="85" r="5" fill="#ffffff"/>
+    </svg>`,
+  },
+  {
+    id: 'mockup-notification-card',
+    title: 'Glass Notification Toast Card',
+    category: 'Mockups & Devices',
+    tags: ['notification', 'toast', 'alert', 'ios', 'card', 'ui', 'widget'],
+    width: 320,
+    height: 92,
+    svg: `<svg viewBox="0 0 320 92" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="8" width="308" height="76" rx="18" fill="#18181b" fill-opacity="0.94" stroke="#3f3f46" stroke-width="2"/>
+      <rect x="20" y="22" width="48" height="48" rx="12" fill="#22c55e"/>
+      <path d="M 34 46 L 41 53 L 55 39" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="82" y="42" fill="#ffffff" font-family="Arial, sans-serif" font-weight="800" font-size="16">Payment Received</text>
+      <text x="82" y="62" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="13">Just now · Verified</text>
+    </svg>`,
+  },
+  {
+    id: 'mockup-star-rating',
+    title: '5-Star Review Rating Card',
+    category: 'Mockups & Devices',
+    tags: ['rating', 'stars', 'review', '5 star', 'testimonial', 'ecommerce', 'card'],
+    width: 280,
+    height: 94,
+    svg: `<svg viewBox="0 0 280 94" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="8" width="268" height="78" rx="16" fill="#0f172a" stroke="#eab308" stroke-width="2.5"/>
+      <text x="26" y="56" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="30">4.9</text>
+      <text x="86" y="46" fill="#facc15" font-family="Arial, sans-serif" font-size="24" letter-spacing="3">★★★★★</text>
+      <text x="88" y="68" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="600" font-size="12">VERIFIED REVIEWS</text>
+    </svg>`,
+  },
+  {
+    id: 'mockup-stat-growth',
+    title: 'Analytics Growth Stat Card',
+    category: 'Mockups & Devices',
+    tags: ['analytics', 'growth', 'chart', 'stats', 'business', 'ui', 'card'],
+    width: 260,
+    height: 112,
+    svg: `<svg viewBox="0 0 260 112" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="6" width="248" height="100" rx="16" fill="#0f172a" stroke="#10b981" stroke-width="2.5"/>
+      <text x="22" y="34" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="700" font-size="12" letter-spacing="1">MONTHLY REACH</text>
+      <text x="22" y="72" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="32">+248%</text>
+      <polyline points="154,78 176,62 196,68 232,34" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="232" cy="34" r="5" fill="#34d399"/>
+    </svg>`,
+  },
+  {
+    id: 'mockup-live-counter',
+    title: 'Live Stream Viewer Pill',
+    category: 'Mockups & Devices',
+    tags: ['live', 'viewers', 'stream', 'counter', 'broadcast', 'ui'],
+    width: 240,
+    height: 64,
+    svg: `<svg viewBox="0 0 240 64" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="8" width="228" height="48" rx="24" fill="#09090b" fill-opacity="0.9" stroke="#ef4444" stroke-width="2"/>
+      <rect x="14" y="15" width="76" height="34" rx="17" fill="#ef4444"/>
+      <circle cx="32" cy="32" r="5" fill="#ffffff"/>
+      <text x="44" y="37" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="14">LIVE</text>
+      <text x="156" y="38" text-anchor="middle" fill="#f4f4f5" font-family="Arial, sans-serif" font-weight="800" font-size="18">12.4K</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 13. Extra Sale & Promo Badges
+  // ==========================================
+  {
+    id: 'badge-best-seller-gold',
+    title: 'Best Seller Gold Ribbon',
+    category: 'Sale & Badges',
+    tags: ['best seller', 'ecommerce', 'shop', 'product', 'gold', 'badge'],
+    width: 250,
+    height: 76,
+    svg: `<svg viewBox="0 0 250 76" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="bsGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f59e0b"/>
+          <stop offset="100%" stop-color="#eab308"/>
+        </linearGradient>
+      </defs>
+      <rect x="6" y="10" width="238" height="56" rx="28" fill="url(#bsGrad)"/>
+      <text x="125" y="45" text-anchor="middle" fill="#1c1917" font-family="Arial, sans-serif" font-weight="900" font-size="21" letter-spacing="1.2">★ BEST SELLER</text>
+    </svg>`,
+  },
+  {
+    id: 'badge-flash-sale',
+    title: 'Flash Sale Lightning Tag',
+    category: 'Sale & Badges',
+    tags: ['flash sale', 'discount', 'offer', 'promo', 'lightning', 'shop'],
+    width: 260,
+    height: 82,
+    svg: `<svg viewBox="0 0 260 82" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="14,12 250,12 238,70 4,70" fill="#ef4444"/>
+      <polygon points="38,20 26,44 37,44 31,64 52,37 40,37" fill="#facc15"/>
+      <text x="64" y="50" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-style="italic" font-size="26">FLASH SALE</text>
+    </svg>`,
+  },
+  {
+    id: 'badge-free-shipping',
+    title: 'Free Shipping Pill',
+    category: 'Sale & Badges',
+    tags: ['free shipping', 'delivery', 'ecommerce', 'store', 'badge'],
+    width: 270,
+    height: 72,
+    svg: `<svg viewBox="0 0 270 72" xmlns="http://www.w3.org/2000/svg">
+      <rect x="6" y="10" width="258" height="52" rx="12" fill="#059669" stroke="#6ee7b7" stroke-width="2"/>
+      <text x="135" y="43" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="20" letter-spacing="1.2">FREE SHIPPING</text>
+    </svg>`,
+  },
+  {
+    id: 'badge-limited-edition-stamp',
+    title: 'Limited Edition Stamp',
+    category: 'Sale & Badges',
+    tags: ['limited', 'edition', 'exclusive', 'drop', 'luxury', 'stamp'],
+    width: 260,
+    height: 82,
+    svg: `<svg viewBox="0 0 260 82" xmlns="http://www.w3.org/2000/svg">
+      <rect x="8" y="10" width="244" height="62" rx="8" fill="#09090b" stroke="#f59e0b" stroke-width="3"/>
+      <rect x="14" y="16" width="232" height="50" rx="4" fill="none" stroke="#f59e0b" stroke-width="1" stroke-dasharray="4 3"/>
+      <text x="130" y="49" text-anchor="middle" fill="#fbbf24" font-family="Arial, sans-serif" font-weight="900" font-size="20" letter-spacing="2">LIMITED EDITION</text>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 14. Festive & Lifestyle
+  // ==========================================
+  {
+    id: 'festive-diya-lamp',
+    title: 'Festive Glowing Diya Lamp',
+    category: 'Festive & Lifestyle',
+    tags: ['diwali', 'diya', 'lamp', 'festive', 'indian', 'celebration', 'light'],
+    width: 160,
+    height: 160,
+    svg: `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="diyaGlow" cx="50%" cy="40%" r="50%">
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="flameGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#fef9c3"/>
+          <stop offset="60%" stop-color="#facc15"/>
+          <stop offset="100%" stop-color="#ea580c"/>
+        </linearGradient>
+      </defs>
+      <circle cx="80" cy="64" r="56" fill="url(#diyaGlow)"/>
+      <path d="M 80 24 C 94 46 96 64 80 80 C 64 64 66 46 80 24 Z" fill="url(#flameGrad)"/>
+      <path d="M 28 84 Q 80 100 132 84 Q 124 128 80 132 Q 36 128 28 84 Z" fill="#b45309" stroke="#f59e0b" stroke-width="3"/>
+      <path d="M 42 96 Q 80 110 118 96" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round"/>
+    </svg>`,
+  },
+  {
+    id: 'festive-royal-crown',
+    title: 'Golden Royal Crown',
+    category: 'Festive & Lifestyle',
+    tags: ['crown', 'king', 'queen', 'vip', 'gold', 'winner', 'party'],
+    width: 160,
+    height: 130,
+    svg: `<svg viewBox="0 0 160 130" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="crownGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="100%" stop-color="#d97706"/>
+        </linearGradient>
+      </defs>
+      <path d="M 20 96 L 14 38 L 52 64 L 80 22 L 108 64 L 146 38 L 140 96 Z" fill="url(#crownGrad)" stroke="#fef08a" stroke-width="3" stroke-linejoin="round"/>
+      <rect x="20" y="96" width="120" height="16" rx="5" fill="#b45309"/>
+      <circle cx="80" cy="72" r="7" fill="#ef4444"/>
+      <circle cx="48" cy="78" r="5" fill="#38bdf8"/>
+      <circle cx="112" cy="78" r="5" fill="#38bdf8"/>
+    </svg>`,
+  },
+  {
+    id: 'festive-trophy-cup',
+    title: 'Champion Gold Trophy',
+    category: 'Festive & Lifestyle',
+    tags: ['trophy', 'winner', 'award', 'champion', 'first place', 'gold'],
+    width: 150,
+    height: 170,
+    svg: `<svg viewBox="0 0 150 170" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="trophyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="100%" stop-color="#ca8a04"/>
+        </linearGradient>
+      </defs>
+      <path d="M 40 24 L 110 24 L 104 78 C 102 98 90 110 75 110 C 60 110 48 98 46 78 Z" fill="url(#trophyGrad)"/>
+      <path d="M 40 36 C 20 36 18 68 42 74 M 110 36 C 130 36 132 68 108 74" fill="none" stroke="#eab308" stroke-width="7" stroke-linecap="round"/>
+      <rect x="66" y="110" width="18" height="24" fill="#ca8a04"/>
+      <rect x="44" y="134" width="62" height="18" rx="4" fill="#78350f"/>
+      <polygon points="75,42 80,55 94,55 83,63 87,76 75,68 63,76 67,63 56,55 70,55" fill="#fef9c3"/>
+    </svg>`,
+  },
+  {
+    id: 'festive-confetti-burst',
+    title: 'Celebration Confetti Burst',
+    category: 'Festive & Lifestyle',
+    tags: ['confetti', 'party', 'celebration', 'birthday', 'festive', 'colorful'],
+    width: 220,
+    height: 160,
+    svg: `<svg viewBox="0 0 220 160" xmlns="http://www.w3.org/2000/svg">
+      <rect x="26" y="24" width="16" height="8" rx="3" fill="#f43f5e" transform="rotate(28 34 28)"/>
+      <rect x="174" y="22" width="18" height="8" rx="3" fill="#38bdf8" transform="rotate(-32 183 26)"/>
+      <circle cx="74" cy="36" r="7" fill="#facc15"/>
+      <circle cx="144" cy="44" r="6" fill="#a855f7"/>
+      <polygon points="110,14 116,28 130,30 119,40 122,54 110,47 98,54 101,40 90,30 104,28" fill="#fbbf24"/>
+      <path d="M 44 82 Q 66 64 82 88 T 118 92" fill="none" stroke="#22c55e" stroke-width="5" stroke-linecap="round"/>
+      <path d="M 134 114 Q 158 92 184 118" fill="none" stroke="#ec4899" stroke-width="5" stroke-linecap="round"/>
+      <rect x="34" y="122" width="14" height="14" rx="3" fill="#3b82f6" transform="rotate(18 41 129)"/>
+      <circle cx="104" cy="130" r="8" fill="#fb923c"/>
+      <polygon points="178,76 190,94 166,94" fill="#fde047"/>
+    </svg>`,
+  },
+  {
+    id: 'lifestyle-coffee-cup',
+    title: 'Artisan Coffee Cup Sticker',
+    category: 'Festive & Lifestyle',
+    tags: ['coffee', 'cafe', 'latte', 'morning', 'drink', 'lifestyle', 'sticker'],
+    width: 150,
+    height: 150,
+    svg: `<svg viewBox="0 0 150 150" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 52 38 Q 46 28 54 18 M 74 36 Q 68 24 76 14 M 96 38 Q 90 28 98 18" fill="none" stroke="#e2e8f0" stroke-width="4" stroke-linecap="round"/>
+      <path d="M 32 52 L 108 52 L 102 104 C 100 118 88 126 70 126 C 52 126 40 118 38 104 Z" fill="#f8fafc" stroke="#334155" stroke-width="4"/>
+      <path d="M 106 64 C 126 64 126 98 103 98" fill="none" stroke="#f8fafc" stroke-width="9" stroke-linecap="round"/>
+      <ellipse cx="70" cy="56" rx="34" ry="8" fill="#78350f"/>
+    </svg>`,
+  },
+  {
+    id: 'lifestyle-vinyl-record',
+    title: 'Retro Music Vinyl Disc',
+    category: 'Festive & Lifestyle',
+    tags: ['music', 'vinyl', 'record', 'retro', 'dj', 'audio', 'disc'],
+    width: 160,
+    height: 160,
+    svg: `<svg viewBox="0 0 160 160" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="80" cy="80" r="70" fill="#09090b" stroke="#27272a" stroke-width="3"/>
+      <circle cx="80" cy="80" r="56" fill="none" stroke="#3f3f46" stroke-width="1.5"/>
+      <circle cx="80" cy="80" r="44" fill="none" stroke="#3f3f46" stroke-width="1.5"/>
+      <circle cx="80" cy="80" r="24" fill="#ef4444"/>
+      <circle cx="80" cy="80" r="6" fill="#09090b"/>
+    </svg>`,
+  },
+  {
+    id: 'lifestyle-location-pin',
+    title: 'Location Map Pin Badge',
+    category: 'Festive & Lifestyle',
+    tags: ['location', 'map', 'pin', 'travel', 'place', 'gps', 'check in'],
+    width: 140,
+    height: 160,
+    svg: `<svg viewBox="0 0 140 160" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="pinGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f43f5e"/>
+          <stop offset="100%" stop-color="#be123c"/>
+        </linearGradient>
+      </defs>
+      <path d="M 70 16 C 40 16 18 38 18 66 C 18 104 70 146 70 146 C 70 146 122 104 122 66 C 122 38 100 16 70 16 Z" fill="url(#pinGrad)"/>
+      <circle cx="70" cy="66" r="20" fill="#ffffff"/>
+    </svg>`,
+  },
+
+  // ==========================================
+  // 15. Extra VFX & Comic Stickers
+  // ==========================================
+  {
+    id: 'vfx-comic-pow',
+    title: 'Comic POW! Action Burst',
+    category: 'VFX & Emojis',
+    tags: ['comic', 'pow', 'boom', 'burst', 'action', 'pop art', 'vfx'],
+    width: 220,
+    height: 170,
+    svg: `<svg viewBox="0 0 220 170" xmlns="http://www.w3.org/2000/svg">
+      <polygon points="110,8 134,42 182,20 166,64 212,84 166,106 184,150 132,128 110,162 88,128 36,150 54,106 8,84 54,64 38,20 86,42" fill="#facc15" stroke="#09090b" stroke-width="5" stroke-linejoin="round"/>
+      <text x="110" y="102" text-anchor="middle" fill="#dc2626" stroke="#09090b" stroke-width="2" font-family="Arial, sans-serif" font-weight="900" font-style="italic" font-size="44">POW!</text>
+    </svg>`,
+  },
+  {
+    id: 'vfx-sparkle-cluster',
+    title: 'Magic Sparkles Cluster',
+    category: 'VFX & Emojis',
+    tags: ['sparkle', 'stars', 'glitter', 'magic', 'shine', 'aesthetic', 'vfx'],
+    width: 180,
+    height: 180,
+    svg: `<svg viewBox="0 0 180 180" xmlns="http://www.w3.org/2000/svg">
+      <path d="M 80 18 Q 84 68 134 72 Q 84 76 80 126 Q 76 76 26 72 Q 76 68 80 18 Z" fill="#fef08a"/>
+      <path d="M 138 96 Q 140 122 166 124 Q 140 126 138 152 Q 136 126 110 124 Q 136 122 138 96 Z" fill="#38bdf8"/>
+      <path d="M 42 118 Q 44 134 60 136 Q 44 138 42 154 Q 40 138 24 136 Q 40 134 42 118 Z" fill="#f472b6"/>
+    </svg>`,
+  },
+  {
+    id: 'vfx-neon-bolt',
+    title: 'Electric Neon Lightning Bolt',
+    category: 'VFX & Emojis',
+    tags: ['lightning', 'bolt', 'electric', 'energy', 'neon', 'vfx', 'power'],
+    width: 140,
+    height: 180,
+    svg: `<svg viewBox="0 0 140 180" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#38bdf8"/>
+          <stop offset="100%" stop-color="#facc15"/>
+        </linearGradient>
+      </defs>
+      <polygon points="84,12 24,98 66,98 52,168 118,76 74,76" fill="url(#boltGrad)" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
     </svg>`,
   },
 ];

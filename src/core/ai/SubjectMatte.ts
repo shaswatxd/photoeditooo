@@ -1,5 +1,8 @@
 import { Layer } from '../Layer';
 import { segmentSubject, SegmentEngine, RawAlphaMask } from './MediaPipeSegmenter';
+import { yieldToPaint } from '../../store/useProgressStore';
+
+export type SubjectMatteProgress = (percent: number, detail: string) => void;
 
 export interface SubjectMatte {
   /** Alpha 0..255 at layer resolution, one byte per pixel, row-major. */
@@ -148,10 +151,16 @@ function pickBest(candidates: RawAlphaMask[]): RawAlphaMask | null {
  * actually finds a subject. Returns null when nothing usable was detected so
  * callers can fall back to the classical saliency pass.
  */
-export async function computeSubjectMatte(layer: Layer): Promise<SubjectMatte | null> {
+export async function computeSubjectMatte(
+  layer: Layer,
+  onProgress?: SubjectMatteProgress
+): Promise<SubjectMatte | null> {
   const width = layer.width;
   const height = layer.height;
   if (!width || !height) return null;
+
+  onProgress?.(12, 'Preparing image for AI segmentation…');
+  await yieldToPaint();
 
   const edge = Math.max(width, height);
   const scale = Math.min(1, SEG_MAX_EDGE / edge);
@@ -165,11 +174,20 @@ export async function computeSubjectMatte(layer: Layer): Promise<SubjectMatte | 
     return null;
   }
 
+  const engines = preferredEngines();
   const attempts: RawAlphaMask[] = [];
-  for (const engine of preferredEngines()) {
+  for (let i = 0; i < engines.length; i++) {
+    const engine = engines[i];
+    const basePct = 22 + Math.round((i / engines.length) * 32);
     let mask: RawAlphaMask | null = null;
     try {
-      mask = await segmentSubject(source, engine);
+      mask = await segmentSubject(source, engine, (stage) => {
+        if (stage === 'loading-model') {
+          onProgress?.(basePct, 'Loading on-device AI model…');
+        } else {
+          onProgress?.(basePct + 18, 'Detecting subject…');
+        }
+      });
     } catch {
       mask = null;
     }
@@ -181,8 +199,13 @@ export async function computeSubjectMatte(layer: Layer): Promise<SubjectMatte | 
   const best = pickBest(attempts);
   if (!best || best.coverage < GIVE_UP_COVERAGE) return null;
 
+  onProgress?.(76, 'Refining edges & hair detail…');
+  await yieldToPaint();
+
   const alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
   refineAlpha(alpha, width, height, edge);
+
+  onProgress?.(90, 'Finalizing subject matte…');
 
   return {
     alpha,

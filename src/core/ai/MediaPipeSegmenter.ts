@@ -115,9 +115,12 @@ let queue: Promise<unknown> = Promise.resolve();
 
 async function runSegmentation(
   canvas: HTMLCanvasElement,
-  engine: SegmentEngine
+  engine: SegmentEngine,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<RawAlphaMask | null> {
+  onStage?.('loading-model');
   const segmenter = await getSegmenter(engine);
+  onStage?.('running-inference');
   const result = segmenter.segment(canvas);
 
   try {
@@ -179,11 +182,12 @@ async function runSegmentation(
 /** Runs one segmentation pass, serialised with any other in-flight pass. */
 export function segmentSubject(
   canvas: HTMLCanvasElement,
-  engine: SegmentEngine
+  engine: SegmentEngine,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<RawAlphaMask | null> {
   const task = queue.then(
-    () => runSegmentation(canvas, engine),
-    () => runSegmentation(canvas, engine)
+    () => runSegmentation(canvas, engine, onStage),
+    () => runSegmentation(canvas, engine, onStage)
   );
   queue = task.catch(() => undefined);
   return task;

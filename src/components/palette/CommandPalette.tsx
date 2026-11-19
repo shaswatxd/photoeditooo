@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { notify } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
 import { Search, Command, ArrowRight } from 'lucide-react';
 import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -57,7 +58,6 @@ export const CommandPalette: React.FC = () => {
 
     // Edit
     { id: 'edit-remove-bg', title: 'Remove Background (AI)', category: 'Edit', action: () => {
-      notify('Removing background…', 'info', 2000);
       void store.removeBackground().then((ok) => {
         if (ok) notify('Background removed', 'success');
         else notify('Could not remove background on active layer', 'warn');
@@ -77,7 +77,6 @@ export const CommandPalette: React.FC = () => {
     { id: 'sel-inv', title: 'Inverse Selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
     { id: 'sel-workpath', title: 'Make Work Path from Selection', category: 'Select', action: () => store.makeWorkPathFromSelection() },
     { id: 'sel-subject-ai', title: 'Select Subject (AI)', category: 'Select', action: () => {
-      notify('Isolating subject…', 'info', 2000);
       void store.selectSubject().then((ok) => {
         if (ok) notify('Subject selected', 'success');
         else notify('Could not clearly isolate subject', 'warn');
@@ -92,41 +91,65 @@ export const CommandPalette: React.FC = () => {
     { id: 'filter-invert', title: 'Invert Colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Adjustments.applyInvert(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Invert Colors');
+        void runWithProgress(
+          { label: 'Inverting Colors', detail: 'Processing layer pixels…', percent: 35, completeDetail: 'Colors inverted' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Adjustments.applyInvert(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Invert Colors');
+          }
+        );
       }
     } },
     { id: 'filter-desaturate', title: 'Desaturate (Grayscale)', category: 'Image & Filters', shortcut: 'Ctrl+Shift+U', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Adjustments.applyGrayscale(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Desaturate');
+        void runWithProgress(
+          { label: 'Desaturating Layer', detail: 'Converting to grayscale…', percent: 35, completeDetail: 'Layer desaturated' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Adjustments.applyGrayscale(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Desaturate');
+          }
+        );
       }
     } },
     { id: 'filter-gauss', title: 'Gaussian Blur', category: 'Image & Filters', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Convolution.applyGaussianBlur(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Gaussian Blur');
+        void runWithProgress(
+          { label: 'Applying Gaussian Blur', detail: 'Processing blur kernel…', percent: 30, completeDetail: 'Gaussian Blur applied' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Convolution.applyGaussianBlur(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Gaussian Blur');
+          }
+        );
       }
     } },
     { id: 'filter-sharpen', title: 'Sharpen', category: 'Image & Filters', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Convolution.applySharpen(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Sharpen');
+        void runWithProgress(
+          { label: 'Applying Sharpen', detail: 'Enhancing edge contrast…', percent: 30, completeDetail: 'Sharpen applied' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Convolution.applySharpen(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Sharpen');
+          }
+        );
       }
     } },
 
