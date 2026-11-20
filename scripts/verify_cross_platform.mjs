@@ -3,7 +3,7 @@ import fs from 'fs';
 import path from 'path';
 
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const TARGET_URL = 'https://photoeditooo.pages.dev';
+const TARGET_URL = 'https://photoeditooo.vercel.app';
 const OUT_DIR = path.resolve('C:\\Users\\Shaswatxd\\.gemini\\antigravity\\brain\\d53b28dd-f41c-4d06-8afb-ea8ef1d5e622');
 
 async function runAudit() {

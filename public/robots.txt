@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://photoeditooo.pages.dev/sitemap.xml
+Sitemap: https://photoeditooo.vercel.app/sitemap.xml

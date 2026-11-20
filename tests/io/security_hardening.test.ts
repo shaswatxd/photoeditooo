@@ -6,19 +6,24 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 describe('Phase 9: Security and Deployment Hardening', () => {
-  it('public/_headers enforces a strict CSP without eval in script-src', () => {
-    const headersPath = path.resolve(__dirname, '../../public/_headers');
-    const headersContent = fs.readFileSync(headersPath, 'utf8');
+  it('vercel.json enforces a strict CSP without eval in script-src', () => {
+    const configPath = path.resolve(__dirname, '../../vercel.json');
+    const config = JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+      headers?: Array<{ source: string; headers: Array<{ key: string; value: string }> }>;
+    };
 
-    expect(headersContent).toContain('Content-Security-Policy:');
-    expect(headersContent).toContain("script-src 'self'");
-    expect(headersContent).not.toContain("script-src 'self' 'unsafe-inline'");
+    const rootHeaders = config.headers?.find((h) => h.source === '/(.*)')?.headers ?? [];
+    const csp = rootHeaders.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+
+    expect(csp.length).toBeGreaterThan(0);
+    expect(csp).toContain("script-src 'self'");
+    expect(csp).not.toContain("script-src 'self' 'unsafe-inline'");
     // MediaPipe compiles its self-hosted WASM runtime, which needs the narrow
     // 'wasm-unsafe-eval' grant — but never the full 'unsafe-eval' one.
-    expect(headersContent).toContain("'wasm-unsafe-eval'");
-    expect(headersContent).not.toContain("'unsafe-eval'");
-    expect(headersContent).toContain("worker-src 'self' blob:");
-    expect(headersContent).toContain("connect-src 'self' blob: data: https:");
-    expect(headersContent).toContain("img-src 'self' data: blob: https:");
+    expect(csp).toContain("'wasm-unsafe-eval'");
+    expect(csp).not.toContain("'unsafe-eval'");
+    expect(csp).toContain("worker-src 'self' blob:");
+    expect(csp).toContain("connect-src 'self' blob: data: https:");
+    expect(csp).toContain("img-src 'self' data: blob: https:");
   });
 });

@@ -6,7 +6,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178c6.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Live application:** [https://photoeditooo.pages.dev](https://photoeditooo.pages.dev)
+**Live application:** [https://photoeditooo.vercel.app](https://photoeditooo.vercel.app)
 
 PhotoEditooo is a Photoshop/Photopea-inspired editor that runs entirely in the browser. It composites real
 pixels, keeps an undo history, reads and writes layered PSD files, and never uploads your images.
@@ -199,7 +199,7 @@ npm run build     # tsc + production bundle in dist/
 npm run preview   # serve the production build
 ```
 
-The app is a static bundle; `dist/` is deployed to Cloudflare Pages. `public/_headers` contains security headers and `public/_redirects` provides SPA routing, while `vite.config.ts` sets `base: './'` so subdirectory hosting works.
+The app is a static bundle; `dist/` is deployed to Vercel. `vercel.json` contains security headers and SPA routing, while `vite.config.ts` sets `base: './'` so subdirectory hosting works.
 
 
 ---

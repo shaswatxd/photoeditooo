@@ -3,7 +3,7 @@
  * uncaught exceptions from the first render (no interaction).
  */
 const CDP_PORT = process.env.CDP_PORT ?? '9223';
-const PAGE = process.env.PAGE_URL ?? 'https://photoeditooo.pages.dev/';
+const PAGE = process.env.PAGE_URL ?? 'https://photoeditooo.vercel.app/';
 const WAIT_MS = Number(process.env.WAIT_MS ?? 7000);
 
 async function target() {
