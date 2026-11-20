@@ -185,8 +185,83 @@ interface IconifySearchResponse {
   total?: number;
 }
 
+interface IconifyIconEntry {
+  body: string;
+  width?: number;
+  height?: number;
+  left?: number;
+  top?: number;
+}
+
+interface IconifyBatchJsonResponse {
+  prefix?: string;
+  width?: number;
+  height?: number;
+  icons?: Record<string, IconifyIconEntry>;
+  aliases?: Record<string, { parent: string; width?: number; height?: number; left?: number; top?: number }>;
+}
+
 const DEFAULT_MONO_PREVIEW_COLOR = '#e2e8f0';
 const batchCache = new Map<string, CreatorElement[]>();
+
+/**
+ * Fetches inline `<svg>` markup for many Iconify icons in a single HTTP request
+ * per prefix (`/{prefix}.json?icons=...`), avoiding browser 429 rate-limits
+ * caused by firing 30+ parallel `<img>` SVG requests at once.
+ */
+async function hydrateIconifySvgs(
+  iconIds: string[],
+  signal?: AbortSignal
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  const byPrefix = new Map<string, string[]>();
+
+  for (const id of iconIds) {
+    const [prefix, name] = id.split(':');
+    if (!prefix || !name) continue;
+    const list = byPrefix.get(prefix) ?? [];
+    list.push(name);
+    byPrefix.set(prefix, list);
+  }
+
+  await Promise.all(
+    Array.from(byPrefix.entries()).map(async ([prefix, names]) => {
+      try {
+        const res = await fetch(
+          `${ICONIFY_API}/${encodeURIComponent(prefix)}.json?icons=${names.map(encodeURIComponent).join(',')}`,
+          { signal }
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as IconifyBatchJsonResponse;
+        const defaultW = data.width ?? 24;
+        const defaultH = data.height ?? 24;
+        const icons = data.icons ?? {};
+        const aliases = data.aliases ?? {};
+
+        for (const name of names) {
+          const alias = aliases[name];
+          const entry = icons[name] ?? (alias ? icons[alias.parent] : undefined);
+          if (!entry?.body) continue;
+
+          const w = alias?.width ?? entry.width ?? defaultW;
+          const h = alias?.height ?? entry.height ?? defaultH;
+          const left = alias?.left ?? entry.left ?? 0;
+          const top = alias?.top ?? entry.top ?? 0;
+          const body = entry.body.replace(/currentColor/g, DEFAULT_MONO_PREVIEW_COLOR);
+
+          result.set(
+            `${prefix}:${name}`,
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${left} ${top} ${w} ${h}">${body}</svg>`
+          );
+        }
+      } catch {
+        // Ignore individual prefix errors; caller can fall back to svgUrl if needed
+      }
+    })
+  );
+
+  return result;
+}
 
 function formatIconTitle(iconId: string): string {
   const [, rawName = iconId] = iconId.split(':');
@@ -278,10 +353,13 @@ export async function fetchOnlineElements(
     }
   }
 
+  const svgMap = await hydrateIconifySvgs(iconIds, options.signal);
+
   const mapped = iconIds
     .map((iconId): CreatorElement | null => {
+      const inlineSvg = svgMap.get(iconId) ?? '';
       const svgUrl = buildIconifySvgUrl(iconId);
-      if (!svgUrl) return null;
+      if (!inlineSvg && !svgUrl) return null;
       const [prefix = 'icon', rawName = iconId] = iconId.split(':');
       return {
         id: `online-${iconId.replace(/[^a-zA-Z0-9_-]/g, '-')}`,
@@ -290,7 +368,7 @@ export async function fetchOnlineElements(
         tags: [trimmed.toLowerCase(), prefix.toLowerCase(), ...rawName.split(/[-_]+/)],
         width: 200,
         height: 200,
-        svg: '',
+        svg: inlineSvg,
         svgUrl,
         isOnline: true,
       };

@@ -714,7 +714,15 @@ export const ElementsModal: React.FC = () => {
                         title={`Click to insert "${element.title}"`}
                         className="w-full h-28 flex items-center justify-center p-2.5 rounded-xs bg-[#0b0c10] border border-pea-border/40 cursor-pointer overflow-hidden relative group-hover:bg-[#151720] transition-colors"
                       >
-                        {element.svgUrl ? (
+                        {element.svg ? (
+                          <div
+                            className="w-full h-full flex items-center justify-center pointer-events-none transition-transform group-hover:scale-105 [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-full [&_svg]:max-h-[84px] [&_svg]:object-contain"
+                            style={{ opacity: opacityPercent / 100 }}
+                            dangerouslySetInnerHTML={{
+                              __html: applySvgTint(element.svg, tintEnabled, tintColor),
+                            }}
+                          />
+                        ) : (
                           <img
                             src={element.svgUrl}
                             alt={element.title}
@@ -725,14 +733,6 @@ export const ElementsModal: React.FC = () => {
                             }
                             style={{ opacity: opacityPercent / 100 }}
                             className="w-16 h-16 object-contain pointer-events-none transition-transform group-hover:scale-105"
-                          />
-                        ) : (
-                          <div
-                            className="w-full h-full flex items-center justify-center pointer-events-none transition-transform group-hover:scale-105 [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-full [&_svg]:max-h-[84px] [&_svg]:object-contain"
-                            style={{ opacity: opacityPercent / 100 }}
-                            dangerouslySetInnerHTML={{
-                              __html: applySvgTint(element.svg, tintEnabled, tintColor),
-                            }}
                           />
                         )}
 
