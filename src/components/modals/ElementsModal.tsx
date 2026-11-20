@@ -20,6 +20,7 @@ import {
 } from '../../data/creatorElements';
 import {
   fetchOnlineElements,
+  fetchCategoryStickersBatch,
   getSeedForCategory,
   resolveElementSvg,
 } from '../../core/io/OnlineElements';
@@ -138,7 +139,9 @@ export const ElementsModal: React.FC = () => {
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
   const [onlineBatchStep, setOnlineBatchStep] = useState(0);
-  const [onlineElements, setOnlineElements] = useState<CreatorElement[]>([]);
+  const [topOnlineElements, setTopOnlineElements] = useState<CreatorElement[]>([]);
+  const [appendedOnlineElements, setAppendedOnlineElements] = useState<CreatorElement[]>([]);
+  const [failedIds, setFailedIds] = useState<Record<string, boolean>>({});
 
   // Placement customization controls
   const [scalePercent, setScalePercent] = useState(45);
@@ -155,11 +158,41 @@ export const ElementsModal: React.FC = () => {
 
   const isOpen = modalOpen === 'elements';
 
-  // Live online search across 200,000+ Iconify vector stickers & icons
+  // Auto-load rich online stickers whenever the modal opens or category changes
+  useEffect(() => {
+    if (!isOpen) return;
+    if (search.trim().length >= 2) return;
+
+    const controller = new AbortController();
+    setIsSearchingOnline(true);
+    void fetchCategoryStickersBatch(selectedCategory, 0, {
+      limit: 36,
+      signal: controller.signal,
+    })
+      .then((batch) => {
+        if (!controller.signal.aborted && batch.length > 0) {
+          setAppendedOnlineElements(batch);
+          setOnlineBatchStep(1);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsSearchingOnline(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [isOpen, selectedCategory]);
+
+  // Live online search across Iconify vector stickers & icons
   useEffect(() => {
     if (!isOpen) return;
     const trimmed = search.trim();
-    if (trimmed.length < 2) return;
+    if (trimmed.length < 2) {
+      setTopOnlineElements([]);
+      return;
+    }
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
@@ -168,17 +201,17 @@ export const ElementsModal: React.FC = () => {
         const fetched = await fetchOnlineElements(trimmed, {
           category: selectedCategory,
           start: 0,
-          limit: 24,
+          limit: 36,
           signal: controller.signal,
         });
-        setOnlineElements(fetched);
+        setTopOnlineElements(fetched);
         setOnlineBatchStep(1);
       } catch {
         // Ignore aborts / offline errors and keep local elements usable
       } finally {
         setIsSearchingOnline(false);
       }
-    }, 350);
+    }, 320);
 
     return () => {
       clearTimeout(timer);
@@ -207,19 +240,29 @@ export const ElementsModal: React.FC = () => {
     });
 
     const localShuffled = shuffleElements(base, refreshCount);
-    if (onlineElements.length === 0) return localShuffled;
+    const ordered =
+      search.trim().length >= 2
+        ? [...topOnlineElements, ...localShuffled]
+        : [...topOnlineElements, ...localShuffled, ...appendedOnlineElements];
 
-    // Show fresh online elements first when user searched or refreshed, deduplicated by id
     const seen = new Set<string>();
     const merged: CreatorElement[] = [];
-    for (const item of [...onlineElements, ...localShuffled]) {
+    for (const item of ordered) {
+      if (failedIds[item.id]) continue;
       if (!seen.has(item.id)) {
         seen.add(item.id);
         merged.push(item);
       }
     }
     return merged;
-  }, [search, selectedCategory, refreshCount, onlineElements]);
+  }, [
+    search,
+    selectedCategory,
+    refreshCount,
+    topOnlineElements,
+    appendedOnlineElements,
+    failedIds,
+  ]);
 
   const handleRefreshStickers = useCallback(async () => {
     setIsRefreshing(true);
@@ -227,16 +270,19 @@ export const ElementsModal: React.FC = () => {
     setRefreshCount(nextStep);
 
     try {
-      const query = search.trim() || getSeedForCategory(selectedCategory, nextStep);
-      const fresh = await fetchOnlineElements(query, {
-        category: selectedCategory,
-        start: 0,
-        limit: 24,
-      });
+      const query = search.trim();
+      const fresh = query
+        ? await fetchOnlineElements(query, {
+            category: selectedCategory,
+            start: (nextStep % 3) * 24,
+            limit: 36,
+          })
+        : await fetchCategoryStickersBatch(selectedCategory, nextStep, { limit: 36 });
+
       if (fresh.length > 0) {
-        setOnlineElements(fresh);
+        setTopOnlineElements(fresh);
         setOnlineBatchStep(1);
-        notify(`Loaded ${fresh.length} items for "${query}"`, 'info', 2000);
+        notify(`Loaded ${fresh.length} fresh items`, 'info', 2000);
       } else {
         notify('Refreshed elements', 'info', 1800);
       }
@@ -253,23 +299,39 @@ export const ElementsModal: React.FC = () => {
     try {
       const nextStep = onlineBatchStep + 1;
       const trimmed = search.trim();
-      const query = trimmed || getSeedForCategory(selectedCategory, nextStep + refreshCount);
-      const start = trimmed ? nextStep * 24 : (nextStep % 4) * 24;
-      const more = await fetchOnlineElements(query, {
-        category: selectedCategory,
-        start,
-        limit: 24,
-      });
+      let more: CreatorElement[] = [];
+
+      if (trimmed) {
+        more = await fetchOnlineElements(trimmed, {
+          category: selectedCategory,
+          start: nextStep * 36,
+          limit: 36,
+        });
+        if (more.length > 0) {
+          setTopOnlineElements((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...more.filter((m) => !seen.has(m.id))];
+          });
+        }
+      } else {
+        const seed = getSeedForCategory(selectedCategory, nextStep + refreshCount);
+        more = await fetchOnlineElements(seed, {
+          category: selectedCategory,
+          start: 0,
+          limit: 36,
+        });
+        if (more.length > 0) {
+          setAppendedOnlineElements((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            return [...prev, ...more.filter((m) => !seen.has(m.id))];
+          });
+        }
+      }
 
       if (more.length > 0) {
-        setOnlineElements((prev) => {
-          const seen = new Set(prev.map((p) => p.id));
-          const unique = more.filter((m) => !seen.has(m.id));
-          return [...prev, ...unique];
-        });
         setOnlineBatchStep(nextStep);
       } else {
-        notify('Try Refresh or another keyword for more stickers', 'info', 2200);
+        notify('No more stickers for this keyword — try Refresh', 'info', 2200);
       }
     } catch {
       notify('Could not load more online stickers (check internet)', 'warn', 2500);
@@ -572,7 +634,7 @@ export const ElementsModal: React.FC = () => {
                     type="button"
                     onClick={() => {
                       setSearch('');
-                      setOnlineElements([]);
+                      setTopOnlineElements([]);
                     }}
                     className="absolute right-2.5 text-pea-muted hover:text-pea-bright cursor-pointer"
                   >
@@ -592,7 +654,8 @@ export const ElementsModal: React.FC = () => {
                         type="button"
                         onClick={() => {
                           setSelectedCategory(cat);
-                          setOnlineElements([]);
+                          setTopOnlineElements([]);
+                          setAppendedOnlineElements([]);
                           setOnlineBatchStep(0);
                         }}
                         className={`px-2.5 py-1 rounded-xs whitespace-nowrap transition-colors cursor-pointer font-medium ${
@@ -657,6 +720,9 @@ export const ElementsModal: React.FC = () => {
                             alt={element.title}
                             loading="lazy"
                             decoding="async"
+                            onError={() =>
+                              setFailedIds((prev) => ({ ...prev, [element.id]: true }))
+                            }
                             style={{ opacity: opacityPercent / 100 }}
                             className="w-16 h-16 object-contain pointer-events-none transition-transform group-hover:scale-105"
                           />

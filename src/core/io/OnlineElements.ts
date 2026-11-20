@@ -7,30 +7,186 @@ import { CreatorElement, ElementCategory } from '../../data/creatorElements';
 
 const ICONIFY_API = 'https://api.iconify.design';
 
-/** Colorful sticker-first collections tried before general icon sets. */
+/**
+ * Colorful sticker-first collections tried before general icon sets so
+ * Stickers & Badges always prioritizes rich multi-color graphics.
+ */
 const COLOR_STICKER_PREFIXES =
-  'fluent-emoji,noto,twemoji,flat-color-icons,openmoji,fxemoji,emojione';
+  'fluent-emoji,noto,twemoji,flat-color-icons,openmoji,fxemoji,emojione,streamline-emojis,vscode-icons,skill-icons,logos,circle-flags';
 
 export const CATEGORY_ICON_SEEDS: Record<ElementCategory, string[]> = {
-  All: ['sparkle', 'star', 'fire', 'crown', 'rocket', 'heart', 'trophy', 'music', 'camera', 'gem'],
-  'Social & Creator': ['youtube', 'instagram', 'chat', 'share', 'like', 'bell', 'video', 'microphone', 'podcast'],
-  'Gaming & Streaming': ['game', 'controller', 'sword', 'shield', 'trophy', 'skull', 'dragon', 'lightning', 'joystick'],
-  'Sale & Badges': ['sale', 'discount', 'tag', 'shopping', 'gift', 'percent', 'price', 'bag', 'ticket'],
-  'Seals & Stamps': ['medal', 'award', 'ribbon', 'verified', 'check', 'certificate', 'star', 'crown'],
-  'UI & Callouts': ['message', 'notification', 'chart', 'graph', 'calendar', 'clock', 'search', 'settings', 'bookmark'],
-  'Typography & Titles': ['megaphone', 'newspaper', 'sparkles', 'fire', 'lightning', 'flag', 'ribbon'],
-  'Mockups & Devices': ['phone', 'laptop', 'desktop', 'tablet', 'camera', 'headphones', 'watch', 'screen'],
-  'Arrows & Pointers': ['arrow', 'cursor', 'pointer', 'direction', 'compass', 'target', 'refresh'],
-  'Geometric & Shapes': ['diamond', 'hexagon', 'star', 'circle', 'triangle', 'crystal', 'cube', 'prism'],
-  'VFX & Emojis': ['fire', 'explosion', 'sparkles', 'lightning', 'magic', 'rainbow', 'party', 'cool', 'heart'],
-  'Festive & Lifestyle': ['party', 'cake', 'coffee', 'flower', 'sun', 'moon', 'lamp', 'balloon', 'travel', 'food'],
-  'Frames & Ribbons': ['frame', 'border', 'ribbon', 'banner', 'wreath', 'laurel', 'badge'],
+  All: [
+    'sparkle',
+    'star',
+    'fire',
+    'crown',
+    'rocket',
+    'heart',
+    'trophy',
+    'music',
+    'camera',
+    'gem',
+    'lightning',
+    'party',
+    'gift',
+    'medal',
+  ],
+  'Social & Creator': [
+    'youtube',
+    'instagram',
+    'chat',
+    'share',
+    'like',
+    'bell',
+    'video',
+    'microphone',
+    'podcast',
+    'camera',
+    'megaphone',
+  ],
+  'Gaming & Streaming': [
+    'game',
+    'controller',
+    'sword',
+    'shield',
+    'trophy',
+    'skull',
+    'dragon',
+    'lightning',
+    'joystick',
+    'alien',
+    'robot',
+  ],
+  'Sale & Badges': [
+    'sale',
+    'discount',
+    'tag',
+    'shopping',
+    'gift',
+    'percent',
+    'price',
+    'bag',
+    'ticket',
+    'cart',
+    'money',
+  ],
+  'Seals & Stamps': [
+    'medal',
+    'award',
+    'ribbon',
+    'verified',
+    'check',
+    'certificate',
+    'star',
+    'crown',
+    'badge',
+    'shield',
+  ],
+  'UI & Callouts': [
+    'message',
+    'notification',
+    'chart',
+    'graph',
+    'calendar',
+    'clock',
+    'search',
+    'settings',
+    'bookmark',
+    'folder',
+    'window',
+  ],
+  'Typography & Titles': [
+    'megaphone',
+    'newspaper',
+    'sparkles',
+    'fire',
+    'lightning',
+    'flag',
+    'ribbon',
+    'label',
+    'speaker',
+  ],
+  'Mockups & Devices': [
+    'phone',
+    'laptop',
+    'desktop',
+    'tablet',
+    'camera',
+    'headphones',
+    'watch',
+    'screen',
+    'keyboard',
+    'speaker',
+  ],
+  'Arrows & Pointers': [
+    'arrow',
+    'cursor',
+    'pointer',
+    'direction',
+    'compass',
+    'target',
+    'refresh',
+    'next',
+    'back',
+  ],
+  'Geometric & Shapes': [
+    'diamond',
+    'hexagon',
+    'star',
+    'circle',
+    'triangle',
+    'crystal',
+    'cube',
+    'prism',
+    'shape',
+    'polygon',
+  ],
+  'VFX & Emojis': [
+    'fire',
+    'explosion',
+    'sparkles',
+    'lightning',
+    'magic',
+    'rainbow',
+    'party',
+    'cool',
+    'heart',
+    'smile',
+    'sunglasses',
+  ],
+  'Festive & Lifestyle': [
+    'party',
+    'cake',
+    'coffee',
+    'flower',
+    'sun',
+    'moon',
+    'lamp',
+    'balloon',
+    'travel',
+    'food',
+    'pizza',
+    'music',
+  ],
+  'Frames & Ribbons': [
+    'frame',
+    'border',
+    'ribbon',
+    'banner',
+    'wreath',
+    'laurel',
+    'badge',
+    'decoration',
+  ],
 };
 
 interface IconifySearchResponse {
   icons?: string[];
   total?: number;
 }
+
+const DEFAULT_MONO_PREVIEW_COLOR = '#e2e8f0';
+const batchCache = new Map<string, CreatorElement[]>();
 
 function formatIconTitle(iconId: string): string {
   const [, rawName = iconId] = iconId.split(':');
@@ -39,10 +195,19 @@ function formatIconTitle(iconId: string): string {
     .replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-export function buildIconifySvgUrl(iconId: string): string {
+/**
+ * Builds an Iconify SVG URL. Passing `color` ensures monochrome `currentColor`
+ * icons render crisply on dark studio surfaces instead of invisible black,
+ * while multi-color sticker sets keep their full palette.
+ */
+export function buildIconifySvgUrl(
+  iconId: string,
+  color: string = DEFAULT_MONO_PREVIEW_COLOR
+): string {
   const [prefix, name] = iconId.split(':');
   if (!prefix || !name) return '';
-  return `${ICONIFY_API}/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg`;
+  const encodedColor = encodeURIComponent(color);
+  return `${ICONIFY_API}/${encodeURIComponent(prefix)}/${encodeURIComponent(name)}.svg?color=${encodedColor}`;
 }
 
 export function getSeedForCategory(category: ElementCategory, step: number): string {
@@ -63,11 +228,14 @@ export async function fetchOnlineElements(
   const trimmed = query.trim();
   if (!trimmed) return [];
 
-  const limit = Math.max(8, Math.min(48, options.limit ?? 24));
+  const limit = Math.max(8, Math.min(64, options.limit ?? 32));
   const start = Math.max(0, options.start ?? 0);
-  const category: ElementCategory = options.category && options.category !== 'All'
-    ? options.category
-    : 'VFX & Emojis';
+  const category: ElementCategory =
+    options.category && options.category !== 'All' ? options.category : 'VFX & Emojis';
+
+  const cacheKey = `${trimmed.toLowerCase()}|${category}|${start}|${limit}|${options.preferColor !== false}`;
+  const cached = batchCache.get(cacheKey);
+  if (cached) return cached;
 
   const fetchBatch = async (prefixes?: string, offset = start): Promise<string[]> => {
     const params = new URLSearchParams({
@@ -87,8 +255,8 @@ export async function fetchOnlineElements(
 
   let iconIds: string[] = [];
 
-  // Try colorful sticker sets first when browsing/preferColor is enabled, then
-  // top up from the full Iconify catalog so results never run dry.
+  // Try colorful sticker sets first, then top up from the full Iconify catalog
+  // so every search & category always returns a rich batch.
   if (options.preferColor !== false) {
     iconIds = await fetchBatch(COLOR_STICKER_PREFIXES, start);
     if (iconIds.length === 0 && start > 0) {
@@ -110,7 +278,7 @@ export async function fetchOnlineElements(
     }
   }
 
-  return iconIds
+  const mapped = iconIds
     .map((iconId): CreatorElement | null => {
       const svgUrl = buildIconifySvgUrl(iconId);
       if (!svgUrl) return null;
@@ -128,6 +296,54 @@ export async function fetchOnlineElements(
       };
     })
     .filter((item): item is CreatorElement => item !== null);
+
+  if (mapped.length > 0) {
+    batchCache.set(cacheKey, mapped);
+  }
+  return mapped;
+}
+
+/**
+ * Fetches a rich batch of stickers for a category by rotating through its
+ * curated seed keywords and combining results if needed.
+ */
+export async function fetchCategoryStickersBatch(
+  category: ElementCategory,
+  step: number,
+  options: { limit?: number; signal?: AbortSignal } = {}
+): Promise<CreatorElement[]> {
+  const limit = options.limit ?? 36;
+  const seed1 = getSeedForCategory(category, step);
+  const firstBatch = await fetchOnlineElements(seed1, {
+    category,
+    start: 0,
+    limit,
+    signal: options.signal,
+  });
+
+  if (firstBatch.length >= Math.min(24, limit)) {
+    return firstBatch;
+  }
+
+  const seed2 = getSeedForCategory(category, step + 1);
+  if (seed2 === seed1) return firstBatch;
+
+  const secondBatch = await fetchOnlineElements(seed2, {
+    category,
+    start: 0,
+    limit,
+    signal: options.signal,
+  });
+
+  const seen = new Set(firstBatch.map((el) => el.id));
+  const combined = [...firstBatch];
+  for (const el of secondBatch) {
+    if (!seen.has(el.id)) {
+      seen.add(el.id);
+      combined.push(el);
+    }
+  }
+  return combined.slice(0, limit);
 }
 
 /** Resolves an element's raw SVG markup (fetches remote Iconify SVG on demand). */
