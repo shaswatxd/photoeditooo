@@ -233,6 +233,10 @@ export class ImageLoader {
               } catch {
                 message = '';
               }
+              if (!message && resp.status === 413) {
+                message =
+                  'Image is larger than the 4.3 MB URL relay limit. Save it and use "Open from Computer", or copy-paste with Ctrl+V.';
+              }
               throw new RelayRejection(message || `The image relay could not fetch that URL (${resp.status})`);
             }
           } catch (err) {

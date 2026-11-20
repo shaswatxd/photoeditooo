@@ -25,9 +25,14 @@ import { extractImageUrl } from './_lib/htmlImage.mjs';
 import { isBotWallUrl } from './_lib/botwall.mjs';
 
 const MAX_BYTES = 30 * 1024 * 1024;
+const VERCEL_MAX_BYTES = Math.floor(4.3 * 1024 * 1024);
 const MAX_PAGE_BYTES = 512 * 1024;
 const SNIFF_BYTES = 4096;
 const TIMEOUT_MS = 20000;
+
+function getEffectiveMaxBytes() {
+  return process.env.VERCEL === '1' ? VERCEL_MAX_BYTES : MAX_BYTES;
+}
 const MAX_REDIRECTS = 5;
 const MAX_PAGE_HOPS = 2;
 
@@ -212,9 +217,14 @@ async function fetchImage(url, signal, depth) {
 
   const contentType = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
   const declaredLength = Number(response.headers.get('content-length') || 0);
-  if (declaredLength > MAX_BYTES) {
+  const limitBytes = getEffectiveMaxBytes();
+  if (declaredLength > limitBytes) {
     await response.body?.cancel().catch(() => {});
-    throw new RelayError(413, 'Image is larger than the 30 MB limit');
+    const limitLabel = process.env.VERCEL === '1' ? '4.3 MB' : '30 MB';
+    throw new RelayError(
+      413,
+      `Image is larger than the ${limitLabel} URL relay limit. Save it and use "Open from Computer", or copy-paste with Ctrl+V.`
+    );
   }
   if (!response.body) {
     throw new RelayError(502, 'The host returned an empty response');
@@ -312,12 +322,13 @@ export default async function handler(req, res) {
 
     if (image.head.length > 0) res.write(image.head);
 
+    const limitBytes = getEffectiveMaxBytes();
     let received = image.head.length;
     for (;;) {
       const { done, value } = await image.reader.read();
       if (done) break;
       received += value.length;
-      if (received > MAX_BYTES) {
+      if (received > limitBytes) {
         res.destroy();
         return;
       }
