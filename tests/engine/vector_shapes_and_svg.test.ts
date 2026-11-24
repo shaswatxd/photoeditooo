@@ -211,4 +211,20 @@ describe('SVG export', () => {
     // Two embedded images: base + pre-clipped result
     expect((svg.match(/<image/g) || []).length).toBe(2);
   });
+
+  it('exports Hue, Saturation, Color, and Luminosity blend modes as CSS mix-blend-mode', () => {
+    const modes = ['hue', 'saturation', 'color', 'luminosity'] as const;
+    for (const mode of modes) {
+      const layer = new Layer({
+        name: `Blend-${mode}`,
+        width: 40,
+        height: 40,
+        type: 'shape',
+        blendMode: mode,
+        shapeData: { kind: 'rect', fill: '#336699', stroke: 'none', strokeWidth: 0, cornerRadius: 0 },
+      });
+      const { svg } = SvgExporter.exportToSvg([layer], 40, 40);
+      expect(svg).toContain(`mix-blend-mode:${mode}`);
+    }
+  });
 });

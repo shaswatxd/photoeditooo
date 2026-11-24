@@ -19,6 +19,10 @@ const BLEND_MODE_CSS: Record<string, string> = {
   'soft-light': 'soft-light',
   difference: 'difference',
   exclusion: 'exclusion',
+  hue: 'hue',
+  saturation: 'saturation',
+  color: 'color',
+  luminosity: 'luminosity',
 };
 
 function escapeXml(value: string): string {
