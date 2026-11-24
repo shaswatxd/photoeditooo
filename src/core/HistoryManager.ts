@@ -1,4 +1,5 @@
 import { Layer, DirtyRegion } from './Layer';
+import { SelectionSnapshot } from './SelectionMask';
 
 /** Rect delta of one layer between two consecutive history entries. */
 export interface PixelPatch {
@@ -25,6 +26,8 @@ export interface PushStateOptions {
    * footprint provides these, and the layer is then stored as one rect.
    */
   beforePixels?: Map<string, PixelPatchSource>;
+  /** Snapshot of the active selection mask at this history step. */
+  selection?: SelectionSnapshot;
 }
 
 export interface HistoryEntry {
@@ -35,6 +38,7 @@ export interface HistoryEntry {
   activeLayerId: string;
   docWidth?: number;
   docHeight?: number;
+  selection?: SelectionSnapshot;
   /**
    * Per-layer rect deltas against the previous entry. A patch entry keeps the
    * previous entry's pixel buffers and describes only what changed, so a brush
@@ -193,6 +197,17 @@ export class HistoryManager {
       activeLayerId,
       docWidth,
       docHeight,
+      selection:
+        options?.selection ??
+        previous?.selection ?? {
+          type: null,
+          rect: null,
+          points: [],
+          active: false,
+          maskData: null,
+          docWidth,
+          docHeight,
+        },
       patches: patches.size > 0 ? patches : undefined,
       estimatedBytes: newBytes,
     };

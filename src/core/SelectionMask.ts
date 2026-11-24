@@ -3,6 +3,17 @@ import { createCanvas } from '../utils/canvasHelper';
 
 export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
 
+/** Immutable snapshot of a SelectionMask stored in HistoryManager entries. */
+export interface SelectionSnapshot {
+  type: SelectionType | null;
+  rect: Rect | null;
+  points: Point[];
+  active: boolean;
+  maskData: Uint8Array | null;
+  docWidth?: number;
+  docHeight?: number;
+}
+
 /** How a new selection shape combines with the existing one. */
 export type { SelectionMode };
 
@@ -13,6 +24,59 @@ export class SelectionMask {
   public active: boolean = false;
   public maskData: Uint8Array | null = null;
   public maskCanvas: HTMLCanvasElement | null = null;
+
+  /** Captures a copy-safe snapshot of the current selection for undo/redo. */
+  public captureSnapshot(docWidth?: number, docHeight?: number): SelectionSnapshot {
+    if (!this.active) {
+      return {
+        type: null,
+        rect: null,
+        points: [],
+        active: false,
+        maskData: null,
+        docWidth,
+        docHeight,
+      };
+    }
+    return {
+      type: this.type,
+      rect: this.rect ? { ...this.rect } : null,
+      points: this.points.map((p) => ({ x: p.x, y: p.y })),
+      active: true,
+      maskData: this.maskData ? new Uint8Array(this.maskData) : null,
+      docWidth,
+      docHeight,
+    };
+  }
+
+  /** Restores selection geometry and raster mask from a history snapshot. */
+  public restoreSnapshot(snapshot: SelectionSnapshot, fallbackDocWidth?: number, fallbackDocHeight?: number): void {
+    if (!snapshot.active) {
+      this.clear();
+      return;
+    }
+    this.type = snapshot.type;
+    this.rect = snapshot.rect ? { ...snapshot.rect } : null;
+    this.points = snapshot.points.map((p) => ({ x: p.x, y: p.y }));
+    this.active = true;
+    if (snapshot.maskData) {
+      const w = snapshot.docWidth ?? fallbackDocWidth ?? 0;
+      const h = snapshot.docHeight ?? fallbackDocHeight ?? 0;
+      const copy = new Uint8Array(snapshot.maskData);
+      if (w > 0 && h > 0 && copy.length === w * h) {
+        this.syncFromMaskData(copy, w, h);
+        this.type = snapshot.type ?? 'mask';
+        if (snapshot.rect) this.rect = { ...snapshot.rect };
+        if (snapshot.points.length > 0) this.points = snapshot.points.map((p) => ({ x: p.x, y: p.y }));
+      } else {
+        this.maskData = copy;
+        this.maskCanvas = null;
+      }
+    } else {
+      this.maskData = null;
+      this.maskCanvas = null;
+    }
+  }
 
   public setRect(x: number, y: number, width: number, height: number): void {
     const rx = width < 0 ? x + width : x;

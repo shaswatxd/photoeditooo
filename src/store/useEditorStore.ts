@@ -3167,7 +3167,10 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         state.activeLayerId,
         state.document.width,
         state.document.height,
-        beforePixels ? { beforePixels } : undefined
+        {
+          ...(beforePixels ? { beforePixels } : {}),
+          selection: state.selectionMask.captureSnapshot(state.document.width, state.document.height),
+        }
       );
       set({
         historyEntries: history.getEntries(),
@@ -3179,16 +3182,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const outgoing = get().layers;
       const snapshot = history.undo();
       if (snapshot) {
-        set((state) => ({
-          document: {
-            ...state.document,
-            width: snapshot.docWidth ?? state.document.width,
-            height: snapshot.docHeight ?? state.document.height,
-          },
-          layers: snapshot.layers,
-          activeLayerId: snapshot.activeLayerId,
-          historyEntries: history.getEntries(),
-        }));
+        set((state) => {
+          const nextW = snapshot.docWidth ?? state.document.width;
+          const nextH = snapshot.docHeight ?? state.document.height;
+          if (snapshot.selection) {
+            state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
+          }
+          return {
+            document: {
+              ...state.document,
+              width: nextW,
+              height: nextH,
+            },
+            layers: snapshot.layers,
+            activeLayerId: snapshot.activeLayerId,
+            historyEntries: history.getEntries(),
+          };
+        });
         // The replaced layers are unreachable: free their canvases instead of
         // leaving them to WebKit's canvas holding area.
         Layer.releaseCanvases(outgoing);
@@ -3199,16 +3209,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const outgoing = get().layers;
       const snapshot = history.redo();
       if (snapshot) {
-        set((state) => ({
-          document: {
-            ...state.document,
-            width: snapshot.docWidth ?? state.document.width,
-            height: snapshot.docHeight ?? state.document.height,
-          },
-          layers: snapshot.layers,
-          activeLayerId: snapshot.activeLayerId,
-          historyEntries: history.getEntries(),
-        }));
+        set((state) => {
+          const nextW = snapshot.docWidth ?? state.document.width;
+          const nextH = snapshot.docHeight ?? state.document.height;
+          if (snapshot.selection) {
+            state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
+          }
+          return {
+            document: {
+              ...state.document,
+              width: nextW,
+              height: nextH,
+            },
+            layers: snapshot.layers,
+            activeLayerId: snapshot.activeLayerId,
+            historyEntries: history.getEntries(),
+          };
+        });
         Layer.releaseCanvases(outgoing);
       }
     },
@@ -3217,16 +3234,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const outgoing = get().layers;
       const snapshot = history.jumpTo(index);
       if (snapshot) {
-        set((state) => ({
-          document: {
-            ...state.document,
-            width: snapshot.docWidth ?? state.document.width,
-            height: snapshot.docHeight ?? state.document.height,
-          },
-          layers: snapshot.layers,
-          activeLayerId: snapshot.activeLayerId,
-          historyEntries: history.getEntries(),
-        }));
+        set((state) => {
+          const nextW = snapshot.docWidth ?? state.document.width;
+          const nextH = snapshot.docHeight ?? state.document.height;
+          if (snapshot.selection) {
+            state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
+          }
+          return {
+            document: {
+              ...state.document,
+              width: nextW,
+              height: nextH,
+            },
+            layers: snapshot.layers,
+            activeLayerId: snapshot.activeLayerId,
+            historyEntries: history.getEntries(),
+          };
+        });
         Layer.releaseCanvases(outgoing);
       }
     },

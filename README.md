@@ -73,7 +73,7 @@ docs/              Architecture, PSD compatibility, performance, testing, roadma
 
 ## Known limitations
 
-- Selections are not yet recorded in the undo stack or saved in project files.
+- Selections are session-only (undo/redo is supported, but active selections are not saved inside `.photoeditooo` project files).
 - Adjustment layers recompute on composite and have no tile cache; large documents (8K+) at high zoom are CPU-bound in Canvas 2D.
 - PSD import/export does not preserve layer effects, vector masks, smart objects, or ICC color profiles; unsupported items produce warnings.
 - Text layers imported from PSD use browser font metrics and line breaking rather than original desktop layout engines; PSD export writes text as rasterized pixels.
