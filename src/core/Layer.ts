@@ -810,7 +810,7 @@ export class Layer {
     this.invalidateRenderCache();
   }
 
-  /** Lays out glyphs using the Photoshop/Photopea vector warp engine (arc, arch, bulge, wave, flag, circle, fisheye). */
+  /** Lays out glyphs using the vector warp engine (arc, arch, bulge, wave, flag, circle, fisheye). */
   private renderWarpedText(
     ctx: CanvasRenderingContext2D,
     text: string,
@@ -949,7 +949,7 @@ export class Layer {
   }
 
   /**
-   * Rasterizes text layer into ordinary pixels (Photoshop Rasterize Type).
+   * Rasterizes text layer into ordinary pixels.
    */
   public rasterize(): void {
     this.type = 'raster';

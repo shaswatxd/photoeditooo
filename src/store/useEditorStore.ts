@@ -229,7 +229,7 @@ export interface EditorStore {
   flipLayer: (direction: 'horizontal' | 'vertical', id?: string) => void;
   rotateLayer90: (clockwise?: boolean, id?: string) => void;
   alignLayer: (type: 'left' | 'center-h' | 'right' | 'top' | 'center-v' | 'bottom') => void;
-  /** Even spacing of layer centres between the outermost layers (Photoshop's Distribute). */
+  /** Even spacing of layer centres between the outermost layers. */
   distributeLayers: (axis: 'horizontal' | 'vertical') => void;
 
   // Saved selections (the channels model: keep a selection and recall it later)
@@ -732,7 +732,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       docHistory.pushState(`Open ${name}`, layers, targetActiveId, width, height);
       history = docHistory;
 
-      // Auto-fit document on screen (Adobe Photoshop standard)
+      // Auto-fit document on screen
       const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       const padding = isMobile ? 8 : 16;
       const w = typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 36 : 340) : 1000;
@@ -1682,7 +1682,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const activeIdx = state.layers.findIndex((l) => l.id === state.activeLayerId);
       const newLayers = [...state.layers];
       if (activeIdx >= 0) {
-        // Insert directly above active layer (Photoshop standard)
+        // Insert directly above active layer
         newLayers.splice(activeIdx + 1, 0, layer);
       } else {
         newLayers.push(layer);
@@ -2315,7 +2315,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         },
       });
 
-      // Photoshop default: Adjustment layers come with a layer mask automatically
+      // Adjustment layers come with a layer mask automatically
       adjLayer.addMask(true);
 
       const activeIndex = state.layers.findIndex((l) => l.id === state.activeLayerId);
@@ -2555,7 +2555,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return;
       }
 
-      // Create tightly-bounded layer (Photopea/Photoshop standard: only takes memory of selected area)
+      // Create tightly-bounded layer (only allocates memory for the selected area)
       const newLayer = new Layer({
         name: `${activeLayer.name} copy`,
         width: selW,

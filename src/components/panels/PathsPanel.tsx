@@ -114,7 +114,7 @@ export const PathsPanel: React.FC = () => {
         )}
       </div>
 
-      {/* Photopea-identical Footer Actions */}
+      {/* Path Footer Actions */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-pea-darker border-t border-pea-border text-pea-text">
         <div className="flex items-center space-x-1">
           {/* Fill Path with Foreground Color */}

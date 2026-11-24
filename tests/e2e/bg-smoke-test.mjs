@@ -9,10 +9,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 const PREVIEW_URL = process.env.PREVIEW_URL ?? 'http://127.0.0.1:4173/';
 const CDP_PORT = process.env.CDP_PORT ?? '9223';
 const IMAGE_PATH = process.argv[2];
-const OUT_PNG = process.argv[3] ?? '.zwork/probe/bg-result.png';
+const OUT_PNG = process.argv[3] ?? 'bg-result.png';
 
 if (!IMAGE_PATH) {
-  console.error('usage: node scripts/bg-smoke-test.mjs <image> [out.png]');
+  console.error('usage: node tests/e2e/bg-smoke-test.mjs <image> [out.png]');
   process.exit(2);
 }
 

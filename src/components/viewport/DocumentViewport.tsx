@@ -107,7 +107,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     });
   };
 
-  // Auto-fit document on screen when document changes or loads (Adobe Photoshop standard)
+  // Auto-fit document on screen when document changes or loads
   const lastFittedDocIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -390,7 +390,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (!activeLayer) return;
     if (activeLayer.locked) {
       if (store.activeTool === 'move') {
-        // Photoshop standard: If background layer is locked, dragging with Move tool smoothly pans the viewport
+        // If background layer is locked, dragging with Move tool pans the viewport
         setIsPanning(true);
         setPanStart({ x: e.clientX - store.pan.x, y: e.clientY - store.pan.y });
         return;
@@ -1333,7 +1333,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     const state = useEditorStore.getState();
     const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
 
-    // 0. Free Transform Active Context Menu (Photoshop / Photopea 1:1 Match)
+    // 0. Free Transform Active Context Menu
     if (state.transformState.active) {
       state.openContextMenu({
         x: e.clientX,
@@ -1402,7 +1402,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // 1. Active Selection Context Menu (Photopea 1:1 Match: Deselect, Inverse, Modify, Layer Via Copy/Cut, Transform, Fill, Stroke)
+    // 1. Active Selection Context Menu (Deselect, Inverse, Modify, Layer Via Copy/Cut, Transform, Fill, Stroke)
     if (
       state.selectionMask.hasSelection() ||
       state.activeTool === 'marquee-rect' ||

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useEditorStore } from '../../src/store/useEditorStore';
 import { Convolution } from '../../src/core/filters/Convolution';
 
-describe('Photopea & Photoshop Parity Feature Suite', () => {
+describe('Layer and Tool Feature Suite', () => {
   beforeEach(() => {
     useEditorStore.getState().initDocument({
       name: 'ParityTest',

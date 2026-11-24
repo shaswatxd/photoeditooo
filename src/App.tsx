@@ -310,7 +310,7 @@ export const App: React.FC = () => {
     setRecoverySnapshot(null);
   }, []);
 
-  // Suppress native browser context menu globally (Photopea desktop standard)
+  // Suppress native browser context menu globally in the editor workspace
   useEffect(() => {
     const handleContextMenu = (e: MouseEvent) => {
       if (
@@ -325,7 +325,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('contextmenu', handleContextMenu, { capture: true });
   }, []);
 
-  // Global clipboard paste support (Ctrl+V) - Photopea standard
+  // Global clipboard paste support (Ctrl+V)
   useEffect(() => {
     const handlePaste = async (e: ClipboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {

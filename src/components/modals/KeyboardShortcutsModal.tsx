@@ -200,7 +200,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
 
         {/* Footer */}
         <div className="flex items-center justify-between px-4 py-2 bg-pea-darker border-t border-pea-border shrink-0 text-[10px] text-pea-text/70">
-          <span>Photoshop & Photopea Industry Standard</span>
+          <span>Keyboard Shortcuts</span>
           <button
             onClick={() => openModal(null)}
             className="px-3.5 py-1 text-xs bg-pea-panel hover:bg-pea-hover text-pea-bright border border-pea-border rounded-xs cursor-pointer"

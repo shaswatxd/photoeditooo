@@ -105,7 +105,7 @@ export const RightSidebar: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Half: Photopea 1:1 Layers | Channels | Paths */}
+      {/* Bottom Half: Layers | Channels | Paths */}
       <div className="flex-1 flex flex-col min-h-0">
         {/* Tabs header */}
         <div className="flex bg-pea-darker border-b border-pea-border text-xs">

@@ -65,7 +65,7 @@ export function layoutCurvedText(
 }
 
 /**
- * High-performance, Photoshop/Photopea-grade vector text warp layout engine.
+ * Vector text warp layout engine.
  * Computes exact glyph position, rotation angle, and scale factors at zero latency.
  */
 export function layoutWarpedText(

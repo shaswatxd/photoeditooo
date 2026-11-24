@@ -65,7 +65,7 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Channel Selection (Photoshop / Photopea Standard: Ctrl+2 RGB, Ctrl+3 Red, Ctrl+4 Green, Ctrl+5 Blue)
+      // Channel Selection (Ctrl+2 RGB, Ctrl+3 Red, Ctrl+4 Green, Ctrl+5 Blue)
       if (isCtrl && ['2', '3', '4', '5'].includes(e.key)) {
         e.preventDefault();
         if (e.key === '2') store.setActiveChannel('rgb');
@@ -264,7 +264,7 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Toggle Before / After Split View (\ - backslash, Lightroom/Photoshop standard)
+      // Toggle Before / After Split View (\ - backslash)
       if (e.key === '\\' && !isCtrl && !e.altKey && !e.metaKey) {
         if (store.hasDocument) {
           e.preventDefault();

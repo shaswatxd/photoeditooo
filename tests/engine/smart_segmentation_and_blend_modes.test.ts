@@ -96,7 +96,7 @@ describe('SmartSegmentation & AI Smart Tools', () => {
   });
 });
 
-describe('16 Photoshop Standard Blend Modes', () => {
+describe('16 Standard Blend Modes', () => {
   const newModes: BlendMode[] = ['hue', 'saturation', 'color', 'luminosity'];
 
   it('ProjectSerializer validates all 16 blend modes', () => {

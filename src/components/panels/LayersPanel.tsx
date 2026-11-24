@@ -171,7 +171,7 @@ export const LayersPanel: React.FC = () => {
   const activeLayer = layers.find((l) => l.id === activeLayerId);
   const activeIndex = layers.findIndex((l) => l.id === activeLayerId);
 
-  // Reversed for Photoshop display order (top layer at top of UI list)
+  // Reversed for top-down layer stack display (top layer at top of UI list)
   const displayLayers = [...layers].reverse();
 
   const moveLayerUp = () => {
@@ -699,7 +699,7 @@ export const LayersPanel: React.FC = () => {
           </button>
         </div>
 
-        {/* Photopea / Photoshop Layer Actions */}
+        {/* Layer Actions */}
         <div className="flex items-center space-x-1">
           <button
             onClick={() => openModal('layer-styles')}

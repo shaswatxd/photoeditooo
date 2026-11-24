@@ -4,108 +4,69 @@
 
 | Version | Supported |
 | :--- | :--- |
-| 1.1.x | ✅ |
-| 1.0.x | ⚠️ security fixes only |
+| 2.1.x | Supported |
+| < 2.1.0 | Not supported |
 
-## Data-handling model
+## Architecture and data handling
 
-PhotoEditooo is a static client-side application. There is no backend, no account system and no telemetry.
+PhotoEditooo is a browser-first image editor deployed on Vercel with one server-side endpoint: a same-origin image relay at `/api/proxy` used exclusively for the "Open from URL" feature. There is no user account system, database, or analytics service.
 
-### 1. Local files never leave the browser
+### 1. Local files stay on the device
 
-Opening an image, PSD or `.photoeditooo` file decodes it in memory with `createImageBitmap`, object URLs or
-`FileReader`. No upload endpoint exists in the codebase.
+Opening local images, PSD files, or `.photoeditooo` projects decodes them in browser memory (`createImageBitmap`, object URLs, or `FileReader`). Local files are never uploaded to `/api/proxy` or any other server.
 
-### 2. Remote URL import never leaves this origin
+### 2. Same-origin image relay (`/api/proxy`)
 
-`ImageLoader.loadUrlToLayer` performs, in order:
+When a user enters a URL in "Open from URL" (or pastes an image URL), `ImageLoader` attempts:
 
-1. a direct `<img crossOrigin="anonymous">` request to the image host;
-2. a direct `fetch(..., { mode: 'cors', credentials: 'omit' })` against the same host and a local object-URL
-   decode;
-3. the editor's own same-origin relay (`/api/proxy`) where the deployment provides one.
+1. A direct `<img crossOrigin="anonymous">` load from the target host.
+2. A direct CORS `fetch(..., { mode: 'cors', credentials: 'omit' })`.
+3. This deployment's same-origin `/api/proxy?url=...` serverless function.
 
-There is no third-party image proxy. If a host blocks all three routes the import fails with an actionable
-message (paste the image, or open the saved file); nothing about the URL ever leaves the browser or this
-deployment.
+The relay exists solely to fetch public images from hosts that do not send CORS headers. It enforces:
 
-### 3. Google Fonts
+- **SSRF protection (`api/_lib/target.mjs`):** Only `http:` and `https:` URLs are accepted. Private, loopback, link-local, multicast, and reserved IPv4/IPv6 ranges are blocked both before the initial request and after DNS resolution on every redirect hop (up to 5 redirects).
+- **Content sniffing (`api/_lib/sniff.mjs`):** Response bytes are checked for image magic headers rather than trusting upstream `Content-Type`. Responses are served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
+- **Size and time limits:** Responses are capped at 4.3 MB on Vercel (30 MB locally) with a 20-second timeout.
 
-When a font family that is neither a system font nor already loaded is selected, the app adds a stylesheet link
-to `fonts.googleapis.com` (and the font files come from `fonts.gstatic.com`). This discloses the font name and
-the user's IP to Google, in the same way as any web page using Google Fonts. No image or document data is
-included. System fonts and bundled fallbacks require no network access.
+No third-party image proxy is used.
 
-### 4. Autosave stays on the device
+### 3. On-device AI segmentation
 
-Autosave writes the serialized current document into IndexedDB (`photoeditooo` → `autosave` → `current`) on the
-user's machine. It is cleared on a successful export and can be discarded from the recovery dialog. It is never
-transmitted.
+Subject segmentation and background removal run locally using MediaPipe WASM and `.tflite` models served from this origin (`/mediapipe/` and `/models/`). Image pixels are not sent to any remote inference service.
 
-### 5. Web Worker
+### 4. External requests initiated by optional features
 
-Filter and adjustment jobs run in a same-origin module worker created from a bundled asset. Pixel buffers are
-transferred, not copied to any network destination.
+- **Google Fonts:** Selecting a non-system font loads stylesheets from `fonts.googleapis.com` and font files from `fonts.gstatic.com`.
+- **Stock Photos and Online Elements:** Searching Stock Photos or online sticker/icon catalogs queries the respective public image/icon APIs directly from the browser.
 
-### 6. Content Security Policy
+### 5. Autosave
 
-The deployed headers (`public/_headers`) set:
+Autosave writes serialized project snapshots to IndexedDB (`photoeditooo` -> `autosave` -> `current`) on the user's device. Snapshots are never transmitted over the network and can be deleted from Settings.
 
-```
-default-src 'self';
-script-src 'self';
-worker-src 'self' blob:;
-style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
-img-src 'self' data: blob: https:;
-font-src 'self' data: https://fonts.gstatic.com;
-connect-src 'self' blob: data: https:;
-frame-ancestors 'none'; base-uri 'self'; form-action 'self';
-```
+### 6. HTTP security headers
 
-Notes:
+Production responses are configured in `vercel.json` with:
 
-- `script-src 'self'` means no inline scripts and no third-party script execution.
-- `'unsafe-inline'` is required for `style-src` because the editor positions panels with inline styles.
-- `img-src … https:` allows loading remote images once the user requests them.
-- `connect-src … https:` is required for the direct CORS fetch and the optional proxy.
-- `frame-ancestors 'none'` plus `X-Frame-Options: DENY` prevents clickjacking.
-
-Other headers: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`,
-`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
-`Permissions-Policy` disabling camera, microphone, geolocation, browsing-topics and payment, and HSTS.
+- `Content-Security-Policy` restricting script execution to `'self'` and `'wasm-unsafe-eval'` (required for MediaPipe WASM), blocking framing via `frame-ancestors 'none'`, and locking `base-uri` and `form-action` to `'self'`.
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: strict-origin-when-cross-origin`, and a restrictive `Permissions-Policy`.
 
 ## Input validation
 
 | Surface | Validation |
 | :--- | :--- |
-| Raster / PSD file size | 50 MB (raster), 100 MB (PSD) |
-| Canvas dimensions | clamped to 16384 px per edge and ~67 MP total, aspect preserved |
-| Project file | JSON schema check, version gate (major ≤ 1), ≤ 100 layers, ≤ 64 M pixels including masks |
-| Project pixel payloads | base64 PNG/JPEG/WebP data URLs only; `blob:` and malformed payloads rejected |
-| Layer masks in projects | same data-URL allowlist as layer pixels |
-| Layer ids in projects | `[A-Za-z0-9_-]{1,64}`, duplicates rejected, dangling group ids cleared |
-| Text metadata | length/size clamps, control characters not interpreted |
-| PSD | `8BPS` signature, size cap, truncation checks, layer cap, `ag-psd` parse errors surfaced |
-| Remote URLs | `https:`, `data:image/`, `blob:` only; other protocols rejected before any request |
-| Download filenames | path separators and illegal characters stripped, length capped |
-
-SVG files are decoded through the image pipeline (rasterised), so embedded scripts do not execute.
-
-## Threat model notes
-
-- A malicious **PSD** can still exhaust memory within the documented limits; the caps above exist to bound that.
-- A malicious **image host** can serve content that fails to decode; the app reports the error and keeps the
-  current document.
-- Third-party proxy use is the only case where a URL leaves the browser without the user having typed it into
-  a file picker, and it is gated behind explicit consent.
+| Raster and PSD files | 50 MB (raster), 100 MB (PSD) |
+| Canvas dimensions | Platform-aware caps (iOS/iPadOS 16.7 MP / 4096 px per edge; desktop/Android 67 MP / 16384 px per edge) |
+| Project files (`.photoeditooo`) | Schema validation, version gate, max 100 layers, max 64 MP total pixels, base64 image data-URL allowlist, sanitized layer IDs |
+| PSD files | `8BPS` signature check, size and layer limits (100 layers), parse errors surfaced |
+| Remote URLs | `http:`/`https:`/`data:image/`/`blob:` allowlist; SSRF filtering in `/api/proxy` |
+| Export filenames | Path separators and unsafe characters stripped, length capped |
 
 ## Reporting a vulnerability
 
-Please report privately before public disclosure:
+Report security issues privately before public disclosure:
 
-- Open a confidential security advisory on the repository, or
-- Email `security@photoeditooo.com`.
+- Open a private security advisory on the repository, or
+- Contact `security@photoeditooo.com`.
 
-Include reproduction steps, browser version and a proof of concept if possible. We aim to acknowledge within
-48 hours and to ship a fix or mitigation promptly. Please do not include real personal photos in reports; a
-synthetic file that triggers the issue is enough.
+Include reproduction steps, browser/runtime version, and a minimal synthetic test file rather than personal photos.

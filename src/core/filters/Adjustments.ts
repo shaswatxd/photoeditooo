@@ -442,7 +442,7 @@ export class Adjustments {
   }
 
   /**
-   * Generates a 256-byte lookup table for Photoshop-standard Levels adjustments.
+   * Generates a 256-byte lookup table for Levels adjustments.
    */
   public static createLevelsLut(
     inBlack: number = 0,
@@ -489,7 +489,7 @@ export class Adjustments {
   }
 
   /**
-   * Creates a monotonic cubic spline 256-byte LUT for Photoshop-style Curves adjustments.
+   * Creates a monotonic cubic spline 256-byte LUT for Curves adjustments.
    */
   public static createCurveLut(points: { x: number; y: number }[]): Uint8Array {
     const lut = new Uint8Array(256);
@@ -838,7 +838,7 @@ export class Adjustments {
   }
 
   /**
-   * Photoshop-standard Color Balance adjustment across Shadows, Midtones, and Highlights.
+   * Color Balance adjustment across Shadows, Midtones, and Highlights.
    * Modifies Cyan/Red, Magenta/Green, and Yellow/Blue balances with optional luminosity preservation.
    */
   public static applyColorBalance(
@@ -959,7 +959,7 @@ export class Adjustments {
   }
 
   /**
-   * Photoshop-standard Selective Color adjustment: adjusts CMYK values within specific color ranges.
+   * Selective Color adjustment: adjusts CMYK values within specific color ranges.
    */
   public static applySelectiveColor(
     imageData: ImageData,

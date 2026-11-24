@@ -3,7 +3,7 @@ import { createCanvas } from '../utils/canvasHelper';
 
 export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
 
-/** How a new selection shape combines with the existing one (Photoshop selection modes). */
+/** How a new selection shape combines with the existing one. */
 export type { SelectionMode };
 
 export class SelectionMask {
@@ -112,7 +112,7 @@ export class SelectionMask {
 
   /**
    * Combines a freshly drawn selection (`draft`) with the current one using a
-   * Photoshop selection mode. Used by the marquee, lasso and magic wand tools.
+   * selection mode. Used by the marquee, lasso and magic wand tools.
    */
   public combine(
     draft: SelectionMask,

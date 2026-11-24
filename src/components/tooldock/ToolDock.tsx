@@ -426,7 +426,7 @@ export const ToolDock: React.FC = () => {
 
       <ColorSwatches />
 
-      {/* Quick Mask Mode Toggle Button (Photoshop & Photopea Standard) */}
+      {/* Quick Mask Mode Toggle Button */}
       <div className="mt-2 pt-1 border-t border-pea-border/50 flex flex-col items-center">
         <button
           onClick={toggleQuickMask}

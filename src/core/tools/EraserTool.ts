@@ -67,7 +67,7 @@ export class EraserTool extends BaseTool {
     }
 
     if (isMask) {
-      // In Photoshop, erasing on a mask reveals the layer (paints opaque white)
+      // Erasing on a mask reveals the layer (paints opaque white)
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = '#ffffff';
     } else {

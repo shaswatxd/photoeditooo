@@ -5,12 +5,12 @@
  * static site, then checks the relay contract end to end:
  * bad input, SSRF guard, HTML rejection, real image bytes, size headers.
  *
- * Usage: node scripts/proxy-smoke.mjs [port]
+ * Usage: node tests/e2e/proxy-smoke.mjs [port]
  */
 import { createServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
-import handler from '../api/proxy.mjs';
+import handler from '../../api/proxy.mjs';
 
 const PORT = Number(process.argv[2] || 4175);
 const DIST = resolve(process.cwd(), 'dist');

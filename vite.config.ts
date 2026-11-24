@@ -39,9 +39,6 @@ export default defineConfig({
   },
   server: {
     port: 3000,
-    // Tooling state (browser profiles, logs, probes) lives inside the project on
-    // some machines; watching it crashes the dev server with EBUSY on Windows.
-    watch: { ignored: ['**/.zwork/**'] },
   },
 });
 

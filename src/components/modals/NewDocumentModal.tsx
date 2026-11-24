@@ -134,7 +134,7 @@ export const NewDocumentModal: React.FC = () => {
 
         {/* Modal Body */}
         <div className="p-4 overflow-y-auto space-y-4">
-          {/* Category Tabs (Photopea Style) */}
+          {/* Category Tabs */}
           <div className="flex items-center space-x-1 border-b border-pea-border pb-1">
             {PRESET_CATEGORIES.map((cat) => (
               <button

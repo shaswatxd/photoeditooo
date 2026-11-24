@@ -433,7 +433,7 @@ export class Convolution {
   }
 
   /**
-   * Render: Clouds procedural noise filter (Photoshop classic).
+   * Render: Clouds procedural noise filter.
    */
   public static applyClouds(imageData: ImageData): void {
     const w = imageData.width;

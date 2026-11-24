@@ -7,10 +7,6 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
-### Added
-
-### Added
-
 - **Red-eye removal** (Filter → Red Eye Removal). It finds the flash-red pupil by shape — a red channel clearly
   ahead of both others while green and blue are still present — so a pure red graphic is left alone, and it only
   touches pixels inside an active selection. The red channel is pulled down to the level of the other two with a

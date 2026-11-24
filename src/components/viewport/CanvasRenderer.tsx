@@ -22,7 +22,7 @@ function getCheckerboardPattern(ctx: CanvasRenderingContext2D): CanvasPattern | 
   const pCtx = patternCanvas.getContext('2d');
   if (!pCtx) return null;
 
-  // Classic Photoshop & Photopea white (#ffffff) and light gray (#cccccc) transparency checkerboard
+  // White (#ffffff) and light gray (#cccccc) transparency checkerboard
   pCtx.fillStyle = '#ffffff';
   pCtx.fillRect(0, 0, 16, 16);
   pCtx.fillStyle = '#cccccc';
@@ -120,7 +120,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
     ctx.imageSmoothingEnabled = zoom < 4;
     ctx.imageSmoothingQuality = 'high';
 
-    // 1. Draw Canvas Outer Drop Shadow (Photopea/Photoshop standard)
+    // 1. Draw Canvas Outer Drop Shadow
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
     ctx.shadowBlur = Math.max(8, 20 / Math.min(zoom, 1));
@@ -130,7 +130,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
     ctx.restore();
 
     // 2. Strict Canvas Clipping:
-    // In Photoshop, layer rendering is strictly clipped to the document canvas.
+    // Layer rendering is strictly clipped to the document canvas.
     // This prevents moved layers from bleeding into the dark scratchpad void
     // and leaving an empty wireframe frame behind.
     ctx.save();
@@ -265,7 +265,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
       }
     }
 
-    // 4b. If an isolated channel (Red, Green, Blue) is soloed, render as Photoshop/Photopea 8-bit luminance grayscale map
+    // 4b. If an isolated channel (Red, Green, Blue) is soloed, render as an 8-bit luminance grayscale map
     if (isChannelSolo && channelBufferCanvas) {
       const bCtx = channelBufferCanvas.getContext('2d');
       if (bCtx) {
@@ -308,7 +308,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
 
     ctx.restore(); // Restore Canvas Clipping
 
-    // 6. Subtle Canvas Border (outer outline around the document edge, Photopea standard)
+    // 6. Subtle Canvas Border (outer outline around the document edge)
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.lineWidth = 1 / zoom;
     ctx.strokeRect(0, 0, doc.width, doc.height);

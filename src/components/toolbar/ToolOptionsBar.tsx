@@ -253,7 +253,7 @@ export const ToolOptionsBar: React.FC = () => {
           {activeTool.replace('-', ' ')}
         </span>
 
-        {/* Move Tool Controls (Photopea 1:1 Parity) */}
+        {/* Move Tool Controls */}
         {activeTool === 'move' && (
           <div className="flex items-center space-x-3">
             <label className="flex items-center space-x-1.5 cursor-pointer">
@@ -992,7 +992,7 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
-        {/* Gradient Controls (Photopea 1:1 Parity) */}
+        {/* Gradient Controls */}
         {activeTool === 'gradient' && (
           <div className="flex items-center space-x-3">
             {/* Gradient Swatch Preview */}
@@ -1094,7 +1094,7 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
-        {/* Pen Tool Controls (Photopea 1:1 Parity) */}
+        {/* Pen Tool Controls */}
         {activeTool === 'pen' && (
           <div className="flex items-center space-x-3">
             <div className="flex items-center space-x-1.5">
