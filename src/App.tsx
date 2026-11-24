@@ -1,14 +1,31 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-import { MenuBar } from './components/menubar/MenuBar';
-import { ToolOptionsBar } from './components/toolbar/ToolOptionsBar';
-import { ToolDock } from './components/tooldock/ToolDock';
-import { RightSidebar } from './components/panels/RightSidebar';
-import { DocumentViewport } from './components/viewport/DocumentViewport';
-import { CommandPalette } from './components/palette/CommandPalette';
-import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
+
+const MenuBar = lazy(() =>
+  import('./components/menubar/MenuBar').then((m) => ({ default: m.MenuBar }))
+);
+const ToolOptionsBar = lazy(() =>
+  import('./components/toolbar/ToolOptionsBar').then((m) => ({ default: m.ToolOptionsBar }))
+);
+const ToolDock = lazy(() =>
+  import('./components/tooldock/ToolDock').then((m) => ({ default: m.ToolDock }))
+);
+const RightSidebar = lazy(() =>
+  import('./components/panels/RightSidebar').then((m) => ({ default: m.RightSidebar }))
+);
+const DocumentViewport = lazy(() =>
+  import('./components/viewport/DocumentViewport').then((m) => ({ default: m.DocumentViewport }))
+);
+const CommandPalette = lazy(() =>
+  import('./components/palette/CommandPalette').then((m) => ({ default: m.CommandPalette }))
+);
+const GlobalContextMenu = lazy(() =>
+  import('./components/contextmenu/GlobalContextMenu').then((m) => ({
+    default: m.GlobalContextMenu,
+  }))
+);
 import { logger, getErrorMessage } from './utils/logger';
 import {
   OperationProgressOverlay,
@@ -633,27 +650,29 @@ export const App: React.FC = () => {
       />
 
       {/* Top Menu Bar */}
-      <MenuBar
-        onOpenFile={() => fileInputRef.current?.click()}
-        onSaveFile={handleSaveFile}
-        onOpenUrl={handleOpenUrl}
-      />
-
-      {/* Contextual Tool Options Bar */}
-      <ToolOptionsBar />
-
-      {/* Main Workspace: Left Tool Dock, Central Canvas / Welcome Screen, Right Panels */}
-      <div className="flex-1 flex overflow-hidden relative">
-        <ToolDock />
-        <DocumentViewport
+      <Suspense fallback={<div className="h-7 bg-pea-darker border-b border-pea-border" />}>
+        <MenuBar
           onOpenFile={() => fileInputRef.current?.click()}
+          onSaveFile={handleSaveFile}
           onOpenUrl={handleOpenUrl}
         />
-        <RightSidebar />
-      </div>
+
+        {/* Contextual Tool Options Bar */}
+        <ToolOptionsBar />
+
+        {/* Main Workspace: Left Tool Dock, Central Canvas / Welcome Screen, Right Panels */}
+        <div className="flex-1 flex overflow-hidden relative">
+          <ToolDock />
+          <DocumentViewport
+            onOpenFile={() => fileInputRef.current?.click()}
+            onOpenUrl={handleOpenUrl}
+          />
+          <RightSidebar />
+        </div>
+      </Suspense>
 
       {/* Bottom Status Bar */}
-      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-[10px] text-pea-text/75 select-none">
+      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-ui-xs text-pea-text/75 select-none">
         <div className="flex items-center space-x-3 font-mono">
           <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo'}</span>
           <span className="text-pea-border">|</span>
@@ -661,7 +680,7 @@ export const App: React.FC = () => {
           <span className="text-pea-border">|</span>
           <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
         </div>
-        <div className="flex items-center space-x-3 text-[10px] text-pea-text/50">
+        <div className="flex items-center space-x-3 text-ui-xs text-pea-text/50">
           <StatusBarProgress />
           <span className="hidden sm:inline">Space + Drag to Pan</span>
           <span className="hidden sm:inline">•</span>
@@ -707,9 +726,9 @@ export const App: React.FC = () => {
         )}
         {store.modalOpen === 'settings' && <SettingsModal />}
         {store.modalOpen === 'export-as' && <ExportModal />}
+        {store.contextMenu && <GlobalContextMenu />}
+        <CommandPalette />
       </Suspense>
-      <GlobalContextMenu />
-      <CommandPalette />
       <OperationProgressOverlay />
       <ToastContainer />
     </div>

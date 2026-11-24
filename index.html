@@ -6,16 +6,14 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="author" content="ShaswatCrafts" />
     <meta name="application-name" content="PhotoEditooo" />
-    <meta name="theme-color" content="#15171c" />
-    <!-- Installed on Android/iOS the editor should open without browser chrome,
-         which is what makes the safe-area padding in index.css matter. -->
+    <meta name="theme-color" content="#101114" />
+    <!-- Installed on Android/iOS the editor opens in standalone mode,
+         using safe-area padding from index.css. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PhotoEditooo" />
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     
     <title>PhotoEditooo — Browser Photo Editor</title>
     <meta name="description" content="Edit photos and PSD files in your browser. Layers, masks, filters and export. Files are not uploaded." />
@@ -40,7 +38,7 @@
     <!-- Unified brand favicon matching in-app monogram -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="apple-touch-icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   </head>
   <body class="bg-pea-darkest text-pea-text antialiased overflow-hidden select-none">
     <div id="root"></div>

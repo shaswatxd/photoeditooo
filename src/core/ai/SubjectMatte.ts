@@ -1,6 +1,7 @@
 import { Layer } from '../Layer';
 import { segmentSubject, SegmentEngine, RawAlphaMask } from './MediaPipeSegmenter';
 import { yieldToPaint } from '../../store/useProgressStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 
 export type SubjectMatteProgress = (percent: number, detail: string) => void;
 
@@ -22,15 +23,12 @@ const MIN_USABLE_COVERAGE = 0.02;
 const GIVE_UP_COVERAGE = 0.004;
 
 function preferredEngines(): SegmentEngine[] {
-  const nav = navigator as Navigator & {
-    deviceMemory?: number;
-    connection?: { saveData?: boolean };
-  };
-  const lowPower = nav.connection?.saveData === true || (nav.deviceMemory ?? 8) <= 2;
-  // The compact selfie model ships at 250 KB, the multiclass one at 16 MB.
-  return lowPower
-    ? ['selfie', 'deeplab', 'selfie-multiclass']
-    : ['selfie-multiclass', 'selfie', 'deeplab'];
+  // Default to the compact models (selfie ~250 KB, deeplab ~1.2 MB).
+  // The 16 MB multiclass model is only fetched when explicitly enabled in Settings.
+  const highQuality = useSettingsStore.getState().highQualitySegmentation;
+  return highQuality
+    ? ['selfie-multiclass', 'selfie', 'deeplab']
+    : ['selfie', 'deeplab'];
 }
 
 function drawScaled(source: HTMLCanvasElement, width: number, height: number): HTMLCanvasElement {

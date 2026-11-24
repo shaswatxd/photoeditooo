@@ -307,6 +307,18 @@ export const SettingsModal: React.FC = () => {
                   />
                 </SettingRow>
 
+                <SettingRow
+                  title="High-quality segmentation model (16 MB)"
+                  description="Downloads the multiclass model on first use and caches it locally. Leave off to use the lightweight 250 KB default."
+                  icon={<Cpu size={14} />}
+                >
+                  <Toggle
+                    checked={settings.highQualitySegmentation}
+                    onChange={(next) => updateSetting({ highQualitySegmentation: next })}
+                    label="Toggle high-quality segmentation model"
+                  />
+                </SettingRow>
+
                 <div className="flex items-start justify-between gap-4 py-3">
                   <div className="flex items-start space-x-2">
                     <span className="text-pea-text/60 mt-0.5">

@@ -79,14 +79,88 @@ function getFileset(): Promise<unknown> {
   return filesetPromise;
 }
 
-async function createSegmenter(engine: SegmentEngine): Promise<SegmenterLike> {
+const MODEL_CACHE_NAME = 'photoeditooo-models-v1';
+
+async function loadCachedModelBuffer(
+  modelUrl: string,
+  onProgress?: (loadedBytes: number, totalBytes: number | null) => void
+): Promise<Uint8Array> {
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(MODEL_CACHE_NAME);
+      const cached = await cache.match(modelUrl);
+      if (cached && cached.ok) {
+        const buf = new Uint8Array(await cached.arrayBuffer());
+        onProgress?.(buf.byteLength, buf.byteLength);
+        return buf;
+      }
+    } catch {
+      // Cache Storage unavailable (e.g. private browsing) — fetch directly.
+    }
+  }
+
+  const response = await fetch(modelUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch segmentation model (${response.status})`);
+  }
+
+  const totalHeader = Number(response.headers.get('content-length') || 0);
+  const totalBytes = totalHeader > 0 ? totalHeader : null;
+  let bytes: Uint8Array;
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        onProgress?.(loaded, totalBytes);
+      }
+    }
+    bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } else {
+    bytes = new Uint8Array(await response.arrayBuffer());
+    onProgress?.(bytes.byteLength, bytes.byteLength);
+  }
+
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(MODEL_CACHE_NAME);
+      await cache.put(
+        modelUrl,
+        new Response(bytes.slice().buffer, {
+          headers: { 'Content-Type': 'application/octet-stream' },
+        })
+      );
+    } catch {
+      // Ignore cache write errors (quota/private mode).
+    }
+  }
+
+  return bytes;
+}
+
+async function createSegmenter(
+  engine: SegmentEngine,
+  onProgress?: (loadedBytes: number, totalBytes: number | null) => void
+): Promise<SegmenterLike> {
   const vision = await loadVision();
   const fileset = await getFileset();
   const modelAssetPath = `${appBase()}/models/${MODELS[engine]}`;
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, onProgress);
 
   const build = (delegate: 'GPU' | 'CPU') =>
     vision.ImageSegmenter.createFromOptions(fileset as never, {
-      baseOptions: { modelAssetPath, delegate },
+      baseOptions: { modelAssetBuffer: modelAssetBuffer.slice(), delegate },
       runningMode: 'IMAGE',
       outputCategoryMask: false,
       outputConfidenceMasks: true,
