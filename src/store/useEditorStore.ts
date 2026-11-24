@@ -267,7 +267,7 @@ export interface EditorStore {
   createLayerGroup: (name?: string) => Layer;
   groupSelectedLayers: () => void;
   toggleGroupExpanded: (groupId: string) => void;
-  addAdjustmentLayer: (type: AdjustmentData['type'], params?: Record<string, any>) => Layer;
+  addAdjustmentLayer: (type: AdjustmentData['type'], params?: Record<string, unknown>) => Layer;
   setLayerColorLabel: (layerId: string, label: LayerColorLabel) => void;
   reorderLayers: (startIndex: number, endIndex: number) => void;
   bringForward: (id?: string) => void;
@@ -2866,7 +2866,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         y: sy,
       });
       clipLayer.ctx.drawImage(cropCanvas, 0, 0);
-      (window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__ = clipLayer;
+      window.__PHOTOEDITOOO_CLIPBOARD_LAYER__ = clipLayer;
 
       try {
         cropCanvas.toBlob((blob) => {
@@ -2878,7 +2878,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     pasteInPlace: async () => {
-      const clipLayer = (window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__ as Layer | undefined;
+      const clipLayer = window.__PHOTOEDITOOO_CLIPBOARD_LAYER__;
       if (!clipLayer) return;
 
       const state = get();
@@ -3476,6 +3476,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 });
 
 if (typeof window !== 'undefined') {
-  (window as any).__editorStore = useEditorStore;
+  window.__editorStore = useEditorStore;
 }
 

@@ -472,16 +472,19 @@ export class ProjectSerializer {
   public static async deserialize(
     jsonString: string
   ): Promise<{ name: string; width: number; height: number; layers: Layer[]; activeLayerId?: string }> {
-    let data: any;
+    let parsed: unknown;
     try {
-      data = JSON.parse(jsonString);
+      parsed = JSON.parse(jsonString);
     } catch {
       throw new Error('Invalid project file: malformed JSON syntax');
     }
 
-    if (!data || typeof data !== 'object' || !Array.isArray(data.layers)) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { layers?: unknown }).layers)) {
       throw new Error('Invalid project file: missing required project layers schema');
     }
+    const data = parsed as Partial<SerializedProject> & {
+      layers: Partial<SerializedLayer>[];
+    };
 
     // Supported version validation
     if (data.version && typeof data.version === 'string') {

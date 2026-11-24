@@ -40,7 +40,8 @@ export const CurvesModal: React.FC = () => {
 
   // Initialize original data snapshot
   useEffect(() => {
-    if (modalOpen === 'curves' && activeLayer) {
+    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
+    if (modalOpen === 'curves' && layer) {
       setChannel('rgb');
       setPoints({
         rgb: [{ x: 0, y: 0 }, { x: 255, y: 255 }],
@@ -51,7 +52,7 @@ export const CurvesModal: React.FC = () => {
       setSelectedPointIdx(null);
       setPreview(true);
 
-      const orig = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
       const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
       origDataRef.current = copy;
     } else {
@@ -306,7 +307,7 @@ export const CurvesModal: React.FC = () => {
               <select
                 value={channel}
                 onChange={(e) => {
-                  setChannel(e.target.value as any);
+                  setChannel(e.target.value as 'rgb' | 'r' | 'g' | 'b');
                   setSelectedPointIdx(null);
                 }}
                 className="bg-pea-darkest border border-pea-border text-pea-bright px-2 py-0.5 text-xs focus:outline-none"

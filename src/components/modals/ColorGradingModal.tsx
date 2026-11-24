@@ -10,6 +10,34 @@ import {
 } from '../../core/filters/Adjustments';
 import { X, Check, RotateCcw, Upload, Palette } from 'lucide-react';
 
+const GRADIENT_PRESETS: Record<string, { offset: number; color: string }[]> = {
+  bw: [
+    { offset: 0, color: '#000000' },
+    { offset: 1, color: '#ffffff' },
+  ],
+  sepia: [
+    { offset: 0, color: '#2b1d12' },
+    { offset: 0.5, color: '#8f6540' },
+    { offset: 1, color: '#f3e5d0' },
+  ],
+  sunset: [
+    { offset: 0, color: '#1a0b2e' },
+    { offset: 0.4, color: '#c81d77' },
+    { offset: 0.75, color: '#ff6b35' },
+    { offset: 1, color: '#ffdf6b' },
+  ],
+  cyberpunk: [
+    { offset: 0, color: '#0d0221' },
+    { offset: 0.5, color: '#00f5d4' },
+    { offset: 1, color: '#ff007f' },
+  ],
+  emerald: [
+    { offset: 0, color: '#041f1e' },
+    { offset: 0.5, color: '#1e824c' },
+    { offset: 1, color: '#d4fc79' },
+  ],
+};
+
 export const ColorGradingModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
   const activeLayer = layers.find((l) => l.id === activeLayerId);
@@ -54,43 +82,15 @@ export const ColorGradingModal: React.FC = () => {
 
   // Snapshot original layer data when modal opens
   useEffect(() => {
-    if (modalOpen === 'color-grading' && activeLayer) {
-      const orig = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
+    if (modalOpen === 'color-grading' && layer) {
+      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
       origDataRef.current = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
       setPreview(true);
     } else {
       origDataRef.current = null;
     }
   }, [modalOpen, activeLayerId]);
-
-  // Gradient presets
-  const GRADIENT_PRESETS: Record<string, { offset: number; color: string }[]> = {
-    bw: [
-      { offset: 0, color: '#000000' },
-      { offset: 1, color: '#ffffff' },
-    ],
-    sepia: [
-      { offset: 0, color: '#1a0c00' },
-      { offset: 0.5, color: '#704214' },
-      { offset: 1, color: '#f5e6d3' },
-    ],
-    sunset: [
-      { offset: 0, color: '#16002c' },
-      { offset: 0.35, color: '#911d4d' },
-      { offset: 0.7, color: '#e65c00' },
-      { offset: 1, color: '#f9d423' },
-    ],
-    cyberpunk: [
-      { offset: 0, color: '#020024' },
-      { offset: 0.5, color: '#097979' },
-      { offset: 1, color: '#ff007f' },
-    ],
-    emerald: [
-      { offset: 0, color: '#021b0e' },
-      { offset: 0.5, color: '#008744' },
-      { offset: 1, color: '#d4edda' },
-    ],
-  };
 
   const applyCurrentTabEffect = useCallback(
     (targetImg: ImageData) => {
@@ -646,16 +646,16 @@ export const ColorGradingModal: React.FC = () => {
             <div className="space-y-3.5">
               <span className="text-ui-xs text-pea-text/70 block">Select Gradient Ramp Preset:</span>
               <div className="grid grid-cols-2 gap-2">
-                {[
+                {([
                   { id: 'sunset', label: 'Sunset Glow', colors: 'from-purple-900 via-rose-600 to-amber-300' },
                   { id: 'cyberpunk', label: 'Cyberpunk Neon', colors: 'from-blue-950 via-teal-500 to-pink-500' },
                   { id: 'sepia', label: 'Vintage Sepia', colors: 'from-amber-950 via-amber-700 to-amber-100' },
                   { id: 'emerald', label: 'Emerald Forest', colors: 'from-green-950 via-emerald-600 to-green-100' },
                   { id: 'bw', label: 'High Contrast B&W', colors: 'from-black to-white' },
-                ].map((item) => (
+                ] as const).map((item) => (
                   <button
                     key={item.id}
-                    onClick={() => setGmPreset(item.id as any)}
+                    onClick={() => setGmPreset(item.id)}
                     className={`flex flex-col p-2 rounded border text-left cursor-pointer transition-all ${
                       gmPreset === item.id
                         ? 'border-pea-accent bg-pea-hover'

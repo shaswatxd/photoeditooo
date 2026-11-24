@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { SOCIAL_PRESETS, ExportPreset, fitInside, fillCrop } from '../../core/io/exportPresets';
 import { Compositor } from '../../core/Compositor';
@@ -25,28 +25,7 @@ export const SocialResizerModal: React.FC = () => {
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
   const compositeCacheRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Render cached composite of current document
-  useEffect(() => {
-    if (!isOpen || layers.length === 0) return;
-
-    if (!compositeCacheRef.current) {
-      compositeCacheRef.current = document.createElement('canvas');
-    }
-    const cache = compositeCacheRef.current;
-    cache.width = doc.width;
-    cache.height = doc.height;
-    const cCtx = cache.getContext('2d');
-    if (!cCtx) return;
-
-    cCtx.clearRect(0, 0, doc.width, doc.height);
-    try {
-      Compositor.compositeLayers(layers, cCtx, doc.width, doc.height, false);
-    } catch {}
-
-    drawPreview();
-  }, [isOpen, layers, doc.width, doc.height]);
-
-  const drawPreview = () => {
+  const drawPreview = useCallback(() => {
     const canvas = previewCanvasRef.current;
     const cache = compositeCacheRef.current;
     if (!canvas || !cache) return;
@@ -102,13 +81,34 @@ export const SocialResizerModal: React.FC = () => {
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(boxX, boxY, boxW, boxH);
-  };
+  }, [cropMode, doc.height, doc.width, selectedPreset]);
+
+  // Render cached composite of current document
+  useEffect(() => {
+    if (!isOpen || layers.length === 0) return;
+
+    if (!compositeCacheRef.current) {
+      compositeCacheRef.current = document.createElement('canvas');
+    }
+    const cache = compositeCacheRef.current;
+    cache.width = doc.width;
+    cache.height = doc.height;
+    const cCtx = cache.getContext('2d');
+    if (!cCtx) return;
+
+    cCtx.clearRect(0, 0, doc.width, doc.height);
+    try {
+      Compositor.compositeLayers(layers, cCtx, doc.width, doc.height, false);
+    } catch {}
+
+    drawPreview();
+  }, [isOpen, layers, doc.width, doc.height, drawPreview]);
 
   useEffect(() => {
     if (isOpen) {
       drawPreview();
     }
-  }, [isOpen, selectedPreset, cropMode]);
+  }, [isOpen, drawPreview]);
 
   if (!isOpen) return null;
 

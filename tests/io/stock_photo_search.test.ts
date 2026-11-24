@@ -22,8 +22,8 @@ describe('Stock Photo Catalog & Search Engine', () => {
     for (const photo of CURATED_STOCK_PHOTOS) {
       expect(photo.title.length).toBeGreaterThan(0);
       expect(photo.author.length).toBeGreaterThan(0);
-      expect(photo.thumbUrl).toMatch(/^https:\/\//);
-      expect(photo.fullUrl).toMatch(/^https:\/\//);
+      expect(photo.thumbUrl).toMatch(/^(\/stock\/|https:\/\/)/);
+      expect(photo.fullUrl).toMatch(/^(\/stock\/|https:\/\/)/);
       expect(photo.width).toBeGreaterThanOrEqual(800);
       expect(photo.height).toBeGreaterThanOrEqual(600);
     }
@@ -71,6 +71,13 @@ describe('Stock Photo Catalog & Search Engine', () => {
   });
 
   it('derives accurate source and license attribution for each stock provider', () => {
+    expect(
+      getPhotoAttribution({
+        thumbUrl: '/stock/alpine-horizon.jpg',
+        fullUrl: '/stock/alpine-horizon.jpg',
+      })
+    ).toEqual({ source: 'Local / PhotoEditooo Starter Pack', license: 'CC0 / Public Domain' });
+
     expect(
       getPhotoAttribution({
         thumbUrl: 'https://images.unsplash.com/photo-1',

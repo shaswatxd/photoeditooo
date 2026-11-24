@@ -27,7 +27,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { notify } from '../common/ToastContainer';
-import { SelectionMode } from '../../types/editor';
+import { BlendMode, SelectionMode, ToolOptions, ToolType } from '../../types/editor';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
@@ -395,7 +395,7 @@ export const ToolOptionsBar: React.FC = () => {
                 <span>Type:</span>
                 <select
                   value={toolOptions.lassoMode ?? 'freehand'}
-                  onChange={(e) => setToolOptions({ lassoMode: e.target.value as any })}
+                  onChange={(e) => setToolOptions({ lassoMode: e.target.value as ToolOptions['lassoMode'] })}
                   className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
                 >
                   <option value="freehand">Freehand Lasso</option>
@@ -469,7 +469,7 @@ export const ToolOptionsBar: React.FC = () => {
             <span>Shape:</span>
             <select
               value={activeTool}
-              onChange={(e) => setActiveTool(e.target.value as any)}
+              onChange={(e) => setActiveTool(e.target.value as ToolType)}
               className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
             >
               <option value="marquee-rect">Rectangular Marquee</option>
@@ -542,7 +542,7 @@ export const ToolOptionsBar: React.FC = () => {
                   <span className="text-pea-text/70">Sample:</span>
                   <select
                     value={toolOptions.cloneSample ?? 'current'}
-                    onChange={(e) => setToolOptions({ cloneSample: e.target.value as any })}
+                    onChange={(e) => setToolOptions({ cloneSample: e.target.value as ToolOptions['cloneSample'] })}
                     className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none"
                   >
                     <option value="current">Current Layer</option>
@@ -594,7 +594,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={toolOptions.brushPreset ?? 'round'}
                 onChange={(e) => {
-                  const preset = e.target.value as any;
+                  const preset = e.target.value as ToolOptions['brushPreset'];
                   if (preset === 'airbrush') {
                     setToolOptions({ brushPreset: preset, brushHardness: 0.2, brushSpacing: 0.12 });
                   } else if (preset === 'calligraphy') {
@@ -621,7 +621,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Symmetry:</span>
               <select
                 value={toolOptions.brushSymmetry ?? 'off'}
-                onChange={(e) => setToolOptions({ brushSymmetry: e.target.value as any })}
+                onChange={(e) => setToolOptions({ brushSymmetry: e.target.value as ToolOptions['brushSymmetry'] })}
                 className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
               >
                 <option value="off">Off</option>
@@ -680,7 +680,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Patch:</span>
               <select
                 value={toolOptions.patchMode ?? 'source'}
-                onChange={(e) => setToolOptions({ patchMode: e.target.value as any })}
+                onChange={(e) => setToolOptions({ patchMode: e.target.value as ToolOptions['patchMode'] })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="source">Source (Sample Clean Area)</option>
@@ -712,7 +712,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Tool:</span>
               <select
                 value={activeTool}
-                onChange={(e) => setActiveTool(e.target.value as any)}
+                onChange={(e) => setActiveTool(e.target.value as ToolType)}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="dodge">Dodge (Lighten)</option>
@@ -727,7 +727,7 @@ export const ToolOptionsBar: React.FC = () => {
                   <span>Mode:</span>
                   <select
                     value={toolOptions.spongeMode ?? 'desaturate'}
-                    onChange={(e) => setToolOptions({ spongeMode: e.target.value as any })}
+                    onChange={(e) => setToolOptions({ spongeMode: e.target.value as ToolOptions['spongeMode'] })}
                     className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
                   >
                     <option value="desaturate">Desaturate</option>
@@ -757,7 +757,7 @@ export const ToolOptionsBar: React.FC = () => {
                   <span>Range:</span>
                   <select
                     value={toolOptions.dodgeBurnRange ?? 'midtones'}
-                    onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as any })}
+                    onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as ToolOptions['dodgeBurnRange'] })}
                     className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
                   >
                     <option value="shadows">Shadows</option>
@@ -806,7 +806,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Tool:</span>
               <select
                 value={activeTool}
-                onChange={(e) => setActiveTool(e.target.value as any)}
+                onChange={(e) => setActiveTool(e.target.value as ToolType)}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="blur">Blur Tool</option>
@@ -901,7 +901,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Type:</span>
               <select
                 value={activeTool}
-                onChange={(e) => setActiveTool(e.target.value as any)}
+                onChange={(e) => setActiveTool(e.target.value as ToolType)}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="shape-rect">Rectangle</option>
@@ -1012,7 +1012,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Type:</span>
               <select
                 value={toolOptions.gradientType || 'linear'}
-                onChange={(e) => setToolOptions({ gradientType: e.target.value as any })}
+                onChange={(e) => setToolOptions({ gradientType: e.target.value as ToolOptions['gradientType'] })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="linear">Linear</option>
@@ -1028,7 +1028,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Blend:</span>
               <select
                 value={toolOptions.gradientBlendMode || 'source-over'}
-                onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as any })}
+                onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as BlendMode })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="source-over">Normal</option>
@@ -1101,7 +1101,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span>Mode:</span>
               <select
                 value={toolOptions.penMode ?? 'path'}
-                onChange={(e) => setToolOptions({ penMode: e.target.value as any })}
+                onChange={(e) => setToolOptions({ penMode: e.target.value as ToolOptions['penMode'] })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="path">Path</option>
@@ -1359,7 +1359,7 @@ export const ToolOptionsBar: React.FC = () => {
             <span>Aspect Ratio:</span>
             <select
               value={toolOptions.cropAspect}
-              onChange={(e) => setToolOptions({ cropAspect: e.target.value as any })}
+              onChange={(e) => setToolOptions({ cropAspect: e.target.value as ToolOptions['cropAspect'] })}
               className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
             >
               <option value="free">Freeform</option>

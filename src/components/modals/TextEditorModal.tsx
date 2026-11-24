@@ -274,6 +274,9 @@ export const TextEditorModal: React.FC = () => {
     fontSize,
     color,
     bold,
+    warpStyle,
+    warpBend,
+    warpDistortH,
     italic,
     align,
     lineHeight,
@@ -436,7 +439,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => applyPreset(p.id as any)}
+                  onClick={() => applyPreset(p.id as Parameters<typeof applyPreset>[0])}
                   className="px-2.5 py-1 text-ui-xs bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-xs text-pea-text hover:text-white transition-colors cursor-pointer"
                 >
                   {p.label}
@@ -616,7 +619,7 @@ export const TextEditorModal: React.FC = () => {
                     <button
                       key={w.id}
                       type="button"
-                      onClick={() => setWarpStyle(w.id as any)}
+                      onClick={() => setWarpStyle(w.id as Parameters<typeof setWarpStyle>[0])}
                       className={`px-2 py-0.5 rounded-2xs text-ui-xs border transition-colors cursor-pointer ${
                         warpStyle === w.id
                           ? 'bg-pea-accent text-white border-pea-accent font-medium'

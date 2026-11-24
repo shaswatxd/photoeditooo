@@ -26,7 +26,8 @@ export const LevelsModal: React.FC = () => {
 
   // Initialize and compute histogram when modal opens
   useEffect(() => {
-    if (modalOpen === 'levels' && activeLayer) {
+    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
+    if (modalOpen === 'levels' && layer) {
       setInBlack(0);
       setInGamma(1.0);
       setInWhite(255);
@@ -34,7 +35,7 @@ export const LevelsModal: React.FC = () => {
       setOutWhite(255);
       setPreview(true);
 
-      const orig = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
       const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
       origDataRef.current = copy;
 

@@ -121,7 +121,7 @@ export const SettingsModal: React.FC = () => {
   const isOpen = modalOpen === 'settings';
   const lastAutosave = useMemo(
     () => (isOpen ? autosave.getLastSavedAt() : null),
-    [isOpen, settings.autosaveEnabled, settings.autosaveIntervalMs]
+    [isOpen]
   );
 
   useEffect(() => {

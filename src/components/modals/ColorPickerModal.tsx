@@ -255,13 +255,18 @@ export const ColorPickerModal: React.FC = () => {
     applyHsv(newH, sat, val);
   };
 
+  const spectrumPointerRef = useRef(handleSpectrumPointer);
+  const huePointerRef = useRef(handleHuePointer);
+  spectrumPointerRef.current = handleSpectrumPointer;
+  huePointerRef.current = handleHuePointer;
+
   // Global mouse up for continuous dragging
   useEffect(() => {
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (isDraggingSpectrumRef.current) {
-        handleSpectrumPointer(e.clientX, e.clientY);
+        spectrumPointerRef.current(e.clientX, e.clientY);
       } else if (isDraggingHueRef.current) {
-        handleHuePointer(e.clientY);
+        huePointerRef.current(e.clientY);
       }
     };
     const handleGlobalPointerUp = () => {
@@ -275,7 +280,7 @@ export const ColorPickerModal: React.FC = () => {
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
     };
-  }, [hue, sat, val]);
+  }, []);
 
   // Handle direct Hex input change
   const handleHexChange = (e: React.ChangeEvent<HTMLInputElement>) => {

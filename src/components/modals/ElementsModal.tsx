@@ -159,11 +159,12 @@ export const ElementsModal: React.FC = () => {
   );
 
   const isOpen = modalOpen === 'elements';
+  const hasSearchQuery = search.trim().length >= 2;
 
-  // Auto-load rich online stickers whenever the modal opens or category changes
+  // Auto-load online stickers whenever the modal opens or category changes
   useEffect(() => {
     if (!isOpen) return;
-    if (search.trim().length >= 2) return;
+    if (hasSearchQuery) return;
 
     const controller = new AbortController();
     setIsSearchingOnline(true);
@@ -185,7 +186,7 @@ export const ElementsModal: React.FC = () => {
       });
 
     return () => controller.abort();
-  }, [isOpen, selectedCategory]);
+  }, [isOpen, selectedCategory, hasSearchQuery]);
 
   // Live online search across Iconify vector stickers & icons
   useEffect(() => {

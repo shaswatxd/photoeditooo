@@ -1,3 +1,6 @@
+import type { Layer } from '../core/Layer';
+import type { HistoryEntry, HistoryManager } from '../core/HistoryManager';
+
 export type ToolType =
   | 'move'
   | 'magic-wand'
@@ -97,7 +100,7 @@ export interface AdjustmentData {
     | 'selective-color'
     | 'gradient-map'
     | 'lookup';
-  params: Record<string, any>;
+  params: Record<string, unknown>;
 }
 
 export interface InnerShadowStyle {
@@ -348,11 +351,11 @@ export interface DocumentSession {
   height: number;
   zoom: number;
   pan: Point;
-  layers: any[];
+  layers: Layer[];
   activeLayerId: string;
   isDirty?: boolean;
-  history?: any;
-  historyEntries?: any[];
+  history?: HistoryManager;
+  historyEntries?: HistoryEntry[];
   guides?: Guide[];
   lastSavedAt?: number | null;
 }

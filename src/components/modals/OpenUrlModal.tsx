@@ -126,8 +126,8 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
         await onOpenUrl(normalized);
       }
       openModal(null);
-    } catch (err: any) {
-      const msg = String(err?.message || '');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
       if (/bot protection|only answers a real browser|requires a real browser/i.test(msg)) {
         setErrorMessage(
           'This host requires an interactive browser session (Cloudflare / Turnstile challenge).'

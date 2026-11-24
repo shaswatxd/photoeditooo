@@ -122,7 +122,8 @@ export const AdjustmentsModal: React.FC = () => {
 
   // Backup original layer pixels when modal opens
   useEffect(() => {
-    if (modalOpen === 'adjustments' && activeLayer) {
+    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
+    if (modalOpen === 'adjustments' && layer) {
       setExposure(0);
       setContrast(0);
       setHighlights(0);
@@ -139,7 +140,7 @@ export const AdjustmentsModal: React.FC = () => {
       setHue(0);
       setPreview(true);
 
-      const orig = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
       const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
       origDataRef.current = copy;
     } else {
@@ -200,19 +201,19 @@ export const AdjustmentsModal: React.FC = () => {
           setRenderError(null);
           commit(result.pixels);
         })
-        .catch((err: any) => {
-          if (err?.message === 'Filter cancelled') return;
+        .catch((err: unknown) => {
+          if (err instanceof Error && err.message === 'Filter cancelled') return;
           // Last-resort fallback: apply on the main thread rather than failing.
           try {
             const copy = new Uint8ClampedArray(orig.data);
             Adjustments.applyProAdjustments(
               new ImageData(copy, orig.width, orig.height),
-              adjustmentParams as any
+              adjustmentParams
             );
             commit(copy);
             setRenderError(null);
-          } catch (fallbackErr: any) {
-            setRenderError(fallbackErr?.message || 'Preview failed');
+          } catch (fallbackErr: unknown) {
+            setRenderError(fallbackErr instanceof Error ? fallbackErr.message : 'Preview failed');
           }
         })
         .finally(() => {
@@ -241,14 +242,15 @@ export const AdjustmentsModal: React.FC = () => {
     modalOpen,
   ]);
 
+  const handleCancelRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (modalOpen !== 'adjustments') return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleCancel();
+      if (e.key === 'Escape') handleCancelRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalOpen, activeLayer, layers]);
+  }, [modalOpen]);
 
   if (modalOpen !== 'adjustments') return null;
 
@@ -262,6 +264,7 @@ export const AdjustmentsModal: React.FC = () => {
     }
     openModal(null);
   };
+  handleCancelRef.current = handleCancel;
 
   const handleApply = () => {
     if (!activeLayer) return;
@@ -274,6 +277,7 @@ export const AdjustmentsModal: React.FC = () => {
     setRenderError(null);
     openModal(null);
   };
+  handleCancelRef.current = handleCancel;
 
   const handleResetLight = () => {
     setExposure(0);

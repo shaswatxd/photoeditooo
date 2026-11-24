@@ -256,8 +256,8 @@ export const LiquifyModal: React.FC = () => {
         notify('Liquify adjustments applied successfully', 'success');
       }
       openModal(null);
-    } catch (err: any) {
-      notify(`Liquify failed: ${err?.message || 'Unknown error'}`, 'error');
+    } catch (err: unknown) {
+      notify(`Liquify failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
     } finally {
       setIsApplying(false);
     }

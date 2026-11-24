@@ -517,7 +517,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Paste in Place',
       shortcut: 'Ctrl+Shift+V',
-      disabled: !(window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__,
+      disabled: !window.__PHOTOEDITOOO_CLIPBOARD_LAYER__,
       onClick: async () => {
         await store.pasteInPlace();
       },

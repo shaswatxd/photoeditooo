@@ -61,7 +61,7 @@ export interface DirtyRegion {
 export function cloneAdjustmentData(adjustment?: AdjustmentData): AdjustmentData | undefined {
   if (!adjustment) return undefined;
 
-  const params: Record<string, any> = {};
+  const params: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(adjustment.params || {})) {
     if (value instanceof Uint8Array) {
       params[key] = new Uint8Array(value);

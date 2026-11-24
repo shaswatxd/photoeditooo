@@ -143,7 +143,7 @@ export class FilterRunner {
           this.pending.set(id, { resolve, reject });
           try {
             worker.postMessage(request, [buffer]);
-          } catch (err: any) {
+          } catch (err: unknown) {
             this.pending.delete(id);
             reject(err instanceof Error ? err : new Error(String(err)));
           }

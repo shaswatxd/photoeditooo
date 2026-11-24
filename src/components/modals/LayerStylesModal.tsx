@@ -52,8 +52,9 @@ export const LayerStylesModal: React.FC = () => {
   const [initialStyles, setInitialStyles] = useState<LayerStyles | null>(null);
 
   useEffect(() => {
-    if (modalOpen === 'layer-styles' && activeLayer) {
-      const s = activeLayer.styles || {};
+    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
+    if (modalOpen === 'layer-styles' && layer) {
+      const s = layer.styles || {};
       setInitialStyles(JSON.parse(JSON.stringify(s)));
 
       setDsEnabled(s.dropShadow?.enabled ?? false);

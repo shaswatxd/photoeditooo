@@ -45,38 +45,6 @@ const NavigatorMiniMap: React.FC = () => {
   const thumbW = Math.max(24, Math.round(doc.width * scale));
   const thumbH = Math.max(24, Math.round(doc.height * scale));
 
-  // Update cached composite thumbnail only when layers or document dimensions change
-  useEffect(() => {
-    let rafId: number | null = null;
-    rafId = requestAnimationFrame(() => {
-      if (!thumbCacheRef.current) {
-        thumbCacheRef.current = document.createElement('canvas');
-      }
-      const cache = thumbCacheRef.current;
-      cache.width = thumbW;
-      cache.height = thumbH;
-      const cCtx = cache.getContext('2d');
-      if (!cCtx) return;
-
-      cCtx.fillStyle = '#1f2127';
-      cCtx.fillRect(0, 0, thumbW, thumbH);
-
-      cCtx.save();
-      cCtx.scale(scale, scale);
-      try {
-        Compositor.compositeLayers(layers, cCtx, doc.width, doc.height, false);
-      } catch {
-        // Ignore fallback in headless test environments
-      }
-      cCtx.restore();
-
-      drawNavigatorOverlay();
-    });
-    return () => {
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, [layers, doc.width, doc.height, thumbW, thumbH, scale]);
-
   const drawNavigatorOverlay = useCallback(() => {
     const canvas = canvasRef.current;
     const cache = thumbCacheRef.current;
@@ -110,6 +78,38 @@ const NavigatorMiniMap: React.FC = () => {
     );
     ctx.restore();
   }, [pan.x, pan.y, zoom, scale, thumbW, thumbH]);
+
+  // Update cached composite thumbnail only when layers or document dimensions change
+  useEffect(() => {
+    let rafId: number | null = null;
+    rafId = requestAnimationFrame(() => {
+      if (!thumbCacheRef.current) {
+        thumbCacheRef.current = document.createElement('canvas');
+      }
+      const cache = thumbCacheRef.current;
+      cache.width = thumbW;
+      cache.height = thumbH;
+      const cCtx = cache.getContext('2d');
+      if (!cCtx) return;
+
+      cCtx.fillStyle = '#1f2127';
+      cCtx.fillRect(0, 0, thumbW, thumbH);
+
+      cCtx.save();
+      cCtx.scale(scale, scale);
+      try {
+        Compositor.compositeLayers(layers, cCtx, doc.width, doc.height, false);
+      } catch {
+        // Ignore fallback in headless test environments
+      }
+      cCtx.restore();
+
+      drawNavigatorOverlay();
+    });
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [layers, doc.width, doc.height, thumbW, thumbH, scale, drawNavigatorOverlay]);
 
   useEffect(() => {
     drawNavigatorOverlay();
@@ -219,12 +219,14 @@ export const PropertiesPanel: React.FC = () => {
   const [posX, setPosX] = useState<number>(activeLayer?.x ?? 0);
   const [posY, setPosY] = useState<number>(activeLayer?.y ?? 0);
 
+  const activeX = activeLayer?.x;
+  const activeY = activeLayer?.y;
   useEffect(() => {
-    if (activeLayer) {
-      setPosX(activeLayer.x);
-      setPosY(activeLayer.y);
+    if (activeX !== undefined && activeY !== undefined) {
+      setPosX(activeX);
+      setPosY(activeY);
     }
-  }, [activeLayer?.id, activeLayer?.x, activeLayer?.y]);
+  }, [activeLayerId, activeX, activeY]);
 
   const updateShape = (patch: Partial<ShapeData>) => {
     if (!activeLayer) return;

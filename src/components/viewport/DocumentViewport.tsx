@@ -118,8 +118,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
         if (rect.width > 50 && rect.height > 50) {
-          store.fitToScreen(rect.width, rect.height);
-          lastFittedDocIdRef.current = store.document.id;
+          useEditorStore.getState().fitToScreen(rect.width, rect.height);
+          lastFittedDocIdRef.current = useEditorStore.getState().document.id;
         }
       }
     }, 40);
@@ -197,7 +197,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (store.activeTool === 'crop') {
       const initialCrop = { x: 0, y: 0, width: store.document.width, height: store.document.height };
       setCropRect(initialCrop);
-      store.setCropRect(initialCrop);
+      useEditorStore.getState().setCropRect(initialCrop);
     } else {
       setCropRect(null);
     }
@@ -206,10 +206,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   // Center document on initial load
   useEffect(() => {
     if (containerRef.current) {
+      const state = useEditorStore.getState();
       const rect = containerRef.current.getBoundingClientRect();
-      const cx = (rect.width - store.document.width * store.zoom) / 2;
-      const cy = (rect.height - store.document.height * store.zoom) / 2;
-      store.setPan({ x: Math.max(20, Math.round(cx)), y: Math.max(20, Math.round(cy)) });
+      const cx = (rect.width - state.document.width * state.zoom) / 2;
+      const cy = (rect.height - state.document.height * state.zoom) / 2;
+      state.setPan({ x: Math.max(20, Math.round(cx)), y: Math.max(20, Math.round(cy)) });
     }
   }, []);
 
@@ -1304,7 +1305,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     // 2. Reset tool internal stroke states
-    Object.values(toolsRef.current).forEach((tool: any) => {
+    Object.values(toolsRef.current).forEach((tool) => {
       if (typeof tool.reset === 'function') {
         tool.reset();
       }

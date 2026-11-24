@@ -7,7 +7,7 @@ import { textDataFromPsd, measureTextBlock } from './psdText';
 
 // Initialize ag-psd canvas factory for headless environments
 try {
-  initializeCanvas((w: number, h: number) => createCanvas(w, h) as any);
+  initializeCanvas((w: number, h: number) => createCanvas(w, h));
 } catch {}
 
 const MAX_PSD_LAYERS = 100;
@@ -105,7 +105,7 @@ function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name:
         const maskOffsetX = (mask.left ?? child.left ?? 0) - (child.left ?? 0);
         const maskOffsetY = (mask.top ?? child.top ?? 0) - (child.top ?? 0);
         layer.maskCtx.drawImage(
-          mask.canvas as any,
+          mask.canvas as unknown as CanvasImageSource,
           maskOffsetX,
           maskOffsetY,
           mask.canvas.width,
@@ -294,7 +294,7 @@ function extractLayersRecursive(
 
     if (child.canvas) {
       try {
-        layer.ctx.drawImage(child.canvas as any, 0, 0);
+        layer.ctx.drawImage(child.canvas as unknown as CanvasImageSource, 0, 0);
       } catch {
         // Fallback in headless environments
       }
@@ -365,7 +365,7 @@ export class PsdHandler {
         height,
       });
       try {
-        layer.ctx.drawImage(psd.canvas as any, 0, 0);
+        layer.ctx.drawImage(psd.canvas as unknown as CanvasImageSource, 0, 0);
       } catch {}
       layers.push(layer);
     }
@@ -418,7 +418,7 @@ export class PsdHandler {
 
       const hasStyles =
         layer.styles &&
-        Object.values(layer.styles).some((style: any) => style && style.enabled);
+        Object.values(layer.styles).some((style) => Boolean(style && typeof style === 'object' && 'enabled' in style && style.enabled));
       if (hasStyles) styledCount++;
       if (layer.type === 'text') textCount++;
       if (!layer.isGroup && layer.filters && layer.filters.length > 0) {
@@ -446,7 +446,7 @@ export class PsdHandler {
             blendMode: canvasToPsdBlendMode(layer.blendMode),
             // An adjustment layer has no pixels of its own; ag-psd writes it
             // with empty channels and the "pixel data irrelevant" flag.
-            canvas: psdAdjustment ? undefined : (layer.canvas as any),
+            canvas: psdAdjustment ? undefined : (layer.canvas as unknown as HTMLCanvasElement),
             adjustment: psdAdjustment?.adjustment ?? undefined,
             clipping: layer.clippingMask || undefined,
           };
@@ -460,7 +460,7 @@ export class PsdHandler {
           defaultColor: 0,
           disabled: !layer.maskEnabled,
           positionRelativeToLayer: true,
-          canvas: layer.maskCanvas as any,
+          canvas: layer.maskCanvas as unknown as HTMLCanvasElement,
         };
       }
 

@@ -56,8 +56,10 @@ export async function loadCreatorElements(): Promise<CreatorElement[]> {
 
   pendingLoad = (async () => {
     if (typeof window === 'undefined') {
-      const { readFileSync } = await import('node:fs');
-      const { resolve } = await import('node:path');
+      const fsModule = 'node:fs';
+      const pathModule = 'node:path';
+      const { readFileSync } = (await import(/* @vite-ignore */ fsModule)) as typeof import('node:fs');
+      const { resolve } = (await import(/* @vite-ignore */ pathModule)) as typeof import('node:path');
       const raw = readFileSync(resolve(process.cwd(), 'public/data/creator-elements.json'), 'utf8');
       cachedElements = JSON.parse(raw) as CreatorElement[];
       return cachedElements;

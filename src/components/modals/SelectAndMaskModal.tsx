@@ -251,8 +251,8 @@ export const SelectAndMaskModal: React.FC = () => {
       }
 
       openModal(null);
-    } catch (err: any) {
-      notify(`Refine edge failed: ${err?.message || 'Unknown error'}`, 'error');
+    } catch (err: unknown) {
+      notify(`Refine edge failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
     } finally {
       setIsApplying(false);
     }

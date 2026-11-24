@@ -99,7 +99,7 @@ export const FillModal: React.FC = () => {
             <label className="block text-ui-xs font-medium text-pea-bright">Contents</label>
             <select
               value={contents}
-              onChange={(e) => setContents(e.target.value as any)}
+              onChange={(e) => setContents(e.target.value as 'fg' | 'bg' | 'white' | 'black' | 'gray' | 'custom')}
               className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
             >
               <option value="fg">Foreground Color</option>

@@ -124,7 +124,7 @@ export const HistogramPanel: React.FC = () => {
     } catch {
       return null;
     }
-  }, [layers, activeLayerId, documentState.width, documentState.height, hasDocument, scope, activeLayer]);
+  }, [layers, documentState.width, documentState.height, hasDocument, scope, activeLayer]);
 
   // Render histogram curve to canvas
   useEffect(() => {

@@ -679,9 +679,10 @@ export class Adjustments {
     }
 
     const params = adjustment.params || {};
+    const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
     switch (adjustment.type) {
       case 'brightness-contrast':
-        this.applyBrightnessContrast(testImg, params.brightness ?? 0, params.contrast ?? 0);
+        this.applyBrightnessContrast(testImg, num(params.brightness, 0), num(params.contrast, 0));
         break;
       case 'invert':
         this.applyInvert(testImg);
@@ -693,26 +694,32 @@ export class Adjustments {
         this.applySepia(testImg);
         break;
       case 'threshold':
-        this.applyThreshold(testImg, params.threshold ?? 128);
+        this.applyThreshold(testImg, num(params.threshold, 128));
         break;
       case 'posterize':
-        this.applyPosterize(testImg, params.levels ?? 4);
+        this.applyPosterize(testImg, num(params.levels, 4));
         break;
       case 'levels':
         this.applyLevels(
           testImg,
-          params.inBlack ?? 0,
-          params.inGamma ?? 1.0,
-          params.inWhite ?? 255,
-          params.outBlack ?? 0,
-          params.outWhite ?? 255
+          num(params.inBlack, 0),
+          num(params.inGamma, 1.0),
+          num(params.inWhite, 255),
+          num(params.outBlack, 0),
+          num(params.outWhite, 255)
         );
         break;
       case 'curves':
-        if (params.masterLut) {
-          this.applyCurves(testImg, params.masterLut, params.rLut, params.gLut, params.bLut);
+        if (params.masterLut instanceof Uint8Array) {
+          this.applyCurves(
+            testImg,
+            params.masterLut,
+            params.rLut instanceof Uint8Array ? params.rLut : undefined,
+            params.gLut instanceof Uint8Array ? params.gLut : undefined,
+            params.bLut instanceof Uint8Array ? params.bLut : undefined
+          );
         } else if (Array.isArray(params.points) && params.points.length > 0) {
-          this.applyCurves(testImg, this.createCurveLut(params.points));
+          this.applyCurves(testImg, this.createCurveLut(params.points as { x: number; y: number }[]));
         }
         break;
     }
@@ -763,12 +770,13 @@ export class Adjustments {
     }
 
     const params = adjustment.params || {};
+    const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
     switch (adjustment.type) {
       case 'brightness-contrast':
-        this.applyBrightnessContrast(imageData, params.brightness ?? 0, params.contrast ?? 0);
+        this.applyBrightnessContrast(imageData, num(params.brightness, 0), num(params.contrast, 0));
         break;
       case 'hue-saturation':
-        this.applyHueSaturation(imageData, params.hue ?? 0, params.saturation ?? 0);
+        this.applyHueSaturation(imageData, num(params.hue, 0), num(params.saturation, 0));
         break;
       case 'invert':
         this.applyInvert(imageData);
@@ -780,58 +788,62 @@ export class Adjustments {
         this.applySepia(imageData);
         break;
       case 'threshold':
-        this.applyThreshold(imageData, params.threshold ?? 128);
+        this.applyThreshold(imageData, num(params.threshold, 128));
         break;
       case 'posterize':
-        this.applyPosterize(imageData, params.levels ?? 4);
+        this.applyPosterize(imageData, num(params.levels, 4));
         break;
       case 'levels':
         this.applyLevels(
           imageData,
-          params.inBlack ?? 0,
-          params.inGamma ?? 1.0,
-          params.inWhite ?? 255,
-          params.outBlack ?? 0,
-          params.outWhite ?? 255
+          num(params.inBlack, 0),
+          num(params.inGamma, 1.0),
+          num(params.inWhite, 255),
+          num(params.outBlack, 0),
+          num(params.outWhite, 255)
         );
         break;
       case 'curves':
-        if (params.masterLut) {
+        if (params.masterLut instanceof Uint8Array) {
           this.applyCurves(
             imageData,
             params.masterLut,
-            params.rLut,
-            params.gLut,
-            params.bLut
+            params.rLut instanceof Uint8Array ? params.rLut : undefined,
+            params.gLut instanceof Uint8Array ? params.gLut : undefined,
+            params.bLut instanceof Uint8Array ? params.bLut : undefined
           );
         } else if (Array.isArray(params.points) && params.points.length > 0) {
           // Curves imported from a PSD carry control points rather than a LUT.
-          this.applyCurves(imageData, this.createCurveLut(params.points));
+          this.applyCurves(imageData, this.createCurveLut(params.points as { x: number; y: number }[]));
         }
         break;
       case 'color-balance':
         this.applyColorBalance(
           imageData,
-          params.shadows,
-          params.midtones,
-          params.highlights,
-          params.preserveLuminosity ?? true
+          params.shadows as ToneBalance | undefined,
+          params.midtones as ToneBalance | undefined,
+          params.highlights as ToneBalance | undefined,
+          typeof params.preserveLuminosity === 'boolean' ? params.preserveLuminosity : true
         );
         break;
       case 'channel-mixer':
-        this.applyChannelMixer(imageData, params);
+        this.applyChannelMixer(imageData, params as Parameters<typeof Adjustments.applyChannelMixer>[1]);
         break;
       case 'selective-color':
-        this.applySelectiveColor(imageData, params.adjustments || {}, params.relative ?? false);
+        this.applySelectiveColor(
+          imageData,
+          (params.adjustments as Parameters<typeof Adjustments.applySelectiveColor>[1]) || {},
+          typeof params.relative === 'boolean' ? params.relative : false
+        );
         break;
       case 'gradient-map':
         if (Array.isArray(params.stops)) {
-          this.applyGradientMap(imageData, params.stops);
+          this.applyGradientMap(imageData, params.stops as Parameters<typeof Adjustments.applyGradientMap>[1]);
         }
         break;
       case 'lookup':
-        if (params.lut) {
-          this.apply3DLUT(imageData, params.lut);
+        if (params.lut && typeof params.lut === 'object') {
+          this.apply3DLUT(imageData, params.lut as CubeLUT3D);
         }
         break;
     }

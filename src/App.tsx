@@ -136,6 +136,7 @@ export const App: React.FC = () => {
   // Lets the global paste listener reach the current URL handler without
   // re-binding the listener on every render.
   const openUrlRef = useRef<((url: string) => Promise<void>) | null>(null);
+  const processFileRef = useRef<((file: File) => Promise<void>) | null>(null);
   const settings = useSettingsStore();
 
   const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
@@ -311,7 +312,7 @@ export const App: React.FC = () => {
     } finally {
       setIsRecovering(false);
     }
-  }, [recoverySnapshot]);
+  }, [recoverySnapshot, reportCanvasWarnings]);
 
   const handleDiscardRecovery = useCallback(() => {
     void autosave.clear();
@@ -348,7 +349,7 @@ export const App: React.FC = () => {
           const file = items[i].getAsFile();
           if (file) {
             e.preventDefault();
-            await processIncomingFile(file);
+            await processFileRef.current?.(file);
             handledImage = true;
             break;
           }
@@ -534,6 +535,7 @@ export const App: React.FC = () => {
     }
   };
   openUrlRef.current = handleOpenUrl;
+  processFileRef.current = processIncomingFile;
 
   // Handle Export / Save
   const handleSaveFile = async (

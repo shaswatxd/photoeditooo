@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
+import type { Layer } from '../../core/Layer';
 import { createCanvas } from '../../utils/canvasHelper';
 
 interface CanvasRendererProps {
@@ -207,7 +208,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
         const layersToDraw = layers.map((l) =>
           l.id === transformState.layerId ? { ...l, visible: false } : l
         );
-        Compositor.compositeLayers(layersToDraw as any, targetLayerCtx, doc.width, doc.height, false);
+        Compositor.compositeLayers(layersToDraw as unknown as Layer[], targetLayerCtx, doc.width, doc.height, false);
 
         const activeLayer = layers.find((l) => l.id === transformState.layerId);
         const opacity = activeLayer ? activeLayer.opacity : 1;
@@ -314,7 +315,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
     ctx.strokeRect(0, 0, doc.width, doc.height);
 
     ctx.restore();
-  }, []);
+  }, [beforeAfterMode, beforeAfterSplit, beforeSnapshot]);
 
   // Coalesce every state change into at most one composite per animation frame.
   useEffect(() => {
