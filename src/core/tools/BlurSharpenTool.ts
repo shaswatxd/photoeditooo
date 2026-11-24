@@ -60,7 +60,7 @@ export class BlurSharpenTool extends BaseTool {
     this.reset();
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.lastPoint = null;
     this.smudgeBuffer = null;
     this.smudgeBufferSize = 0;

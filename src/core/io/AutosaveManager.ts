@@ -242,7 +242,7 @@ export class AutosaveManager {
       this.dirty = false;
       this.options.onSaved?.(savedAt);
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.lastError = error;
       // Too-large documents will not shrink on their own: stop retrying every
@@ -262,7 +262,7 @@ export class AutosaveManager {
       const snapshot = await this.storage.read();
       if (!snapshot || typeof snapshot.projectJson !== 'string') return null;
       return snapshot;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
       return null;
     }
@@ -273,7 +273,7 @@ export class AutosaveManager {
       await this.storage.clear();
       this.lastSavedAt = null;
       this.dirty = false;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
     }
   }

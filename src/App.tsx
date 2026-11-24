@@ -9,6 +9,7 @@ import { DocumentViewport } from './components/viewport/DocumentViewport';
 import { CommandPalette } from './components/palette/CommandPalette';
 import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
 import { ToastContainer, notify } from './components/common/ToastContainer';
+import { logger, getErrorMessage } from './utils/logger';
 import {
   OperationProgressOverlay,
   StatusBarProgress,
@@ -22,7 +23,6 @@ import { Compositor } from './core/Compositor';
 import {
   createCanvas,
   drainCanvasWarnings,
-  getCanvasLimits,
 } from './utils/canvasHelper';
 import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
@@ -130,15 +130,6 @@ export const App: React.FC = () => {
     for (const warning of drainCanvasWarnings()) {
       notify(warning, 'warn', 9000);
     }
-  }, []);
-
-  // Diagnostic: what this browser will actually allow (useful in bug reports).
-  useEffect(() => {
-    const limits = getCanvasLimits();
-    console.info(
-      `[canvas] platform=${limits.platform} maxArea=${limits.maxArea}px ` +
-        `budget=${Math.round(limits.totalBudgetBytes / (1024 * 1024))}MB`
-    );
   }, []);
 
   // Enable keyboard shortcuts
@@ -298,8 +289,8 @@ export const App: React.FC = () => {
       setRecoverySnapshot(null);
       notify('Recovered autosaved session', 'success');
       reportCanvasWarnings();
-    } catch (err: any) {
-      setRecoveryError(err?.message || 'The autosave snapshot could not be restored.');
+    } catch (err: unknown) {
+      setRecoveryError(getErrorMessage(err, 'The autosave snapshot could not be restored.'));
     } finally {
       setIsRecovering(false);
     }
@@ -448,9 +439,9 @@ export const App: React.FC = () => {
             reportCanvasWarnings();
           }
         );
-      } catch (err: any) {
-        console.error('Failed to load file:', err);
-        notify('Could not open file: ' + (err?.message || 'Unsupported format'), 'error');
+      } catch (err: unknown) {
+        logger.error('io', 'Failed to load file', err);
+        notify('Could not open file: ' + getErrorMessage(err, 'Unsupported format'), 'error');
       }
     };
 
@@ -497,17 +488,17 @@ export const App: React.FC = () => {
             applyLayer(layer);
           }
         );
-      } catch (err: any) {
-        console.error('Failed to load URL image:', err);
-        const msg = String(err?.message || '');
+      } catch (err: unknown) {
+        logger.error('io', 'Failed to load URL image', err);
+        const msg = getErrorMessage(err, '');
         if (/bot protection|only answers a real browser|requires browser/i.test(msg)) {
           notify(
-            'Host blocked automated download. Right-click the photo, choose "Copy image" (Ctrl+V), or search Stock Photos!',
+            'Host blocked automated download. Right-click the photo, choose "Copy image" (Ctrl+V), or search Stock Photos.',
             'warn',
             8000
           );
         } else {
-          notify('Could not load image from URL: ' + (err.message || 'CORS or network error'), 'error');
+          notify('Could not load image from URL: ' + (msg || 'CORS or network error'), 'error');
         }
         throw err;
       }
@@ -607,9 +598,9 @@ export const App: React.FC = () => {
       // Keep the crash-recovery slot: exporting is not a guarantee that the tab
       // survives the next minute, and the snapshot is the only copy of unsaved work.
       notify(`Exported successfully as ${format.toUpperCase()}`, 'success');
-    } catch (err: any) {
-      console.error('Export error:', err);
-      notify(`Export failed: ${err?.message || 'Unknown error'}`, 'error');
+    } catch (err: unknown) {
+      logger.error('io', 'Export failed', err);
+      notify(`Export failed: ${getErrorMessage(err, 'Unknown error')}`, 'error');
     }
   };
 

@@ -165,8 +165,9 @@ export function clampDimensions(width: number, height: number): { width: number;
  */
 export function sanitizeFilename(filename: string, defaultName: string = 'export'): string {
   const basename = filename.split(/[/\\]/).pop() || '';
-  const sanitized = basename
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+  const withoutControlChars = Array.from(basename, (ch) => (ch.charCodeAt(0) <= 0x1f ? '_' : ch)).join('');
+  const sanitized = withoutControlChars
+    .replace(/[<>:"/\\|?*]/g, '_')
     .replace(/^\.+/, '')
     .trim();
   return sanitized.slice(0, 100) || defaultName;

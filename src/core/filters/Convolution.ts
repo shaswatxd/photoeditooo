@@ -442,7 +442,7 @@ export class Convolution {
 
     // Fast integer-hash noise synthesis
     const noise2D = (x: number, y: number): number => {
-      let n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
       return n - Math.floor(n);
     };
 
@@ -471,7 +471,7 @@ export class Convolution {
 
     const perlin = (x: number, y: number): number => {
       let total = 0;
-      let p = 0.5;
+      const p = 0.5;
       for (let i = 0; i < 4; i++) {
         const freq = Math.pow(2, i) * 0.015;
         const amp = Math.pow(p, i);

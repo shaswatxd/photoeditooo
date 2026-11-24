@@ -274,12 +274,13 @@ export const FilterGalleryModal: React.FC = () => {
         'success'
       );
       openModal(null);
-    } catch (err: any) {
-      if (err?.message === 'Filter cancelled') {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'Filter cancelled') {
         setApplyError('Cancelled. The layer was not modified.');
       } else {
-        setApplyError(err?.message || 'The filter could not be applied.');
-        notify(`Filter failed: ${err?.message || 'Unknown error'}`, 'error');
+        setApplyError(msg || 'The filter could not be applied.');
+        notify(`Filter failed: ${msg || 'Unknown error'}`, 'error');
       }
     } finally {
       setIsApplying(false);

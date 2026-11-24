@@ -12,7 +12,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import {
-  CREATOR_ELEMENTS,
+  loadCreatorElements,
   ELEMENT_CATEGORIES,
   ElementCategory,
   CreatorElement,
@@ -28,6 +28,7 @@ import { Layer } from '../../core/Layer';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { sanitizeSvg } from '../../utils/sanitizeSvg';
+import { getErrorMessage } from '../../utils/logger';
 
 interface PlacementOptions {
   scalePercent: number;
@@ -228,8 +229,25 @@ export const ElementsModal: React.FC = () => {
     addDropShadow,
   };
 
+  const [localElements, setLocalElements] = useState<CreatorElement[]>([]);
+
+  useEffect(() => {
+    if (!isOpen || localElements.length > 0) return;
+    let active = true;
+    void loadCreatorElements()
+      .then((items) => {
+        if (active) setLocalElements(items);
+      })
+      .catch(() => {
+        if (active) setLocalElements([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, localElements.length]);
+
   const filteredElements = useMemo(() => {
-    const base = CREATOR_ELEMENTS.filter((el) => {
+    const base = localElements.filter((el) => {
       const matchCat = selectedCategory === 'All' || el.category === selectedCategory;
       const q = search.trim().toLowerCase();
       const matchSearch =
@@ -257,6 +275,7 @@ export const ElementsModal: React.FC = () => {
     }
     return merged;
   }, [
+    localElements,
     search,
     selectedCategory,
     refreshCount,
@@ -368,8 +387,8 @@ export const ElementsModal: React.FC = () => {
       setActiveTool('move');
       notify(`Added "${element.title}" as layer`, 'success', 2500);
       openModal(null);
-    } catch (err: any) {
-      notify(`Could not add element: ${err?.message || 'Error'}`, 'error', 3000);
+    } catch (err: unknown) {
+      notify(`Could not add element: ${getErrorMessage(err, 'Error')}`, 'error', 3000);
     } finally {
       setIsInserting(false);
     }
@@ -405,8 +424,8 @@ export const ElementsModal: React.FC = () => {
       setActiveTool('move');
       notify(`Opened "${element.title}" as new project`, 'success', 2500);
       openModal(null);
-    } catch (err: any) {
-      notify(`Could not create project: ${err?.message || 'Error'}`, 'error', 3000);
+    } catch (err: unknown) {
+      notify(`Could not create project: ${getErrorMessage(err, 'Error')}`, 'error', 3000);
     } finally {
       setIsInserting(false);
     }

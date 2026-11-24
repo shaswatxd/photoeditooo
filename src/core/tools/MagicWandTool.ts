@@ -73,7 +73,7 @@ export class MagicWandTool extends BaseTool {
 
     if (this.options.contiguous) {
       // Breadth-First-Search (BFS) flood fill
-      let queue = new Int32Array(Math.min(1000000, width * height));
+      const queue = new Int32Array(Math.min(1000000, width * height));
       let head = 0;
       let tail = 0;
 

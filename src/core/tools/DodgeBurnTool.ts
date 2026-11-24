@@ -54,7 +54,7 @@ export class DodgeBurnTool extends BaseTool {
     this.lastY = null;
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.lastX = null;
     this.lastY = null;
   }

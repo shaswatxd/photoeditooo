@@ -82,9 +82,9 @@ export class Adjustments {
 
     for (let i = 0; i < len; i += 4) {
       // Contrast then Brightness
-      let r = factor * (data[i] - 128) + 128 + brightness;
-      let g = factor * (data[i + 1] - 128) + 128 + brightness;
-      let b = factor * (data[i + 2] - 128) + 128 + brightness;
+      const r = factor * (data[i] - 128) + 128 + brightness;
+      const g = factor * (data[i + 1] - 128) + 128 + brightness;
+      const b = factor * (data[i + 2] - 128) + 128 + brightness;
 
       data[i] = Math.max(0, Math.min(255, Math.round(r)));
       data[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
@@ -269,9 +269,9 @@ export class Adjustments {
         }
 
         if (hasHue) {
-          let [h, s, l] = this.rgbToHsl(r / 255, g / 255, b / 255);
-          h = (h + hueNorm + 1) % 1;
-          s = Math.max(0, Math.min(1, s * totalSat));
+          const [h0, s0, l] = this.rgbToHsl(r / 255, g / 255, b / 255);
+          const h = (h0 + hueNorm + 1) % 1;
+          const s = Math.max(0, Math.min(1, s0 * totalSat));
           const [nr, ng, nb] = this.hslToRgb(h, s, l);
           r = nr * 255;
           g = ng * 255;
@@ -295,16 +295,16 @@ export class Adjustments {
     const satFactor = (saturationDelta + 100) / 100;
 
     for (let i = 0; i < len; i += 4) {
-      let r = data[i] / 255;
-      let g = data[i + 1] / 255;
-      let b = data[i + 2] / 255;
+      const r = data[i] / 255;
+      const g = data[i + 1] / 255;
+      const b = data[i + 2] / 255;
 
-      let [h, s, l] = this.rgbToHsl(r, g, b);
+      const [h0, s0, l] = this.rgbToHsl(r, g, b);
 
-      h = (h + hueDelta / 360 + 1) % 1;
-      s = Math.max(0, Math.min(1, s * satFactor));
+      const h = (h0 + hueDelta / 360 + 1) % 1;
+      const s = Math.max(0, Math.min(1, s0 * satFactor));
 
-      let [newR, newG, newB] = this.hslToRgb(h, s, l);
+      const [newR, newG, newB] = this.hslToRgb(h, s, l);
 
       data[i] = Math.round(newR * 255);
       data[i + 1] = Math.round(newG * 255);
@@ -973,9 +973,9 @@ export class Adjustments {
       const a = data[i + 3];
       if (a === 0) continue;
 
-      let r = data[i] / 255;
-      let g = data[i + 1] / 255;
-      let b = data[i + 2] / 255;
+      const r = data[i] / 255;
+      const g = data[i + 1] / 255;
+      const b = data[i + 2] / 255;
 
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);

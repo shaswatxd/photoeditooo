@@ -40,7 +40,7 @@ export class HealingBrushTool extends BaseTool {
     this.strokePoints = [];
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.strokePoints = [];
   }
 

@@ -91,7 +91,7 @@ export class CloneStampTool extends BaseTool {
     this.isCloning = false;
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.isCloning = false;
     this.alignedOffsetX = null;
     this.alignedOffsetY = null;

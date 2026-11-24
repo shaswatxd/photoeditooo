@@ -347,8 +347,8 @@ export class PsdHandler {
     let psd: Psd;
     try {
       psd = readPsd(buffer, { skipThumbnail: true });
-    } catch (err: any) {
-      throw new Error(`Failed to parse PSD document: ${err?.message || 'Corrupted binary data'}`);
+    } catch (err: unknown) {
+      throw new Error(`Failed to parse PSD document: ${err instanceof Error ? err.message : 'Corrupted binary data'}`);
     }
 
     const { width, height } = clampDimensions(psd.width || 1280, psd.height || 720);

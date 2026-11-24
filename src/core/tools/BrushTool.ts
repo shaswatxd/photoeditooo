@@ -244,7 +244,7 @@ export class BrushTool extends BaseTool {
     this.isDrawing = false;
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.isDrawing = false;
     this.lastX = 0;
     this.lastY = 0;

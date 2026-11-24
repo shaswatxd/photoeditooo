@@ -299,8 +299,8 @@ export const ExportModal: React.FC = () => {
 
       notify(`Successfully exported ${safeBase}.${format === 'jpeg' ? 'jpg' : format}`, 'success');
       openModal(null);
-    } catch (err: any) {
-      notify(`Export failed: ${err.message || 'Unknown error'}`, 'error');
+    } catch (err: unknown) {
+      notify(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
     } finally {
       setIsExporting(false);
     }
@@ -365,10 +365,10 @@ export const ExportModal: React.FC = () => {
           report(98, 'Downloads triggered…');
         }
       );
-      notify(`Exported ${safeBase}@1x and @2x pack!`, 'success');
+      notify(`Exported ${safeBase}@1x and @2x pack`, 'success');
       openModal(null);
-    } catch (err: any) {
-      notify(`Batch export failed: ${err.message || 'Unknown error'}`, 'error');
+    } catch (err: unknown) {
+      notify(`Batch export failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
     } finally {
       setIsExporting(false);
     }

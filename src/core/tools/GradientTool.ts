@@ -54,7 +54,7 @@ export class GradientTool extends BaseTool {
     this.reset();
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.startPoint = null;
     this.currentPoint = null;
   }

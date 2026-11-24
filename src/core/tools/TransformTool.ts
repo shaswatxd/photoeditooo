@@ -228,7 +228,7 @@ export class TransformTool extends BaseTool {
     this.activeGuides = [];
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.isDragging = false;
     this.activeGuides = [];
   }

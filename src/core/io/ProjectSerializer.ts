@@ -620,10 +620,10 @@ export class ProjectSerializer {
         try {
           layer.ctx.drawImage(img, 0, 0);
           resolve();
-        } catch (drawErr: any) {
+        } catch (drawErr: unknown) {
           reject(
             new Error(
-              `Failed to render image on layer "${label}": ${drawErr?.message || 'Draw error'}`
+              `Failed to render image on layer "${label}": ${drawErr instanceof Error ? drawErr.message : 'Draw error'}`
             )
           );
         }
@@ -660,8 +660,8 @@ export class ProjectSerializer {
           layer.maskCtx?.clearRect(0, 0, layer.width, layer.height);
           layer.maskCtx?.drawImage(img, 0, 0, layer.width, layer.height);
           resolve();
-        } catch (err: any) {
-          reject(new Error(`Failed to decode layer mask: ${err?.message || 'Draw error'}`));
+        } catch (err: unknown) {
+          reject(new Error(`Failed to decode layer mask: ${err instanceof Error ? err.message : 'Draw error'}`));
         }
       };
       img.onerror = () => reject(new Error(`Failed to decode embedded layer mask on "${layer.name}"`));

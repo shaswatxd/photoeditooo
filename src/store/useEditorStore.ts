@@ -17,6 +17,12 @@ import {
   matteToDocumentMask,
 } from '../core/ai/SubjectMatte';
 import { runWithProgress } from './useProgressStore';
+import {
+  DEFAULT_DOCUMENT,
+  DEFAULT_TOOL_OPTIONS,
+  DEFAULT_TRANSFORM_STATE,
+} from './slices/defaults';
+import { createViewUiSlice } from './slices/viewUiSlice';
 
 export interface HistoryPushOptions {
   /**
@@ -347,84 +353,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
   const selectionMask = new SelectionMask();
 
-  const defaultDoc: DocumentState = {
-    id: 'doc_1',
-    name: 'PhotoEditooo-canvas-1',
-    width: 1280,
-    height: 720,
-    zoom: 1.0,
-    pan: { x: 0, y: 0 },
-    activeLayerId: '',
-  };
-
-  const defaultToolOptions: ToolOptions = {
-    brushSize: 15,
-    brushHardness: 0.9,
-    brushOpacity: 1.0,
-    brushSpacing: 0.25,
-    brushPressureSize: true,
-    brushSymmetry: 'off',
-    brushPreset: 'round',
-    lassoMode: 'freehand',
-    eraserSize: 25,
-    tolerance: 32,
-    wandTolerance: 32,
-    wandContiguous: true,
-    healingSize: 25,
-    dodgeBurnRange: 'midtones',
-    dodgeBurnExposure: 0.5,
-    spongeMode: 'desaturate',
-    spongeFlow: 0.5,
-    fontSize: 28,
-    fontFamily: 'Inter, sans-serif',
-    textColor: '#ffffff',
-    textStrokeColor: '#000000',
-    textStrokeWidth: 0,
-    textShadowColor: 'rgba(0,0,0,0.6)',
-    textShadowBlur: 0,
-    shapeFillColor: '#3b82f6',
-    shapeStrokeColor: '#1d4ed8',
-    shapeStrokeWidth: 2,
-    vectorShapes: true,
-    shapeCornerRadius: 0,
-    customShapeId: 'heart',
-    cropAspect: 'free',
-    gradientType: 'linear',
-    gradientOpacity: 1.0,
-    gradientReverse: false,
-    gradientBlendMode: 'source-over',
-    gradientDither: true,
-    blurSharpenMode: 'blur',
-    blurSharpenSize: 30,
-    blurSharpenStrength: 0.5,
-    transformControls: false,
-    autoSelect: true,
-    penMode: 'path',
-    cloneAligned: true,
-    cloneSample: 'current',
-    cloneHardness: 80,
-    cloneOpacity: 1.0,
-    patchFeather: 3,
-    patchMode: 'source',
-  };
-
-  const defaultTransformState: TransformState = {
-    active: false,
-    target: 'layer',
-    layerId: '',
-    originalSnapshot: null,
-    originalLayerRest: null,
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-    rotation: 0,
-    scaleX: 1,
-    scaleY: 1,
-    skewX: 0,
-    skewY: 0,
-    mode: 'free',
-  };
+  const defaultDoc = DEFAULT_DOCUMENT;
+  const defaultToolOptions = DEFAULT_TOOL_OPTIONS;
+  const defaultTransformState = DEFAULT_TRANSFORM_STATE;
 
   return {
     document: defaultDoc,
@@ -435,41 +366,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     lastSavedAt: null,
     setDirty: (dirty: boolean) => set({ isDirty: dirty }),
 
-    discardConfirmation: null,
-    requestDiscardConfirmation: (onConfirm, message, title, options) => {
-      const state = get();
-      if (!options?.alwaysPrompt && (!state.hasDocument || !state.isDirty)) {
-        onConfirm();
-        return;
-      }
-      set({
-        discardConfirmation: {
-          isOpen: true,
-          title: title || 'Discard Unsaved Changes?',
-          message:
-            message ||
-            `Document "${state.document.name}" has unsaved changes. Discarding will permanently lose your edits.`,
-          confirmLabel: options?.confirmLabel,
-          cancelLabel: options?.cancelLabel,
-          tone: options?.tone ?? 'danger',
-          onConfirm: () => {
-            set({ discardConfirmation: null });
-            onConfirm();
-          },
-        },
-      });
-    },
-    cancelDiscardConfirmation: () => set({ discardConfirmation: null }),
-
-    promptModal: null,
-    openPromptModal: (params) =>
-      set({
-        promptModal: {
-          ...params,
-          isOpen: true,
-        },
-      }),
-    closePromptModal: () => set({ promptModal: null }),
+    ...createViewUiSlice(
+      set as Parameters<typeof createViewUiSlice>[0],
+      get as Parameters<typeof createViewUiSlice>[1],
+      {} as Parameters<typeof createViewUiSlice>[2]
+    ),
 
     resetDocumentState: () => {
       const state = get();

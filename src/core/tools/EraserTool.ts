@@ -102,7 +102,7 @@ export class EraserTool extends BaseTool {
     this.isErasing = false;
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.isErasing = false;
     this.lastX = 0;
     this.lastY = 0;
