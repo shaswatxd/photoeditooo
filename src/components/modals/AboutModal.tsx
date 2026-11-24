@@ -79,8 +79,8 @@ export const AboutModal: React.FC = () => {
             <div className="flex items-start space-x-2 p-2 rounded-xs bg-pea-darkest border border-pea-border/60">
               <ShieldCheck size={16} className="text-emerald-400 shrink-0 mt-0.5" />
               <div>
-                <p className="font-medium text-white">100% Client-Side</p>
-                <p className="text-[10px] text-pea-text">Zero cloud uploads. Total privacy.</p>
+                <p className="font-medium text-white">Local file editing</p>
+                <p className="text-[10px] text-pea-text">Files stay on your device. URL imports use this site&apos;s relay only.</p>
               </div>
             </div>
 

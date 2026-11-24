@@ -27,6 +27,7 @@ import {
 import { Layer } from '../../core/Layer';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
+import { sanitizeSvg } from '../../utils/sanitizeSvg';
 
 interface PlacementOptions {
   scalePercent: number;
@@ -602,7 +603,7 @@ export const ElementsModal: React.FC = () => {
                   <div
                     className="w-full h-full flex items-center justify-center [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-[200px] [&_svg]:max-h-[200px]"
                     dangerouslySetInnerHTML={{
-                      __html: applySvgTint(customSvgCode, tintEnabled, tintColor),
+                      __html: sanitizeSvg(applySvgTint(customSvgCode, tintEnabled, tintColor)),
                     }}
                   />
                 ) : (
@@ -719,7 +720,7 @@ export const ElementsModal: React.FC = () => {
                             className="w-full h-full flex items-center justify-center pointer-events-none transition-transform group-hover:scale-105 [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-full [&_svg]:max-h-[84px] [&_svg]:object-contain"
                             style={{ opacity: opacityPercent / 100 }}
                             dangerouslySetInnerHTML={{
-                              __html: applySvgTint(element.svg, tintEnabled, tintColor),
+                              __html: sanitizeSvg(applySvgTint(element.svg, tintEnabled, tintColor)),
                             }}
                           />
                         ) : (

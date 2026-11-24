@@ -25,6 +25,9 @@ When a user enters a URL in "Open from URL" (or pastes an image URL), `ImageLoad
 
 The relay exists solely to fetch public images from hosts that do not send CORS headers. It enforces:
 
+- **Same-origin guard (`api/_lib/originGuard.mjs`):** Requests are verified against `Origin`, `Sec-Fetch-Site`, and `Host` headers so only this deployment (or local development) can use the endpoint; cross-origin requests receive HTTP 403.
+- **Per-IP rate limiting (`api/_lib/rateLimit.mjs`):** Each client IP is throttled with an in-memory token bucket (30-request burst, 0.5 req/s refill) behind an async limiter interface that can be swapped for Vercel KV or Upstash Redis in multi-instance deployments. Excess requests receive HTTP 429 with `Retry-After`.
+- **Honest User-Agent:** Upstream requests identify themselves as `PhotoEditooo-ImageRelay/2.1 (+https://photoeditooo.vercel.app)` without spoofing referers or browser headers to bypass hotlink protection.
 - **SSRF protection (`api/_lib/target.mjs`):** Only `http:` and `https:` URLs are accepted. Private, loopback, link-local, multicast, and reserved IPv4/IPv6 ranges are blocked both before the initial request and after DNS resolution on every redirect hop (up to 5 redirects).
 - **Content sniffing (`api/_lib/sniff.mjs`):** Response bytes are checked for image magic headers rather than trusting upstream `Content-Type`. Responses are served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
 - **Size and time limits:** Responses are capped at 4.3 MB on Vercel (30 MB locally) with a 20-second timeout.
@@ -48,7 +51,7 @@ Autosave writes serialized project snapshots to IndexedDB (`photoeditooo` -> `au
 
 Production responses are configured in `vercel.json` with:
 
-- `Content-Security-Policy` restricting script execution to `'self'` and `'wasm-unsafe-eval'` (required for MediaPipe WASM), blocking framing via `frame-ancestors 'none'`, and locking `base-uri` and `form-action` to `'self'`.
+- `Content-Security-Policy` sets `object-src 'none'`, restricts script execution to `'self'` and `'wasm-unsafe-eval'` (required for MediaPipe WASM), blocks framing via `frame-ancestors 'none'`, and locks `base-uri` and `form-action` to `'self'`. `img-src` and `connect-src` permit `https:` because "Open from URL" loads user-provided HTTPS image URLs directly before falling back to `/api/proxy`, and optional Stock Photos / Iconify / Google Fonts features query HTTPS APIs.
 - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: strict-origin-when-cross-origin`, and a restrictive `Permissions-Policy`.
 
 ## Input validation

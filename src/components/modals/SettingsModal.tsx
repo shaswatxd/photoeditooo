@@ -404,18 +404,18 @@ export const SettingsModal: React.FC = () => {
               <section>
                 <SectionTitle
                   title="Privacy & data"
-                  subtitle="PhotoEditooo processes images locally. There is no account, telemetry or upload."
+                  subtitle="Local files stay on your device. There is no account or telemetry."
                 />
 
                 <div className="rounded-xs border border-pea-border/70 bg-pea-darkest/70 p-3 mb-3 text-[11px] leading-relaxed text-pea-text/80 space-y-1.5">
                   <p>
-                    Local files are decoded in the browser and never leave this device. Project snapshots live in
-                    IndexedDB and are cleared on export or when you delete them here.
+                    Local files are decoded in the browser and are never uploaded. Autosave snapshots stay in
+                    IndexedDB on this device until you delete them here.
                   </p>
                   <p>
-                    Non-system fonts are fetched from Google Fonts when selected. Remote image URLs are requested
-                    directly first; if a host blocks that, PhotoEditooo retries through its own relay on this domain.
-                    Image URLs are never sent to a third party.
+                    Non-system fonts load from Google Fonts when selected. Remote image URLs are requested directly
+                    first; if a host lacks CORS headers, PhotoEditooo retries through this site&apos;s own `/api/proxy`
+                    relay. No third-party image proxy is used.
                   </p>
                 </div>
 
