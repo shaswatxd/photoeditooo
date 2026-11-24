@@ -3,6 +3,7 @@ import handler, {
   USER_AGENT,
   isAllowedRelayRequest,
   createMemoryTokenBucket,
+  createUpstashRateLimiter,
   setRateLimiter,
   VERCEL_MAX_BYTES,
 } from '../../api/proxy.mjs';
@@ -141,6 +142,52 @@ describe('proxy per-IP token bucket rate limiter', () => {
     // After 1 second, one token refills.
     clock += 1000;
     expect((await limiter.consume('1.2.3.4')).allowed).toBe(true);
+  });
+
+  it('supports distributed Upstash/Vercel KV REST pipeline and falls back on network failure', async () => {
+    let counter = 0;
+    const mockFetch = vi.fn().mockImplementation(async () => {
+      counter += 1;
+      return new Response(
+        JSON.stringify([{ result: counter }, { result: 1 }, { result: 42 }]),
+        { status: 200, headers: { 'content-type': 'application/json' } }
+      );
+    });
+
+    const limiter = createUpstashRateLimiter({
+      url: 'https://redis.upstash.io',
+      token: 'test-token',
+      limit: 2,
+      windowSeconds: 60,
+      fetchImpl: mockFetch as unknown as typeof fetch,
+    });
+
+    expect(await limiter.consume('10.0.0.1')).toEqual({
+      allowed: true,
+      remaining: 1,
+      retryAfterSeconds: 0,
+    });
+    expect(await limiter.consume('10.0.0.1')).toEqual({
+      allowed: true,
+      remaining: 0,
+      retryAfterSeconds: 0,
+    });
+    expect(await limiter.consume('10.0.0.1')).toEqual({
+      allowed: false,
+      remaining: 0,
+      retryAfterSeconds: 42,
+    });
+
+    // If Upstash fails, falls back seamlessly to local bucket instead of throwing.
+    const failingLimiter = createUpstashRateLimiter({
+      url: 'https://redis.upstash.io',
+      token: 'test-token',
+      limit: 2,
+      windowSeconds: 60,
+      fetchImpl: vi.fn().mockRejectedValue(new Error('network down')) as unknown as typeof fetch,
+    });
+    const fallbackResult = await failingLimiter.consume('10.0.0.2');
+    expect(fallbackResult.allowed).toBe(true);
   });
 });
 

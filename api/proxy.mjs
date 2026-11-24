@@ -20,7 +20,12 @@ import { isHtmlBody, sniffImageMime } from './_lib/sniff.mjs';
 import { extractImageUrl } from './_lib/htmlImage.mjs';
 import { isBotWallUrl } from './_lib/botwall.mjs';
 import { isAllowedRelayRequest } from './_lib/originGuard.mjs';
-import { createMemoryTokenBucket, getClientIp } from './_lib/rateLimit.mjs';
+import {
+  createDefaultRateLimiter,
+  createMemoryTokenBucket,
+  createUpstashRateLimiter,
+  getClientIp,
+} from './_lib/rateLimit.mjs';
 
 const MAX_BYTES = 30 * 1024 * 1024;
 const VERCEL_MAX_BYTES = Math.floor(4.3 * 1024 * 1024);
@@ -43,7 +48,7 @@ const REQUEST_HEADERS = {
 const BOT_WALL_MESSAGE =
   'This host requires a browser session (bot protection). Right-click the photo, choose "Copy image", and paste it with Ctrl+V, or save it and use "Open from Computer".';
 
-let activeRateLimiter = createMemoryTokenBucket({ capacity: 30, refillPerSecond: 0.5 });
+let activeRateLimiter = createDefaultRateLimiter();
 
 function setRateLimiter(limiter) {
   activeRateLimiter = limiter;
@@ -335,5 +340,7 @@ export {
   USER_AGENT,
   setRateLimiter,
   createMemoryTokenBucket,
+  createUpstashRateLimiter,
+  createDefaultRateLimiter,
   isAllowedRelayRequest,
 };

@@ -29,6 +29,16 @@ export function createMemoryTokenBucket(options?: {
   maxEntries?: number;
   now?: () => number;
 }): RateLimiter;
+export function createUpstashRateLimiter(options: {
+  url: string;
+  token: string;
+  limit?: number;
+  windowSeconds?: number;
+  prefix?: string;
+  fetchImpl?: typeof fetch;
+  fallback?: RateLimiter;
+}): RateLimiter;
+export function createDefaultRateLimiter(): RateLimiter;
 export function isAllowedRelayRequest(req: RelayRequest): { ok: true } | { ok: false; reason: string };
 
 export default function handler(req: RelayRequest, res: unknown): Promise<void>;
