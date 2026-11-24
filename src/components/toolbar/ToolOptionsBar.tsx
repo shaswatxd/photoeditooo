@@ -668,7 +668,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span className="font-mono w-7 text-right">{toolOptions.healingSize ?? 25}px</span>
             </label>
             <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
-              Paint over spots, blemishes, or dust to seamlessly remove them
+              Paint over a spot to remove it.
             </span>
           </div>
         )}
@@ -700,7 +700,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span className="font-mono w-6 text-right">{toolOptions.patchFeather ?? 3}px</span>
             </label>
             <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
-              Make a selection, then drag inside it to blend seamlessly
+              Select an area, then drag inside it to sample a replacement.
             </span>
           </div>
         )}

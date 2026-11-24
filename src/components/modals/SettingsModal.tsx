@@ -485,9 +485,8 @@ export const SettingsModal: React.FC = () => {
                 </div>
 
                 <p className="mt-3 text-ui-xs leading-relaxed text-pea-text/75">
-                  A privacy-first, browser-based photo and graphic editing workstation: layered raster editing,
-                  masks, PSD interoperability, professional filters and typography, with no install and no
-                  mandatory subscription.
+                  Browser-based layered photo and raster editor with masks, PSD import/export,
+                  filters, and typography. Files stay on your device.
                 </p>
 
                 <div className="mt-3">

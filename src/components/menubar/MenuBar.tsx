@@ -323,7 +323,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Sample Artwork Template',
+      label: 'Open sample image',
       onClick: () => {
         store.loadSampleProject();
       },

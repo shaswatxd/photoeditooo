@@ -21,17 +21,12 @@ interface WelcomeScreenProps {
 }
 
 const SUPPORTED_FORMATS = [
-  { name: 'PSD', desc: 'Photoshop' },
-  { name: 'PNG', desc: 'Portable Network' },
-  { name: 'JPG', desc: 'JPEG' },
-  { name: 'WEBP', desc: 'WebP' },
-  { name: 'SVG', desc: 'Vector Graphic' },
-  { name: 'PDF', desc: 'Document' },
-  { name: 'AI', desc: 'Illustrator' },
-  { name: 'XD', desc: 'Adobe XD' },
-  { name: 'SKETCH', desc: 'Sketch App' },
-  { name: 'XCF', desc: 'GIMP' },
-  { name: 'RAW', desc: 'Camera Raw' },
+  { name: 'PSD', desc: 'Layered PSD document' },
+  { name: 'PNG', desc: 'PNG image' },
+  { name: 'JPG', desc: 'JPEG image' },
+  { name: 'WEBP', desc: 'WebP image' },
+  { name: 'SVG', desc: 'SVG vector image' },
+  { name: '.photoeditooo', desc: 'PhotoEditooo project file' },
 ];
 
 const PRESETS = [
@@ -92,8 +87,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
     if (hasDocument && isDirty) {
       requestDiscardConfirmation(
         () => loadSampleProject(),
-        `Document "${doc.name}" has unsaved changes. Loading sample artwork will replace your workspace.`,
-        'Load Sample Artwork'
+        `Document "${doc.name}" has unsaved changes. Opening the sample image will replace your workspace.`,
+        'Open sample image'
       );
     } else {
       loadSampleProject();
@@ -162,7 +157,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
             className="flex items-center space-x-2 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
           >
             <LayoutTemplate size={15} className="text-sky-400" />
-            <span>Sample Artwork Template</span>
+            <span>Open sample image</span>
           </button>
 
           <button
@@ -257,8 +252,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
         {/* 4. One-Click Quick Presets Grid */}
         <div className="space-y-3">
           <div className="flex items-center justify-between pb-1 border-b border-pea-border/50 text-xs font-semibold text-pea-bright uppercase tracking-wider">
-            <span>Quick Start Presets</span>
-            <span className="text-ui-xs text-pea-text/60 font-normal">Click any preset to begin instantly</span>
+            <span>Canvas presets</span>
+            <span className="text-ui-xs text-pea-text/60 font-normal normal-case">Choose a canvas size</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
