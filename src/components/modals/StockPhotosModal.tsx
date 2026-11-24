@@ -18,6 +18,8 @@ export interface StockPhoto {
   title: string;
   author: string;
   authorUrl?: string;
+  source?: string;
+  license?: string;
   category:
     | 'All'
     | 'Nature'
@@ -34,6 +36,26 @@ export interface StockPhoto {
   fullUrl: string;
   width: number;
   height: number;
+}
+
+export function getPhotoAttribution(photo: Pick<StockPhoto, 'thumbUrl' | 'fullUrl' | 'source' | 'license'>): {
+  source: string;
+  license: string;
+} {
+  if (photo.source && photo.license) {
+    return { source: photo.source, license: photo.license };
+  }
+  const url = `${photo.fullUrl} ${photo.thumbUrl}`.toLowerCase();
+  if (url.includes('unsplash.com')) {
+    return { source: photo.source ?? 'Unsplash', license: photo.license ?? 'Unsplash License' };
+  }
+  if (url.includes('wikimedia.org')) {
+    return { source: photo.source ?? 'Wikimedia Commons', license: photo.license ?? 'CC / Public Domain' };
+  }
+  if (url.includes('pexels.com')) {
+    return { source: photo.source ?? 'Pexels', license: photo.license ?? 'Pexels License' };
+  }
+  return { source: photo.source ?? 'Openverse', license: photo.license ?? 'Creative Commons' };
 }
 
 export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
@@ -1339,12 +1361,25 @@ export const StockPhotosModal: React.FC = () => {
                     {/* Thumbnail Image Container */}
                     <div className="relative aspect-4/3 w-full bg-gradient-to-br from-slate-900 via-pea-darkest to-slate-950 overflow-hidden flex items-center justify-center">
                       {failedImages[photo.id] ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-gradient-to-br from-slate-900 to-indigo-950/70 text-pea-text/80 select-none">
-                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center mb-1 text-sky-400">
+                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-pea-darkest text-pea-text/80 select-none gap-1">
+                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center text-sky-400">
                             <ImageIcon size={15} />
                           </div>
                           <span className="text-ui-xs text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
-                          <span className="text-ui-xs text-pea-text/50">Preview unavailable</span>
+                          <span className="text-ui-xs text-pea-muted">Preview unavailable</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFailedImages((prev) => {
+                                const next = { ...prev };
+                                delete next[photo.id];
+                                return next;
+                              })
+                            }
+                            className="mt-0.5 px-2 py-0.5 rounded-xs bg-pea-hover hover:bg-pea-active text-ui-xs text-pea-bright cursor-pointer"
+                          >
+                            Retry
+                          </button>
                         </div>
                       ) : (
                         <img
@@ -1392,40 +1427,62 @@ export const StockPhotosModal: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Meta info & mobile buttons */}
-                    <div className="p-2 flex flex-col justify-between flex-1 bg-pea-dark">
-                      <div>
-                        <h3 className="text-ui-xs font-medium text-pea-bright truncate" title={photo.title}>
-                          {photo.title}
-                        </h3>
-                        <div className="flex items-center justify-between text-ui-xs text-pea-text/60 mt-0.5">
-                          <span className="truncate max-w-[100px]">{photo.author}</span>
-                          <span className="font-mono text-ui-xs opacity-75">
-                            {photo.width}×{photo.height}
-                          </span>
-                        </div>
-                      </div>
+                    {/* Meta info & attribution */}
+                    {(() => {
+                      const attr = getPhotoAttribution(photo);
+                      return (
+                        <div className="p-2 flex flex-col justify-between flex-1 bg-pea-dark">
+                          <div>
+                            <h3 className="text-ui-xs font-medium text-pea-bright truncate" title={photo.title}>
+                              {photo.title}
+                            </h3>
+                            <div className="flex items-center justify-between text-ui-xs text-pea-text/75 mt-0.5 gap-1">
+                              {photo.authorUrl ? (
+                                <a
+                                  href={photo.authorUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="truncate max-w-[110px] hover:text-pea-bright hover:underline"
+                                  title={`Photo by ${photo.author} (${attr.source})`}
+                                >
+                                  {photo.author}
+                                </a>
+                              ) : (
+                                <span className="truncate max-w-[110px]" title={`Photo by ${photo.author}`}>
+                                  {photo.author}
+                                </span>
+                              )}
+                              <span className="font-mono text-ui-xs opacity-75 shrink-0">
+                                {photo.width}×{photo.height}
+                              </span>
+                            </div>
+                            <p className="text-ui-xs text-pea-muted truncate mt-0.5" title={`${attr.source} · ${attr.license}`}>
+                              {attr.source} · {attr.license}
+                            </p>
+                          </div>
 
-                      {/* Always-visible compact mobile buttons */}
-                      <div className="flex sm:hidden items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
-                        <button
-                          disabled={isLoading}
-                          onClick={() => handleOpenAsProject(photo)}
-                          className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
-                        >
-                          <Download size={10} />
-                          <span>Open</span>
-                        </button>
-                        <button
-                          disabled={isLoading}
-                          onClick={() => handleInsertAsLayer(photo)}
-                          className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
-                        >
-                          <PlusSquare size={10} />
-                          <span>Layer</span>
-                        </button>
-                      </div>
-                    </div>
+                          {/* Always-visible compact mobile buttons */}
+                          <div className="flex sm:hidden items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
+                            <button
+                              disabled={isLoading}
+                              onClick={() => handleOpenAsProject(photo)}
+                              className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                            >
+                              <Download size={10} />
+                              <span>Open</span>
+                            </button>
+                            <button
+                              disabled={isLoading}
+                              onClick={() => handleInsertAsLayer(photo)}
+                              className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                            >
+                              <PlusSquare size={10} />
+                              <span>Layer</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
