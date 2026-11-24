@@ -265,7 +265,8 @@ export const LayersPanel: React.FC = () => {
                       onClick: () => store.editSmartFilter(layer.id, filter.id),
                     },
                     {
-                    label: `${filter.enabled ? '✓' : '✗'} ${filter.name ?? filter.filter}`,
+                    label: `${filter.name ?? filter.filter}`,
+                    checked: filter.enabled,
                     onClick: () =>
                       store.setSmartFilterEnabled(layer.id, filter.id, !filter.enabled),
                     },
@@ -321,13 +322,13 @@ export const LayersPanel: React.FC = () => {
           label: 'Color Label',
           submenu: [
             { label: 'None', onClick: () => store.setLayerColorLabel(layer.id, 'none') },
-            { label: '🔴 Red', onClick: () => store.setLayerColorLabel(layer.id, 'red') },
-            { label: '🟠 Orange', onClick: () => store.setLayerColorLabel(layer.id, 'orange') },
-            { label: '🟡 Yellow', onClick: () => store.setLayerColorLabel(layer.id, 'yellow') },
-            { label: '🟢 Green', onClick: () => store.setLayerColorLabel(layer.id, 'green') },
-            { label: '🔵 Blue', onClick: () => store.setLayerColorLabel(layer.id, 'blue') },
-            { label: '🟣 Violet', onClick: () => store.setLayerColorLabel(layer.id, 'violet') },
-            { label: '⚪ Gray', onClick: () => store.setLayerColorLabel(layer.id, 'gray') },
+            { label: 'Red', colorDot: '#ef4444', onClick: () => store.setLayerColorLabel(layer.id, 'red') },
+            { label: 'Orange', colorDot: '#f97316', onClick: () => store.setLayerColorLabel(layer.id, 'orange') },
+            { label: 'Yellow', colorDot: '#eab308', onClick: () => store.setLayerColorLabel(layer.id, 'yellow') },
+            { label: 'Green', colorDot: '#22c55e', onClick: () => store.setLayerColorLabel(layer.id, 'green') },
+            { label: 'Blue', colorDot: '#3b82f6', onClick: () => store.setLayerColorLabel(layer.id, 'blue') },
+            { label: 'Violet', colorDot: '#a855f7', onClick: () => store.setLayerColorLabel(layer.id, 'violet') },
+            { label: 'Gray', colorDot: '#9ca3af', onClick: () => store.setLayerColorLabel(layer.id, 'gray') },
           ],
         },
         { divider: true },
@@ -422,7 +423,7 @@ export const LayersPanel: React.FC = () => {
           </select>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-[11px] text-pea-text">Opacity:</span>
+            <span className="text-ui-xs text-pea-text">Opacity:</span>
             <input
               type="number"
               min="0"
@@ -438,13 +439,13 @@ export const LayersPanel: React.FC = () => {
               }}
               className="w-11 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
             />
-            <span className="text-[10px]">%</span>
+            <span className="text-ui-xs">%</span>
           </div>
         </div>
 
         <div className="flex items-center justify-between text-xs pt-0.5">
           <div className="flex items-center space-x-1">
-            <span className="text-[11px] text-pea-text/70 mr-0.5">Lock:</span>
+            <span className="text-ui-xs text-pea-text/70 mr-0.5">Lock:</span>
             {/* Lock Transparent Pixels */}
             <button
               onClick={() => activeLayer && setLayerLockTransparent(activeLayer.id, !activeLayer.lockTransparent)}
@@ -492,7 +493,7 @@ export const LayersPanel: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-[11px] text-pea-text">Fill:</span>
+            <span className="text-ui-xs text-pea-text">Fill:</span>
             <input
               type="number"
               min="0"
@@ -508,7 +509,7 @@ export const LayersPanel: React.FC = () => {
               }}
               className="w-11 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
             />
-            <span className="text-[10px]">%</span>
+            <span className="text-ui-xs">%</span>
           </div>
         </div>
       </div>
@@ -516,9 +517,9 @@ export const LayersPanel: React.FC = () => {
       {/* Layer List Items with drag-and-drop reordering & live thumbnails */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/50 bg-pea-panel">
         {displayLayers.length === 0 && (
-          <div className="p-4 text-center text-pea-text/50 text-[11px] space-y-1">
+          <div className="p-4 text-center text-pea-text/50 text-ui-xs space-y-1">
             <div>No open document</div>
-            <div className="text-[10px]">Create a new project or open a file</div>
+            <div className="text-ui-xs">Create a new project or open a file</div>
           </div>
         )}
         {displayLayers.map((layer) => {
@@ -656,7 +657,7 @@ export const LayersPanel: React.FC = () => {
                 layer.styles?.colorOverlay?.enabled ||
                 layer.styles?.outerGlow?.enabled) && (
                 <span
-                  className="text-[10px] font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1"
+                  className="text-ui-xs font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1"
                   title="Active Layer Styles"
                 >
                   fx
@@ -664,7 +665,7 @@ export const LayersPanel: React.FC = () => {
               )}
               {layer.filters.length > 0 && (
                 <span
-                  className="text-[10px] font-bold text-emerald-300 px-1 bg-pea-darkest rounded border border-emerald-500/40 mr-1"
+                  className="text-ui-xs font-bold text-emerald-300 px-1 bg-pea-darkest rounded border border-emerald-500/40 mr-1"
                   title={`Smart filters: ${layer.filters
                     .map((filter) => `${filter.enabled ? '' : 'off '}${filter.name ?? filter.filter}`)
                     .join(', ')}`}

@@ -155,7 +155,7 @@ export const ColorPanel: React.FC = () => {
               type="button"
               onClick={swapColors}
               title="Swap Colors (X)"
-              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-[11px] text-pea-bright rounded-2xs cursor-pointer"
+              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-ui-xs text-pea-bright rounded-2xs cursor-pointer"
             >
               ⇄
             </button>
@@ -163,7 +163,7 @@ export const ColorPanel: React.FC = () => {
               type="button"
               onClick={resetColors}
               title="Default B&W Colors (D)"
-              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-[9px] text-pea-bright rounded-2xs cursor-pointer"
+              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-ui-xs text-pea-bright rounded-2xs cursor-pointer"
             >
               ⬛/⬜
             </button>
@@ -171,7 +171,7 @@ export const ColorPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => openColorPicker(activeTarget)}
-            className="text-[10px] text-pea-accent hover:underline text-left cursor-pointer font-medium"
+            className="text-ui-xs text-pea-accent hover:underline text-left cursor-pointer font-medium"
           >
             Color Picker...
           </button>
@@ -179,7 +179,7 @@ export const ColorPanel: React.FC = () => {
 
         {/* Active Target Indicator & Hex */}
         <div className="w-24">
-          <span className="block text-[9px] text-pea-text/60 uppercase font-semibold">
+          <span className="block text-ui-xs text-pea-text/60 uppercase font-semibold">
             {activeTarget === 'foreground' ? 'Foreground' : 'Background'}
           </span>
           <input
@@ -193,13 +193,13 @@ export const ColorPanel: React.FC = () => {
 
       {/* Real-time RGB Sliders */}
       <div className="space-y-2">
-        <span className="block text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider">
+        <span className="block text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider">
           RGB Sliders
         </span>
 
         {/* Red Slider */}
         <div className="flex items-center space-x-2">
-          <span className="text-[10px] font-mono text-red-400 w-3">R</span>
+          <span className="text-ui-xs font-mono text-red-400 w-3">R</span>
           <input
             type="range"
             min={0}
@@ -217,13 +217,13 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.r}
             onChange={(e) => handleRgbChange('r', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-[11px] text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
           />
         </div>
 
         {/* Green Slider */}
         <div className="flex items-center space-x-2">
-          <span className="text-[10px] font-mono text-emerald-400 w-3">G</span>
+          <span className="text-ui-xs font-mono text-emerald-400 w-3">G</span>
           <input
             type="range"
             min={0}
@@ -241,13 +241,13 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.g}
             onChange={(e) => handleRgbChange('g', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-[11px] text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
           />
         </div>
 
         {/* Blue Slider */}
         <div className="flex items-center space-x-2">
-          <span className="text-[10px] font-mono text-blue-400 w-3">B</span>
+          <span className="text-ui-xs font-mono text-blue-400 w-3">B</span>
           <input
             type="range"
             min={0}
@@ -265,7 +265,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.b}
             onChange={(e) => handleRgbChange('b', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-[11px] text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
           />
         </div>
       </div>
@@ -273,14 +273,14 @@ export const ColorPanel: React.FC = () => {
       {/* Smart Document Palette Extractor */}
       <div className="space-y-2 pt-2 border-t border-pea-border/50">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider flex items-center space-x-1">
+          <span className="text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider flex items-center space-x-1">
             <Pipette size={11} className="text-sky-400" />
             <span>Document Palette</span>
           </span>
           <button
             type="button"
             onClick={handleExtractPalette}
-            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-sky-400 border border-pea-border hover:border-sky-400/50 rounded-2xs text-[10px] font-medium transition-colors cursor-pointer"
+            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-sky-400 border border-pea-border hover:border-sky-400/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
           >
             Extract Palette
           </button>
@@ -309,18 +309,18 @@ export const ColorPanel: React.FC = () => {
                       {copiedHex === swatch.hex ? <Check size={11} /> : <Copy size={11} />}
                     </button>
                   </div>
-                  <span className="font-mono text-[9px] text-pea-bright mt-1 truncate max-w-full">
+                  <span className="font-mono text-ui-xs text-pea-bright mt-1 truncate max-w-full">
                     {swatch.hex}
                   </span>
                 </div>
               ))}
             </div>
-            <div className="text-[9px] text-pea-text/50 text-center">
+            <div className="text-ui-xs text-pea-text/50 text-center">
               Click swatch to apply · hover to copy HEX
             </div>
           </div>
         ) : (
-          <div className="text-[10px] text-pea-text/60 italic bg-pea-darkest/30 p-2 rounded-2xs text-center border border-dashed border-pea-border/60">
+          <div className="text-ui-xs text-pea-text/60 italic bg-pea-darkest/30 p-2 rounded-2xs text-center border border-dashed border-pea-border/60">
             Click "Extract Palette" to grab dominant colors from artwork
           </div>
         )}
@@ -329,14 +329,14 @@ export const ColorPanel: React.FC = () => {
       {/* Preset & Custom Swatches Palette */}
       <div className="space-y-2 pt-2 border-t border-pea-border/50">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider">
+          <span className="text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider">
             Preset Swatches
           </span>
           <button
             type="button"
             onClick={handleAddCustomSwatch}
             title="Save current color as swatch"
-            className="flex items-center space-x-0.5 text-[10px] text-pea-accent hover:underline cursor-pointer"
+            className="flex items-center space-x-0.5 text-ui-xs text-pea-accent hover:underline cursor-pointer"
           >
             <Plus size={10} />
             <span>Add Swatch</span>

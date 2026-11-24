@@ -177,17 +177,17 @@ export const KeyboardShortcutsModal: React.FC = () => {
           ) : (
             filteredGroups.map((group) => (
               <div key={group.category} className="space-y-1.5">
-                <h4 className="text-[11px] font-semibold text-pea-accent uppercase tracking-wider px-1">
+                <h4 className="text-ui-xs font-semibold text-pea-accent uppercase tracking-wider px-1">
                   {group.category}
                 </h4>
                 <div className="bg-pea-darkest border border-pea-border rounded-xs divide-y divide-pea-border/50">
                   {group.shortcuts.map((s, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between px-3 py-1.5 hover:bg-pea-panel/50 text-[11px]"
+                      className="flex items-center justify-between px-3 py-1.5 hover:bg-pea-panel/50 text-ui-xs"
                     >
                       <span className="text-pea-text">{s.desc}</span>
-                      <kbd className="px-2 py-0.5 bg-pea-panel border border-pea-border rounded font-mono text-[10px] text-pea-bright font-medium shadow-xs">
+                      <kbd className="px-2 py-0.5 bg-pea-panel border border-pea-border rounded font-mono text-ui-xs text-pea-bright font-medium shadow-xs">
                         {s.keys}
                       </kbd>
                     </div>
@@ -199,7 +199,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-4 py-2 bg-pea-darker border-t border-pea-border shrink-0 text-[10px] text-pea-text/70">
+        <div className="flex items-center justify-between px-4 py-2 bg-pea-darker border-t border-pea-border shrink-0 text-ui-xs text-pea-text/70">
           <span>Keyboard Shortcuts</span>
           <button
             onClick={() => openModal(null)}

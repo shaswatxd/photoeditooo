@@ -103,7 +103,7 @@ export const ToolOptionsBar: React.FC = () => {
     return (
       <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
         <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap">
-          <span className="font-semibold text-amber-400 uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
+          <span className="font-semibold text-amber-400 uppercase tracking-wider text-ui-xs pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
             <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
           </span>
 
@@ -117,7 +117,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ x: Number(e.target.value) })}
                 className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">px</span>
+              <span className="text-ui-xs text-pea-text/50">px</span>
             </label>
 
             <label className="flex items-center space-x-1">
@@ -128,7 +128,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ y: Number(e.target.value) })}
                 className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">px</span>
+              <span className="text-ui-xs text-pea-text/50">px</span>
             </label>
 
             {/* Width & Height % */}
@@ -140,7 +140,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">%</span>
+              <span className="text-ui-xs text-pea-text/50">%</span>
             </label>
 
             <label className="flex items-center space-x-1">
@@ -151,7 +151,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">%</span>
+              <span className="text-ui-xs text-pea-text/50">%</span>
             </label>
 
             {/* Angle */}
@@ -163,7 +163,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">°</span>
+              <span className="text-ui-xs text-pea-text/50">°</span>
             </label>
 
             {/* Skew H & V */}
@@ -175,7 +175,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">°</span>
+              <span className="text-ui-xs text-pea-text/50">°</span>
             </label>
 
             <label className="flex items-center space-x-1">
@@ -186,7 +186,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
               />
-              <span className="text-[10px] text-pea-text/50">°</span>
+              <span className="text-ui-xs text-pea-text/50">°</span>
             </label>
 
             {/* Commit and Cancel Buttons */}
@@ -220,7 +220,7 @@ export const ToolOptionsBar: React.FC = () => {
           >
             <ZoomOut size={13} />
           </button>
-          <span className="font-mono text-pea-bright text-[11px] w-10 text-center">
+          <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -249,7 +249,7 @@ export const ToolOptionsBar: React.FC = () => {
     <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
       {/* Left tool options */}
       <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap">
-        <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none">
+        <span className="font-semibold text-pea-bright uppercase tracking-wider text-ui-xs pr-2.5 border-r border-pea-border shrink-0 select-none">
           {activeTool.replace('-', ' ')}
         </span>
 
@@ -346,7 +346,7 @@ export const ToolOptionsBar: React.FC = () => {
                   if (ok) notify('Subject selected', 'success');
                   else notify('Could not clearly isolate subject', 'warn');
                 }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Isolate the primary subject (Select Subject)"
               >
                 {aiBusy ? (
@@ -365,7 +365,7 @@ export const ToolOptionsBar: React.FC = () => {
                   if (ok) notify('Background removed', 'success');
                   else notify('Could not remove background on active layer', 'warn');
                 }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Remove Background on active layer"
               >
                 {aiBusy ? (
@@ -415,7 +415,7 @@ export const ToolOptionsBar: React.FC = () => {
                   onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
                   className="w-16 h-1 bg-pea-darkest accent-pea-accent cursor-pointer"
                 />
-                <span className="w-7 text-[10px] text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
+                <span className="w-7 text-ui-xs text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
               </div>
             )}
             {/* On a phone the options row scrolls sideways, so the AI actions are
@@ -430,7 +430,7 @@ export const ToolOptionsBar: React.FC = () => {
                   if (ok) notify('Subject selected', 'success');
                   else notify('Could not clearly isolate subject', 'warn');
                 }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Isolate the primary subject with on-device segmentation"
               >
                 {aiBusy ? (
@@ -449,7 +449,7 @@ export const ToolOptionsBar: React.FC = () => {
                   if (ok) notify('Background removed', 'success');
                   else notify('Could not remove background on active layer', 'warn');
                 }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-[11px] font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
+                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
                 title="Remove background on active layer (runs 100% offline in-browser)"
               >
                 {aiBusy ? (
@@ -580,7 +580,7 @@ export const ToolOptionsBar: React.FC = () => {
               }
               title="Scale brush size with pen/touch pressure"
               aria-pressed={toolOptions.brushPressureSize ?? true}
-              className={`px-2 py-0.5 rounded border text-[10px] transition-colors ${
+              className={`px-2 py-0.5 rounded border text-ui-xs transition-colors ${
                 (toolOptions.brushPressureSize ?? true)
                   ? 'border-pea-accent text-pea-bright bg-pea-accent/15'
                   : 'border-pea-border text-pea-muted hover:text-pea-text'
@@ -667,7 +667,7 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span className="font-mono w-7 text-right">{toolOptions.healingSize ?? 25}px</span>
             </label>
-            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
+            <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
               Paint over spots, blemishes, or dust to seamlessly remove them
             </span>
           </div>
@@ -699,7 +699,7 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span className="font-mono w-6 text-right">{toolOptions.patchFeather ?? 3}px</span>
             </label>
-            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
+            <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
               Make a selection, then drag inside it to blend seamlessly
             </span>
           </div>
@@ -888,7 +888,7 @@ export const ToolOptionsBar: React.FC = () => {
               <span className="text-pea-bright">Contiguous</span>
             </label>
 
-            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
+            <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
               Click canvas to select matching colors. Press Delete to clear.
             </span>
           </div>
@@ -1181,7 +1181,7 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 className="w-13 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
               />
-              <span className="text-[10px]">px</span>
+              <span className="text-ui-xs">px</span>
             </label>
 
             {/* Bold / Italic */}
@@ -1302,7 +1302,7 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Outline Quick Control */}
             <div className="flex items-center space-x-1 pl-1 border-l border-pea-border/60">
-              <span className="text-[11px] text-pea-muted">Outline:</span>
+              <span className="text-ui-xs text-pea-muted">Outline:</span>
               <input
                 type="color"
                 value={safeHexColor(toolOptions.textStrokeColor, '#000000')}
@@ -1376,7 +1376,7 @@ export const ToolOptionsBar: React.FC = () => {
               }}
               className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
             >
-              <span>✓ Apply Crop</span>
+              <span>Apply Crop</span>
             </button>
 
             <button
@@ -1399,7 +1399,7 @@ export const ToolOptionsBar: React.FC = () => {
             onClick={() => toggleBeforeAfter()}
             title="Toggle Before / After Split Comparison"
             aria-pressed={beforeAfterMode === 'split'}
-            className={`px-2 py-0.5 rounded-xs border text-[11px] flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
+            className={`px-2 py-0.5 rounded-xs border text-ui-xs flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
               beforeAfterMode === 'split'
                 ? 'bg-pea-accent text-white border-pea-accent font-medium'
                 : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
@@ -1417,7 +1417,7 @@ export const ToolOptionsBar: React.FC = () => {
           <ZoomOut size={13} />
         </button>
 
-        <span className="font-mono text-pea-bright text-[11px] w-10 text-center">
+        <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
           {Math.round(zoom * 100)}%
         </span>
 

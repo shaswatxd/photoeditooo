@@ -307,7 +307,7 @@ export const FilterGalleryModal: React.FC = () => {
               Filter Gallery
             </span>
             {filterRunner.isUsingWorker() && (
-              <span className="text-[10px] text-pea-text/40 font-mono">worker</span>
+              <span className="text-ui-xs text-pea-text/40 font-mono">worker</span>
             )}
           </div>
           <button
@@ -332,7 +332,7 @@ export const FilterGalleryModal: React.FC = () => {
             </div>
 
             {/* Preview Toolbar */}
-            <div className="absolute bottom-2 left-2 flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-0.5 rounded text-[11px]">
+            <div className="absolute bottom-2 left-2 flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-0.5 rounded text-ui-xs">
               <button
                 onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                 className="hover:text-pea-bright p-0.5"
@@ -364,7 +364,7 @@ export const FilterGalleryModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {CATEGORIES.map((cat) => (
                 <div key={cat.name} className="space-y-1">
-                  <div className="text-[11px] font-bold text-pea-bright/80 uppercase tracking-wider pb-0.5 border-b border-pea-border/40">
+                  <div className="text-ui-xs font-bold text-pea-bright/80 uppercase tracking-wider pb-0.5 border-b border-pea-border/40">
                     {cat.name}
                   </div>
                   <div className="grid grid-cols-2 gap-1 pt-1">
@@ -391,7 +391,7 @@ export const FilterGalleryModal: React.FC = () => {
 
               {/* Dynamic Parameter Sliders */}
               <div className="pt-2 border-t border-pea-border/60 space-y-2.5">
-                <div className="text-[11px] font-bold text-pea-bright/80 uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright/80 uppercase tracking-wider">
                   Parameters
                 </div>
 
@@ -534,7 +534,7 @@ export const FilterGalleryModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setParams((p) => ({ ...p, radialMode: 'spin' }))}
-                        className={`px-2 py-0.5 rounded text-[11px] ${
+                        className={`px-2 py-0.5 rounded text-ui-xs ${
                           params.radialMode !== 'zoom'
                             ? 'bg-pea-accent text-white'
                             : 'bg-pea-darker border border-pea-border text-pea-text'
@@ -545,7 +545,7 @@ export const FilterGalleryModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setParams((p) => ({ ...p, radialMode: 'zoom' }))}
-                        className={`px-2 py-0.5 rounded text-[11px] ${
+                        className={`px-2 py-0.5 rounded text-ui-xs ${
                           params.radialMode === 'zoom'
                             ? 'bg-pea-accent text-white'
                             : 'bg-pea-darker border border-pea-border text-pea-text'
@@ -933,18 +933,18 @@ export const FilterGalleryModal: React.FC = () => {
                   selectedFilter === 'high-pass' ||
                   selectedFilter === 'edge-detect' ||
                   selectedFilter === 'emboss') && (
-                  <p className="text-[11px] text-pea-text/50 italic">
+                  <p className="text-ui-xs text-pea-text/50 italic">
                     Preset convolution matrix optimized for crisp studio output.
                   </p>
                 )}
 
                 {lastDuration !== null && (
-                  <p className="text-[11px] text-emerald-300/80 font-mono">
+                  <p className="text-ui-xs text-emerald-300/80 font-mono">
                     Last apply: {lastDuration} ms
                   </p>
                 )}
                 {applyError && (
-                  <p role="alert" className="text-[11px] text-red-300 bg-red-950/40 border border-red-900/60 rounded-xs px-2 py-1.5">
+                  <p role="alert" className="text-ui-xs text-red-300 bg-red-950/40 border border-red-900/60 rounded-xs px-2 py-1.5">
                     {applyError}
                   </p>
                 )}
@@ -953,7 +953,7 @@ export const FilterGalleryModal: React.FC = () => {
 
             {/* Modal Footer Controls */}
             <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-              <label className="flex items-center space-x-2 text-[11px] text-pea-muted cursor-pointer">
+              <label className="flex items-center space-x-2 text-ui-xs text-pea-muted cursor-pointer">
                 <input
                   type="checkbox"
                   checked={asSmartFilter}

@@ -449,7 +449,7 @@ export const ElementsModal: React.FC = () => {
               <h2 className="text-sm font-semibold text-pea-bright">
                 Elements &amp; Stickers
               </h2>
-              <p className="text-[11px] text-pea-muted">
+              <p className="text-ui-xs text-pea-muted">
                 Search and insert SVG stickers, icons, and badges
               </p>
             </div>
@@ -497,11 +497,11 @@ export const ElementsModal: React.FC = () => {
         <div className="px-4 py-2 bg-pea-darkest/90 border-b border-pea-border flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center space-x-1.5 text-pea-bright font-medium">
             <Sliders size={12} className="text-sky-400" />
-            <span className="text-[11px]">Placement Options:</span>
+            <span className="text-ui-xs">Placement Options:</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
-            <label className="flex items-center space-x-1.5 text-[11px]">
+            <label className="flex items-center space-x-1.5 text-ui-xs">
               <span className="text-pea-text/70">Scale:</span>
               <input
                 type="range"
@@ -511,10 +511,10 @@ export const ElementsModal: React.FC = () => {
                 onChange={(e) => setScalePercent(Number(e.target.value))}
                 className="w-20 h-1 bg-pea-darker accent-pea-accent cursor-pointer"
               />
-              <span className="w-8 font-mono text-pea-bright text-[10px]">{scalePercent}%</span>
+              <span className="w-8 font-mono text-pea-bright text-ui-xs">{scalePercent}%</span>
             </label>
 
-            <label className="flex items-center space-x-1.5 text-[11px]">
+            <label className="flex items-center space-x-1.5 text-ui-xs">
               <span className="text-pea-text/70">Opacity:</span>
               <input
                 type="range"
@@ -524,10 +524,10 @@ export const ElementsModal: React.FC = () => {
                 onChange={(e) => setOpacityPercent(Number(e.target.value))}
                 className="w-20 h-1 bg-pea-darker accent-pea-accent cursor-pointer"
               />
-              <span className="w-8 font-mono text-pea-bright text-[10px]">{opacityPercent}%</span>
+              <span className="w-8 font-mono text-pea-bright text-ui-xs">{opacityPercent}%</span>
             </label>
 
-            <div className="flex items-center space-x-1.5 text-[11px]">
+            <div className="flex items-center space-x-1.5 text-ui-xs">
               <label className="flex items-center space-x-1 cursor-pointer">
                 <input
                   type="checkbox"
@@ -549,7 +549,7 @@ export const ElementsModal: React.FC = () => {
               />
             </div>
 
-            <label className="flex items-center space-x-1 text-[11px] cursor-pointer">
+            <label className="flex items-center space-x-1 text-ui-xs cursor-pointer">
               <input
                 type="checkbox"
                 checked={addDropShadow}
@@ -562,7 +562,7 @@ export const ElementsModal: React.FC = () => {
         </div>
 
         {activeTab === 'custom-svg' ? (
-          <div className="flex-1 p-4 sm:p-6 overflow-y-auto bg-[#12141a] grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="flex-1 p-4 sm:p-6 overflow-y-auto bg-pea-darkest grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="flex flex-col space-y-3">
               <div>
                 <label className="block text-xs text-pea-bright font-medium mb-1">Layer Name:</label>
@@ -598,7 +598,7 @@ export const ElementsModal: React.FC = () => {
 
             <div className="flex flex-col bg-pea-darker border border-pea-border rounded-xs p-4">
               <span className="text-xs font-medium text-pea-bright mb-2">Live Vector Preview</span>
-              <div className="flex-1 min-h-[220px] rounded-xs bg-[#0b0c10] border border-pea-border/50 flex items-center justify-center p-6 overflow-hidden">
+              <div className="flex-1 min-h-[220px] rounded-xs bg-pea-darkest border border-pea-border/50 flex items-center justify-center p-6 overflow-hidden">
                 {customSvgCode.includes('<svg') && customSvgCode.includes('</svg>') ? (
                   <div
                     className="w-full h-full flex items-center justify-center [&_svg]:w-full [&_svg]:h-full [&_svg]:max-w-[200px] [&_svg]:max-h-[200px]"
@@ -686,7 +686,7 @@ export const ElementsModal: React.FC = () => {
             </div>
 
             {/* Elements Grid */}
-            <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar min-h-0 bg-[#12141a]">
+            <div className="flex-1 overflow-y-auto p-3 sm:p-4 custom-scrollbar min-h-0 bg-pea-darkest">
               {filteredElements.length === 0 ? (
                 <div className="py-16 text-center text-pea-muted space-y-2">
                   <Shapes size={28} className="mx-auto text-pea-muted opacity-50" />
@@ -713,7 +713,7 @@ export const ElementsModal: React.FC = () => {
                       <div
                         onClick={() => handleInsertAsLayer(element)}
                         title={`Click to insert "${element.title}"`}
-                        className="w-full h-28 flex items-center justify-center p-2.5 rounded-xs bg-[#0b0c10] border border-pea-border/40 cursor-pointer overflow-hidden relative group-hover:bg-[#151720] transition-colors"
+                        className="w-full h-28 flex items-center justify-center p-2.5 rounded-xs bg-pea-darkest border border-pea-border/40 cursor-pointer overflow-hidden relative group-hover:bg-pea-darker transition-colors"
                       >
                         {element.svg ? (
                           <div
@@ -759,7 +759,7 @@ export const ElementsModal: React.FC = () => {
                               e.stopPropagation();
                               void handleOpenAsProject(element);
                             }}
-                            className="w-full py-1 px-2 bg-pea-panel hover:bg-pea-hover text-pea-bright text-[11px] font-medium rounded-xs border border-pea-border flex items-center justify-center space-x-1 cursor-pointer transition-colors"
+                            className="w-full py-1 px-2 bg-pea-panel hover:bg-pea-hover text-pea-bright text-ui-xs font-medium rounded-xs border border-pea-border flex items-center justify-center space-x-1 cursor-pointer transition-colors"
                           >
                             <FolderOpen size={11} />
                             <span>New Project</span>
@@ -773,8 +773,8 @@ export const ElementsModal: React.FC = () => {
                           {element.title}
                         </h3>
                         <div className="flex items-center justify-between mt-0.5">
-                          <span className="text-[10px] text-pea-muted truncate">{element.category}</span>
-                          <span className="text-[9px] text-pea-muted/60 font-mono shrink-0 ml-1">
+                          <span className="text-ui-xs text-pea-muted truncate">{element.category}</span>
+                          <span className="text-ui-xs text-pea-muted/60 font-mono shrink-0 ml-1">
                             {element.width}×{element.height}
                           </span>
                         </div>

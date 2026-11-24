@@ -218,20 +218,20 @@ export const LevelsModal: React.FC = () => {
         <div className="p-4 space-y-4">
           {/* Histogram Canvas */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-pea-text/80">
+            <div className="flex items-center justify-between text-ui-xs text-pea-text/80">
               <span>Channel: RGB</span>
               <div className="space-x-1.5">
                 <button
                   type="button"
                   onClick={handleAutoLevels}
-                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-[10px] cursor-pointer"
+                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-ui-xs cursor-pointer"
                 >
                   Auto Levels
                 </button>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-[10px] inline-flex items-center space-x-1 cursor-pointer"
+                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-ui-xs inline-flex items-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw size={10} />
                   <span>Reset</span>
@@ -251,9 +251,9 @@ export const LevelsModal: React.FC = () => {
 
           {/* Input Levels (Black, Gamma, White) */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-medium text-pea-bright">
+            <div className="flex items-center justify-between text-ui-xs font-medium text-pea-bright">
               <span>Input Levels</span>
-              <div className="flex space-x-2 font-mono text-[11px]">
+              <div className="flex space-x-2 font-mono text-ui-xs">
                 <input
                   type="number"
                   min="0"
@@ -314,9 +314,9 @@ export const LevelsModal: React.FC = () => {
 
           {/* Output Levels (Black, White) */}
           <div className="space-y-2 pt-2 border-t border-pea-border/50">
-            <div className="flex items-center justify-between text-[11px] font-medium text-pea-bright">
+            <div className="flex items-center justify-between text-ui-xs font-medium text-pea-bright">
               <span>Output Levels</span>
-              <div className="flex space-x-2 font-mono text-[11px]">
+              <div className="flex space-x-2 font-mono text-ui-xs">
                 <input
                   type="number"
                   min="0"
@@ -357,7 +357,7 @@ export const LevelsModal: React.FC = () => {
           </div>
 
           {/* Live Preview Toggle */}
-          <label className="flex items-center space-x-2 text-[11px] cursor-pointer pt-1">
+          <label className="flex items-center space-x-2 text-ui-xs cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={preview}

@@ -405,9 +405,9 @@ export const TextEditorModal: React.FC = () => {
         <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
           {/* Textarea */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-pea-text/80 flex items-center justify-between">
+            <label className="text-ui-xs font-semibold text-pea-text/80 flex items-center justify-between">
               <span>Text Content (Supports Multi-line)</span>
-              <span className="text-[10px] text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
+              <span className="text-ui-xs text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
             </label>
             <textarea
               autoFocus
@@ -421,7 +421,7 @@ export const TextEditorModal: React.FC = () => {
 
           {/* Quick Creator Presets */}
           <div className="space-y-1">
-            <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-pea-text/80">
+            <div className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-text/80">
               <Sparkles size={12} className="text-amber-400" />
               <span>1-Click Style Presets</span>
             </div>
@@ -437,7 +437,7 @@ export const TextEditorModal: React.FC = () => {
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id as any)}
-                  className="px-2.5 py-1 text-[11px] bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-xs text-pea-text hover:text-white transition-colors cursor-pointer"
+                  className="px-2.5 py-1 text-ui-xs bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-xs text-pea-text hover:text-white transition-colors cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -449,13 +449,13 @@ export const TextEditorModal: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
             {/* Font Family (Visual Picker) */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
-              <label className="text-[11px] text-pea-text/70 block">Font Family (Google Web Fonts)</label>
+              <label className="text-ui-xs text-pea-text/70 block">Font Family (Google Web Fonts)</label>
               <FontPickerDropdown value={fontFamily} onChange={(val) => setFontFamily(val)} />
             </div>
 
             {/* Font Size */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
-              <div className="flex justify-between items-center text-[11px] text-pea-text/70">
+              <div className="flex justify-between items-center text-ui-xs text-pea-text/70">
                 <span>Font Size</span>
                 <span className="font-mono text-pea-bright">{fontSize}px</span>
               </div>
@@ -489,7 +489,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Formatting: Bold, Italic & Alignment */}
             <div className="space-y-1">
-              <label className="text-[11px] text-pea-text/70 block">Font Style &amp; Alignment</label>
+              <label className="text-ui-xs text-pea-text/70 block">Font Style &amp; Alignment</label>
               <div className="flex items-center space-x-1">
                 <button
                   type="button"
@@ -557,7 +557,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Text Color & Line Height */}
             <div className="space-y-1">
-              <label className="text-[11px] text-pea-text/70 block">Text Fill Color &amp; Spacing</label>
+              <label className="text-ui-xs text-pea-text/70 block">Text Fill Color &amp; Spacing</label>
               <div className="flex items-center space-x-2">
                 <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-2 py-0.5">
                   <input
@@ -569,7 +569,7 @@ export const TextEditorModal: React.FC = () => {
                   <span className="font-mono text-xs uppercase text-pea-bright">{color}</span>
                 </div>
                 <div className="flex items-center space-x-1 flex-1">
-                  <span className="text-[10px] text-pea-text/60">Line:</span>
+                  <span className="text-ui-xs text-pea-text/60">Line:</span>
                   <input
                     type="number"
                     min="10"
@@ -578,14 +578,14 @@ export const TextEditorModal: React.FC = () => {
                     onChange={(e) => setLineHeight(Number(e.target.value))}
                     className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                   />
-                  <span className="text-[10px] text-pea-text/50">px</span>
+                  <span className="text-ui-xs text-pea-text/50">px</span>
                 </div>
               </div>
 
               {/* Text Warp & Curved Path Studio */}
               <div className="pt-2 border-t border-pea-border/50 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider">
+                  <span className="text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider">
                     Text Warp &amp; Deformation
                   </span>
                   {warpStyle !== 'none' && (
@@ -595,7 +595,7 @@ export const TextEditorModal: React.FC = () => {
                         setWarpStyle('none');
                         setCurve(0);
                       }}
-                      className="text-[10px] text-pea-accent hover:underline cursor-pointer"
+                      className="text-ui-xs text-pea-accent hover:underline cursor-pointer"
                     >
                       Reset to Straight
                     </button>
@@ -617,7 +617,7 @@ export const TextEditorModal: React.FC = () => {
                       key={w.id}
                       type="button"
                       onClick={() => setWarpStyle(w.id as any)}
-                      className={`px-2 py-0.5 rounded-2xs text-[10px] border transition-colors cursor-pointer ${
+                      className={`px-2 py-0.5 rounded-2xs text-ui-xs border transition-colors cursor-pointer ${
                         warpStyle === w.id
                           ? 'bg-pea-accent text-white border-pea-accent font-medium'
                           : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
@@ -631,7 +631,7 @@ export const TextEditorModal: React.FC = () => {
                 {warpStyle !== 'none' ? (
                   <div className="space-y-1.5 pt-1">
                     <div className="flex items-center space-x-2">
-                      <span className="text-[10px] text-pea-text/60 w-12">Bend:</span>
+                      <span className="text-ui-xs text-pea-text/60 w-12">Bend:</span>
                       <input
                         type="range"
                         min={-100}
@@ -641,11 +641,11 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setWarpBend(Number(e.target.value))}
                         className="flex-1 accent-pea-accent cursor-pointer"
                       />
-                      <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{warpBend}%</span>
+                      <span className="font-mono text-ui-xs text-pea-bright w-8 text-right">{warpBend}%</span>
                     </div>
 
                     <div className="flex items-center space-x-2">
-                      <span className="text-[10px] text-pea-text/60 w-12">Distort:</span>
+                      <span className="text-ui-xs text-pea-text/60 w-12">Distort:</span>
                       <input
                         type="range"
                         min={-100}
@@ -655,12 +655,12 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setWarpDistortH(Number(e.target.value))}
                         className="flex-1 accent-pea-accent cursor-pointer"
                       />
-                      <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{warpDistortH}%</span>
+                      <span className="font-mono text-ui-xs text-pea-bright w-8 text-right">{warpDistortH}%</span>
                     </div>
                   </div>
                 ) : (
                   <div className="flex items-center space-x-2 pt-0.5">
-                    <span className="text-[10px] text-pea-text/60 w-12">Curve:</span>
+                    <span className="text-ui-xs text-pea-text/60 w-12">Curve:</span>
                     <input
                       type="range"
                       min={-100}
@@ -671,11 +671,11 @@ export const TextEditorModal: React.FC = () => {
                       aria-label="Text curve"
                       className="flex-1 accent-pea-accent cursor-pointer"
                     />
-                    <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{curve}</span>
+                    <span className="font-mono text-ui-xs text-pea-bright w-8 text-right">{curve}</span>
                     <button
                       type="button"
                       onClick={() => setCurve(0)}
-                      className="text-[10px] px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
+                      className="text-ui-xs px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
                     >
                       Reset
                     </button>
@@ -690,7 +690,7 @@ export const TextEditorModal: React.FC = () => {
             {/* Outline / Stroke Section */}
             <div className="bg-pea-darker/60 p-3 rounded border border-pea-border/60 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
+                <label className="text-ui-xs font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={strokeEnabled}
@@ -700,14 +700,14 @@ export const TextEditorModal: React.FC = () => {
                   <span>Text Stroke (Outline)</span>
                 </label>
                 {strokeEnabled && (
-                  <span className="text-[10px] font-mono text-sky-400">{strokeWidth}px</span>
+                  <span className="text-ui-xs font-mono text-sky-400">{strokeWidth}px</span>
                 )}
               </div>
 
               {strokeEnabled && (
                 <div className="space-y-2 pt-1 border-t border-pea-border/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-pea-text/70">Outline Color:</span>
+                    <span className="text-ui-xs text-pea-text/70">Outline Color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
                       <input
                         type="color"
@@ -715,14 +715,14 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setStrokeColor(e.target.value)}
                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
                       />
-                      <span className="font-mono text-[10px] uppercase text-pea-bright">
+                      <span className="font-mono text-ui-xs uppercase text-pea-bright">
                         {strokeColor}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] text-pea-text/70 w-10">Width:</span>
+                    <span className="text-ui-xs text-pea-text/70 w-10">Width:</span>
                     <input
                       type="range"
                       min={1}
@@ -739,7 +739,7 @@ export const TextEditorModal: React.FC = () => {
             {/* Drop Shadow / Glow Section */}
             <div className="bg-pea-darker/60 p-3 rounded border border-pea-border/60 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
+                <label className="text-ui-xs font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={shadowEnabled}
@@ -749,14 +749,14 @@ export const TextEditorModal: React.FC = () => {
                   <span>Drop Shadow / Glow</span>
                 </label>
                 {shadowEnabled && (
-                  <span className="text-[10px] font-mono text-sky-400">{shadowBlur}px blur</span>
+                  <span className="text-ui-xs font-mono text-sky-400">{shadowBlur}px blur</span>
                 )}
               </div>
 
               {shadowEnabled && (
                 <div className="space-y-2 pt-1 border-t border-pea-border/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-pea-text/70">Shadow Color:</span>
+                    <span className="text-ui-xs text-pea-text/70">Shadow Color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
                       <input
                         type="color"
@@ -764,14 +764,14 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setShadowColor(e.target.value)}
                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
                       />
-                      <span className="font-mono text-[10px] uppercase text-pea-bright">
+                      <span className="font-mono text-ui-xs uppercase text-pea-bright">
                         {shadowColor}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] text-pea-text/70 w-10">Blur:</span>
+                    <span className="text-ui-xs text-pea-text/70 w-10">Blur:</span>
                     <input
                       type="range"
                       min={0}
@@ -784,25 +784,25 @@ export const TextEditorModal: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex items-center space-x-1">
-                      <span className="text-[10px] text-pea-text/70">Offset X:</span>
+                      <span className="text-ui-xs text-pea-text/70">Offset X:</span>
                       <input
                         type="number"
                         min={-30}
                         max={30}
                         value={shadowOffsetX}
                         onChange={(e) => setShadowOffsetX(Number(e.target.value))}
-                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-[10px] text-right"
+                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-ui-xs text-right"
                       />
                     </div>
                     <div className="flex items-center space-x-1">
-                      <span className="text-[10px] text-pea-text/70">Offset Y:</span>
+                      <span className="text-ui-xs text-pea-text/70">Offset Y:</span>
                       <input
                         type="number"
                         min={-30}
                         max={30}
                         value={shadowOffsetY}
                         onChange={(e) => setShadowOffsetY(Number(e.target.value))}
-                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-[10px] text-right"
+                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-ui-xs text-right"
                       />
                     </div>
                   </div>
@@ -813,7 +813,7 @@ export const TextEditorModal: React.FC = () => {
 
           {/* Live Preview Canvas */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-pea-text/80 block">Live Typography Preview</label>
+            <label className="text-ui-xs font-semibold text-pea-text/80 block">Live Typography Preview</label>
             <div className="border border-pea-border rounded bg-pea-darkest p-1 overflow-hidden flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}

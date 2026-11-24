@@ -1226,7 +1226,7 @@ export const StockPhotosModal: React.FC = () => {
               <h2 className="text-sm font-semibold text-pea-bright">
                 Stock Photos
               </h2>
-              <p className="text-[11px] text-pea-text/70">
+              <p className="text-ui-xs text-pea-text/70">
                 Browse royalty-free photos to open or insert as a layer
               </p>
             </div>
@@ -1305,7 +1305,7 @@ export const StockPhotosModal: React.FC = () => {
 
         {/* Status banner if loading or updating */}
         {statusMessage && (
-          <div className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-[11px] text-sky-300 flex items-center space-x-2">
+          <div className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-ui-xs text-sky-300 flex items-center space-x-2">
             <CheckCircle2 size={12} className="text-sky-400" />
             <span>{statusMessage}</span>
           </div>
@@ -1343,8 +1343,8 @@ export const StockPhotosModal: React.FC = () => {
                           <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center mb-1 text-sky-400">
                             <ImageIcon size={15} />
                           </div>
-                          <span className="text-[10px] text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
-                          <span className="text-[9px] text-pea-text/50">Preview unavailable</span>
+                          <span className="text-ui-xs text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
+                          <span className="text-ui-xs text-pea-text/50">Preview unavailable</span>
                         </div>
                       ) : (
                         <img
@@ -1367,7 +1367,7 @@ export const StockPhotosModal: React.FC = () => {
                       {isLoading && (
                         <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white space-y-1.5 z-10">
                           <Loader2 size={24} className="animate-spin text-sky-400" />
-                          <span className="text-[10px] font-medium">Downloading...</span>
+                          <span className="text-ui-xs font-medium">Downloading...</span>
                         </div>
                       )}
 
@@ -1376,7 +1376,7 @@ export const StockPhotosModal: React.FC = () => {
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="w-full py-1.5 px-2 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-blue-600 hover:bg-blue-500 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
                           <span>Open as Project</span>
@@ -1384,7 +1384,7 @@ export const StockPhotosModal: React.FC = () => {
                         <button
                           disabled={isLoading}
                           onClick={() => handleInsertAsLayer(photo)}
-                          className="w-full py-1.5 px-2 bg-pea-darker/90 hover:bg-pea-hover text-pea-bright border border-pea-border rounded text-[11px] font-medium flex items-center justify-center space-x-1 cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-darker/90 hover:bg-pea-hover text-pea-bright border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <PlusSquare size={12} />
                           <span>Insert as Layer</span>
@@ -1395,12 +1395,12 @@ export const StockPhotosModal: React.FC = () => {
                     {/* Meta info & mobile buttons */}
                     <div className="p-2 flex flex-col justify-between flex-1 bg-pea-dark">
                       <div>
-                        <h3 className="text-[11px] font-medium text-pea-bright truncate" title={photo.title}>
+                        <h3 className="text-ui-xs font-medium text-pea-bright truncate" title={photo.title}>
                           {photo.title}
                         </h3>
-                        <div className="flex items-center justify-between text-[10px] text-pea-text/60 mt-0.5">
+                        <div className="flex items-center justify-between text-ui-xs text-pea-text/60 mt-0.5">
                           <span className="truncate max-w-[100px]">{photo.author}</span>
-                          <span className="font-mono text-[9px] opacity-75">
+                          <span className="font-mono text-ui-xs opacity-75">
                             {photo.width}×{photo.height}
                           </span>
                         </div>
@@ -1411,7 +1411,7 @@ export const StockPhotosModal: React.FC = () => {
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-[10px] font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                          className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                         >
                           <Download size={10} />
                           <span>Open</span>
@@ -1419,7 +1419,7 @@ export const StockPhotosModal: React.FC = () => {
                         <button
                           disabled={isLoading}
                           onClick={() => handleInsertAsLayer(photo)}
-                          className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-[10px] font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                          className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                         >
                           <PlusSquare size={10} />
                           <span>Layer</span>

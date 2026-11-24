@@ -276,7 +276,7 @@ export const ColorRangeModal: React.FC = () => {
                 className="w-6 h-6 rounded-xs border border-pea-border shadow-inner"
                 style={{ backgroundColor: sampledColor.hex }}
               />
-              <span className="font-mono text-[11px] text-pea-bright uppercase">
+              <span className="font-mono text-ui-xs text-pea-bright uppercase">
                 {sampledColor.hex}
               </span>
             </div>
@@ -293,9 +293,9 @@ export const ColorRangeModal: React.FC = () => {
 
           {/* Live Mask Preview Canvas */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-pea-text/60">
+            <div className="flex items-center justify-between text-ui-xs text-pea-text/60">
               <span>Selection Preview (Click image to sample):</span>
-              <span className="text-pea-accent text-[10px]">White = Selected</span>
+              <span className="text-pea-accent text-ui-xs">White = Selected</span>
             </div>
             <div className="w-full h-44 bg-pea-darkest border border-pea-border flex items-center justify-center p-1 rounded overflow-hidden">
               <canvas

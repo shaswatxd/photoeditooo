@@ -58,7 +58,7 @@ export const DocumentTabs: React.FC = () => {
       <button
         onClick={() => setWelcomeScreen(true)}
         title="Start / Welcome Screen (Alt+H)"
-        className={`flex items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 rounded-t-xs text-[11px] font-medium transition-colors cursor-pointer border-r border-l border-pea-border touch-manipulation min-h-[32px] sm:min-h-[24px] ${
+        className={`flex items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 rounded-t-xs text-ui-xs font-medium transition-colors cursor-pointer border-r border-l border-pea-border touch-manipulation min-h-[32px] sm:min-h-[24px] ${
           isWelcomeScreen
             ? 'bg-pea-darker border-t-2 border-t-pea-accent text-pea-bright shadow-xs'
             : 'text-pea-text hover:text-pea-bright hover:bg-pea-darker/60'
@@ -95,7 +95,7 @@ export const DocumentTabs: React.FC = () => {
             }`}
           >
             <PhotoeditoooIcon size={12} className="shrink-0 opacity-80 group-hover:opacity-100" />
-            <span className="truncate max-w-[120px] sm:max-w-[160px] text-[11px]">
+            <span className="truncate max-w-[120px] sm:max-w-[160px] text-ui-xs">
               {tab.name}
             </span>
 

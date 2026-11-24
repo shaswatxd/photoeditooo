@@ -291,15 +291,15 @@ export const SelectAndMaskModal: React.FC = () => {
 
             {/* View Mode & Zoom Toolbar */}
             <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none">
-              <div className="flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-1 rounded text-[11px] pointer-events-auto shadow-md">
+              <div className="flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-1 rounded text-ui-xs pointer-events-auto shadow-md">
                 <Eye size={12} className="text-pea-accent mr-0.5" />
-                <span className="text-pea-text/60 mr-1 text-[10px]">View:</span>
+                <span className="text-pea-text/60 mr-1 text-ui-xs">View:</span>
                 {(['overlay', 'on-black', 'on-white', 'black-white', 'on-layers'] as ViewMode[]).map(
                   (m) => (
                     <button
                       key={m}
                       onClick={() => setViewMode(m)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] capitalize ${
+                      className={`px-1.5 py-0.5 rounded text-ui-xs capitalize ${
                         viewMode === m
                           ? 'bg-pea-accent text-white font-medium'
                           : 'text-pea-text/80 hover:text-white'
@@ -311,7 +311,7 @@ export const SelectAndMaskModal: React.FC = () => {
                 )}
               </div>
 
-              <div className="flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-1 rounded text-[11px] pointer-events-auto shadow-md">
+              <div className="flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-1 rounded text-ui-xs pointer-events-auto shadow-md">
                 <button
                   onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                   className="hover:text-pea-bright p-0.5"
@@ -319,7 +319,7 @@ export const SelectAndMaskModal: React.FC = () => {
                 >
                   <ZoomOut size={12} />
                 </button>
-                <span className="font-mono text-pea-bright px-1 text-[10px]">
+                <span className="font-mono text-pea-bright px-1 text-ui-xs">
                   {Math.round(zoom * 100)}%
                 </span>
                 <button
@@ -345,7 +345,7 @@ export const SelectAndMaskModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
               {/* Edge Refinement Section */}
               <div className="space-y-3">
-                <div className="text-[11px] font-bold text-pea-bright uppercase tracking-wider pb-1 border-b border-pea-border/50">
+                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider pb-1 border-b border-pea-border/50">
                   Edge Refinement
                 </div>
 
@@ -427,7 +427,7 @@ export const SelectAndMaskModal: React.FC = () => {
 
               {/* Color Decontamination Section */}
               <div className="space-y-2.5 pt-2 border-t border-pea-border/50">
-                <div className="text-[11px] font-bold text-pea-bright uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
                   Color Decontamination
                 </div>
 
@@ -470,7 +470,7 @@ export const SelectAndMaskModal: React.FC = () => {
 
               {/* Output Settings */}
               <div className="space-y-2 pt-2 border-t border-pea-border/50">
-                <div className="text-[11px] font-bold text-pea-bright uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
                   Output Settings
                 </div>
 

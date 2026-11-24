@@ -132,7 +132,7 @@ const NavigatorMiniMap: React.FC = () => {
   return (
     <div className="space-y-1.5">
       <div className="flex items-center justify-between border-b border-pea-border/60 pb-1">
-        <span className="flex items-center space-x-1 text-[11px] font-semibold text-pea-bright">
+        <span className="flex items-center space-x-1 text-ui-xs font-semibold text-pea-bright">
           <Compass size={11} className="text-pea-accent" />
           <span>Navigator</span>
         </span>
@@ -140,18 +140,18 @@ const NavigatorMiniMap: React.FC = () => {
           <button
             type="button"
             onClick={() => setZoom(Math.max(0.1, zoom / 1.25))}
-            className="px-1 py-0.2 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs text-[10px] font-mono cursor-pointer"
+            className="px-1 py-0.2 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs text-ui-xs font-mono cursor-pointer"
             title="Zoom Out"
           >
             -
           </button>
-          <span className="font-mono text-[10px] text-pea-bright w-9 text-center">
+          <span className="font-mono text-ui-xs text-pea-bright w-9 text-center">
             {Math.round(zoom * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setZoom(Math.min(15, zoom * 1.25))}
-            className="px-1 py-0.2 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs text-[10px] font-mono cursor-pointer"
+            className="px-1 py-0.2 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs text-ui-xs font-mono cursor-pointer"
             title="Zoom In"
           >
             +
@@ -241,19 +241,19 @@ export const PropertiesPanel: React.FC = () => {
       {/* 1. Vector Shape Properties (shown first when a vector shape is selected) */}
       {activeLayer && shape && (
         <div>
-          <span className="flex items-center space-x-1.5 text-[11px] font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
+          <span className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
             <Shapes size={11} className="text-sky-400" />
             <span>Shape Properties</span>
           </span>
 
-          <div className="flex justify-between text-[11px] mb-2">
+          <div className="flex justify-between text-ui-xs mb-2">
             <span className="font-medium text-pea-bright truncate max-w-[130px]">{activeLayer.name}</span>
             <span className="font-mono text-pea-text/70">
               {activeLayer.width} × {activeLayer.height}
             </span>
           </div>
 
-          <div className="space-y-2 text-[11px]">
+          <div className="space-y-2 text-ui-xs">
             <label className="flex items-center justify-between">
               <span className="text-pea-text/70">
                 Fill ({shape.kind === 'ellipse' ? 'ellipse' : 'rectangle'})
@@ -310,7 +310,7 @@ export const PropertiesPanel: React.FC = () => {
               </label>
             )}
 
-            <div className="flex justify-between text-[10px] text-pea-text/60 pt-1">
+            <div className="flex justify-between text-ui-xs text-pea-text/60 pt-1">
               <span>Position</span>
               <span className="font-mono">
                 {activeLayer.x}, {activeLayer.y}
@@ -320,7 +320,7 @@ export const PropertiesPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => rasterizeLayer(activeLayer.id)}
-              className="w-full px-2 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
+              className="w-full px-2 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-ui-xs transition-colors cursor-pointer"
             >
               Rasterize shape
             </button>
@@ -331,11 +331,11 @@ export const PropertiesPanel: React.FC = () => {
       {/* 2. Inline Text Layer Quick Properties */}
       {activeLayer && textData && (
         <div>
-          <span className="flex items-center space-x-1.5 text-[11px] font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
+          <span className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
             <Type size={11} className="text-amber-400" />
             <span>Typography Properties</span>
           </span>
-          <div className="space-y-2 text-[11px]">
+          <div className="space-y-2 text-ui-xs">
             <input
               type="text"
               value={textData.text}
@@ -371,7 +371,7 @@ export const PropertiesPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => openTextEditor(activeLayer.id)}
-              className="w-full px-2 py-1 rounded-xs bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright text-[11px] transition-colors cursor-pointer"
+              className="w-full px-2 py-1 rounded-xs bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright text-ui-xs transition-colors cursor-pointer"
             >
               Open Full Text Studio...
             </button>
@@ -381,11 +381,11 @@ export const PropertiesPanel: React.FC = () => {
 
       {/* 3. Selected Layer Interactive Transform & Alignment */}
       <div>
-        <span className="block text-[11px] font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
+        <span className="block text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
           Selected Layer
         </span>
         {activeLayer ? (
-          <div className="space-y-2.5 text-[11px]">
+          <div className="space-y-2.5 text-ui-xs">
             <div className="flex justify-between items-center">
               <span className="text-pea-text/70">Layer:</span>
               <span className="font-medium text-pea-bright truncate max-w-[125px]">{activeLayer.name}</span>
@@ -394,7 +394,7 @@ export const PropertiesPanel: React.FC = () => {
             {/* Interactive X / Y Coordinates */}
             <div className="grid grid-cols-2 gap-1.5">
               <label className="flex items-center justify-between bg-pea-darkest border border-pea-border rounded-2xs px-1.5 py-0.5">
-                <span className="text-pea-text/60 font-mono text-[10px]">X</span>
+                <span className="text-pea-text/60 font-mono text-ui-xs">X</span>
                 <input
                   type="number"
                   disabled={activeLayer.locked || activeLayer.lockPosition}
@@ -408,11 +408,11 @@ export const PropertiesPanel: React.FC = () => {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') setLayerPosition(activeLayer.id, posX, posY, true);
                   }}
-                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-[11px] focus:outline-none disabled:opacity-50"
+                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-none disabled:opacity-50"
                 />
               </label>
               <label className="flex items-center justify-between bg-pea-darkest border border-pea-border rounded-2xs px-1.5 py-0.5">
-                <span className="text-pea-text/60 font-mono text-[10px]">Y</span>
+                <span className="text-pea-text/60 font-mono text-ui-xs">Y</span>
                 <input
                   type="number"
                   disabled={activeLayer.locked || activeLayer.lockPosition}
@@ -426,7 +426,7 @@ export const PropertiesPanel: React.FC = () => {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') setLayerPosition(activeLayer.id, posX, posY, true);
                   }}
-                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-[11px] focus:outline-none disabled:opacity-50"
+                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-none disabled:opacity-50"
                 />
               </label>
             </div>
@@ -457,7 +457,7 @@ export const PropertiesPanel: React.FC = () => {
 
             {/* Quick Transform & Flip Bar */}
             <div className="pt-1">
-              <span className="text-[10px] text-pea-text/60 block mb-1">Quick Transform & Align</span>
+              <span className="text-ui-xs text-pea-text/60 block mb-1">Quick Transform & Align</span>
               <div className="grid grid-cols-5 gap-1">
                 <button
                   type="button"
@@ -566,7 +566,7 @@ export const PropertiesPanel: React.FC = () => {
 
             {/* 1-Click Subject & Mask Actions */}
             <div className="pt-1">
-              <span className="text-[10px] text-pea-text/60 block mb-1">Subject &amp; Masking</span>
+              <span className="text-ui-xs text-pea-text/60 block mb-1">Subject &amp; Masking</span>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
@@ -578,7 +578,7 @@ export const PropertiesPanel: React.FC = () => {
                     if (ok) notify('Subject selected', 'success');
                     else notify('Could not isolate subject', 'warn');
                   }}
-                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-[10px] font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-50"
+                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-50"
                 >
                   <Scan size={10} className="text-sky-400" />
                   <span>Select Subject</span>
@@ -593,7 +593,7 @@ export const PropertiesPanel: React.FC = () => {
                     if (ok) notify('Background removed', 'success');
                     else notify('Could not remove background', 'warn');
                   }}
-                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-[10px] font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-50"
+                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-50"
                 >
                   <Scissors size={10} className="text-pea-text" />
                   <span>Remove BG</span>
@@ -609,7 +609,7 @@ export const PropertiesPanel: React.FC = () => {
             </div>
           </div>
         ) : (
-          <span className="text-[11px] italic text-pea-text/50">No active layer</span>
+          <span className="text-ui-xs italic text-pea-text/50">No active layer</span>
         )}
       </div>
 
@@ -618,10 +618,10 @@ export const PropertiesPanel: React.FC = () => {
 
       {/* 5. Document Properties */}
       <div>
-        <span className="block text-[11px] font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
+        <span className="block text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
           Document Details
         </span>
-        <div className="space-y-1.5 text-[11px]">
+        <div className="space-y-1.5 text-ui-xs">
           <div className="flex justify-between">
             <span className="text-pea-text/70">Name:</span>
             <span className="font-medium text-pea-bright truncate max-w-[120px]">{doc.name}</span>

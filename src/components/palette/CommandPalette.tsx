@@ -293,7 +293,7 @@ export const CommandPalette: React.FC = () => {
             placeholder="Type a command or tool... (e.g. Brush, Filter, Levels, Mask)"
             className="w-full bg-transparent text-sm text-pea-bright placeholder:text-pea-text/40 focus:outline-none"
           />
-          <kbd className="text-[10px] font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
+          <kbd className="text-ui-xs font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
             ESC
           </kbd>
         </div>
@@ -319,7 +319,7 @@ export const CommandPalette: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] uppercase font-bold text-pea-text/50 tracking-wider">
+                    <span className="text-ui-xs uppercase font-bold text-pea-text/50 tracking-wider">
                       {cmd.category}
                     </span>
                     <ArrowRight size={10} className="text-pea-border" />
@@ -327,7 +327,7 @@ export const CommandPalette: React.FC = () => {
                   </div>
 
                   {cmd.shortcut && (
-                    <kbd className="text-[10px] font-mono bg-pea-darkest px-1.5 py-0.5 rounded border border-pea-border text-pea-text/70">
+                    <kbd className="text-ui-xs font-mono bg-pea-darkest px-1.5 py-0.5 rounded border border-pea-border text-pea-text/70">
                       {cmd.shortcut}
                     </kbd>
                   )}
@@ -338,7 +338,7 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Footer info */}
-        <div className="h-7 px-3 bg-pea-darker border-t border-pea-border flex items-center justify-between text-[10px] text-pea-text/50">
+        <div className="h-7 px-3 bg-pea-darker border-t border-pea-border flex items-center justify-between text-ui-xs text-pea-text/50">
           <div className="flex items-center space-x-2">
             <span>↑↓ Navigate</span>
             <span>•</span>

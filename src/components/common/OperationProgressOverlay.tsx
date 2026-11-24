@@ -37,7 +37,7 @@ export const OperationProgressOverlay: React.FC = () => {
 
           <div className="flex items-center gap-1.5 shrink-0">
             <span
-              className={`font-mono text-[11px] tabular-nums ${
+              className={`font-mono text-ui-xs tabular-nums ${
                 isCompleting ? 'text-emerald-400' : 'text-sky-400'
               }`}
             >
@@ -86,7 +86,7 @@ export const OperationProgressOverlay: React.FC = () => {
 
         {/* Current step detail */}
         {task.detail && (
-          <div className="mt-1.5 text-[11px] text-pea-text truncate">
+          <div className="mt-1.5 text-ui-xs text-pea-text truncate">
             {task.detail}
           </div>
         )}
@@ -107,7 +107,7 @@ export const StatusBarProgress: React.FC = () => {
   const clampedPercent = isDeterminate ? Math.max(6, Math.min(100, task.percent!)) : 0;
 
   return (
-    <div className="flex items-center space-x-2 text-[10px] text-pea-bright">
+    <div className="flex items-center space-x-2 text-ui-xs text-pea-bright">
       <Loader2
         size={10}
         className={isCompleting ? 'text-emerald-400' : 'text-sky-400 animate-spin'}

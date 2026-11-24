@@ -4,6 +4,40 @@
 
 :root {
   color-scheme: dark;
+
+  /* Surface tokens (RGB channels for Tailwind alpha modifier support) */
+  --color-surface-canvas: 16 17 20;    /* #101114 */
+  --color-surface-subtle: 22 23 27;    /* #16171b */
+  --color-surface-base: 28 29 34;      /* #1c1d22 */
+  --color-surface-panel: 34 35 42;     /* #22232a */
+  --color-surface-hover: 43 45 53;     /* #2b2d35 */
+  --color-surface-active: 56 58 69;    /* #383a45 */
+
+  /* Border tokens */
+  --color-border-default: 47 49 58;    /* #2f313a */
+
+  /* Text tokens (>= 4.5:1 contrast against panel #22232a) */
+  --color-text-primary: 243 244 246;   /* #f3f4f6 */
+  --color-text-secondary: 168 173 184; /* #a8adb8 */
+  --color-text-muted: 148 154 166;     /* #949aa6 */
+
+  /* Semantic tokens */
+  --color-accent: 59 130 246;          /* #3b82f6 */
+  --color-accent-hover: 37 99 235;     /* #2563eb */
+  --color-danger: 239 68 68;           /* #ef4444 */
+  --color-success: 16 185 129;         /* #10b981 */
+
+  /* Radius, shadow, and elevation tokens */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --shadow-popover: 0 12px 32px rgb(0 0 0 / 0.45);
+  --shadow-modal: 0 24px 64px rgb(0 0 0 / 0.6);
+  --z-dropdown: 100;
+  --z-submenu: 110;
+  --z-modal: 150;
+  --z-context: 300;
+  --z-toast: 400;
 }
 
 html,
@@ -11,41 +45,45 @@ body {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  /* Android Chrome fires pull-to-refresh when a long brush stroke drags down,
-     and iOS rubber-bands the page the same way. Neither may interrupt drawing. */
+  /* Prevent pull-to-refresh and overscroll rubber-banding from interrupting strokes. */
   overscroll-behavior: none;
 }
 
 body {
-  background-color: #181818;
-  color: #cccccc;
+  background-color: rgb(var(--color-surface-canvas));
+  color: rgb(var(--color-text-secondary));
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   user-select: none;
   -webkit-user-select: none;
-  /* No grey flash on tap and no callout sheet when a control is held down. */
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
 }
 
-/* Custom dark scrollbar */
+/* App-wide visible keyboard focus indicator */
+:where(button, [role='button'], [role='menuitem'], [role='tab'], a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid rgb(var(--color-accent));
+  outline-offset: 1px;
+}
+
+/* Custom dark scrollbar using design tokens */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #202020;
+  background: rgb(var(--color-surface-subtle));
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #3f3f3f;
-  border-radius: 3px;
+  background: rgb(var(--color-surface-active));
+  border-radius: var(--radius-xs);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #505050;
+  background: rgb(var(--color-text-muted));
 }
 
 .no-scrollbar {
@@ -84,19 +122,17 @@ body {
   animation: progress-shimmer 1.6s linear infinite;
 }
 
-/* Full-height shell: 100vh is the fallback, 100dvh tracks the mobile browser chrome
-   so the status bar is not hidden behind the iOS/Android address bar. */
+/* Full-height shell: 100vh fallback + 100dvh to stay clear of mobile browser chrome. */
 .app-shell {
   height: 100vh;
   height: 100dvh;
-  /* Keep the shell clear of the notch, rounded corners and the home indicator. */
   padding-top: env(safe-area-inset-top);
   padding-right: env(safe-area-inset-right);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
 }
 
-/* Controls react on touch-down instead of waiting out the double-tap-zoom delay. */
+/* Controls react on touch-down without waiting for double-tap zoom delay. */
 button,
 [role='button'],
 select,
@@ -106,23 +142,17 @@ input[type='radio'] {
 }
 
 @media (max-width: 767px) {
-  /* iOS Safari zooms the whole page when a focused field's font is under 16px.
-     The utility classes on each field would win on specificity, so this has to
-     be explicit. */
+  /* Prevent iOS Safari from auto-zooming focused form fields below 16px. */
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   select,
   textarea {
     font-size: 16px !important;
   }
 
-  /* The range slider is the main adjustment control on a phone: give the track a
-     finger-height hit area. */
   input[type='range'] {
     min-height: 28px;
   }
 
-  /* Spin buttons steal half of a 44px-wide field and are near-impossible to hit
-     with a finger; the value is typed or dragged instead. */
   input[type='number']::-webkit-outer-spin-button,
   input[type='number']::-webkit-inner-spin-button {
     -webkit-appearance: none;
@@ -134,8 +164,6 @@ input[type='radio'] {
     -moz-appearance: textfield;
   }
 
-  /* Desktop fits the tool options into 20px-high controls; on touch every
-     control in that strip needs a reachable minimum. */
   .tool-options-bar button,
   .tool-options-bar select {
     min-height: 28px;

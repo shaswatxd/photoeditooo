@@ -96,7 +96,7 @@ export const FillModal: React.FC = () => {
         {/* Content */}
         <div className="p-4 space-y-4">
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-pea-bright">Contents</label>
+            <label className="block text-ui-xs font-medium text-pea-bright">Contents</label>
             <select
               value={contents}
               onChange={(e) => setContents(e.target.value as any)}
@@ -124,11 +124,11 @@ export const FillModal: React.FC = () => {
           )}
 
           <div className="border-t border-pea-border pt-3 space-y-3">
-            <span className="block text-[11px] font-medium text-pea-bright">Blending</span>
+            <span className="block text-ui-xs font-medium text-pea-bright">Blending</span>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-[11px] text-pea-text mb-1">Mode</label>
+                <label className="block text-ui-xs text-pea-text mb-1">Mode</label>
                 <select
                   value={blendMode}
                   onChange={(e) => setBlendMode(e.target.value as BlendMode)}
@@ -149,7 +149,7 @@ export const FillModal: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-[11px] text-pea-text mb-1">Opacity (%)</label>
+                <label className="block text-ui-xs text-pea-text mb-1">Opacity (%)</label>
                 <input
                   type="number"
                   min={0}
@@ -161,7 +161,7 @@ export const FillModal: React.FC = () => {
               </div>
             </div>
 
-            <label className="flex items-center gap-2 pt-1 text-[11px] text-pea-text cursor-pointer select-none">
+            <label className="flex items-center gap-2 pt-1 text-ui-xs text-pea-text cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={preserveTransparency}

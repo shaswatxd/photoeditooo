@@ -85,7 +85,7 @@ export const PathsPanel: React.FC = () => {
       {/* Paths List */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/40">
         {paths.length === 0 ? (
-          <div className="p-4 text-center text-pea-text/50 italic text-[11px]">
+          <div className="p-4 text-center text-pea-text/50 italic text-ui-xs">
             No vector paths in document. Use Pen tool (P) or "Make Work Path" from selection.
           </div>
         ) : (
@@ -103,8 +103,8 @@ export const PathsPanel: React.FC = () => {
               >
                 <PathThumbnail path={p} />
                 <div className="flex-1 flex items-center justify-between">
-                  <span className="text-[12px]">{p.name}</span>
-                  <span className="text-[10px] text-pea-text/50">
+                  <span className="text-ui-sm">{p.name}</span>
+                  <span className="text-ui-xs text-pea-text/50">
                     {p.anchors.length} {p.anchors.length === 1 ? 'pt' : 'pts'} {p.closed ? '(closed)' : ''}
                   </span>
                 </div>

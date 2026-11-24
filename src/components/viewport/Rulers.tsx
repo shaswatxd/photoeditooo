@@ -91,7 +91,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
   return (
     <>
       {/* Corner box */}
-      <div className="absolute top-0 left-0 w-4 h-4 bg-pea-darkest border-r border-b border-pea-border z-20 text-[8px] text-pea-text/60 flex items-center justify-center font-mono select-none">
+      <div className="absolute top-0 left-0 w-4 h-4 bg-pea-darkest border-r border-b border-pea-border z-20 text-ui-xs text-pea-text/60 flex items-center justify-center font-mono select-none">
         px
       </div>
 

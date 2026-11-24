@@ -86,7 +86,7 @@ const SettingRow: React.FC<{
       {icon && <span className="text-pea-text/60 mt-0.5 shrink-0">{icon}</span>}
       <div className="min-w-0">
         <p className="text-xs font-medium text-pea-bright">{title}</p>
-        <p className="text-[11px] text-pea-text/70 leading-relaxed mt-0.5">{description}</p>
+        <p className="text-ui-xs text-pea-text/70 leading-relaxed mt-0.5">{description}</p>
       </div>
     </div>
     <div className="shrink-0 pt-0.5">{children}</div>
@@ -96,7 +96,7 @@ const SettingRow: React.FC<{
 const SectionTitle: React.FC<{ title: string; subtitle: string }> = ({ title, subtitle }) => (
   <div className="mb-2">
     <h3 className="text-sm font-semibold text-pea-bright">{title}</h3>
-    <p className="text-[11px] text-pea-text/60 mt-0.5">{subtitle}</p>
+    <p className="text-ui-xs text-pea-text/60 mt-0.5">{subtitle}</p>
   </div>
 );
 
@@ -192,7 +192,7 @@ export const SettingsModal: React.FC = () => {
             <h2 id="settings-dialog-title" className="text-xs font-semibold text-pea-bright tracking-wide">
               Settings
             </h2>
-            <span className="text-[10px] font-mono text-pea-text/50">v{APP_VERSION}</span>
+            <span className="text-ui-xs font-mono text-pea-text/50">v{APP_VERSION}</span>
           </div>
           <button
             type="button"
@@ -218,7 +218,7 @@ export const SettingsModal: React.FC = () => {
                   type="button"
                   onClick={() => setActiveSection(section.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex items-center space-x-2 px-2.5 py-1.5 rounded-xs text-[11px] whitespace-nowrap transition-colors ${
+                  className={`flex items-center space-x-2 px-2.5 py-1.5 rounded-xs text-ui-xs whitespace-nowrap transition-colors ${
                     active
                       ? 'bg-pea-accent/20 text-pea-bright font-medium border border-pea-accent/40'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent'
@@ -268,7 +268,7 @@ export const SettingsModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleResetWorkspace}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-ui-xs transition-colors cursor-pointer"
                   >
                     <RotateCcw size={12} />
                     <span>Reset workspace</span>
@@ -276,7 +276,7 @@ export const SettingsModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fitToScreen()}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-ui-xs transition-colors cursor-pointer"
                   >
                     <span>Fit on screen</span>
                   </button>
@@ -314,7 +314,7 @@ export const SettingsModal: React.FC = () => {
                     </span>
                     <div>
                       <p className="text-xs font-medium text-pea-bright">Undo history steps</p>
-                      <p className="text-[11px] text-pea-text/70 leading-relaxed mt-0.5">
+                      <p className="text-ui-xs text-pea-text/70 leading-relaxed mt-0.5">
                         How many snapshots are kept. Lower values use less memory on large documents.
                       </p>
                     </div>
@@ -330,12 +330,12 @@ export const SettingsModal: React.FC = () => {
                       aria-label="Undo history steps"
                       className="w-24 accent-pea-accent cursor-pointer"
                     />
-                    <span className="font-mono text-[11px] text-pea-bright w-7 text-right">
+                    <span className="font-mono text-ui-xs text-pea-bright w-7 text-right">
                       {settings.historySteps}
                     </span>
                   </div>
                 </div>
-                <p className="mt-2 text-[10px] text-pea-text/50">
+                <p className="mt-2 text-ui-xs text-pea-text/50">
                   History is capped by both steps and a 192 MB memory budget; whichever limit is reached first
                   applies.
                 </p>
@@ -370,7 +370,7 @@ export const SettingsModal: React.FC = () => {
                     onChange={(e) => updateSetting({ autosaveIntervalMs: Number(e.target.value) })}
                     disabled={!settings.autosaveEnabled}
                     aria-label="Autosave interval"
-                    className="bg-pea-darkest border border-pea-border px-2 py-1 text-[11px] text-pea-bright rounded-xs focus:outline-none disabled:opacity-50 cursor-pointer"
+                    className="bg-pea-darkest border border-pea-border px-2 py-1 text-ui-xs text-pea-bright rounded-xs focus:outline-none disabled:opacity-50 cursor-pointer"
                   >
                     {AUTOSAVE_INTERVAL_OPTIONS.map((ms) => (
                       <option key={ms} value={ms}>
@@ -380,7 +380,7 @@ export const SettingsModal: React.FC = () => {
                   </select>
                 </SettingRow>
 
-                <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-pea-text/70">
+                <div className="mt-3 flex items-center justify-between gap-3 text-ui-xs text-pea-text/70">
                   <span>
                     {settings.autosaveEnabled
                       ? lastAutosave
@@ -391,7 +391,7 @@ export const SettingsModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={confirmClearAutosave}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-red-950/50 border border-red-900/60 hover:bg-red-900/50 text-red-200 text-[11px] transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-red-950/50 border border-red-900/60 hover:bg-red-900/50 text-red-200 text-ui-xs transition-colors cursor-pointer"
                   >
                     <Trash2 size={12} />
                     <span>Delete autosave data</span>
@@ -407,7 +407,7 @@ export const SettingsModal: React.FC = () => {
                   subtitle="Local files stay on your device. There is no account or telemetry."
                 />
 
-                <div className="rounded-xs border border-pea-border/70 bg-pea-darkest/70 p-3 mb-3 text-[11px] leading-relaxed text-pea-text/80 space-y-1.5">
+                <div className="rounded-xs border border-pea-border/70 bg-pea-darkest/70 p-3 mb-3 text-ui-xs leading-relaxed text-pea-text/80 space-y-1.5">
                   <p>
                     Local files are decoded in the browser and are never uploaded. Autosave snapshots stay in
                     IndexedDB on this device until you delete them here.
@@ -423,7 +423,7 @@ export const SettingsModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={confirmClearAutosave}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-ui-xs transition-colors cursor-pointer"
                   >
                     <Trash2 size={12} />
                     <span>Delete autosave snapshot</span>
@@ -431,7 +431,7 @@ export const SettingsModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleResetAllSettings}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-ui-xs transition-colors cursor-pointer"
                   >
                     <RotateCcw size={12} />
                     <span>Reset all settings</span>
@@ -446,7 +446,7 @@ export const SettingsModal: React.FC = () => {
                   <PhotoeditoooLogo />
                   <div>
                     <p className="text-sm font-semibold text-pea-bright">{APP_NAME}</p>
-                    <p className="text-[11px] text-pea-text/60">
+                    <p className="text-ui-xs text-pea-text/60">
                       Version {APP_VERSION} · {APP_LICENSE} License
                     </p>
                   </div>
@@ -458,7 +458,7 @@ export const SettingsModal: React.FC = () => {
                     <Heart size={16} className="text-pink-400 shrink-0" />
                     <div>
                       <p className="text-xs font-semibold text-pea-bright">{DEVELOPER_CREDIT}</p>
-                      <div className="flex items-center space-x-2 text-[11px] text-pea-text/70">
+                      <div className="flex items-center space-x-2 text-ui-xs text-pea-text/70">
                         <a
                           href="https://shaswatcrafts.vercel.app"
                           target="_blank"
@@ -484,19 +484,19 @@ export const SettingsModal: React.FC = () => {
                   </div>
                 </div>
 
-                <p className="mt-3 text-[11px] leading-relaxed text-pea-text/75">
+                <p className="mt-3 text-ui-xs leading-relaxed text-pea-text/75">
                   A privacy-first, browser-based photo and graphic editing workstation: layered raster editing,
                   masks, PSD interoperability, professional filters and typography, with no install and no
                   mandatory subscription.
                 </p>
 
                 <div className="mt-3">
-                  <p className="text-[10px] uppercase tracking-wider font-semibold text-pea-text/50 mb-1.5">
+                  <p className="text-ui-xs uppercase tracking-wider font-semibold text-pea-text/50 mb-1.5">
                     Included features
                   </p>
                   <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
                     {FEATURES.map((feature) => (
-                      <li key={feature} className="flex items-start space-x-1.5 text-[11px] text-pea-text/80">
+                      <li key={feature} className="flex items-start space-x-1.5 text-ui-xs text-pea-text/80">
                         <Check size={12} className="text-emerald-400 mt-0.5 shrink-0" />
                         <span>{feature}</span>
                       </li>
@@ -504,7 +504,7 @@ export const SettingsModal: React.FC = () => {
                   </ul>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-pea-border/60 flex flex-wrap items-center gap-3 text-[11px]">
+                <div className="mt-3 pt-2.5 border-t border-pea-border/60 flex flex-wrap items-center gap-3 text-ui-xs">
                   <a
                     href="https://photoeditooo.vercel.app"
                     target="_blank"
@@ -523,7 +523,7 @@ export const SettingsModal: React.FC = () => {
 
         {/* Footer */}
         <div className="shrink-0 px-4 py-2 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-          <span className="text-[10px] text-pea-text/50">
+          <span className="text-ui-xs text-pea-text/50">
             {APP_NAME} v{APP_VERSION} · {DEVELOPER_CREDIT}
           </span>
           <button

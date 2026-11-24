@@ -1,6 +1,6 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, X } from 'lucide-react';
 
 export const GlobalContextMenu: React.FC = () => {
   const { contextMenu, closeContextMenu, toolOptions, setToolOptions } = useEditorStore();
@@ -94,14 +94,14 @@ export const GlobalContextMenu: React.FC = () => {
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
         <div className="w-[min(20rem,88vw)] p-3 space-y-3 text-pea-text">
-          <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-[11px] uppercase tracking-wider">
+          <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-ui-xs uppercase tracking-wider">
             <span>Quick Brush Settings</span>
             <span className="font-mono text-blue-400">{toolOptions.brushSize}px</span>
           </div>
 
           {/* Size slider */}
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-ui-xs mb-1">
               <span>Size</span>
               <span className="font-mono text-pea-bright">{toolOptions.brushSize} px</span>
             </div>
@@ -117,7 +117,7 @@ export const GlobalContextMenu: React.FC = () => {
 
           {/* Hardness slider */}
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-ui-xs mb-1">
               <span>Hardness</span>
               <span className="font-mono text-pea-bright">{Math.round(toolOptions.brushHardness * 100)}%</span>
             </div>
@@ -134,7 +134,7 @@ export const GlobalContextMenu: React.FC = () => {
 
           {/* Opacity slider */}
           <div>
-            <div className="flex justify-between text-[11px] mb-1">
+            <div className="flex justify-between text-ui-xs mb-1">
               <span>Opacity</span>
               <span className="font-mono text-pea-bright">{Math.round(toolOptions.brushOpacity * 100)}%</span>
             </div>
@@ -156,7 +156,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushHardness: 0.2 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[11px] sm:text-[10px] text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               Soft
             </button>
@@ -165,7 +165,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushHardness: 1.0 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[11px] sm:text-[10px] text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               Hard
             </button>
@@ -174,7 +174,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 5 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[11px] sm:text-[10px] text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               5px
             </button>
@@ -183,7 +183,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 25 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[11px] sm:text-[10px] text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               25px
             </button>
@@ -192,7 +192,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 60 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-[11px] sm:text-[10px] text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               60px
             </button>
@@ -200,9 +200,9 @@ export const GlobalContextMenu: React.FC = () => {
         </div>
       ) : (
         /* 2. Standard Context Menu */
-        <div className="w-56 py-1 min-w-[13rem]">
+        <div role="menu" aria-label={contextMenu.title ?? 'Context menu'} className="w-56 py-1 min-w-[13rem]">
           {contextMenu.title && (
-            <div className="px-3 py-1 font-semibold text-[10px] uppercase tracking-wider text-pea-text/60 border-b border-pea-border/50 mb-0.5">
+            <div className="px-3 py-1 font-semibold text-ui-xs uppercase tracking-wider text-pea-text/60 border-b border-pea-border/50 mb-0.5">
               {contextMenu.title}
             </div>
           )}
@@ -216,7 +216,7 @@ export const GlobalContextMenu: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="px-3 py-1 font-semibold text-[10px] uppercase tracking-wider text-blue-400 bg-pea-darker/60"
+                  className="px-3 py-1 font-semibold text-ui-xs uppercase tracking-wider text-blue-400 bg-pea-darker/60"
                 >
                   {item.label}
                 </div>
@@ -246,7 +246,7 @@ export const GlobalContextMenu: React.FC = () => {
                       closeContextMenu();
                     }
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubmenuOpen
@@ -254,11 +254,25 @@ export const GlobalContextMenu: React.FC = () => {
                       : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
                   }`}
                 >
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate inline-flex items-center gap-2">
+                    {item.colorDot && (
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                        style={{ backgroundColor: item.colorDot }}
+                        aria-hidden="true"
+                      />
+                    )}
+                    {typeof item.checked === 'boolean' && (
+                      item.checked
+                        ? <Check size={12} className="shrink-0 text-pea-accent" aria-hidden="true" />
+                        : <X size={12} className="shrink-0 opacity-45" aria-hidden="true" />
+                    )}
+                    <span className="truncate">{item.label}</span>
+                  </span>
                   {hasSubmenu ? (
                     <ChevronRight size={13} className="ml-3 shrink-0 opacity-80" />
                   ) : item.shortcut ? (
-                    <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
+                    <span className="text-ui-xs opacity-60 ml-4 font-mono shrink-0">{item.shortcut}</span>
                   ) : null}
                 </button>
 
@@ -297,15 +311,29 @@ export const GlobalContextMenu: React.FC = () => {
                               closeContextMenu();
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
+                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             subItem.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                               : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
                           }`}
                         >
-                          <span className="truncate">{subItem.label}</span>
+                          <span className="truncate inline-flex items-center gap-2">
+                            {subItem.colorDot && (
+                              <span
+                                className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                                style={{ backgroundColor: subItem.colorDot }}
+                                aria-hidden="true"
+                              />
+                            )}
+                            {typeof subItem.checked === 'boolean' && (
+                              subItem.checked
+                                ? <Check size={12} className="shrink-0 text-pea-accent" aria-hidden="true" />
+                                : <X size={12} className="shrink-0 opacity-45" aria-hidden="true" />
+                            )}
+                            <span className="truncate">{subItem.label}</span>
+                          </span>
                           {subItem.shortcut && (
-                            <span className="text-[10px] opacity-60 ml-3 font-mono shrink-0">
+                            <span className="text-ui-xs opacity-60 ml-3 font-mono shrink-0">
                               {subItem.shortcut}
                             </span>
                           )}

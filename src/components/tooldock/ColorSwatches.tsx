@@ -52,7 +52,7 @@ export const ColorSwatches: React.FC = () => {
         type="button"
         onClick={resetColors}
         title="Default Colors (D)"
-        className="w-6 h-6 sm:w-3 sm:h-3 flex items-center justify-center mt-1 border border-pea-border/80 text-[10px] sm:text-[8px] text-pea-text hover:text-white cursor-pointer touch-manipulation"
+        className="w-6 h-6 sm:w-3 sm:h-3 flex items-center justify-center mt-1 border border-pea-border/80 text-ui-xs sm:text-ui-xs text-pea-text hover:text-white cursor-pointer touch-manipulation"
       >
         D
       </button>

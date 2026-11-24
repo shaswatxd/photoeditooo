@@ -85,7 +85,7 @@ export const ImageSizeModal: React.FC = () => {
 
         {/* Content */}
         <div className="p-4 space-y-4">
-          <div className="text-[11px] text-pea-text/75 bg-pea-darkest px-3 py-2 border border-pea-border flex items-center justify-between">
+          <div className="text-ui-xs text-pea-text/75 bg-pea-darkest px-3 py-2 border border-pea-border flex items-center justify-between">
             <span>Original Dimensions:</span>
             <span className="font-mono text-pea-bright font-semibold">
               {doc.width} × {doc.height} px
@@ -94,7 +94,7 @@ export const ImageSizeModal: React.FC = () => {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[11px] font-medium text-pea-bright">Units:</span>
+              <span className="text-ui-xs font-medium text-pea-bright">Units:</span>
               <div className="flex rounded border border-pea-border overflow-hidden">
                 <button
                   type="button"
@@ -105,7 +105,7 @@ export const ImageSizeModal: React.FC = () => {
                       setUnit('px');
                     }
                   }}
-                  className={`px-3 py-0.5 text-[11px] cursor-pointer ${
+                  className={`px-3 py-0.5 text-ui-xs cursor-pointer ${
                     unit === 'px' ? 'bg-pea-accent text-white font-medium' : 'bg-pea-darkest text-pea-text'
                   }`}
                 >
@@ -120,7 +120,7 @@ export const ImageSizeModal: React.FC = () => {
                       setUnit('%');
                     }
                   }}
-                  className={`px-3 py-0.5 text-[11px] cursor-pointer ${
+                  className={`px-3 py-0.5 text-ui-xs cursor-pointer ${
                     unit === '%' ? 'bg-pea-accent text-white font-medium' : 'bg-pea-darkest text-pea-text'
                   }`}
                 >
@@ -132,7 +132,7 @@ export const ImageSizeModal: React.FC = () => {
             <div className="flex items-center gap-2">
               <div className="flex-1 space-y-2">
                 <div>
-                  <label className="block text-[11px] text-pea-text mb-1">Width</label>
+                  <label className="block text-ui-xs text-pea-text mb-1">Width</label>
                   <input
                     type="number"
                     min={1}
@@ -142,7 +142,7 @@ export const ImageSizeModal: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-pea-text mb-1">Height</label>
+                  <label className="block text-ui-xs text-pea-text mb-1">Height</label>
                   <input
                     type="number"
                     min={1}
@@ -166,7 +166,7 @@ export const ImageSizeModal: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] text-pea-text mb-1">Resample Quality</label>
+              <label className="block text-ui-xs text-pea-text mb-1">Resample Quality</label>
               <select
                 value={resampleMethod}
                 onChange={(e) => setResampleMethod(e.target.value as 'bilinear' | 'nearest')}

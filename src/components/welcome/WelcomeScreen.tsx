@@ -122,7 +122,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#14161b] text-pea-text overflow-y-auto select-none p-4 sm:p-8 custom-scrollbar">
+    <div className="flex-1 flex flex-col bg-pea-darker text-pea-text overflow-y-auto select-none p-4 sm:p-8 custom-scrollbar">
       <div className="max-w-5xl mx-auto w-full flex flex-col space-y-8 my-auto">
         
         {/* 1. Brand Header */}
@@ -142,7 +142,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
             <PlusCircle size={15} />
             <span>New Project</span>
             {!isMobile && (
-              <span className="text-[10px] opacity-80 font-mono ml-1 hidden sm:inline bg-black/20 px-1.5 py-0.5 rounded-2xs">Ctrl+N</span>
+              <span className="text-ui-xs opacity-80 font-mono ml-1 hidden sm:inline bg-black/20 px-1.5 py-0.5 rounded-2xs">Ctrl+N</span>
             )}
           </button>
 
@@ -153,7 +153,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
             <FolderOpen size={15} className="text-pea-text" />
             <span>{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
             {!isMobile && (
-              <span className="text-[10px] opacity-60 font-mono ml-1 hidden sm:inline bg-pea-darkest px-1.5 py-0.5 rounded-2xs">Ctrl+O</span>
+              <span className="text-ui-xs opacity-60 font-mono ml-1 hidden sm:inline bg-pea-darkest px-1.5 py-0.5 rounded-2xs">Ctrl+O</span>
             )}
           </button>
 
@@ -194,8 +194,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
             On mobile the "Open From Device" button above is the single open action. */}
         {isMobile ? (
           <div className="border border-pea-border/60 rounded-xs p-3 text-center bg-pea-darkest/40">
-            <div className="text-[11px] font-medium text-pea-bright">Supported files</div>
-            <div className="text-[10px] text-pea-text/60 mt-0.5">
+            <div className="text-ui-xs font-medium text-pea-bright">Supported files</div>
+            <div className="text-ui-xs text-pea-text/60 mt-0.5">
               Images, PSD and PhotoEditooo projects open as layers
             </div>
             <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2 max-w-xl mx-auto">
@@ -203,7 +203,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
                 <span
                   key={fmt.name}
                   title={fmt.desc}
-                  className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-[10px] font-mono text-pea-text/80 rounded-2xs"
+                  className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-ui-xs font-mono text-pea-text/80 rounded-2xs"
                 >
                   {fmt.name}
                 </span>
@@ -235,7 +235,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
               <div className="text-xs sm:text-sm font-medium text-pea-bright">
                 Drag &amp; drop files here, or click to browse
               </div>
-              <div className="text-[11px] text-pea-text/60">
+              <div className="text-ui-xs text-pea-text/60">
                 Images, PSD and PhotoEditooo projects · paste image or image URL with Ctrl+V
               </div>
 
@@ -244,7 +244,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
                   <span
                     key={fmt.name}
                     title={fmt.desc}
-                    className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-[10px] font-mono text-pea-text/80 rounded-2xs"
+                    className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-ui-xs font-mono text-pea-text/80 rounded-2xs"
                   >
                     {fmt.name}
                   </span>
@@ -258,7 +258,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
         <div className="space-y-3">
           <div className="flex items-center justify-between pb-1 border-b border-pea-border/50 text-xs font-semibold text-pea-bright uppercase tracking-wider">
             <span>Quick Start Presets</span>
-            <span className="text-[10px] text-pea-text/60 font-normal">Click any preset to begin instantly</span>
+            <span className="text-ui-xs text-pea-text/60 font-normal">Click any preset to begin instantly</span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -278,7 +278,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
                       <span className="font-medium text-pea-bright group-hover:text-white truncate">
                         {preset.name}
                       </span>
-                      <span className="font-mono text-[10px] text-pea-text/60 group-hover:text-blue-300 shrink-0 ml-2">
+                      <span className="font-mono text-ui-xs text-pea-text/60 group-hover:text-blue-300 shrink-0 ml-2">
                         {preset.width} × {preset.height}
                       </span>
                     </button>

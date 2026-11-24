@@ -302,7 +302,7 @@ export const CurvesModal: React.FC = () => {
           {/* Channel selector & Reset */}
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-1.5">
-              <span className="text-[11px] text-pea-text/80">Channel:</span>
+              <span className="text-ui-xs text-pea-text/80">Channel:</span>
               <select
                 value={channel}
                 onChange={(e) => {
@@ -321,7 +321,7 @@ export const CurvesModal: React.FC = () => {
             <button
               type="button"
               onClick={handleReset}
-              className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-[10px] inline-flex items-center space-x-1 cursor-pointer"
+              className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-ui-xs inline-flex items-center space-x-1 cursor-pointer"
             >
               <RotateCcw size={10} />
               <span>Reset</span>
@@ -344,13 +344,13 @@ export const CurvesModal: React.FC = () => {
           </div>
 
           {/* Point Input Coordinates */}
-          <div className="flex items-center justify-between bg-pea-darkest px-3 py-1.5 border border-pea-border font-mono text-[11px]">
+          <div className="flex items-center justify-between bg-pea-darkest px-3 py-1.5 border border-pea-border font-mono text-ui-xs">
             <span>Input: {curPoint ? curPoint.x : '—'}</span>
             <span>Output: {curPoint ? curPoint.y : '—'}</span>
           </div>
 
           {/* Live Preview Toggle */}
-          <label className="flex items-center space-x-2 text-[11px] cursor-pointer pt-1">
+          <label className="flex items-center space-x-2 text-ui-xs cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={preview}

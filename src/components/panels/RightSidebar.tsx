@@ -44,7 +44,7 @@ export const RightSidebar: React.FC = () => {
       {/* Top Half: History, Color, Properties */}
       <div className="h-56 flex flex-col min-h-0 border-b border-pea-border">
         {/* Tabs header */}
-        <div className="flex bg-pea-darker border-b border-pea-border text-[11px]">
+        <div className="flex bg-pea-darker border-b border-pea-border text-ui-xs">
           <button
             onClick={() => setSecondaryTab('history')}
             className={`flex-auto py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1 border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
@@ -108,8 +108,11 @@ export const RightSidebar: React.FC = () => {
       {/* Bottom Half: Layers | Channels | Paths */}
       <div className="flex-1 flex flex-col min-h-0">
         {/* Tabs header */}
-        <div className="flex bg-pea-darker border-b border-pea-border text-xs">
+        <div role="tablist" aria-label="Primary workspace panels" className="flex bg-pea-darker border-b border-pea-border text-xs">
           <button
+            type="button"
+            role="tab"
+            aria-selected={rightSidebarTab === 'layers'}
             onClick={() => setRightSidebarTab('layers')}
             className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
               rightSidebarTab === 'layers'

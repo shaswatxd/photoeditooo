@@ -335,7 +335,7 @@ export const LiquifyModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
               {/* Tool Selection */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-bold text-pea-bright uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
                   Warp Tools
                 </div>
                 <div className="grid grid-cols-2 gap-1">
@@ -361,7 +361,7 @@ export const LiquifyModal: React.FC = () => {
 
               {/* Brush Options */}
               <div className="space-y-2.5 pt-2 border-t border-pea-border/50">
-                <div className="text-[11px] font-bold text-pea-bright uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
                   Brush Parameters
                 </div>
 
@@ -422,7 +422,7 @@ export const LiquifyModal: React.FC = () => {
 
               {/* View Overlay Options */}
               <div className="space-y-2 pt-2 border-t border-pea-border/50">
-                <div className="text-[11px] font-bold text-pea-bright uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
                   View Options
                 </div>
 

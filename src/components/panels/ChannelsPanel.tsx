@@ -153,8 +153,8 @@ export const ChannelsPanel: React.FC = () => {
               <ChannelThumbnail channelId={ch.id} />
 
               <div className="flex-1 flex items-center justify-between">
-                <span className="text-[12px]">{ch.name}</span>
-                <span className="text-[10px] text-pea-text/50 font-mono">{ch.shortcut}</span>
+                <span className="text-ui-sm">{ch.name}</span>
+                <span className="text-ui-xs text-pea-text/50 font-mono">{ch.shortcut}</span>
               </div>
             </div>
           );

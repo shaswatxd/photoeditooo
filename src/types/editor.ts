@@ -363,6 +363,8 @@ export interface ContextMenuItem {
   disabled?: boolean;
   divider?: boolean;
   header?: boolean;
+  checked?: boolean;
+  colorDot?: string;
   onClick?: () => void;
   submenu?: ContextMenuItem[];
 }

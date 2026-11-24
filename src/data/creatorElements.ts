@@ -1391,7 +1391,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
       <rect x="6" y="10" width="228" height="56" rx="14" fill="#0f172a" stroke="#38bdf8" stroke-width="3"/>
       <rect x="14" y="18" width="66" height="40" rx="8" fill="#38bdf8"/>
       <text x="47" y="45" text-anchor="middle" fill="#0f172a" font-family="Arial, sans-serif" font-weight="900" font-size="20">PRO</text>
-      <text x="152" y="46" text-anchor="middle" fill="#f8fafc" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="2">TIP ★</text>
+      <text x="152" y="46" text-anchor="middle" fill="#f8fafc" font-family="Arial, sans-serif" font-weight="900" font-size="22" letter-spacing="2">PRO TIP</text>
     </svg>`,
   },
   {
@@ -1504,7 +1504,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
     svg: `<svg viewBox="0 0 280 94" xmlns="http://www.w3.org/2000/svg">
       <rect x="6" y="8" width="268" height="78" rx="16" fill="#0f172a" stroke="#eab308" stroke-width="2.5"/>
       <text x="26" y="56" fill="#ffffff" font-family="Arial, sans-serif" font-weight="900" font-size="30">4.9</text>
-      <text x="86" y="46" fill="#facc15" font-family="Arial, sans-serif" font-size="24" letter-spacing="3">★★★★★</text>
+      <text x="86" y="46" fill="#facc15" font-family="Arial, sans-serif" font-weight="700" font-size="20" letter-spacing="1">5.0 / 5</text>
       <text x="88" y="68" fill="#94a3b8" font-family="Arial, sans-serif" font-weight="600" font-size="12">VERIFIED REVIEWS</text>
     </svg>`,
   },
@@ -1557,7 +1557,7 @@ export const CREATOR_ELEMENTS: CreatorElement[] = [
         </linearGradient>
       </defs>
       <rect x="6" y="10" width="238" height="56" rx="28" fill="url(#bsGrad)"/>
-      <text x="125" y="45" text-anchor="middle" fill="#1c1917" font-family="Arial, sans-serif" font-weight="900" font-size="21" letter-spacing="1.2">★ BEST SELLER</text>
+      <text x="125" y="45" text-anchor="middle" fill="#1c1917" font-family="Arial, sans-serif" font-weight="900" font-size="21" letter-spacing="1.2">BEST SELLER</text>
     </svg>`,
   },
   {

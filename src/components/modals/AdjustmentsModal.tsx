@@ -380,11 +380,11 @@ export const AdjustmentsModal: React.FC = () => {
           {activeTab === 'light' ? (
             <div className="space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-pea-text/60 uppercase font-semibold">Tonal Balance</span>
+                <span className="text-ui-xs text-pea-text/60 uppercase font-semibold">Tonal Balance</span>
                 <button
                   type="button"
                   onClick={handleResetLight}
-                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
+                  className="text-ui-xs text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw size={10} />
                   <span>Reset Light</span>
@@ -393,7 +393,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Exposure */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Exposure</span>
                   <span className="font-mono text-pea-bright">{exposure > 0 ? `+${exposure}` : exposure}</span>
                 </div>
@@ -409,7 +409,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Contrast */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Contrast</span>
                   <span className="font-mono text-pea-bright">{contrast > 0 ? `+${contrast}` : contrast}</span>
                 </div>
@@ -425,7 +425,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Highlights */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Highlights</span>
                   <span className="font-mono text-pea-bright">{highlights > 0 ? `+${highlights}` : highlights}</span>
                 </div>
@@ -441,7 +441,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Shadows */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Shadows</span>
                   <span className="font-mono text-pea-bright">{shadows > 0 ? `+${shadows}` : shadows}</span>
                 </div>
@@ -457,7 +457,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Whites */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Whites</span>
                   <span className="font-mono text-pea-bright">{whites > 0 ? `+${whites}` : whites}</span>
                 </div>
@@ -473,7 +473,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Blacks */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Blacks</span>
                   <span className="font-mono text-pea-bright">{blacks > 0 ? `+${blacks}` : blacks}</span>
                 </div>
@@ -489,7 +489,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Brightness */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Brightness</span>
                   <span className="font-mono text-pea-bright">{brightness > 0 ? `+${brightness}` : brightness}</span>
                 </div>
@@ -505,7 +505,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Clarity */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Clarity</span>
                   <span className="font-mono text-pea-bright">{clarity > 0 ? `+${clarity}` : clarity}</span>
                 </div>
@@ -521,7 +521,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Gamma */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Gamma</span>
                   <span className="font-mono text-pea-bright">{gamma.toFixed(2)}</span>
                 </div>
@@ -539,7 +539,7 @@ export const AdjustmentsModal: React.FC = () => {
           ) : activeTab === 'presets' ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-pea-text/60 uppercase font-semibold">
+                <span className="text-ui-xs text-pea-text/60 uppercase font-semibold">
                   1-Click Cinematic Looks
                 </span>
                 <button
@@ -549,7 +549,7 @@ export const AdjustmentsModal: React.FC = () => {
                     handleResetLight();
                     handleResetColor();
                   }}
-                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
+                  className="text-ui-xs text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw size={10} />
                   <span>Reset All</span>
@@ -573,23 +573,23 @@ export const AdjustmentsModal: React.FC = () => {
                         className="w-5 h-5 rounded-full shrink-0 border border-white/20 shadow-inner"
                         style={{ background: preset.swatch }}
                       />
-                      <span className="text-[11px] font-medium truncate">{preset.name}</span>
+                      <span className="text-ui-xs font-medium truncate">{preset.name}</span>
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[10px] text-pea-text/50">
+              <p className="text-ui-xs text-pea-text/50">
                 Select a look, then fine-tune individual sliders in the Light & Color tabs.
               </p>
             </div>
           ) : (
             <div className="space-y-3.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] text-pea-text/60 uppercase font-semibold">White Balance & Grading</span>
+                <span className="text-ui-xs text-pea-text/60 uppercase font-semibold">White Balance & Grading</span>
                 <button
                   type="button"
                   onClick={handleResetColor}
-                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
+                  className="text-ui-xs text-pea-accent hover:underline flex items-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw size={10} />
                   <span>Reset Color</span>
@@ -598,7 +598,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Temperature (Cool <-> Warm) */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Temperature (White Balance)</span>
                   <span className="font-mono text-pea-bright">{temperature > 0 ? `+${temperature}` : temperature}</span>
                 </div>
@@ -614,7 +614,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Tint (Green <-> Magenta) */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Tint (Green / Magenta)</span>
                   <span className="font-mono text-pea-bright">{tint > 0 ? `+${tint}` : tint}</span>
                 </div>
@@ -630,7 +630,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Vibrance */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Vibrance (Smart Saturation)</span>
                   <span className="font-mono text-pea-bright">{vibrance > 0 ? `+${vibrance}` : vibrance}</span>
                 </div>
@@ -646,7 +646,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Saturation */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Saturation</span>
                   <span className="font-mono text-pea-bright">{saturation > 0 ? `+${saturation}` : saturation}</span>
                 </div>
@@ -662,7 +662,7 @@ export const AdjustmentsModal: React.FC = () => {
 
               {/* Hue Delta */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span>Hue Shift</span>
                   <span className="font-mono text-pea-bright">{hue}°</span>
                 </div>
@@ -687,17 +687,17 @@ export const AdjustmentsModal: React.FC = () => {
                 onChange={(e) => setPreview(e.target.checked)}
                 className="accent-pea-accent cursor-pointer"
               />
-              <span className="text-[11px] text-pea-bright font-medium">Live Canvas Preview</span>
+              <span className="text-ui-xs text-pea-bright font-medium">Live Canvas Preview</span>
             </label>
             {isRendering && (
-              <span className="flex items-center space-x-1 text-[10px] text-pea-text/50 font-mono">
+              <span className="flex items-center space-x-1 text-ui-xs text-pea-text/50 font-mono">
                 <Loader2 size={10} className="animate-spin" />
                 <span>rendering</span>
               </span>
             )}
           </div>
           {renderError && (
-            <p role="alert" className="mt-1.5 text-[10px] text-red-300 bg-red-950/40 border border-red-900/60 rounded px-2 py-1">
+            <p role="alert" className="mt-1.5 text-ui-xs text-red-300 bg-red-950/40 border border-red-900/60 rounded px-2 py-1">
               {renderError}
             </p>
           )}

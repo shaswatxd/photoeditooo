@@ -252,7 +252,7 @@ export const ColorGradingModal: React.FC = () => {
         </div>
 
         {/* Studio Sub-Nav */}
-        <div className="flex bg-pea-darkest/75 border-b border-pea-border overflow-x-auto text-[11px]">
+        <div className="flex bg-pea-darkest/75 border-b border-pea-border overflow-x-auto text-ui-xs">
           <button
             onClick={() => setActiveTab('color-balance')}
             className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
@@ -311,7 +311,7 @@ export const ColorGradingModal: React.FC = () => {
           {activeTab === 'color-balance' && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
-                <div className="flex bg-pea-darkest rounded p-0.5 space-x-1 border border-pea-border text-[10px]">
+                <div className="flex bg-pea-darkest rounded p-0.5 space-x-1 border border-pea-border text-ui-xs">
                   {(['shadows', 'midtones', 'highlights'] as const).map((tone) => (
                     <button
                       key={tone}
@@ -330,7 +330,7 @@ export const ColorGradingModal: React.FC = () => {
                     setCbMidtones({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
                     setCbHighlights({ cyanRed: 0, magentaGreen: 0, yellowBlue: 0 });
                   }}
-                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1"
+                  className="text-ui-xs text-pea-accent hover:underline flex items-center space-x-1"
                 >
                   <RotateCcw size={10} />
                   <span>Reset All</span>
@@ -339,7 +339,7 @@ export const ColorGradingModal: React.FC = () => {
 
               {/* Cyan - Red */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span className="text-cyan-400">Cyan</span>
                   <span className="font-mono text-pea-bright">{currentCb.cyanRed > 0 ? `+${currentCb.cyanRed}` : currentCb.cyanRed}</span>
                   <span className="text-red-400">Red</span>
@@ -356,7 +356,7 @@ export const ColorGradingModal: React.FC = () => {
 
               {/* Magenta - Green */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span className="text-fuchsia-400">Magenta</span>
                   <span className="font-mono text-pea-bright">{currentCb.magentaGreen > 0 ? `+${currentCb.magentaGreen}` : currentCb.magentaGreen}</span>
                   <span className="text-emerald-400">Green</span>
@@ -373,7 +373,7 @@ export const ColorGradingModal: React.FC = () => {
 
               {/* Yellow - Blue */}
               <div className="space-y-1">
-                <div className="flex justify-between items-center text-[11px]">
+                <div className="flex justify-between items-center text-ui-xs">
                   <span className="text-yellow-400">Yellow</span>
                   <span className="font-mono text-pea-bright">{currentCb.yellowBlue > 0 ? `+${currentCb.yellowBlue}` : currentCb.yellowBlue}</span>
                   <span className="text-blue-400">Blue</span>
@@ -388,7 +388,7 @@ export const ColorGradingModal: React.FC = () => {
                 />
               </div>
 
-              <label className="flex items-center space-x-2 text-[11px] cursor-pointer pt-1">
+              <label className="flex items-center space-x-2 text-ui-xs cursor-pointer pt-1">
                 <input
                   type="checkbox"
                   checked={cbPreserveLum}
@@ -405,8 +405,8 @@ export const ColorGradingModal: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <span className="text-[11px] text-pea-text/70">Output:</span>
-                  <div className="flex bg-pea-darkest rounded p-0.5 border border-pea-border text-[10px]">
+                  <span className="text-ui-xs text-pea-text/70">Output:</span>
+                  <div className="flex bg-pea-darkest rounded p-0.5 border border-pea-border text-ui-xs">
                     {(['red', 'green', 'blue', 'mono'] as const).map((ch) => (
                       <button
                         key={ch}
@@ -437,7 +437,7 @@ export const ColorGradingModal: React.FC = () => {
                       monochrome: false,
                     })
                   }
-                  className="text-[10px] text-pea-accent hover:underline flex items-center space-x-1"
+                  className="text-ui-xs text-pea-accent hover:underline flex items-center space-x-1"
                 >
                   <RotateCcw size={10} />
                   <span>Reset</span>
@@ -471,7 +471,7 @@ export const ColorGradingModal: React.FC = () => {
                 return (
                   <div className="space-y-3">
                     <div className="space-y-1">
-                      <div className="flex justify-between items-center text-[11px]">
+                      <div className="flex justify-between items-center text-ui-xs">
                         <span className="text-red-400">Source Red</span>
                         <span className="font-mono text-pea-bright">{cur.r}%</span>
                       </div>
@@ -485,7 +485,7 @@ export const ColorGradingModal: React.FC = () => {
                       />
                     </div>
                     <div className="space-y-1">
-                      <div className="flex justify-between items-center text-[11px]">
+                      <div className="flex justify-between items-center text-ui-xs">
                         <span className="text-emerald-400">Source Green</span>
                         <span className="font-mono text-pea-bright">{cur.g}%</span>
                       </div>
@@ -499,7 +499,7 @@ export const ColorGradingModal: React.FC = () => {
                       />
                     </div>
                     <div className="space-y-1">
-                      <div className="flex justify-between items-center text-[11px]">
+                      <div className="flex justify-between items-center text-ui-xs">
                         <span className="text-blue-400">Source Blue</span>
                         <span className="font-mono text-pea-bright">{cur.b}%</span>
                       </div>
@@ -513,7 +513,7 @@ export const ColorGradingModal: React.FC = () => {
                       />
                     </div>
                     <div className="space-y-1">
-                      <div className="flex justify-between items-center text-[11px]">
+                      <div className="flex justify-between items-center text-ui-xs">
                         <span>Constant Offset</span>
                         <span className="font-mono text-pea-bright">{cur.constant ?? 0}%</span>
                       </div>
@@ -526,7 +526,7 @@ export const ColorGradingModal: React.FC = () => {
                         className="w-full accent-pea-accent cursor-pointer"
                       />
                     </div>
-                    <div className="text-[10px] text-pea-text/50 font-mono text-right">
+                    <div className="text-ui-xs text-pea-text/50 font-mono text-right">
                       Total weight: {cur.r + cur.g + cur.b}%
                     </div>
                   </div>
@@ -540,7 +540,7 @@ export const ColorGradingModal: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <span className="text-[11px] text-pea-text/70">Color Zone:</span>
+                  <span className="text-ui-xs text-pea-text/70">Color Zone:</span>
                   <select
                     value={scColor}
                     onChange={(e) => setScColor(e.target.value as SelectiveColorKey)}
@@ -557,7 +557,7 @@ export const ColorGradingModal: React.FC = () => {
                     <option value="blacks">Blacks</option>
                   </select>
                 </div>
-                <div className="flex items-center space-x-2 text-[10px]">
+                <div className="flex items-center space-x-2 text-ui-xs">
                   <label className="flex items-center space-x-1 cursor-pointer">
                     <input
                       type="radio"
@@ -582,7 +582,7 @@ export const ColorGradingModal: React.FC = () => {
               {/* CMYK Sliders */}
               <div className="space-y-3">
                 <div className="space-y-1">
-                  <div className="flex justify-between items-center text-[11px]">
+                  <div className="flex justify-between items-center text-ui-xs">
                     <span className="text-cyan-400">Cyan</span>
                     <span className="font-mono text-pea-bright">{currentScValues.cyan > 0 ? `+${currentScValues.cyan}` : currentScValues.cyan}%</span>
                   </div>
@@ -596,7 +596,7 @@ export const ColorGradingModal: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1">
-                  <div className="flex justify-between items-center text-[11px]">
+                  <div className="flex justify-between items-center text-ui-xs">
                     <span className="text-fuchsia-400">Magenta</span>
                     <span className="font-mono text-pea-bright">{currentScValues.magenta > 0 ? `+${currentScValues.magenta}` : currentScValues.magenta}%</span>
                   </div>
@@ -610,7 +610,7 @@ export const ColorGradingModal: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1">
-                  <div className="flex justify-between items-center text-[11px]">
+                  <div className="flex justify-between items-center text-ui-xs">
                     <span className="text-yellow-400">Yellow</span>
                     <span className="font-mono text-pea-bright">{currentScValues.yellow > 0 ? `+${currentScValues.yellow}` : currentScValues.yellow}%</span>
                   </div>
@@ -624,7 +624,7 @@ export const ColorGradingModal: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-1">
-                  <div className="flex justify-between items-center text-[11px]">
+                  <div className="flex justify-between items-center text-ui-xs">
                     <span>Black</span>
                     <span className="font-mono text-pea-bright">{currentScValues.black > 0 ? `+${currentScValues.black}` : currentScValues.black}%</span>
                   </div>
@@ -644,7 +644,7 @@ export const ColorGradingModal: React.FC = () => {
           {/* TAB 4: GRADIENT MAP */}
           {activeTab === 'gradient-map' && (
             <div className="space-y-3.5">
-              <span className="text-[11px] text-pea-text/70 block">Select Gradient Ramp Preset:</span>
+              <span className="text-ui-xs text-pea-text/70 block">Select Gradient Ramp Preset:</span>
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { id: 'sunset', label: 'Sunset Glow', colors: 'from-purple-900 via-rose-600 to-amber-300' },
@@ -663,7 +663,7 @@ export const ColorGradingModal: React.FC = () => {
                     }`}
                   >
                     <div className={`h-4 w-full rounded-xs bg-gradient-to-r ${item.colors} mb-1.5`} />
-                    <span className="text-[11px] font-medium text-pea-bright">{item.label}</span>
+                    <span className="text-ui-xs font-medium text-pea-bright">{item.label}</span>
                   </button>
                 ))}
               </div>
@@ -674,8 +674,8 @@ export const ColorGradingModal: React.FC = () => {
           {activeTab === 'lut' && (
             <div className="space-y-4">
               <div className="p-3 bg-pea-darkest border border-pea-border rounded space-y-2">
-                <span className="text-[11px] font-semibold text-pea-bright block">Import .cube Color Lookup</span>
-                <p className="text-[10px] text-pea-text/70">
+                <span className="text-ui-xs font-semibold text-pea-bright block">Import .cube Color Lookup</span>
+                <p className="text-ui-xs text-pea-text/70">
                   Load industry-standard Adobe / DaVinci Resolve .cube 3D lookup tables for authentic cinematic film stock grading.
                 </p>
                 <div className="flex items-center space-x-2 pt-1">
@@ -689,12 +689,12 @@ export const ColorGradingModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white rounded text-[11px] flex items-center space-x-1.5 font-medium cursor-pointer"
+                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white rounded text-ui-xs flex items-center space-x-1.5 font-medium cursor-pointer"
                   >
                     <Upload size={12} />
                     <span>Load .cube File...</span>
                   </button>
-                  <span className="text-[11px] text-pea-bright font-mono truncate max-w-[200px]">
+                  <span className="text-ui-xs text-pea-bright font-mono truncate max-w-[200px]">
                     {lutName}
                   </span>
                 </div>
@@ -702,7 +702,7 @@ export const ColorGradingModal: React.FC = () => {
 
               {lutObject && (
                 <div className="space-y-1">
-                  <div className="flex justify-between items-center text-[11px]">
+                  <div className="flex justify-between items-center text-ui-xs">
                     <span>LUT Intensity</span>
                     <span className="font-mono text-pea-bright">{Math.round(lutIntensity * 100)}%</span>
                   </div>
@@ -723,7 +723,7 @@ export const ColorGradingModal: React.FC = () => {
 
         {/* Footer */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-t border-pea-border">
-          <label className="flex items-center space-x-2 text-[11px] cursor-pointer">
+          <label className="flex items-center space-x-2 text-ui-xs cursor-pointer">
             <input
               type="checkbox"
               checked={preview}

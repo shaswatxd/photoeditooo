@@ -416,7 +416,7 @@ export const ExportModal: React.FC = () => {
               />
             </div>
             {/* Preview metadata footer */}
-            <div className="w-full mt-2.5 flex items-center justify-between text-[11px] text-pea-text/80 px-1 font-mono">
+            <div className="w-full mt-2.5 flex items-center justify-between text-ui-xs text-pea-text/80 px-1 font-mono">
               <span className="uppercase text-pea-accent font-semibold">{format}</span>
               <span>{width} × {height} px</span>
               <span className="text-pea-bright font-medium">{formatFileSize(estimatedSize)}</span>
@@ -427,7 +427,7 @@ export const ExportModal: React.FC = () => {
           <div className="w-[340px] flex flex-col bg-pea-panel overflow-y-auto p-4 space-y-4">
             {/* Format Selection */}
             <div>
-              <label className="text-[11px] font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
+              <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
                 Format
               </label>
               <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded border border-pea-border">
@@ -439,7 +439,7 @@ export const ExportModal: React.FC = () => {
                       setFormat(fmt);
                       if (fmt === 'jpeg') setUseMatte(true);
                     }}
-                    className={`py-1.5 rounded text-[11px] font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
+                    className={`py-1.5 rounded text-ui-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
                       format === fmt
                         ? 'bg-pea-accent text-white shadow-xs'
                         : 'text-pea-text hover:text-pea-bright hover:bg-pea-panel'
@@ -455,7 +455,7 @@ export const ExportModal: React.FC = () => {
             {['jpeg', 'webp', 'pdf'].includes(format) && (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-medium text-pea-bright">Quality</label>
+                  <label className="text-ui-xs font-medium text-pea-bright">Quality</label>
                   <span className="font-mono text-pea-accent font-semibold">{quality}%</span>
                 </div>
                 <input
@@ -472,7 +472,7 @@ export const ExportModal: React.FC = () => {
             {/* Dimensions & Scale */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-pea-bright uppercase tracking-wider">
+                <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider">
                   Image Size
                 </label>
                 <div className="flex space-x-1">
@@ -481,7 +481,7 @@ export const ExportModal: React.FC = () => {
                       key={preset}
                       type="button"
                       onClick={() => applyScalePreset(preset)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                      className={`px-1.5 py-0.5 rounded text-ui-xs font-mono cursor-pointer transition-colors ${
                         scalePreset === preset
                           ? 'bg-pea-accent text-white font-semibold'
                           : 'bg-pea-darker border border-pea-border text-pea-text hover:text-pea-bright'
@@ -495,7 +495,7 @@ export const ExportModal: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2 items-center">
                 <div>
-                  <span className="text-[10px] text-pea-text/75 block mb-0.5">Width</span>
+                  <span className="text-ui-xs text-pea-text/75 block mb-0.5">Width</span>
                   <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
                     <input
                       type="number"
@@ -505,12 +505,12 @@ export const ExportModal: React.FC = () => {
                       onChange={(e) => handleWidthChange(Number(e.target.value))}
                       className="w-full bg-transparent text-pea-bright text-xs font-mono outline-hidden"
                     />
-                    <span className="text-[10px] text-pea-text/50 font-mono ml-1">px</span>
+                    <span className="text-ui-xs text-pea-text/50 font-mono ml-1">px</span>
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-pea-text/75 block mb-0.5">Height</span>
+                  <span className="text-ui-xs text-pea-text/75 block mb-0.5">Height</span>
                   <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
                     <input
                       type="number"
@@ -520,7 +520,7 @@ export const ExportModal: React.FC = () => {
                       onChange={(e) => handleHeightChange(Number(e.target.value))}
                       className="w-full bg-transparent text-pea-bright text-xs font-mono outline-hidden"
                     />
-                    <span className="text-[10px] text-pea-text/50 font-mono ml-1">px</span>
+                    <span className="text-ui-xs text-pea-text/50 font-mono ml-1">px</span>
                   </div>
                 </div>
               </div>
@@ -529,7 +529,7 @@ export const ExportModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setLockAspect(!lockAspect)}
-                  className="flex items-center space-x-1.5 text-[11px] text-pea-text hover:text-pea-bright cursor-pointer"
+                  className="flex items-center space-x-1.5 text-ui-xs text-pea-text hover:text-pea-bright cursor-pointer"
                 >
                   {lockAspect ? (
                     <Lock size={12} className="text-pea-accent" />
@@ -541,7 +541,7 @@ export const ExportModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => applyScalePreset(1)}
-                  className="flex items-center space-x-1 text-[10px] text-pea-text/70 hover:text-pea-bright cursor-pointer"
+                  className="flex items-center space-x-1 text-ui-xs text-pea-text/70 hover:text-pea-bright cursor-pointer"
                 >
                   <RefreshCw size={10} />
                   <span>Reset</span>
@@ -551,7 +551,7 @@ export const ExportModal: React.FC = () => {
 
             {/* Scope Selection */}
             <div>
-              <label className="text-[11px] font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
+              <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
                 Export Scope
               </label>
               <select
@@ -570,7 +570,7 @@ export const ExportModal: React.FC = () => {
             {/* Matte / Background Color */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-pea-bright">Matte Background</label>
+                <label className="text-ui-xs font-medium text-pea-bright">Matte Background</label>
                 {format !== 'jpeg' && (
                   <input
                     type="checkbox"
@@ -598,14 +598,14 @@ export const ExportModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setMatte('#ffffff')}
-                      className="px-1.5 py-0.5 rounded text-[10px] bg-white text-black font-semibold cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-ui-xs bg-white text-black font-semibold cursor-pointer"
                     >
                       White
                     </button>
                     <button
                       type="button"
                       onClick={() => setMatte('#000000')}
-                      className="px-1.5 py-0.5 rounded text-[10px] bg-black text-white border border-pea-border cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-ui-xs bg-black text-white border border-pea-border cursor-pointer"
                     >
                       Black
                     </button>
@@ -617,7 +617,7 @@ export const ExportModal: React.FC = () => {
             {/* Resolution DPI (Print) */}
             {['tiff', 'pdf', 'png'].includes(format) && (
               <div>
-                <label className="text-[11px] font-medium text-pea-bright block mb-1">
+                <label className="text-ui-xs font-medium text-pea-bright block mb-1">
                   Resolution (DPI)
                 </label>
                 <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded border border-pea-border">
@@ -626,7 +626,7 @@ export const ExportModal: React.FC = () => {
                       key={d}
                       type="button"
                       onClick={() => setDpi(d)}
-                      className={`py-1 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                      className={`py-1 rounded text-ui-xs font-mono cursor-pointer transition-colors ${
                         dpi === d
                           ? 'bg-pea-accent text-white font-semibold'
                           : 'text-pea-text hover:text-pea-bright'
@@ -641,7 +641,7 @@ export const ExportModal: React.FC = () => {
 
             {/* Filename Input */}
             <div>
-              <span className="text-[10px] text-pea-text/75 block mb-0.5">Filename</span>
+              <span className="text-ui-xs text-pea-text/75 block mb-0.5">Filename</span>
               <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
                 <input
                   type="text"
@@ -649,7 +649,7 @@ export const ExportModal: React.FC = () => {
                   onChange={(e) => setFilename(e.target.value)}
                   className="w-full bg-transparent text-pea-bright text-xs outline-hidden"
                 />
-                <span className="text-[11px] text-pea-accent font-mono ml-1 font-semibold">
+                <span className="text-ui-xs text-pea-accent font-mono ml-1 font-semibold">
                   .{format === 'jpeg' ? 'jpg' : format}
                 </span>
               </div>
@@ -659,7 +659,7 @@ export const ExportModal: React.FC = () => {
 
         {/* Footer */}
         <div className="px-4 py-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-          <div className="flex items-center space-x-2 text-[11px]">
+          <div className="flex items-center space-x-2 text-ui-xs">
             <span className="text-pea-text/60">Estimated:</span>
             <span className="font-mono text-pea-bright font-semibold">
               {formatFileSize(estimatedSize)}

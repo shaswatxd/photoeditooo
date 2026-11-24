@@ -208,7 +208,7 @@ export const LayerStylesModal: React.FC = () => {
         <div className="flex flex-col sm:flex-row flex-1 min-h-0 overflow-y-auto sm:overflow-hidden">
           {/* Left: Styles Checklist */}
           <div className="w-full sm:w-44 shrink-0 bg-pea-darkest border-b sm:border-b-0 sm:border-r border-pea-border p-2 space-y-1">
-            <div className="text-[10px] uppercase font-semibold text-pea-text/50 px-2 py-1">
+            <div className="text-ui-xs uppercase font-semibold text-pea-text/50 px-2 py-1">
               Styles
             </div>
 
@@ -345,7 +345,7 @@ export const LayerStylesModal: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
                   <span className="font-semibold text-pea-bright">Drop Shadow Settings</span>
-                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
                       checked={dsEnabled}
@@ -359,7 +359,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Opacity */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-pea-text/75 block mb-1">Shadow Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow Color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -371,13 +371,13 @@ export const LayerStylesModal: React.FC = () => {
                         type="text"
                         value={dsColor}
                         onChange={(e) => setDsColor(e.target.value)}
-                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Opacity</span>
                       <span>{Math.round(dsOpacity * 100)}%</span>
                     </div>
@@ -396,7 +396,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Offsets */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Offset X</span>
                       <span>{dsOffsetX} px</span>
                     </div>
@@ -411,7 +411,7 @@ export const LayerStylesModal: React.FC = () => {
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Offset Y</span>
                       <span>{dsOffsetY} px</span>
                     </div>
@@ -428,7 +428,7 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Blur */}
                 <div>
-                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                  <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                     <span>Size / Blur</span>
                     <span>{dsBlur} px</span>
                   </div>
@@ -446,7 +446,7 @@ export const LayerStylesModal: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
                   <span className="font-semibold text-pea-bright">Inner Shadow Settings</span>
-                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
                       checked={isEnabled}
@@ -460,7 +460,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Opacity */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-pea-text/75 block mb-1">Shadow Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow Color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -472,13 +472,13 @@ export const LayerStylesModal: React.FC = () => {
                         type="text"
                         value={isColor}
                         onChange={(e) => setIsColor(e.target.value)}
-                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Opacity</span>
                       <span>{Math.round(isOpacity * 100)}%</span>
                     </div>
@@ -497,7 +497,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Offsets & Blur */}
                 <div className="grid grid-cols-3 gap-3">
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Distance X</span>
                       <span>{isOffsetX} px</span>
                     </div>
@@ -511,7 +511,7 @@ export const LayerStylesModal: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Distance Y</span>
                       <span>{isOffsetY} px</span>
                     </div>
@@ -525,7 +525,7 @@ export const LayerStylesModal: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Blur</span>
                       <span>{isBlur} px</span>
                     </div>
@@ -544,7 +544,7 @@ export const LayerStylesModal: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
                   <span className="font-semibold text-pea-bright">Outer Glow Settings</span>
-                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
                       checked={ogEnabled}
@@ -558,7 +558,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Blur */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-pea-text/75 block mb-1">Glow Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Glow Color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -570,13 +570,13 @@ export const LayerStylesModal: React.FC = () => {
                         type="text"
                         value={ogColor}
                         onChange={(e) => setOgColor(e.target.value)}
-                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Blur (Size)</span>
                       <span>{ogBlur} px</span>
                     </div>
@@ -593,7 +593,7 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Opacity */}
                 <div>
-                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                  <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                     <span>Opacity</span>
                     <span>{Math.round(ogOpacity * 100)}%</span>
                   </div>
@@ -612,7 +612,7 @@ export const LayerStylesModal: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
                   <span className="font-semibold text-pea-bright">Color Overlay Settings</span>
-                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
                       checked={coEnabled}
@@ -625,7 +625,7 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Color */}
                 <div>
-                  <label className="text-[11px] text-pea-text/75 block mb-1">Overlay Color</label>
+                  <label className="text-ui-xs text-pea-text/75 block mb-1">Overlay Color</label>
                   <div className="flex items-center space-x-2">
                     <input
                       type="color"
@@ -637,14 +637,14 @@ export const LayerStylesModal: React.FC = () => {
                       type="text"
                       value={coColor}
                       onChange={(e) => setCoColor(e.target.value)}
-                      className="w-24 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                      className="w-24 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
                     />
                   </div>
                 </div>
 
                 {/* Opacity */}
                 <div>
-                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                  <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                     <span>Opacity</span>
                     <span>{Math.round(coOpacity * 100)}%</span>
                   </div>
@@ -663,7 +663,7 @@ export const LayerStylesModal: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
                   <span className="font-semibold text-pea-bright">Gradient Overlay Settings</span>
-                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
                       checked={goEnabled}
@@ -676,7 +676,7 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Gradient Presets */}
                 <div>
-                  <label className="text-[11px] text-pea-text/75 block mb-1">Preset Palettes</label>
+                  <label className="text-ui-xs text-pea-text/75 block mb-1">Preset Palettes</label>
                   <div className="grid grid-cols-4 gap-2 mb-2">
                     {[
                       { label: 'Blue Purple', colors: ['#3b82f6', '#9333ea'] },
@@ -698,7 +698,7 @@ export const LayerStylesModal: React.FC = () => {
                   </div>
                   <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-1">
-                      <span className="text-[10px] text-pea-text/60">Color 1:</span>
+                      <span className="text-ui-xs text-pea-text/60">Color 1:</span>
                       <input
                         type="color"
                         value={goColors[0] || '#3b82f6'}
@@ -707,7 +707,7 @@ export const LayerStylesModal: React.FC = () => {
                       />
                     </div>
                     <div className="flex items-center space-x-1">
-                      <span className="text-[10px] text-pea-text/60">Color 2:</span>
+                      <span className="text-ui-xs text-pea-text/60">Color 2:</span>
                       <input
                         type="color"
                         value={goColors[1] || '#9333ea'}
@@ -721,7 +721,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Angle & Opacity */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Angle</span>
                       <span>{goAngle}°</span>
                     </div>
@@ -736,7 +736,7 @@ export const LayerStylesModal: React.FC = () => {
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Opacity</span>
                       <span>{Math.round(goOpacity * 100)}%</span>
                     </div>
@@ -756,7 +756,7 @@ export const LayerStylesModal: React.FC = () => {
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
                   <span className="font-semibold text-pea-bright">Stroke Settings</span>
-                  <label className="flex items-center space-x-1.5 cursor-pointer text-[11px]">
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
                       checked={strokeEnabled}
@@ -770,7 +770,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Size */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-pea-text/75 block mb-1">Stroke Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Stroke Color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -782,13 +782,13 @@ export const LayerStylesModal: React.FC = () => {
                         type="text"
                         value={strokeColor}
                         onChange={(e) => setStrokeColor(e.target.value)}
-                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-[11px] font-mono text-pea-bright"
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                       <span>Size</span>
                       <span>{strokeSize} px</span>
                     </div>
@@ -805,7 +805,7 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Opacity */}
                 <div>
-                  <div className="flex justify-between text-[11px] text-pea-text/75 mb-1">
+                  <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
                     <span>Opacity</span>
                     <span>{Math.round(strokeOpacity * 100)}%</span>
                   </div>

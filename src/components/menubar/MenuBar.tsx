@@ -1303,7 +1303,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides',
+      label: 'Snap to Guides',
+      checked: store.snapToGuides,
       onClick: () => store.setSnapToGuides(!store.snapToGuides),
     },
     {
@@ -1313,7 +1314,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: store.beforeAfterMode !== 'off' ? '✓ Before / After Split View' : 'Before / After Split View',
+      label: 'Before / After Split View',
+      checked: store.beforeAfterMode !== 'off',
       shortcut: '\\',
       disabled: !store.hasDocument,
       onClick: () => store.toggleBeforeAfter(),
@@ -1432,7 +1434,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { label: 'Actual Pixels (100%)', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
     { label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers', onClick: () => store.toggleRuler() },
     { label: store.gridVisible ? 'Hide Grid' : 'Show Grid', onClick: () => store.toggleGrid() },
-    { label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides', onClick: () => store.setSnapToGuides(!store.snapToGuides) },
+    { label: 'Snap to Guides', checked: store.snapToGuides, onClick: () => store.setSnapToGuides(!store.snapToGuides) },
     { label: 'Clear Guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
     { divider: true },
 
@@ -1527,7 +1529,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             onClick={store.toggleSidebar}
             title="Toggle Layers & Panels"
             aria-label="Toggle Layers & Panels"
-            className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-[11px] cursor-pointer transition-colors ${
+            className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-ui-xs cursor-pointer transition-colors ${
               store.isSidebarOpen
                 ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-xs'
                 : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'

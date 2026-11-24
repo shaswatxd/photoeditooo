@@ -61,12 +61,12 @@ export const CanvasSizeModal: React.FC = () => {
 
         {/* Content */}
         <div className="p-4 space-y-3">
-          <div className="text-[11px] text-pea-text/75 bg-pea-darkest px-2.5 py-1.5 border border-pea-border">
+          <div className="text-ui-xs text-pea-text/75 bg-pea-darkest px-2.5 py-1.5 border border-pea-border">
             Current size: <span className="font-mono text-pea-bright">{doc.width} × {doc.height} px</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] text-pea-text mb-1">New Width (px)</label>
+              <label className="block text-ui-xs text-pea-text mb-1">New Width (px)</label>
               <input
                 type="number"
                 value={width}
@@ -75,7 +75,7 @@ export const CanvasSizeModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-pea-text mb-1">New Height (px)</label>
+              <label className="block text-ui-xs text-pea-text mb-1">New Height (px)</label>
               <input
                 type="number"
                 value={height}

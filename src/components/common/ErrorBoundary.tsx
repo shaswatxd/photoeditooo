@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
               An unexpected graphics or state error occurred. Your document may still be preserved in memory.
             </p>
             {this.state.error && (
-              <div className="bg-pea-darker border border-pea-border rounded p-3 text-[11px] font-mono text-red-300 break-words max-h-32 overflow-y-auto">
+              <div className="bg-pea-darker border border-pea-border rounded p-3 text-ui-xs font-mono text-red-300 break-words max-h-32 overflow-y-auto">
                 {this.state.error.message || String(this.state.error)}
               </div>
             )}

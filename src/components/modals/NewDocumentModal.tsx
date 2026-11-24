@@ -153,7 +153,7 @@ export const NewDocumentModal: React.FC = () => {
 
           {/* Presets Grid */}
           <div>
-            <div className="text-[11px] text-pea-text/70 mb-2 font-medium uppercase tracking-wider">
+            <div className="text-ui-xs text-pea-text/70 mb-2 font-medium uppercase tracking-wider">
               {activeCategory} Templates & Presets
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -172,10 +172,10 @@ export const NewDocumentModal: React.FC = () => {
                         : 'border-pea-border/70 bg-pea-darker/60 hover:bg-pea-hover hover:border-pea-border text-pea-text'
                     }`}
                   >
-                    <div className="font-medium text-[11px] leading-tight line-clamp-2">{p.name}</div>
-                    <div className="text-[10px] text-pea-text/70 font-mono mt-1 flex items-center justify-between">
+                    <div className="font-medium text-ui-xs leading-tight line-clamp-2">{p.name}</div>
+                    <div className="text-ui-xs text-pea-text/70 font-mono mt-1 flex items-center justify-between">
                       <span>{p.width}×{p.height}</span>
-                      {p.desc && <span className="text-[9px] text-pea-text/50">{p.desc}</span>}
+                      {p.desc && <span className="text-ui-xs text-pea-text/50">{p.desc}</span>}
                     </div>
                   </button>
                 );
@@ -188,7 +188,7 @@ export const NewDocumentModal: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Document Name */}
               <div className="sm:col-span-3">
-                <label className="block text-[11px] text-pea-text mb-1">Project Name</label>
+                <label className="block text-ui-xs text-pea-text mb-1">Project Name</label>
                 <input
                   type="text"
                   value={docName}
@@ -199,7 +199,7 @@ export const NewDocumentModal: React.FC = () => {
 
               {/* Width */}
               <div>
-                <label className="block text-[11px] text-pea-text mb-1">Width (px)</label>
+                <label className="block text-ui-xs text-pea-text mb-1">Width (px)</label>
                 <input
                   type="number"
                   min="1"
@@ -221,7 +221,7 @@ export const NewDocumentModal: React.FC = () => {
                   <ArrowLeftRight size={13} />
                 </button>
                 <div className="flex-1">
-                  <label className="block text-[11px] text-pea-text mb-1">Height (px)</label>
+                  <label className="block text-ui-xs text-pea-text mb-1">Height (px)</label>
                   <input
                     type="number"
                     min="1"
@@ -235,7 +235,7 @@ export const NewDocumentModal: React.FC = () => {
 
               {/* DPI */}
               <div>
-                <label className="block text-[11px] text-pea-text mb-1">Resolution (DPI)</label>
+                <label className="block text-ui-xs text-pea-text mb-1">Resolution (DPI)</label>
                 <input
                   type="number"
                   min="30"
@@ -249,7 +249,7 @@ export const NewDocumentModal: React.FC = () => {
 
             {/* Background Selector */}
             <div className="pt-2 border-t border-pea-border/60 flex items-center justify-between">
-              <span className="text-[11px] text-pea-text font-medium">Background:</span>
+              <span className="text-ui-xs text-pea-text font-medium">Background:</span>
               <div className="flex items-center space-x-3">
                 <label className="flex items-center space-x-1.5 cursor-pointer">
                   <input

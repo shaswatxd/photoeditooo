@@ -145,7 +145,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
             </div>
 
             {/* Category Filter Pills */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 custom-scrollbar text-[10px]">
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 custom-scrollbar text-ui-xs">
               {FONT_CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -198,18 +198,18 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                         {font.popular && (
                           <span
                             title="Popular Font"
-                            className="inline-flex items-center text-[9px] px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-sans"
+                            className="inline-flex items-center text-ui-xs px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-sans"
                           >
                             <Sparkles size={8} className="mr-0.5" />
                             Top
                           </span>
                         )}
-                        <span className="text-[9px] text-pea-muted capitalize font-sans ml-auto">
+                        <span className="text-ui-xs text-pea-muted capitalize font-sans ml-auto">
                           {font.category}
                         </span>
                       </div>
                       <div
-                        className="text-[11px] text-pea-muted truncate mt-0.5 opacity-80 group-hover:opacity-100"
+                        className="text-ui-xs text-pea-muted truncate mt-0.5 opacity-80 group-hover:opacity-100"
                         style={{ fontFamily: font.value }}
                       >
                         {font.sampleText || 'The quick brown fox jumps over the lazy dog'}

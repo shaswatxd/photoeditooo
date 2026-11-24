@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
 
 export interface MenuItem {
   label?: string;
   shortcut?: string;
   disabled?: boolean;
   divider?: boolean;
+  checked?: boolean;
   submenu?: MenuItem[];
   onClick?: () => void;
 }
@@ -55,8 +56,20 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
     <div className="relative inline-block text-xs select-none">
       <button
         type="button"
+        role="menuitem"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
         onClick={onToggle}
         onMouseEnter={onMouseEnter}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && isOpen) {
+            e.preventDefault();
+            onClose();
+          } else if (e.key === 'ArrowDown' && !isOpen) {
+            e.preventDefault();
+            onToggle();
+          }
+        }}
         className={`px-2 sm:px-2.5 py-1.5 sm:py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
           isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
@@ -67,7 +80,15 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain sm:overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
+          role="menu"
+          aria-label={title}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              onClose();
+            }
+          }}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain sm:overflow-visible bg-pea-panel border border-pea-border shadow-popover z-dropdown py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
@@ -87,6 +108,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
               >
                 <button
                   type="button"
+                  role={typeof item.checked === 'boolean' ? 'menuitemcheckbox' : 'menuitem'}
+                  aria-checked={typeof item.checked === 'boolean' ? item.checked : undefined}
                   disabled={item.disabled}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -100,7 +123,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       }
                     }
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubOpen
@@ -108,10 +131,15 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
                   }`}
                 >
-                  <span className="whitespace-nowrap">{item.label}</span>
+                  <span className="whitespace-nowrap inline-flex items-center gap-1.5">
+                    {typeof item.checked === 'boolean' && (
+                      <Check size={12} className={item.checked ? 'opacity-100 shrink-0' : 'opacity-0 shrink-0'} aria-hidden="true" />
+                    )}
+                    <span>{item.label}</span>
+                  </span>
                   <div className="flex items-center space-x-1">
                     {item.shortcut && (
-                      <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">
+                      <span className="text-ui-xs opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">
                         {item.shortcut}
                       </span>
                     )}
@@ -143,7 +171,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                               onClose();
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
+                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             sub.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                               : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer'
@@ -151,7 +179,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                         >
                           <span className="whitespace-nowrap">{sub.label}</span>
                           {sub.shortcut && (
-                            <span className="text-[10px] opacity-60 ml-3 font-mono shrink-0 hidden sm:inline">
+                            <span className="text-ui-xs opacity-60 ml-3 font-mono shrink-0 hidden sm:inline">
                               {sub.shortcut}
                             </span>
                           )}

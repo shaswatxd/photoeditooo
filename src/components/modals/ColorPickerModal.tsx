@@ -390,12 +390,12 @@ export const ColorPickerModal: React.FC = () => {
           <div className="flex-1 flex flex-col justify-between space-y-3">
             {/* Current vs New Comparator */}
             <div>
-              <span className="block text-[11px] font-medium text-pea-bright mb-1">Preview</span>
+              <span className="block text-ui-xs font-medium text-pea-bright mb-1">Preview</span>
               <div className="flex h-12 border border-pea-border rounded-xs overflow-hidden shadow-xs">
                 <div
                   style={{ backgroundColor: currentHex }}
                   title="New Color"
-                  className="flex-1 flex items-center justify-center font-mono text-[10px] text-white/80 shadow-inner"
+                  className="flex-1 flex items-center justify-center font-mono text-ui-xs text-white/80 shadow-inner"
                 >
                   New
                 </div>
@@ -412,7 +412,7 @@ export const ColorPickerModal: React.FC = () => {
                   }}
                   style={{ backgroundColor: originalColor }}
                   title="Click to revert to original"
-                  className="flex-1 flex items-center justify-center font-mono text-[10px] text-white/80 hover:opacity-90"
+                  className="flex-1 flex items-center justify-center font-mono text-ui-xs text-white/80 hover:opacity-90"
                 >
                   Current
                 </button>
@@ -471,15 +471,15 @@ export const ColorPickerModal: React.FC = () => {
 
               {/* HSB / HSV Inputs */}
               <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-pea-border/40">
-                <div className="flex items-center space-x-1 font-mono text-[11px]">
+                <div className="flex items-center space-x-1 font-mono text-ui-xs">
                   <span className="text-pea-text/70">H:</span>
                   <span className="text-pea-bright">{hue}°</span>
                 </div>
-                <div className="flex items-center space-x-1 font-mono text-[11px]">
+                <div className="flex items-center space-x-1 font-mono text-ui-xs">
                   <span className="text-pea-text/70">S:</span>
                   <span className="text-pea-bright">{sat}%</span>
                 </div>
-                <div className="flex items-center space-x-1 font-mono text-[11px]">
+                <div className="flex items-center space-x-1 font-mono text-ui-xs">
                   <span className="text-pea-text/70">B:</span>
                   <span className="text-pea-bright">{val}%</span>
                 </div>
@@ -488,7 +488,7 @@ export const ColorPickerModal: React.FC = () => {
 
             {/* Quick Swatches Palette */}
             <div>
-              <span className="block text-[10px] text-pea-text/70 mb-1">Preset Swatches</span>
+              <span className="block text-ui-xs text-pea-text/70 mb-1">Preset Swatches</span>
               <div className="grid grid-cols-8 gap-1">
                 {PALETTE.map((c, i) => (
                   <button

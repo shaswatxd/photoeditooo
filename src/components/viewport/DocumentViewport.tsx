@@ -1748,7 +1748,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         menuItems.push({ header: true, label: 'Select Layer' });
         hitLayers.forEach((l) => {
           menuItems.push({
-            label: (l.id === state.activeLayerId ? '✓ ' : '  ') + l.name,
+            label: l.name,
+            checked: l.id === state.activeLayerId,
             onClick: () => state.selectLayer(l.id),
           });
         });
@@ -1908,7 +1909,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ref={containerRef}
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
-            className={`flex-1 relative overflow-hidden bg-[#24252a] ${
+            className={`flex-1 relative overflow-hidden bg-pea-panel ${
               splitHover || isDraggingSplit
                 ? 'cursor-ew-resize'
                 : store.transformState.active
