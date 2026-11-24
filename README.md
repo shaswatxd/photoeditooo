@@ -4,6 +4,10 @@ In-browser layered photo and raster image editor built with React, TypeScript, V
 
 Live application: https://photoeditooo.vercel.app
 
+![PhotoEditooo editor workspace](docs/screenshots/editor.png)
+
+Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Settings modal](docs/screenshots/modal.png) · [Mobile viewport](docs/screenshots/mobile.png)
+
 ## Features
 
 | Area | Supported | Not supported |

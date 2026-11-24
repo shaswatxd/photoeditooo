@@ -3,7 +3,34 @@
 All notable changes to PhotoEditooo. The project follows a semantic-ish scheme: major for incompatible
 project-format changes, minor for feature sets, patch for fixes.
 
-## [Unreleased]
+## [2.2.0] — 2026-11-24
+
+### Added
+
+- **Selection undo/redo history:** `HistoryManager` now snapshots and restores active rectangular, elliptical, lasso, and raster selections across undo, redo, and history jumps.
+- **PWA support:** Added `manifest.webmanifest`, PNG icons (180/192/512/maskable), and a service worker (`public/sw.js`) that precaches the app shell and caches AI models on first use without interrupting unsaved sessions.
+- **Shared UI primitives and design tokens:** Unified CSS custom properties in `src/index.css` and `tailwind.config.js`, added a readable type scale (11px minimum), focus-trap modal primitives in `src/components/ui`, and app-wide `:focus-visible` indicators.
+- **ESLint, Prettier, and CI:** Added ESLint 9 (`typescript-eslint`, `react-hooks`, `jsx-a11y`), Prettier, and `.github/workflows/ci.yml` running lint, type-check, tests, and build on every PR.
+- **Social metadata:** Added a 1200x630 `public/og-image.png` and aligned `<title>`, Open Graph, and Twitter tags.
+
+### Changed
+
+- **Bundle size and lazy loading:** Lazy-loaded workspace chrome (`DocumentViewport`, `RightSidebar`, `ToolOptionsBar`, `MenuBar`, `CommandPalette`, `ToolDock`, `GlobalContextMenu`) and moved the 88 KB creator elements catalog to `public/data/creator-elements.json`, reducing the main entry bundle from 493.75 kB to 223.88 kB (-55%) and `ElementsModal` from 103.21 kB to 56.59 kB.
+- **AI segmentation defaults:** Subject segmentation now defaults to lightweight on-device models (`selfie_segmenter` / `deeplab_v3`) cached in Cache Storage; the 16 MB multiclass model is opt-in via Settings -> Performance.
+- **Stock photo attribution and fallbacks:** Stock photo cards now display author, source, and license metadata plus a retry control when previews fail to load.
+- **Documentation and repo cleanup:** Removed planning/agent clutter, moved smoke scripts to `tests/e2e/`, sourced `APP_VERSION` directly from `package.json`, and aligned `README.md`, `SECURITY.md`, and `docs/*` with the codebase.
+
+### Security
+
+- **Hardened `/api/proxy`:** Added same-origin/Sec-Fetch-Site validation, pluggable per-IP token-bucket rate limiting (`api/_lib/rateLimit.mjs`), and an honest `PhotoEditooo-ImageRelay` User-Agent (removed hotlink spoofing retries).
+- **SVG sanitization:** Added DOMPurify SVG-profile sanitization (`src/utils/sanitizeSvg.ts`) for custom and catalog SVGs in `ElementsModal`.
+- **CSP hardening:** Added `object-src 'none'` in `vercel.json` and documented `https:` directives in `SECURITY.md`.
+
+### Fixed
+
+- **SVG blend mode export:** Mapped `hue`, `saturation`, `color`, and `luminosity` to CSS `mix-blend-mode` in `SvgExporter.ts`.
+
+## [2.1.0] — 2026-11-10
 
 ### Added
 

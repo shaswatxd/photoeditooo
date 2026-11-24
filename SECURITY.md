@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | :--- | :--- |
-| 2.1.x | Supported |
-| < 2.1.0 | Not supported |
+| 2.2.x | Supported |
+| < 2.2.0 | Not supported |
 
 ## Architecture and data handling
 
