@@ -693,17 +693,43 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.createLayerGroup(),
     },
     {
-      label: 'Duplicate Layer',
+      label:
+        store.selectedLayerIds.length > 1
+          ? `Duplicate ${store.selectedLayerIds.length} Layers`
+          : 'Duplicate Layer',
       shortcut: 'Ctrl+J',
       disabled: !activeLayer,
-      onClick: () => activeLayer && store.duplicateLayer(activeLayer.id),
+      onClick: () => {
+        if (store.selectedLayerIds.length > 1) {
+          store.duplicateSelectedLayers();
+        } else if (activeLayer) {
+          store.duplicateLayer(activeLayer.id);
+        }
+      },
     },
     {
-      label: 'Delete Layer',
+      label:
+        store.selectedLayerIds.length > 1
+          ? `Delete ${store.selectedLayerIds.length} Layers`
+          : 'Delete Layer',
       shortcut: 'Delete',
       disabled: store.layers.length <= 1,
-      onClick: () => activeLayer && store.deleteLayer(activeLayer.id),
+      onClick: () => {
+        if (store.selectedLayerIds.length > 1) {
+          store.deleteSelectedLayers();
+        } else if (activeLayer) {
+          store.deleteLayer(activeLayer.id);
+        }
+      },
     },
+    ...(store.selectedLayerIds.length > 1
+      ? [
+          {
+            label: 'Show / Hide Selected Layers',
+            onClick: () => store.toggleSelectedLayersVisibility(),
+          },
+        ]
+      : []),
     { divider: true },
     ...(activeLayer?.type === 'text'
       ? [
@@ -796,10 +822,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Merge Down',
+      label:
+        store.selectedLayerIds.length > 1
+          ? `Merge Selected (${store.selectedLayerIds.length})`
+          : 'Merge Down',
       shortcut: 'Ctrl+E',
-      disabled: store.layers.findIndex((l) => l.id === store.activeLayerId) <= 0,
-      onClick: () => activeLayer && store.mergeDown(activeLayer.id),
+      disabled:
+        store.selectedLayerIds.length > 1
+          ? store.selectedLayerIds.length < 2
+          : store.layers.findIndex((l) => l.id === store.activeLayerId) <= 0,
+      onClick: () => {
+        if (store.selectedLayerIds.length > 1) {
+          store.mergeSelectedLayers();
+        } else if (activeLayer) {
+          store.mergeDown(activeLayer.id);
+        }
+      },
     },
     {
       label: 'Merge Visible',

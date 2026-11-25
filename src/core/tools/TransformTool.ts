@@ -22,10 +22,16 @@ export class TransformTool extends BaseTool {
   private startY: number = 0;
   private layerStartX: number = 0;
   private layerStartY: number = 0;
+  private additionalLayers: Layer[] = [];
+  private extraLayerStarts: { layer: Layer; x: number; y: number }[] = [];
 
   constructor(snapOptions?: SnapOptions) {
     super();
     this.snapOptions = snapOptions;
+  }
+
+  public setAdditionalLayers(layers: Layer[]): void {
+    this.additionalLayers = layers;
   }
 
   public onPointerDown(x: number, y: number, layer: Layer): void {
@@ -35,6 +41,9 @@ export class TransformTool extends BaseTool {
     this.startY = y;
     this.layerStartX = layer.x;
     this.layerStartY = layer.y;
+    this.extraLayerStarts = this.additionalLayers
+      .filter((l) => l.id !== layer.id && !l.locked && !l.lockPosition)
+      .map((l) => ({ layer: l, x: l.x, y: l.y }));
     this.activeGuides = [];
   }
 
@@ -220,16 +229,27 @@ export class TransformTool extends BaseTool {
     }
 
     this.activeGuides = currentActiveGuides;
-    layer.setPosition(Math.round(newX), Math.round(newY));
+    const roundedX = Math.round(newX);
+    const roundedY = Math.round(newY);
+    const deltaX = roundedX - this.layerStartX;
+    const deltaY = roundedY - this.layerStartY;
+    layer.setPosition(roundedX, roundedY);
+    for (const extra of this.extraLayerStarts) {
+      extra.layer.setPosition(extra.x + deltaX, extra.y + deltaY);
+    }
   }
 
   public onPointerUp(_layer: Layer): void {
     this.isDragging = false;
+    this.additionalLayers = [];
+    this.extraLayerStarts = [];
     this.activeGuides = [];
   }
 
   public override reset(): void {
     this.isDragging = false;
+    this.additionalLayers = [];
+    this.extraLayerStarts = [];
     this.activeGuides = [];
   }
 }

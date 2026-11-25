@@ -5,6 +5,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Added (since the previous unreleased batch)
+
+- **Multi-layer selection:** Ctrl/Cmd+click toggles layers, Shift+click selects a contiguous range, and touch long-press toggles a layer into the selection (`LayersPanel`). Bulk Delete, Duplicate, Show/Hide, Merge Selected (keeping the bottom-most selected layer's position), Group, and Move-tool translate each record one undoable history step.
+
 ### Fixed (since the previous unreleased batch)
 
 - **Curves changed the image when untouched:** the curve between control points used cosine easing, so even the default diagonal was an S-curve. OK in an untouched Curves dialog raised contrast across the layer. Curves now use monotone cubic (Fritsch–Carlson) interpolation. A straight line stays straight, and curves with more points never overshoot between them. Existing Curves adjustment layers now render as their points describe, which is slightly less contrasty than before.

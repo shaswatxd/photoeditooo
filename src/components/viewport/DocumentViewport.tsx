@@ -428,7 +428,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     if (!activeLayer) return;
-    if (activeLayer.locked) {
+    const selectedMovableLayers =
+      store.activeTool === 'move' && store.selectedLayerIds.length > 1
+        ? store.layers.filter(
+            (l) => store.selectedLayerIds.includes(l.id) && !l.locked && !l.lockPosition
+          )
+        : [];
+    const primaryMoveLayer =
+      selectedMovableLayers.find((l) => l.id === activeLayer.id) ?? selectedMovableLayers[0] ?? activeLayer;
+
+    if (activeLayer.locked && selectedMovableLayers.length === 0) {
       if (store.activeTool === 'move') {
         // If background layer is locked, dragging with Move tool pans the viewport
         setIsPanning(true);
@@ -442,7 +451,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    if (activeLayer.lockPosition && store.activeTool === 'move') {
+    if (primaryMoveLayer.lockPosition && store.activeTool === 'move') {
       setIsToolActive(false);
       showToast('Layer position is locked');
       return;
@@ -730,8 +739,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Transform / Move Tool
     if (store.activeTool === 'move') {
+      const selectedSet = new Set(
+        store.selectedLayerIds.length > 1 ? store.selectedLayerIds : [activeLayer.id]
+      );
+      const movableSelected = store.layers.filter(
+        (l) => selectedSet.has(l.id) && !l.locked && !l.lockPosition
+      );
+      const primaryLayer =
+        movableSelected.find((l) => l.id === activeLayer.id) ?? movableSelected[0] ?? activeLayer;
       const siblingLayers = store.layers
-        .filter((l) => l.id !== activeLayer.id && l.visible)
+        .filter((l) => !selectedSet.has(l.id) && l.visible)
         .map((l) => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
 
       toolsRef.current.transform.snapOptions = {
@@ -741,7 +758,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         guides: store.guides,
         siblingLayers,
       };
-      toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, activeLayer);
+      toolsRef.current.transform.setAdditionalLayers(movableSelected);
+      toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, primaryLayer);
       return;
     }
 
@@ -977,7 +995,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'patch') {
       toolsRef.current.patch.onPointerMove(docPos.x, docPos.y, activeLayer);
     } else if (store.activeTool === 'move') {
-      toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
+      const selectedSet = new Set(
+        store.selectedLayerIds.length > 1 ? store.selectedLayerIds : [activeLayer.id]
+      );
+      const movableSelected = store.layers.filter(
+        (l) => selectedSet.has(l.id) && !l.locked && !l.lockPosition
+      );
+      const primaryLayer =
+        movableSelected.find((l) => l.id === activeLayer.id) ?? movableSelected[0] ?? activeLayer;
+      toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, primaryLayer);
       store.setActiveSmartGuides(toolsRef.current.transform.activeGuides);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'gradient') {
@@ -1191,7 +1217,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.transform.onPointerUp(activeLayer);
       store.setActiveSmartGuides([]);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Move Layer');
+      store.pushHistory(store.selectedLayerIds.length > 1 ? 'Move Layers' : 'Move Layer');
     } else if (store.activeTool === 'gradient' && startPoint) {
       toolsRef.current.gradient.render(startPoint, docPos, activeLayer, [
         { offset: 0, color: store.foregroundColor },
@@ -1797,25 +1823,43 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         menuItems.push({ divider: true });
       }
 
+      const isMultiSelected = state.selectedLayerIds.length > 1;
       menuItems.push(
         {
-          label: 'Duplicate Layer',
+          label: isMultiSelected
+            ? `Duplicate ${state.selectedLayerIds.length} Layers`
+            : 'Duplicate Layer',
           shortcut: 'Ctrl+J',
           disabled: !activeLayer,
-          onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
+          onClick: () => {
+            if (isMultiSelected) state.duplicateSelectedLayers();
+            else if (activeLayer) state.duplicateLayer(activeLayer.id);
+          },
         },
         {
-          label: 'Delete Layer',
+          label: isMultiSelected
+            ? `Delete ${state.selectedLayerIds.length} Layers`
+            : 'Delete Layer',
           shortcut: 'Del',
           disabled: state.layers.length <= 1,
-          onClick: () => activeLayer && state.deleteLayer(activeLayer.id),
+          onClick: () => {
+            if (isMultiSelected) state.deleteSelectedLayers();
+            else if (activeLayer) state.deleteLayer(activeLayer.id);
+          },
         },
         { divider: true },
         {
-          label: 'Merge Down',
+          label: isMultiSelected
+            ? `Merge Selected (${state.selectedLayerIds.length})`
+            : 'Merge Down',
           shortcut: 'Ctrl+E',
-          disabled: state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
-          onClick: () => activeLayer && state.mergeDown(activeLayer.id),
+          disabled: isMultiSelected
+            ? state.selectedLayerIds.length < 2
+            : state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
+          onClick: () => {
+            if (isMultiSelected) state.mergeSelectedLayers();
+            else if (activeLayer) state.mergeDown(activeLayer.id);
+          },
         },
         {
           label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',

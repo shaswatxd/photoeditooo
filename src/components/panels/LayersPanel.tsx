@@ -145,8 +145,10 @@ export const LayersPanel: React.FC = () => {
   const {
     layers,
     activeLayerId,
+    selectedLayerIds,
     selectLayer,
     setLayerVisibility,
+    toggleSelectedLayersVisibility,
     setLayerOpacity,
     commitLayerOpacity,
     setLayerFillOpacity,
@@ -158,6 +160,8 @@ export const LayersPanel: React.FC = () => {
     setLayerLockPosition,
     addLayer,
     deleteLayer,
+    deleteSelectedLayers,
+    mergeSelectedLayers,
     reorderLayers,
     openModal,
     addLayerMask,
@@ -204,15 +208,76 @@ export const LayersPanel: React.FC = () => {
   };
 
   const pressedLayerRef = useRef<Layer | null>(null);
+  // Touch long-press opens the menu when holding an already-selected layer
+  // (single or multi), or toggles an unselected layer into the selection.
   const longPress = useLongPress((x, y) => {
     const layer = pressedLayerRef.current;
-    if (layer) openLayerMenuAt(x, y, layer);
+    if (!layer) return;
+    const currentSelected = useEditorStore.getState().selectedLayerIds;
+    if (
+      (currentSelected.length === 1 && currentSelected[0] === layer.id) ||
+      (currentSelected.length > 1 && currentSelected.includes(layer.id))
+    ) {
+      openLayerMenuAt(x, y, layer);
+    } else {
+      selectLayer(layer.id, 'toggle');
+    }
   });
 
-  // Opened by the desktop right-click and by a touch long press.
+  // Opened by desktop right-click.
   const openLayerMenuAt = (x: number, y: number, layer: Layer) => {
-    selectLayer(layer.id);
+    const currentState = useEditorStore.getState();
+    const isMultiHit =
+      currentState.selectedLayerIds.length > 1 && currentState.selectedLayerIds.includes(layer.id);
+    if (!isMultiHit) {
+      selectLayer(layer.id, 'single');
+    }
     const store = useEditorStore.getState();
+    const selectedCount = store.selectedLayerIds.length;
+
+    if (selectedCount > 1) {
+      const selectedSet = new Set(store.selectedLayerIds);
+      const selectedLayers = store.layers.filter((l) => selectedSet.has(l.id));
+      const allVisible = selectedLayers.every((l) => l.visible);
+      store.openContextMenu({
+        x,
+        y,
+        title: `${selectedCount} Selected Layers`,
+        items: [
+          {
+            label: `Duplicate ${selectedCount} Layers`,
+            onClick: () => store.duplicateSelectedLayers(),
+          },
+          {
+            label: `Delete ${selectedCount} Layers`,
+            shortcut: 'Del',
+            disabled: store.layers.length <= 1,
+            onClick: () => store.deleteSelectedLayers(),
+          },
+          { divider: true },
+          {
+            label: allVisible ? `Hide ${selectedCount} Layers` : `Show ${selectedCount} Layers`,
+            onClick: () => store.toggleSelectedLayersVisibility(!allVisible),
+          },
+          {
+            label: `Merge Selected (${selectedCount})`,
+            shortcut: 'Ctrl+E',
+            onClick: () => store.mergeSelectedLayers(),
+          },
+          {
+            label: `Group ${selectedCount} Layers`,
+            shortcut: 'Ctrl+G',
+            onClick: () => store.groupSelectedLayers(),
+          },
+          { divider: true },
+          {
+            label: 'Select Active Layer Only',
+            onClick: () => store.selectLayer(layer.id, 'single'),
+          },
+        ],
+      });
+      return;
+    }
 
     store.openContextMenu({
       x,
@@ -514,6 +579,31 @@ export const LayersPanel: React.FC = () => {
         </div>
       </div>
 
+      {/* Multi-selection bar when 2+ layers are selected */}
+      {selectedLayerIds.length > 1 && (
+        <div className="px-2 py-1 bg-pea-accent/15 border-b border-pea-accent/30 flex items-center justify-between text-ui-xs">
+          <span className="text-pea-bright font-medium">{selectedLayerIds.length} layers selected</span>
+          <div className="flex items-center space-x-1">
+            <button
+              type="button"
+              onClick={() => toggleSelectedLayersVisibility()}
+              className="px-1.5 py-0.5 rounded bg-pea-darker hover:bg-pea-hover text-pea-text hover:text-pea-bright border border-pea-border cursor-pointer"
+              title="Toggle visibility of selected layers"
+            >
+              Show/Hide
+            </button>
+            <button
+              type="button"
+              onClick={() => mergeSelectedLayers()}
+              className="px-1.5 py-0.5 rounded bg-pea-darker hover:bg-pea-hover text-pea-text hover:text-pea-bright border border-pea-border cursor-pointer"
+              title="Merge selected layers"
+            >
+              Merge
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Layer List Items with drag-and-drop reordering & live thumbnails */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/50 bg-pea-panel">
         {displayLayers.length === 0 && (
@@ -523,7 +613,8 @@ export const LayersPanel: React.FC = () => {
           </div>
         )}
         {displayLayers.map((layer) => {
-          const isSelected = layer.id === activeLayerId;
+          const isActive = layer.id === activeLayerId;
+          const isSelected = selectedLayerIds.includes(layer.id);
           const colorBorder = COLOR_LABEL_BORDER[layer.colorLabel || 'none'];
           const isChild = Boolean(layer.groupId);
 
@@ -534,7 +625,15 @@ export const LayersPanel: React.FC = () => {
               onDragStart={(e) => handleDragStart(e, layer.id)}
               onDragOver={(e) => e.preventDefault()}
               onDrop={(e) => handleDrop(e, layer.id)}
-              onClick={() => selectLayer(layer.id)}
+              onClick={(e) => {
+                if (e.shiftKey) {
+                  selectLayer(layer.id, 'range');
+                } else if (e.ctrlKey || e.metaKey) {
+                  selectLayer(layer.id, 'toggle');
+                } else {
+                  selectLayer(layer.id, 'single');
+                }
+              }}
               onDoubleClick={() => {
                 if (layer.type === 'text') {
                   openTextEditor(layer.id);
@@ -556,9 +655,12 @@ export const LayersPanel: React.FC = () => {
               onPointerLeave={longPress.onPointerLeave}
               onPointerCancel={longPress.onPointerCancel}
               onClickCapture={longPress.onClickCapture}
+              aria-selected={isSelected}
               className={`flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors touch-manipulation ${
-                isSelected
+                isActive
                   ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent'
+                  : isSelected
+                  ? 'bg-pea-accent/15 text-pea-bright border-l-2 border-l-pea-accent/60'
                   : 'hover:bg-pea-darker/60 text-pea-text'
               } ${colorBorder} ${isChild ? 'pl-6' : ''} ${layer.clippingMask ? 'pl-7' : ''}`}
             >
@@ -802,9 +904,15 @@ export const LayersPanel: React.FC = () => {
           </button>
 
           <button
-            onClick={() => activeLayer && deleteLayer(activeLayer.id)}
+            onClick={() => {
+              if (selectedLayerIds.length > 1) {
+                deleteSelectedLayers();
+              } else if (activeLayer) {
+                deleteLayer(activeLayer.id);
+              }
+            }}
             disabled={layers.length <= 1}
-            title="Delete Layer"
+            title={selectedLayerIds.length > 1 ? `Delete ${selectedLayerIds.length} Selected Layers` : 'Delete Layer'}
             className="p-1.5 sm:p-1 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <Trash2 size={13} />
