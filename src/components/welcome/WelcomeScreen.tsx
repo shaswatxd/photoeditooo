@@ -17,6 +17,7 @@ import {
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
+  onFileSelect?: (file: File) => void;
   onOpenUrl?: (url: string) => void;
 }
 
@@ -60,7 +61,7 @@ const PRESETS = [
   },
 ];
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFileSelect }) => {
   const {
     openModal,
     initDocument,
@@ -143,7 +144,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
           </button>
 
           <label
-            htmlFor="photoeditooo-file-input"
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
@@ -152,12 +152,29 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
                 onOpenFile?.();
               }
             }}
-            className="min-h-[44px] flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
+            className="relative overflow-hidden min-h-[44px] flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
-            <FolderOpen size={15} className="text-pea-text" />
-            <span>{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
+            <input
+              type="file"
+              accept={isMobile ? undefined : 'image/*,.psd,.json,.photoeditooo'}
+              aria-label={isMobile ? 'Open From Device' : 'Open From Computer'}
+              tabIndex={-1}
+              onChange={(e) => {
+                const input = e.currentTarget;
+                const file = input.files?.[0];
+                if (!file) return;
+                try {
+                  onFileSelect?.(file);
+                } finally {
+                  input.value = '';
+                }
+              }}
+              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+            />
+            <FolderOpen size={15} className="text-pea-text pointer-events-none" />
+            <span className="pointer-events-none">{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
             {!isMobile && (
-              <span className="text-ui-xs opacity-60 font-mono ml-1 hidden sm:inline bg-pea-darkest px-1.5 py-0.5 rounded-2xs">Ctrl+O</span>
+              <span className="text-ui-xs opacity-60 font-mono ml-1 hidden sm:inline bg-pea-darkest px-1.5 py-0.5 rounded-2xs pointer-events-none">Ctrl+O</span>
             )}
           </label>
 

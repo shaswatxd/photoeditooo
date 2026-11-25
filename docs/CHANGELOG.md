@@ -14,6 +14,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed (since the previous unreleased batch)
 
+- **Android local browser file picker:** Removed custom unknown extensions (`.photoeditooo`, `.psd`) from `accept` on mobile/touch and placed a direct transparent `<input type="file">` overlay inside the WelcomeScreen "Open From Device" button so Android OEM/local browsers and WebViews open the native file chooser directly on tap.
 - **Android modal tap responsiveness, file picker & menu touch race:** Preloaded WelcomeScreen lazy modals (`ElementsModal`, `StockPhotosModal`, `OpenUrlModal`) on idle and `pointerdown`, added a loading fallback overlay while modal chunks load, enlarged WelcomeScreen buttons to 44px+ tap targets, switched the WelcomeScreen file picker to a native `<label htmlFor>` + `sr-only` `<input type="file">` so Android/WebViews reliably open the device picker, and guarded `MenuDropdown` hover handlers to mouse pointers so Android touch taps never double-toggle menus or submenus.
 
 - **Curves changed the image when untouched:** the curve between control points used cosine easing, so even the default diagonal was an S-curve. OK in an untouched Curves dialog raised contrast across the layer. Curves now use monotone cubic (Fritsch–Carlson) interpolation. A straight line stays straight, and curves with more points never overshoot between them. Existing Curves adjustment layers now render as their points describe, which is slightly less contrasty than before.
