@@ -45,6 +45,7 @@ import { Compositor } from './core/Compositor';
 import {
   createCanvas,
   drainCanvasWarnings,
+  isMobileOrTouchDevice,
 } from './utils/canvasHelper';
 import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
@@ -682,13 +683,13 @@ export const App: React.FC = () => {
       onDrop={handleDrop}
       className="flex flex-col app-shell w-screen overflow-hidden bg-pea-darkest select-none font-sans"
     >
-      {/* Hidden file input for open menu (`sr-only` instead of `display:none` so Android/WebViews allow native label & click triggers) */}
+      {/* Hidden file input for open menu (`sr-only` instead of `display:none` so Android/WebViews allow native triggers) */}
       <input
         id="photoeditooo-file-input"
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept="image/*,.psd,.json,.photoeditooo"
+        accept={isMobileOrTouchDevice() ? undefined : 'image/*,.psd,.json,.photoeditooo'}
         tabIndex={-1}
         aria-hidden="true"
         className="sr-only"
@@ -710,6 +711,7 @@ export const App: React.FC = () => {
           <ToolDock />
           <DocumentViewport
             onOpenFile={triggerOpenFile}
+            onFileSelect={(file) => void processIncomingFile(file)}
             onOpenUrl={handleOpenUrl}
           />
           <RightSidebar />

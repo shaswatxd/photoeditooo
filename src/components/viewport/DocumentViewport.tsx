@@ -29,6 +29,7 @@ import { TouchTapGesture } from '../../core/tools/TouchTapGesture';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
+  onFileSelect?: (file: File) => void;
   onOpenUrl?: (url: string) => void;
 }
 
@@ -47,7 +48,7 @@ function stylusPressure(event: React.PointerEvent): number | undefined {
   return Math.min(1, pressure);
 }
 
-export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, onOpenUrl }) => {
+export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, onFileSelect, onOpenUrl }) => {
   const store = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -1979,7 +1980,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       {store.hasDocument && <DocumentTabs />}
 
       {!store.hasDocument || store.isWelcomeScreen ? (
-        <WelcomeScreen onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} />
+        <WelcomeScreen onOpenFile={onOpenFile} onFileSelect={onFileSelect} onOpenUrl={onOpenUrl} />
       ) : (
         <>
           {/* Floating toast notification banner */}
