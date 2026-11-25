@@ -15,6 +15,11 @@ export function useKeyboardShortcuts() {
       const store = useEditorStore.getState();
       const isCtrl = e.ctrlKey || e.metaKey;
 
+      // An open dialog owns the keyboard. Editor shortcuts used to keep running
+      // behind it: Escape cleared the selection Select and Mask was refining,
+      // Ctrl+Z undid steps the dialog was previewing on top of.
+      if (store.modalOpen) return;
+
       // Undo / Redo
       if (isCtrl && (e.key === 'z' || e.key === 'Z')) {
         e.preventDefault();

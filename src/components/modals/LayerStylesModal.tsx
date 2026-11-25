@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { LayerStyles } from '../../types/editor';
 import { X, Check, RotateCcw } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 export const LayerStylesModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, setLayerStyles } = useEditorStore();
   const activeLayer = layers.find((l) => l.id === activeLayerId);
@@ -191,6 +192,7 @@ export const LayerStylesModal: React.FC = () => {
         if (e.key === 'Enter') handleApply();
       }}
     >
+      <EscapeToCancel onEscape={handleCancel} />
       <div className="bg-pea-panel border border-pea-border rounded shadow-2xl w-[94vw] max-w-[520px] max-h-[92dvh] flex flex-col overflow-hidden text-pea-text animate-in fade-in zoom-in-95 duration-100">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
