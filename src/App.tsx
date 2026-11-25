@@ -123,18 +123,19 @@ const PromptModal = lazy(() =>
 const AboutModal = lazy(() =>
   import('./components/modals/AboutModal').then((m) => ({ default: m.AboutModal }))
 );
-const StockPhotosModal = lazy(() =>
-  import('./components/modals/StockPhotosModal').then((m) => ({ default: m.StockPhotosModal }))
-);
-const ElementsModal = lazy(() =>
-  import('./components/modals/ElementsModal').then((m) => ({ default: m.ElementsModal }))
-);
+const loadStockPhotosModal = () =>
+  import('./components/modals/StockPhotosModal').then((m) => ({ default: m.StockPhotosModal }));
+const loadElementsModal = () =>
+  import('./components/modals/ElementsModal').then((m) => ({ default: m.ElementsModal }));
+const loadOpenUrlModal = () =>
+  import('./components/modals/OpenUrlModal').then((m) => ({ default: m.OpenUrlModal }));
+
+const StockPhotosModal = lazy(loadStockPhotosModal);
+const ElementsModal = lazy(loadElementsModal);
 const SocialResizerModal = lazy(() =>
   import('./components/modals/SocialResizerModal').then((m) => ({ default: m.SocialResizerModal }))
 );
-const OpenUrlModal = lazy(() =>
-  import('./components/modals/OpenUrlModal').then((m) => ({ default: m.OpenUrlModal }))
-);
+const OpenUrlModal = lazy(loadOpenUrlModal);
 const ExportModal = lazy(() =>
   import('./components/modals/ExportModal').then((m) => ({ default: m.ExportModal }))
 );
@@ -161,6 +162,25 @@ export const App: React.FC = () => {
 
   // Enable keyboard shortcuts
   useKeyboardShortcuts();
+
+  // Quietly preload welcome-screen modals on idle so first tap opens instantly on mobile.
+  useEffect(() => {
+    const preload = () => {
+      void loadElementsModal();
+      void loadStockPhotosModal();
+      void loadOpenUrlModal();
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(preload, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(preload, 1200);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Look for an autosaved session left behind by a crash or a closed tab.
   useEffect(() => {
@@ -381,12 +401,23 @@ export const App: React.FC = () => {
   }, []);
 
   // Handle opening file (Image, PSD, JSON)
+  const triggerOpenFile = useCallback(() => {
+    const input = fileInputRef.current;
+    if (!input) return;
+    input.value = '';
+    input.click();
+  }, []);
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
 
-    await processIncomingFile(file);
-    e.target.value = '';
+    try {
+      await processIncomingFile(file);
+    } finally {
+      input.value = '';
+    }
   };
 
   const processIncomingFile = async (file: File) => {
@@ -651,19 +682,22 @@ export const App: React.FC = () => {
       onDrop={handleDrop}
       className="flex flex-col app-shell w-screen overflow-hidden bg-pea-darkest select-none font-sans"
     >
-      {/* Hidden file input for open menu */}
+      {/* Hidden file input for open menu (`sr-only` instead of `display:none` so Android/WebViews allow native label & click triggers) */}
       <input
+        id="photoeditooo-file-input"
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
         accept="image/*,.psd,.json,.photoeditooo"
-        className="hidden"
+        tabIndex={-1}
+        aria-hidden="true"
+        className="sr-only"
       />
 
       {/* Top Menu Bar */}
       <Suspense fallback={<div className="h-7 bg-pea-darker border-b border-pea-border" />}>
         <MenuBar
-          onOpenFile={() => fileInputRef.current?.click()}
+          onOpenFile={triggerOpenFile}
           onSaveFile={handleSaveFile}
           onOpenUrl={handleOpenUrl}
         />
@@ -675,7 +709,7 @@ export const App: React.FC = () => {
         <div className="flex-1 flex overflow-hidden relative">
           <ToolDock />
           <DocumentViewport
-            onOpenFile={() => fileInputRef.current?.click()}
+            onOpenFile={triggerOpenFile}
             onOpenUrl={handleOpenUrl}
           />
           <RightSidebar />
@@ -703,7 +737,18 @@ export const App: React.FC = () => {
       </div>
 
       {/* Floating Dialog Modals (lazy-loaded on demand) */}
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          store.modalOpen ? (
+            <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto">
+              <div className="px-4 py-2.5 rounded-lg bg-pea-panel border border-pea-border shadow-modal text-ui-xs text-pea-bright flex items-center gap-2">
+                <span className="w-3.5 h-3.5 rounded-full border-2 border-pea-accent border-t-transparent animate-spin" />
+                <span>Opening…</span>
+              </div>
+            </div>
+          ) : null
+        }
+      >
         {store.modalOpen === 'new-doc' && <NewDocumentModal />}
         {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
@@ -728,7 +773,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'elements' && <ElementsModal />}
         {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
         {store.modalOpen === 'open-url' && (
-          <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={() => fileInputRef.current?.click()} />
+          <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={triggerOpenFile} />
         )}
         {recoverySnapshot && (
           <RecoveryModal

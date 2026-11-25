@@ -131,8 +131,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
         {/* 2. Main Action Buttons (Pro Studio Workstation Style) */}
         <div className="flex flex-wrap items-center justify-center gap-2.5">
           <button
+            type="button"
             onClick={() => openModal('new-doc')}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-pea-accent hover:bg-blue-500 text-white font-semibold rounded-xs text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+            className="min-h-[44px] flex items-center space-x-2 px-5 py-2.5 bg-pea-accent hover:bg-blue-500 text-white font-semibold rounded-xs text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
             <PlusCircle size={15} />
             <span>New Project</span>
@@ -141,44 +142,59 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
             )}
           </button>
 
-          <button
-            onClick={onOpenFile}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
+          <label
+            htmlFor="photoeditooo-file-input"
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenFile?.();
+              }
+            }}
+            className="min-h-[44px] flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
             <FolderOpen size={15} className="text-pea-text" />
             <span>{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
             {!isMobile && (
               <span className="text-ui-xs opacity-60 font-mono ml-1 hidden sm:inline bg-pea-darkest px-1.5 py-0.5 rounded-2xs">Ctrl+O</span>
             )}
-          </button>
+          </label>
 
           <button
+            type="button"
             onClick={handleSafeSampleLoad}
-            className="flex items-center space-x-2 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
+            className="min-h-[44px] flex items-center space-x-2 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
             <LayoutTemplate size={15} className="text-sky-400" />
             <span>Open sample image</span>
           </button>
 
           <button
+            type="button"
+            onPointerDown={() => void import('../modals/OpenUrlModal')}
             onClick={handleOpenUrlPrompt}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
+            className="min-h-[44px] flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
             <Globe size={14} className="text-pea-text" />
             <span>Open from URL</span>
           </button>
 
           <button
+            type="button"
+            onPointerDown={() => void import('../modals/StockPhotosModal')}
             onClick={() => openModal('stock-photos')}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
+            className="min-h-[44px] flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
             <ImageIcon size={14} className="text-sky-400" />
             <span>Stock Photos</span>
           </button>
 
           <button
+            type="button"
+            onPointerDown={() => void import('../modals/ElementsModal')}
             onClick={() => openModal('elements')}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-colors cursor-pointer"
+            className="min-h-[44px] flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
           >
             <Shapes size={14} className="text-sky-400" />
             <span>Stickers &amp; Badges</span>
