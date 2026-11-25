@@ -7,6 +7,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added (since the previous unreleased batch)
 
+- **Looks presets:** Added 12 curated color/tonal presets (`Vivid`, `B&W`, `Noir`, `Sepia`, `Warm`, `Cool`, `Fade`, `Matte`, `Vintage`, `Cinematic`, `High Contrast`, `Soft`) built on `Adjustments` with 0–100% intensity blending (`src/core/filters/looks.ts`), accessible via `Image > Adjustments > Looks Presets...` and the Command Palette with live thumbnail previews (`LooksModal`).
 - **Mobile bottom toolbar:** Below `768px`, a fixed-slot bottom bar (`MobileBottomToolbar`) replaces the left tool dock with 44px+ tap targets for Move, Brush, Eraser, Marquee, Crop, Text, Undo, Redo, Layers, and a "More" bottom sheet sharing the full tool list, color swatches, and Quick Mask toggle.
 - **Multi-layer selection:** Ctrl/Cmd+click toggles layers, Shift+click selects a contiguous range, and touch long-press toggles a layer into the selection (`LayersPanel`). Bulk Delete, Duplicate, Show/Hide, Merge Selected (keeping the bottom-most selected layer's position), Group, and Move-tool translate each record one undoable history step.
 

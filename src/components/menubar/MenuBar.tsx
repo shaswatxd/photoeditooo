@@ -577,6 +577,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('curves'),
     },
     {
+      label: 'Looks Presets...',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('looks'),
+    },
+    {
       label: 'Color Grading & Balance...',
       shortcut: 'Ctrl+B',
       disabled: isLayerLocked,

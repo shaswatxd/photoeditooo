@@ -88,6 +88,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'filter-adjustments', title: 'Camera Raw & Adjustments (Exposure, Temp, Tint, Highlights, Shadows, Vibrance)...', category: 'Image & Filters', shortcut: 'Ctrl+U', action: () => store.openModal('adjustments') },
     { id: 'filter-levels', title: 'Levels...', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },
     { id: 'filter-curves', title: 'Curves...', category: 'Image & Filters', shortcut: 'Ctrl+M', action: () => store.openModal('curves') },
+    { id: 'filter-looks', title: 'Looks Presets...', category: 'Image & Filters', action: () => store.openModal('looks') },
     { id: 'filter-invert', title: 'Invert Colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
