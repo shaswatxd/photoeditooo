@@ -12,6 +12,11 @@ const ToolOptionsBar = lazy(() =>
 const ToolDock = lazy(() =>
   import('./components/tooldock/ToolDock').then((m) => ({ default: m.ToolDock }))
 );
+const MobileBottomToolbar = lazy(() =>
+  import('./components/tooldock/MobileBottomToolbar').then((m) => ({
+    default: m.MobileBottomToolbar,
+  }))
+);
 const RightSidebar = lazy(() =>
   import('./components/panels/RightSidebar').then((m) => ({ default: m.RightSidebar }))
 );
@@ -672,6 +677,9 @@ export const App: React.FC = () => {
           />
           <RightSidebar />
         </div>
+
+        {/* Mobile Bottom Toolbar (replaces left ToolDock below 768px) */}
+        <MobileBottomToolbar />
       </Suspense>
 
       {/* Bottom Status Bar */}

@@ -689,7 +689,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       const padding = isMobile ? 8 : 16;
       const w = typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 36 : 340) : 1000;
-      const h = typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 80 : 120) : 700;
+      const h = typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 136 : 120) : 700;
       const scale = Math.min(Math.max(60, w - padding * 2) / width, Math.max(60, h - padding * 2) / height);
       const initialZoom = Math.min(1.0, Math.max(0.01, scale));
       const initialPanX = Math.round((w - width * initialZoom) / 2);
@@ -3349,7 +3349,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const padding = isMobile ? 8 : 16;
 
       const w = vpW || (typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 36 : 340) : 1000);
-      const h = vpH || (typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 80 : 120) : 700);
+      const h = vpH || (typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 136 : 120) : 700);
 
       const availW = Math.max(60, w - padding * 2);
       const availH = Math.max(60, h - padding * 2);
