@@ -7,7 +7,7 @@ import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { flipLayerPixels, rotateLayerPixelsCW, rotatedLayerOrigin } from '../../core/layerGeometry';
 import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
-import { notify } from '../common/ToastContainer';
+import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { Layers, Settings, Search } from 'lucide-react';
 
@@ -514,7 +514,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
       disabled: !store.selectionMask.hasSelection(),
-      onClick: () => store.selectionMask.clear(),
+      onClick: () => store.deselect(),
     },
     {
       label: 'Clear Layer',
@@ -602,8 +602,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Trim...',
       disabled: !store.hasDocument,
       onClick: () => {
-        store.trimDocument('transparent');
-        notify('Trimmed transparent canvas borders', 'info');
+        notifyTrimResult(store.trimDocument('transparent'));
       },
     },
     { divider: true },
@@ -835,10 +834,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
       disabled: !store.selectionMask.hasSelection(),
-      onClick: () => {
-        store.selectionMask.clear();
-        useEditorStore.setState({ selectionMask: store.selectionMask });
-      },
+      onClick: () => store.deselect(),
     },
     {
       label: 'Inverse',

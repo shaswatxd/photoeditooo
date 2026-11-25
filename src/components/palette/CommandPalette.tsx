@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { notify } from '../common/ToastContainer';
+import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { Search, Command, ArrowRight } from 'lucide-react';
 import { Convolution } from '../../core/filters/Convolution';
@@ -73,7 +73,7 @@ export const CommandPalette: React.FC = () => {
 
     // Selection
     { id: 'sel-all', title: 'Select All', category: 'Select', shortcut: 'Ctrl+A', action: () => { store.selectionMask.selectAll(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Select All'); } },
-    { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => { store.selectionMask.clear(); useEditorStore.setState({ selectionMask: store.selectionMask }); } },
+    { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => store.deselect() },
     { id: 'sel-inv', title: 'Inverse Selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
     { id: 'sel-workpath', title: 'Make Work Path from Selection', category: 'Select', action: () => store.makeWorkPathFromSelection() },
     { id: 'sel-subject-ai', title: 'Select Subject (AI)', category: 'Select', action: () => {
@@ -186,7 +186,7 @@ export const CommandPalette: React.FC = () => {
 
     // Image & layer structure — kept here so every command is reachable on touch
     { id: 'image-size', title: 'Image Size...', category: 'Image & Filters', action: () => store.openModal('image-size') },
-    { id: 'image-trim', title: 'Trim Transparent Borders', category: 'Image & Filters', action: () => store.trimDocument('transparent') },
+    { id: 'image-trim', title: 'Trim Transparent Borders', category: 'Image & Filters', action: () => notifyTrimResult(store.trimDocument('transparent')) },
     { id: 'layer-flatten', title: 'Flatten Image', category: 'Layers', action: () => store.flattenImage() },
     { id: 'layer-merge-visible', title: 'Merge Visible', category: 'Layers', action: () => store.mergeVisibleLayers() },
     { id: 'layer-merge-down', title: 'Merge Down', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeDown(store.activeLayerId) },

@@ -28,6 +28,13 @@ export const notify = (
   }, duration);
 };
 
+/** Trim used to report success even when nothing was trimmed. */
+export const notifyTrimResult = (result: 'trimmed' | 'unchanged' | 'empty') => {
+  if (result === 'trimmed') notify('Trimmed transparent canvas borders', 'success');
+  else if (result === 'unchanged') notify('Nothing to trim: there are no transparent borders', 'info');
+  else notify('Nothing to trim: the canvas is empty', 'info');
+};
+
 export const ToastContainer: React.FC = () => {
   const [toasts, setToasts] = useState<ToastItem[]>(toastsList);
 
