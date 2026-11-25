@@ -25,6 +25,8 @@ import {
   Scissors,
   Columns2,
   Loader2,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { notify } from '../common/ToastContainer';
 import { BlendMode, SelectionMode, ToolOptions, ToolType } from '../../types/editor';
@@ -97,6 +99,9 @@ export const ToolOptionsBar: React.FC = () => {
     beforeAfterMode,
     toggleBeforeAfter,
     hasDocument,
+    history,
+    undo,
+    redo,
   } = useEditorStore();
 
   if (transformState.active) {
@@ -1391,8 +1396,33 @@ export const ToolOptionsBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right zoom & Before/After comparison controls */}
+      {/* Right history, zoom & Before/After comparison controls */}
       <div className="flex items-center space-x-1 sm:space-x-1.5 pl-2 sm:pl-3 border-l border-pea-border/60 shrink-0">
+        {hasDocument && (
+          // Touch devices have no Ctrl+Z, so undo/redo must always be one tap away.
+          <div className="flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
+            <button
+              type="button"
+              onClick={() => undo()}
+              disabled={!history.canUndo()}
+              title="Undo (Ctrl+Z)"
+              aria-label="Undo"
+              className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
+            >
+              <Undo2 size={14} />
+            </button>
+            <button
+              type="button"
+              onClick={() => redo()}
+              disabled={!history.canRedo()}
+              title="Redo (Ctrl+Shift+Z)"
+              aria-label="Redo"
+              className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
+            >
+              <Redo2 size={14} />
+            </button>
+          </div>
+        )}
         {hasDocument && (
           <button
             type="button"
