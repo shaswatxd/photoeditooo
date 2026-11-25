@@ -82,6 +82,9 @@ const LevelsModal = lazy(() =>
 const CurvesModal = lazy(() =>
   import('./components/modals/CurvesModal').then((m) => ({ default: m.CurvesModal }))
 );
+const LooksModal = lazy(() =>
+  import('./components/modals/LooksModal').then((m) => ({ default: m.LooksModal }))
+);
 const ColorGradingModal = lazy(() =>
   import('./components/modals/ColorGradingModal').then((m) => ({ default: m.ColorGradingModal }))
 );
@@ -705,6 +708,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
+        {store.modalOpen === 'looks' && <LooksModal />}
         {store.modalOpen === 'color-grading' && <ColorGradingModal />}
         {store.modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
         {store.modalOpen === 'liquify' && <LiquifyModal />}
