@@ -9,6 +9,7 @@ import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelper';
+import { flipLayerPixels, rotateLayerPixelsCW } from '../core/layerGeometry';
 import { loadGoogleFont } from '../utils/fontLoader';
 import { SmartSegmentation } from '../core/ai/SmartSegmentation';
 import {
@@ -1797,23 +1798,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === targetId);
       if (!layer || layer.locked || layer.lockPixels) return;
 
-      const tempCanvas = createCanvas(layer.width, layer.height);
-      const tempCtx = tempCanvas.getContext('2d');
-      if (!tempCtx) return;
-      tempCtx.drawImage(layer.canvas, 0, 0);
-
-      layer.ctx.save();
-      layer.ctx.clearRect(0, 0, layer.width, layer.height);
-      if (direction === 'horizontal') {
-        layer.ctx.translate(layer.width, 0);
-        layer.ctx.scale(-1, 1);
-      } else {
-        layer.ctx.translate(0, layer.height);
-        layer.ctx.scale(1, -1);
-      }
-      layer.ctx.drawImage(tempCanvas, 0, 0);
-      layer.ctx.restore();
-      layer.invalidateRenderCache();
+      flipLayerPixels(layer, direction);
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Flip ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'} (${layer.name})`);
@@ -1825,29 +1810,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === targetId);
       if (!layer || layer.locked || layer.lockPixels) return;
 
-      const origW = layer.width;
-      const origH = layer.height;
-      const tempCanvas = createCanvas(origW, origH);
-      const tempCtx = tempCanvas.getContext('2d');
-      if (!tempCtx) return;
-      tempCtx.drawImage(layer.canvas, 0, 0);
-
-      layer.canvas.width = origH;
-      layer.canvas.height = origW;
-      layer.width = origH;
-      layer.height = origW;
-
-      layer.ctx.save();
-      if (clockwise) {
-        layer.ctx.translate(origH, 0);
-        layer.ctx.rotate(Math.PI / 2);
-      } else {
-        layer.ctx.translate(0, origW);
-        layer.ctx.rotate(-Math.PI / 2);
-      }
-      layer.ctx.drawImage(tempCanvas, 0, 0);
-      layer.ctx.restore();
-      layer.invalidateRenderCache();
+      // Counter-clockwise is three clockwise quarter turns; the mask turns too.
+      for (let i = 0; i < (clockwise ? 1 : 3); i++) rotateLayerPixelsCW(layer);
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Rotate 90° ${clockwise ? 'CW' : 'CCW'} (${layer.name})`);

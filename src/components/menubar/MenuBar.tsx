@@ -4,6 +4,7 @@ import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
+import { flipLayerPixels, rotateLayerPixelsCW, rotatedLayerOrigin } from '../../core/layerGeometry';
 import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify } from '../common/ToastContainer';
@@ -148,138 +149,50 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     }
   };
 
+  // All four read the store fresh: a menu action that runs several steps would
+  // otherwise compute every step from the render-time snapshot.
   const flipActiveLayer = (direction: 'horizontal' | 'vertical') => {
-    if (!activeLayer || activeLayer.locked) return;
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = activeLayer.width;
-    tempCanvas.height = activeLayer.height;
-    const tempCtx = tempCanvas.getContext('2d');
-    if (!tempCtx) return;
-    tempCtx.drawImage(activeLayer.canvas, 0, 0);
-
-    activeLayer.ctx.save();
-    activeLayer.ctx.clearRect(0, 0, activeLayer.width, activeLayer.height);
-    if (direction === 'horizontal') {
-      activeLayer.ctx.translate(activeLayer.width, 0);
-      activeLayer.ctx.scale(-1, 1);
-    } else {
-      activeLayer.ctx.translate(0, activeLayer.height);
-      activeLayer.ctx.scale(1, -1);
-    }
-    activeLayer.ctx.drawImage(tempCanvas, 0, 0);
-    activeLayer.ctx.restore();
-
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Flip ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+    useEditorStore.getState().flipLayer(direction);
   };
 
-  const rotateActiveLayer90 = () => {
-    if (!activeLayer || activeLayer.locked) return;
-    const origW = activeLayer.width;
-    const origH = activeLayer.height;
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = origW;
-    tempCanvas.height = origH;
-    const tempCtx = tempCanvas.getContext('2d');
-    if (!tempCtx) return;
-    tempCtx.drawImage(activeLayer.canvas, 0, 0);
-
-    activeLayer.canvas.width = origH;
-    activeLayer.canvas.height = origW;
-    activeLayer.width = origH;
-    activeLayer.height = origW;
-
-    activeLayer.ctx.save();
-    activeLayer.ctx.translate(origH, 0);
-    activeLayer.ctx.rotate(Math.PI / 2);
-    activeLayer.ctx.drawImage(tempCanvas, 0, 0);
-    activeLayer.ctx.restore();
-
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory('Rotate 90° CW');
+  /** Turns the active layer clockwise by `quarterTurns` as one undo step. */
+  const rotateActiveLayer = (quarterTurns: 1 | 2 | 3) => {
+    const state = useEditorStore.getState();
+    const layer = state.layers.find((l) => l.id === state.activeLayerId);
+    if (!layer || layer.locked || layer.lockPixels) return;
+    for (let i = 0; i < quarterTurns; i++) rotateLayerPixelsCW(layer);
+    useEditorStore.setState({ layers: [...state.layers] });
+    state.pushHistory(quarterTurns === 2 ? 'Rotate 180°' : quarterTurns === 1 ? 'Rotate 90° CW' : 'Rotate 90° CCW');
   };
 
   const flipCanvas = (direction: 'horizontal' | 'vertical') => {
-    const docW = store.document.width;
-    const docH = store.document.height;
-
-    for (const l of store.layers) {
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = l.width;
-      tempCanvas.height = l.height;
-      const tCtx = tempCanvas.getContext('2d');
-      if (!tCtx) continue;
-      tCtx.drawImage(l.canvas, 0, 0);
-
-      l.ctx.save();
-      l.ctx.clearRect(0, 0, l.width, l.height);
-      if (direction === 'horizontal') {
-        l.ctx.translate(l.width, 0);
-        l.ctx.scale(-1, 1);
-        l.x = docW - (l.x + l.width);
-      } else {
-        l.ctx.translate(0, l.height);
-        l.ctx.scale(1, -1);
-        l.y = docH - (l.y + l.height);
-      }
-      l.ctx.drawImage(tempCanvas, 0, 0);
-      l.ctx.restore();
+    const state = useEditorStore.getState();
+    const { width: docW, height: docH } = state.document;
+    for (const l of state.layers) {
+      flipLayerPixels(l, direction);
+      if (direction === 'horizontal') l.x = docW - (l.x + l.width);
+      else l.y = docH - (l.y + l.height);
     }
-
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Flip Canvas ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+    useEditorStore.setState({ layers: [...state.layers] });
+    state.pushHistory(`Flip Canvas ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
   };
 
-  const rotateCanvas90 = (clockwise = true) => {
-    const oldW = store.document.width;
-    const oldH = store.document.height;
-    const newW = oldH;
-    const newH = oldW;
-
-    for (const l of store.layers) {
-      const origW = l.width;
-      const origH = l.height;
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = origW;
-      tempCanvas.height = origH;
-      const tCtx = tempCanvas.getContext('2d');
-      if (!tCtx) continue;
-      tCtx.drawImage(l.canvas, 0, 0);
-
-      l.canvas.width = origH;
-      l.canvas.height = origW;
-      l.width = origH;
-      l.height = origW;
-
-      l.ctx.save();
-      if (clockwise) {
-        l.ctx.translate(origH, 0);
-        l.ctx.rotate(Math.PI / 2);
-        const oldX = l.x;
-        const oldY = l.y;
-        l.x = oldH - (oldY + origH);
-        l.y = oldX;
-      } else {
-        l.ctx.translate(0, origW);
-        l.ctx.rotate(-Math.PI / 2);
-        const oldX = l.x;
-        const oldY = l.y;
-        l.x = oldY;
-        l.y = oldW - (oldX + origW);
-      }
-      l.ctx.drawImage(tempCanvas, 0, 0);
-      l.ctx.restore();
+  /** Turns the whole document clockwise by `quarterTurns` as one undo step. */
+  const rotateCanvas = (quarterTurns: 1 | 2 | 3) => {
+    const state = useEditorStore.getState();
+    const { width: docW, height: docH } = state.document;
+    for (const l of state.layers) {
+      const origin = rotatedLayerOrigin(l.x, l.y, l.width, l.height, docW, docH, quarterTurns);
+      for (let i = 0; i < quarterTurns; i++) rotateLayerPixelsCW(l);
+      l.x = origin.x;
+      l.y = origin.y;
     }
-
+    const swap = quarterTurns % 2 === 1;
     useEditorStore.setState({
-      document: {
-        ...store.document,
-        width: newW,
-        height: newH,
-      },
-      layers: [...store.layers],
+      document: { ...state.document, width: swap ? docH : docW, height: swap ? docW : docH },
+      layers: [...state.layers],
     });
-    store.pushHistory(clockwise ? 'Rotate 90° CW' : 'Rotate 90° CCW');
+    state.pushHistory(quarterTurns === 2 ? 'Rotate Canvas 180°' : quarterTurns === 1 ? 'Rotate Canvas 90° CW' : 'Rotate Canvas 90° CCW');
   };
 
   // 1. File Menu
@@ -570,22 +483,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         { divider: true },
         {
           label: 'Rotate 180°',
-          onClick: () => {
-            rotateActiveLayer90();
-            rotateActiveLayer90();
-          },
+          onClick: () => rotateActiveLayer(2),
         },
         {
           label: 'Rotate 90° Clockwise',
-          onClick: () => rotateActiveLayer90(),
+          onClick: () => rotateActiveLayer(1),
         },
         {
           label: 'Rotate 90° Counter-Clockwise',
-          onClick: () => {
-            rotateActiveLayer90();
-            rotateActiveLayer90();
-            rotateActiveLayer90();
-          },
+          onClick: () => rotateActiveLayer(3),
         },
         { divider: true },
         {
@@ -744,18 +650,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: '180°',
-          onClick: () => {
-            rotateCanvas90(true);
-            rotateCanvas90(true);
-          },
+          onClick: () => rotateCanvas(2),
         },
         {
           label: '90° Clockwise',
-          onClick: () => rotateCanvas90(true),
+          onClick: () => rotateCanvas(1),
         },
         {
           label: '90° Counter-Clockwise',
-          onClick: () => rotateCanvas90(false),
+          onClick: () => rotateCanvas(3),
         },
         { divider: true },
         {
