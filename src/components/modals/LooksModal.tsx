@@ -100,6 +100,10 @@ export const LooksModal: React.FC = () => {
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
   const origDataRef = useRef<ImageData | null>(null);
+  const prevTriggerRef = useRef<{ lookId: LookId | null; preview: boolean }>({
+    lookId: null,
+    preview: true,
+  });
 
   useEffect(() => {
     const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
@@ -107,6 +111,7 @@ export const LooksModal: React.FC = () => {
       setSelectedLookId(null);
       setIntensity(100);
       setPreview(true);
+      prevTriggerRef.current = { lookId: null, preview: true };
 
       const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
       const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
@@ -121,15 +126,38 @@ export const LooksModal: React.FC = () => {
   useEffect(() => {
     if (!activeLayer || !origDataRef.current || modalOpen !== 'looks') return;
 
+    const orig = origDataRef.current;
+    const prev = prevTriggerRef.current;
+    const immediate = prev.lookId !== selectedLookId || prev.preview !== preview;
+    prevTriggerRef.current = { lookId: selectedLookId, preview };
+
     if (!preview || !selectedLookId) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
+      activeLayer.ctx.putImageData(orig, 0, 0);
       useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
       return;
     }
 
-    const result = applyLook(origDataRef.current, selectedLookId, intensity);
-    activeLayer.ctx.putImageData(result, 0, 0);
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    const renderLook = () => {
+      const result = applyLook(orig, selectedLookId, intensity);
+      activeLayer.ctx.putImageData(result, 0, 0);
+      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    };
+
+    if (immediate) {
+      renderLook();
+      return;
+    }
+
+    // Debounce + rAF-coalesce rapid intensity slider drags on large photos.
+    let rafId: number | null = null;
+    const timerId = window.setTimeout(() => {
+      rafId = window.requestAnimationFrame(renderLook);
+    }, 45);
+
+    return () => {
+      window.clearTimeout(timerId);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, [selectedLookId, intensity, preview, activeLayer, modalOpen]);
 
   const selectedPreset = useMemo(
@@ -150,12 +178,15 @@ export const LooksModal: React.FC = () => {
       openModal(null);
       return;
     }
-    if (selectedPreset) {
+    if (selectedPreset && origDataRef.current) {
+      const result = applyLook(origDataRef.current, selectedPreset.id, intensity);
+      activeLayer.ctx.putImageData(result, 0, 0);
+      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
       pushHistory(`Look: ${selectedPreset.name}`);
     }
     origDataRef.current = null;
     openModal(null);
-  }, [activeLayer, selectedPreset, pushHistory, openModal]);
+  }, [activeLayer, selectedPreset, intensity, pushHistory, openModal]);
 
   if (modalOpen !== 'looks' || !activeLayer) return null;
 
