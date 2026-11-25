@@ -165,14 +165,14 @@ export const MobileBottomToolbar: React.FC = () => {
           <div
             onClick={() => setMoreOpen(false)}
             aria-hidden="true"
-            className="fixed inset-0 bg-black/60 backdrop-blur-2xs"
+            className="fixed inset-0 bg-black/60 backdrop-blur-2xs animate-backdrop-enter"
           />
 
           <div
             role="dialog"
             aria-modal="true"
             aria-label="All tools"
-            className="relative z-10 bg-pea-panel border-t border-pea-border rounded-t-xl shadow-2xl max-h-[78vh] flex flex-col pb-[env(safe-area-inset-bottom)]"
+            className="relative z-10 bg-pea-panel border-t border-pea-border rounded-t-xl shadow-modal max-h-[78vh] flex flex-col pb-[env(safe-area-inset-bottom)] animate-sheet-enter"
           >
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-pea-border bg-pea-darker rounded-t-xl">
               <span className="text-xs font-semibold text-pea-bright uppercase tracking-wider">
