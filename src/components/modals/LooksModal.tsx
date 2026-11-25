@@ -160,9 +160,9 @@ export const LooksModal: React.FC = () => {
   if (modalOpen !== 'looks' || !activeLayer) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto p-3">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto p-3 animate-backdrop-enter">
       <EscapeToCancel onEscape={handleCancel} />
-      <div className="w-[460px] max-w-full bg-pea-panel border border-pea-border shadow-2xl rounded-lg overflow-hidden flex flex-col text-xs text-pea-text select-none max-h-[88vh]">
+      <div className="w-[460px] max-w-full bg-pea-panel border border-pea-border shadow-modal rounded-xl overflow-hidden flex flex-col text-xs text-pea-text select-none max-h-[88vh] animate-modal-enter">
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">

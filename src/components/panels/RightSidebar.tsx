@@ -213,11 +213,11 @@ export const RightSidebar: React.FC = () => {
           {/* Backdrop */}
           <div
             onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 bg-black/60 backdrop-blur-2xs transition-opacity"
+            className="fixed inset-0 bg-black/60 backdrop-blur-2xs animate-backdrop-enter"
           />
 
           {/* Drawer container */}
-          <div className="relative ml-auto w-72 max-w-[85vw] h-full pb-[env(safe-area-inset-bottom)] shadow-2xl border-l border-pea-border z-10">
+          <div className="relative ml-auto w-72 max-w-[85vw] h-full pb-[env(safe-area-inset-bottom)] shadow-modal border-l border-pea-border z-10">
             {sidebarContent}
           </div>
         </div>
