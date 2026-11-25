@@ -3,6 +3,25 @@
 All notable changes to PhotoEditooo. The project follows a semantic-ish scheme: major for incompatible
 project-format changes, minor for feature sets, patch for fixes.
 
+## [Unreleased]
+
+### Added
+
+- **Undo/Redo buttons:** One-tap undo and redo in the tool options bar, enabled only when a step is available. Touch devices previously had to open the Edit menu.
+- **Multi-finger tap gestures:** Two-finger tap undoes and three-finger tap redoes on the canvas. Pinch-zoom, two-finger pan, and a finger joining a stroke late are never treated as taps (`src/core/tools/TouchTapGesture.ts`).
+- **Collapsible panel group:** The History / Color / Info / Histogram group can be collapsed to give the Layers panel the full sidebar height; the choice is remembered.
+
+### Fixed
+
+- **Stale deploys:** A tab opened before a deploy no longer crashes into the generic error screen when it lazy-loads a removed chunk. An empty editor reloads onto the new build; with a document open, an "updated" screen autosaves and reloads, and the work is offered for recovery (`src/utils/staleBuild.ts`).
+- **Missing static files:** `vercel.json` no longer rewrites missing `/assets/`, `/models/`, `/mediapipe/`, `/data/`, `/stock/`, and `/icons/` files to `index.html`, and the service worker never caches HTML under an asset URL.
+- **Stray paint on pinch:** The dab left by the first finger when a second finger starts a pinch is rolled back instead of staying on the layer without a history entry.
+- **Sample image claims:** The sample artwork no longer advertises RAW support or "60 FPS 4K HDR"; it lists features the editor has.
+- **Redo after in-place edits:** Redo restored the old image for 19 of 29 tested menu actions (every Filter menu item, Invert, Desaturate, Sepia, Threshold, Posterize, Auto Contrast, Fill, Clear Selection, Content-Aware Fill, flips). Those edits wrote pixels without bumping `contentVersion`, so history shared the previous step's pixels. `Layer` now counts writes on its 2D contexts and `HistoryManager.pushState` and the autosave serializer settle them first, which also stops autosave from saving stale pixels.
+- **Rotate 180°:** Image → Image Rotation → 180° produced an 800×1200 document with a misplaced layer (both turns read the pre-rotation size). Rotations and flips now read fresh state, record one history step (Rotate 180° / 90° CCW were two or three steps), and turn or mirror layer masks along with the pixels (`src/core/layerGeometry.ts`).
+- **Empty history steps:** Alt-clicking a Clone Stamp source, or painting on a locked layer, no longer records an empty step.
+- **Escape in dialogs:** Escape now cancels Layer Styles, Filter Gallery, Color Range, Color Grading, Select and Mask, Liquify, Stock Photos, Elements, and Social Resizer (previews are reverted), and editor shortcuts no longer run behind an open dialog. Escape used to clear the selection Select and Mask was refining.
+
 ## [2.2.0] — 2026-11-24
 
 ### Added
