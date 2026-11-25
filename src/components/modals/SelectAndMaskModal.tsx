@@ -5,6 +5,7 @@ import { createCanvas } from '../../utils/canvasHelper';
 import { notify } from '../common/ToastContainer';
 import { X, ZoomIn, ZoomOut, Maximize2, Wand2, Eye } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 type ViewMode = 'overlay' | 'on-black' | 'on-white' | 'black-white' | 'on-layers';
 type OutputMode = 'selection' | 'layer-mask' | 'new-layer';
 
@@ -260,6 +261,7 @@ export const SelectAndMaskModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[820px] max-w-[95vw] max-h-[92dvh] md:h-[560px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">

@@ -12,6 +12,7 @@ import {
   Check,
 } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 export const SocialResizerModal: React.FC = () => {
   const { modalOpen, openModal, document: doc, layers, pushHistory } =
     useEditorStore();
@@ -167,6 +168,7 @@ export const SocialResizerModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-4xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">

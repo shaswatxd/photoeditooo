@@ -13,6 +13,7 @@ import {
   RotateCw,
 } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 export interface StockPhoto {
   id: string;
   title: string;
@@ -615,6 +616,7 @@ export const StockPhotosModal: React.FC = () => {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none touch-manipulation"
       onClick={() => openModal(null)}
     >
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         onClick={(e) => e.stopPropagation()}
         className="bg-pea-darker border border-pea-border rounded-lg shadow-2xl flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"

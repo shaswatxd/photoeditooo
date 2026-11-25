@@ -324,6 +324,8 @@ export const ColorPickerModal: React.FC = () => {
     if (!colorPickerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Keeps a dialog underneath (e.g. Layer Styles) open.
+        e.preventDefault();
         closeColorPicker();
       } else if (e.key === 'Enter') {
         handleCommit();

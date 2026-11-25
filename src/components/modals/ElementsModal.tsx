@@ -30,6 +30,7 @@ import { runWithProgress } from '../../store/useProgressStore';
 import { sanitizeSvg } from '../../utils/sanitizeSvg';
 import { getErrorMessage } from '../../utils/logger';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 interface PlacementOptions {
   scalePercent: number;
   opacityPercent: number;
@@ -455,6 +456,7 @@ export const ElementsModal: React.FC = () => {
       className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-3 sm:p-6 animate-in fade-in duration-150 select-none"
       onClick={() => openModal(null)}
     >
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-5xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}

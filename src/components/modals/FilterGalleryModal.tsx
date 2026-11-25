@@ -10,6 +10,7 @@ import { runWithProgress } from '../../store/useProgressStore';
 import { notify } from '../common/ToastContainer';
 import { X, ZoomIn, ZoomOut, Maximize2, Sliders, Loader2 } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 interface FilterCategory {
   name: string;
   filters: { id: FilterId; label: string }[];
@@ -299,6 +300,7 @@ export const FilterGalleryModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
+      <EscapeToCancel onEscape={handleCancel} />
       <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[540px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">

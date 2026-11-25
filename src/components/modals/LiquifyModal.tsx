@@ -17,6 +17,7 @@ import {
   ArrowLeftRight,
 } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 export const LiquifyModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
   const openModal = useEditorStore((state) => state.openModal);
@@ -278,6 +279,7 @@ export const LiquifyModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[900px] max-w-[96vw] max-h-[92dvh] md:h-[600px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
