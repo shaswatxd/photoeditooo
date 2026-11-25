@@ -26,13 +26,23 @@ const MIME = {
   '.xml': 'application/xml',
 };
 
+const STATIC_PREFIXES = ['/assets/', '/models/', '/mediapipe/', '/data/', '/stock/', '/icons/'];
+
 const server = createServer((req, res) => {
   if ((req.url || '').startsWith('/api/')) {
     handler(req, res);
     return;
   }
-  const distPath = join(DIST, decodeURIComponent((req.url || '/').split('?')[0]));
-  const file = existsSync(distPath) && statSync(distPath).isFile() ? distPath : join(DIST, 'index.html');
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  const distPath = join(DIST, urlPath);
+  const found = existsSync(distPath) && statSync(distPath).isFile();
+  // Mirrors vercel.json: missing static files 404 instead of falling back to the SPA.
+  if (!found && STATIC_PREFIXES.some((prefix) => urlPath.startsWith(prefix))) {
+    res.statusCode = 404;
+    res.end('Not found');
+    return;
+  }
+  const file = found ? distPath : join(DIST, 'index.html');
   res.statusCode = 200;
   res.setHeader('Content-Type', MIME[extname(file)] || 'application/octet-stream');
   createReadStream(file).pipe(res);

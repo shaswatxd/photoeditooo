@@ -53,7 +53,10 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(request);
         if (cached) return cached;
         const response = await fetch(request);
-        if (response.ok) {
+        // Never store an HTML page under a script/model URL: an SPA fallback for a
+        // missing file would otherwise be served from cache for that URL forever.
+        const isHtml = (response.headers.get('content-type') || '').includes('text/html');
+        if (response.ok && !isHtml) {
           cache.put(request, response.clone()).catch(() => undefined);
         }
         return response;
