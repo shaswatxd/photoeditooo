@@ -46,6 +46,7 @@ import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
+import { isUnloadPromptSuppressed } from './utils/staleBuild';
 
 const NewDocumentModal = lazy(() =>
   import('./components/modals/NewDocumentModal').then((m) => ({ default: m.NewDocumentModal }))
@@ -240,7 +241,7 @@ export const App: React.FC = () => {
   // Native warning when closing the tab with unsaved work.
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!useEditorStore.getState().isDirty) return;
+      if (!useEditorStore.getState().isDirty || isUnloadPromptSuppressed()) return;
       e.preventDefault();
       e.returnValue = '';
     };
