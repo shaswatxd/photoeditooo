@@ -83,9 +83,24 @@ describe('Levels and Curves Color Engine', () => {
       { x: 255, y: 255 },
     ]);
     expect(lut.length).toBe(256);
-    expect(lut[0]).toBe(0);
-    expect(lut[128]).toBe(128);
-    expect(lut[255]).toBe(255);
+    // Every entry, not just the midpoint: an eased S-curve also passes 0/128/255.
+    for (let i = 0; i < 256; i++) expect(lut[i]).toBe(i);
+  });
+
+  it('keeps a straight two-point curve straight and never overshoots between points', () => {
+    const line = Adjustments.createCurveLut([
+      { x: 0, y: 50 },
+      { x: 255, y: 200 },
+    ]);
+    for (let i = 0; i < 256; i++) expect(Math.abs(line[i] - (50 + (150 * i) / 255))).toBeLessThanOrEqual(0.5);
+
+    const curve = Adjustments.createCurveLut([
+      { x: 0, y: 0 },
+      { x: 64, y: 40 },
+      { x: 192, y: 215 },
+      { x: 255, y: 255 },
+    ]);
+    for (let i = 1; i < 256; i++) expect(curve[i]).toBeGreaterThanOrEqual(curve[i - 1]);
   });
 
   it('should interpolate S-curve for contrast boost correctly', () => {
