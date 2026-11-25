@@ -60,7 +60,9 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
         aria-haspopup="menu"
         aria-expanded={isOpen}
         onClick={onToggle}
-        onMouseEnter={onMouseEnter}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') onMouseEnter?.();
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && isOpen) {
             e.preventDefault();
@@ -103,8 +105,12 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
               <div
                 key={idx}
                 className="relative"
-                onMouseEnter={() => hasSub && setHoveredSubmenuIdx(idx)}
-                onMouseLeave={() => hasSub && setHoveredSubmenuIdx(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse' && hasSub) setHoveredSubmenuIdx(idx);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === 'mouse' && hasSub) setHoveredSubmenuIdx(null);
+                }}
               >
                 <button
                   type="button"
