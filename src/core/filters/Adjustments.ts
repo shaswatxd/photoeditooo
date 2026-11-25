@@ -489,7 +489,12 @@ export class Adjustments {
   }
 
   /**
-   * Creates a monotonic cubic spline 256-byte LUT for Curves adjustments.
+   * Creates a 256-entry Curves LUT with monotone cubic (Fritsch–Carlson)
+   * interpolation: a straight line through two points stays straight (the
+   * default diagonal is an exact identity), and more points give a smooth
+   * curve that never overshoots between them. The previous cosine easing
+   * bent even the untouched diagonal into an S-curve, so OK in an untouched
+   * Curves dialog raised contrast.
    */
   public static createCurveLut(points: { x: number; y: number }[]): Uint8Array {
     const lut = new Uint8Array(256);
@@ -498,30 +503,72 @@ export class Adjustments {
       return lut;
     }
 
-    // Sort control points by x
+    // Sorted, with duplicate x values collapsed (the later point wins).
     const sorted = [...points].sort((a, b) => a.x - b.x);
-
-    // Linear piecewise interpolation between control points with clamping
-    for (let i = 0; i < 256; i++) {
-      if (i <= sorted[0].x) {
-        lut[i] = Math.max(0, Math.min(255, Math.round(sorted[0].y)));
-      } else if (i >= sorted[sorted.length - 1].x) {
-        lut[i] = Math.max(0, Math.min(255, Math.round(sorted[sorted.length - 1].y)));
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const p of sorted) {
+      if (xs.length > 0 && p.x === xs[xs.length - 1]) {
+        ys[ys.length - 1] = p.y;
       } else {
-        // Find segment
-        for (let s = 0; s < sorted.length - 1; s++) {
-          const p1 = sorted[s];
-          const p2 = sorted[s + 1];
-          if (i >= p1.x && i <= p2.x) {
-            const t = (i - p1.x) / (p2.x - p1.x);
-            // Smooth cosine / hermite curve interpolation
-            const smoothT = (1 - Math.cos(t * Math.PI)) / 2;
-            const y = p1.y + smoothT * (p2.y - p1.y);
-            lut[i] = Math.max(0, Math.min(255, Math.round(y)));
-            break;
-          }
-        }
+        xs.push(p.x);
+        ys.push(p.y);
       }
+    }
+    const n = xs.length;
+    const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+
+    if (n === 1) {
+      lut.fill(clamp(ys[0]));
+      return lut;
+    }
+
+    const slopes: number[] = [];
+    for (let k = 0; k < n - 1; k++) slopes.push((ys[k + 1] - ys[k]) / (xs[k + 1] - xs[k]));
+
+    const tangents: number[] = new Array(n);
+    tangents[0] = slopes[0];
+    tangents[n - 1] = slopes[n - 2];
+    for (let k = 1; k < n - 1; k++) {
+      tangents[k] = slopes[k - 1] * slopes[k] <= 0 ? 0 : (slopes[k - 1] + slopes[k]) / 2;
+    }
+    for (let k = 0; k < n - 1; k++) {
+      if (slopes[k] === 0) {
+        tangents[k] = 0;
+        tangents[k + 1] = 0;
+        continue;
+      }
+      const a = tangents[k] / slopes[k];
+      const b = tangents[k + 1] / slopes[k];
+      const h = a * a + b * b;
+      if (h > 9) {
+        const tau = 3 / Math.sqrt(h);
+        tangents[k] = tau * a * slopes[k];
+        tangents[k + 1] = tau * b * slopes[k];
+      }
+    }
+
+    let seg = 0;
+    for (let i = 0; i < 256; i++) {
+      if (i <= xs[0]) {
+        lut[i] = clamp(ys[0]);
+        continue;
+      }
+      if (i >= xs[n - 1]) {
+        lut[i] = clamp(ys[n - 1]);
+        continue;
+      }
+      while (seg < n - 2 && i > xs[seg + 1]) seg++;
+      const span = xs[seg + 1] - xs[seg];
+      const t = (i - xs[seg]) / span;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const y =
+        (2 * t3 - 3 * t2 + 1) * ys[seg] +
+        (t3 - 2 * t2 + t) * span * tangents[seg] +
+        (-2 * t3 + 3 * t2) * ys[seg + 1] +
+        (t3 - t2) * span * tangents[seg + 1];
+      lut[i] = clamp(y);
     }
 
     return lut;
