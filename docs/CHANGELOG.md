@@ -5,6 +5,13 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Fixed (since the previous unreleased batch)
+
+- **Curves changed the image when untouched:** the curve between control points used cosine easing, so even the default diagonal was an S-curve. OK in an untouched Curves dialog raised contrast across the layer. Curves now use monotone cubic (Fritsch–Carlson) interpolation. A straight line stays straight, and curves with more points never overshoot between them. Existing Curves adjustment layers now render as their points describe, which is slightly less contrasty than before.
+- **Selections are undo steps:** Rectangular and Elliptical Marquee, Lasso (freehand and polygonal) and Magic Wand now record history steps, like Quick Selection already did. Deselect (Ctrl+D, Escape, Select and Edit menus, context menu, command palette) is one undoable step that restores the selection.
+- **No empty steps from untouched dialogs:** OK or Apply in Levels, Curves, Adjustments, Color Grading, Layer Styles and Canvas Size no longer records a step when nothing changed. A step that undo could not tell apart from the current state is skipped (`HistoryManager` `skipIfUnchanged`), and doing so never discards the redo branch.
+- **Trim:** reports "Nothing to trim" instead of claiming success when there are no transparent borders.
+
 ### Added
 
 - **Undo/Redo buttons:** One-tap undo and redo in the tool options bar, enabled only when a step is available. Touch devices previously had to open the Edit menu.
