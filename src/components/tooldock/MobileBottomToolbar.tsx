@@ -1,0 +1,245 @@
+import React, { useState } from 'react';
+import { useEditorStore } from '../../store/useEditorStore';
+import { ToolType } from '../../types/editor';
+import { ColorSwatches } from './ColorSwatches';
+import { EscapeToCancel } from '../common/EscapeToCancel';
+import {
+  useToolItems,
+  isToolItemActive,
+  resolveToolSelection,
+} from './toolDefinitions';
+import {
+  Move,
+  Paintbrush,
+  Eraser,
+  SquareDashed,
+  Crop,
+  Type,
+  Undo2,
+  Redo2,
+  Layers,
+  MoreHorizontal,
+  X,
+} from 'lucide-react';
+
+interface QuickBarTool {
+  id: ToolType;
+  label: string;
+  icon: React.ReactNode;
+}
+
+const PRIMARY_TOOLS: QuickBarTool[] = [
+  { id: 'move', label: 'Move Tool', icon: <Move size={18} /> },
+  { id: 'brush', label: 'Brush Tool', icon: <Paintbrush size={18} /> },
+  { id: 'eraser', label: 'Eraser Tool', icon: <Eraser size={18} /> },
+  { id: 'marquee-rect', label: 'Marquee Selection', icon: <SquareDashed size={18} /> },
+  { id: 'crop', label: 'Crop Tool', icon: <Crop size={18} /> },
+  { id: 'text', label: 'Type Tool', icon: <Type size={18} /> },
+];
+
+/**
+ * Fixed-slot bottom action bar shown below the `md` (768px) breakpoint.
+ * Keeps primary tools, Undo/Redo, Layers toggle, and a "More" sheet of all tools
+ * within thumb reach without overlapping the viewport.
+ */
+export const MobileBottomToolbar: React.FC = () => {
+  const {
+    activeTool,
+    setActiveTool,
+    hasDocument,
+    history,
+    historyEntries: _historyEntries,
+    undo,
+    redo,
+    isSidebarOpen,
+    setSidebarOpen,
+    rightSidebarTab,
+    setRightSidebarTab,
+    quickMaskMode,
+    toggleQuickMask,
+  } = useEditorStore();
+
+  const [moreOpen, setMoreOpen] = useState(false);
+  const allTools = useToolItems(18);
+
+  const canUndo = hasDocument && history.canUndo();
+  const canRedo = hasDocument && history.canRedo();
+  const layersOpen = isSidebarOpen && rightSidebarTab === 'layers';
+
+  const handleSelectTool = (itemId: ToolType) => {
+    setActiveTool(resolveToolSelection(itemId, activeTool));
+    setMoreOpen(false);
+  };
+
+  return (
+    <>
+      <nav
+        aria-label="Mobile toolbar"
+        className="md:hidden h-14 bg-pea-darker border-t border-pea-border flex items-center px-1.5 shrink-0 select-none z-40"
+      >
+        <div className="flex-1 min-w-0 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
+          {PRIMARY_TOOLS.map((tool) => {
+            const isActive = isToolItemActive(tool.id, activeTool);
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => handleSelectTool(tool.id)}
+                aria-label={tool.label}
+                aria-pressed={isActive}
+                title={tool.label}
+                className={`min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer touch-manipulation ${
+                  isActive
+                    ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
+                    : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
+                }`}
+              >
+                {tool.icon}
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => undo()}
+            disabled={!canUndo}
+            aria-label="Undo"
+            title="Undo"
+            className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
+          >
+            <Undo2 size={18} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => redo()}
+            disabled={!canRedo}
+            aria-label="Redo"
+            title="Redo"
+            className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
+          >
+            <Redo2 size={18} />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-0.5 pl-1 ml-1 border-l border-pea-border shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setRightSidebarTab('layers');
+              setSidebarOpen(!layersOpen);
+            }}
+            aria-label="Layers panel"
+            aria-pressed={layersOpen}
+            title="Layers"
+            className={`min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer touch-manipulation ${
+              layersOpen
+                ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
+                : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
+            }`}
+          >
+            <Layers size={18} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-label="More tools"
+            aria-expanded={moreOpen}
+            title="More tools"
+            className={`min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer touch-manipulation ${
+              moreOpen
+                ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
+                : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
+            }`}
+          >
+            <MoreHorizontal size={18} />
+          </button>
+        </div>
+      </nav>
+
+      {/* Bottom sheet with full tool list, ColorSwatches, and Quick Mask */}
+      {moreOpen && (
+        <div className="fixed inset-0 z-[155] flex flex-col justify-end md:hidden">
+          <EscapeToCancel onEscape={() => setMoreOpen(false)} />
+          <div
+            onClick={() => setMoreOpen(false)}
+            aria-hidden="true"
+            className="fixed inset-0 bg-black/60 backdrop-blur-2xs"
+          />
+
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="All tools"
+            className="relative z-10 bg-pea-panel border-t border-pea-border rounded-t-xl shadow-2xl max-h-[78vh] flex flex-col pb-[env(safe-area-inset-bottom)]"
+          >
+            <div className="flex items-center justify-between px-4 py-2.5 border-b border-pea-border bg-pea-darker rounded-t-xl">
+              <span className="text-xs font-semibold text-pea-bright uppercase tracking-wider">
+                All Tools
+              </span>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="Close tools sheet"
+                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-pea-text hover:text-pea-bright rounded-sm cursor-pointer touch-manipulation"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-3 overflow-y-auto grid grid-cols-3 gap-2">
+              {allTools.map((t) => {
+                const isActive = isToolItemActive(t.id, activeTool);
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => handleSelectTool(t.id)}
+                    aria-label={t.label}
+                    aria-pressed={isActive}
+                    className={`min-h-[48px] px-2.5 py-2 rounded-md border flex items-center gap-2 text-left text-xs transition-colors cursor-pointer touch-manipulation ${
+                      isActive
+                        ? 'bg-pea-hover text-pea-bright border-pea-accent font-medium'
+                        : 'bg-pea-darker/60 text-pea-text border-pea-border hover:bg-pea-hover hover:text-pea-bright'
+                    }`}
+                  >
+                    <span className="shrink-0">{t.icon}</span>
+                    <span className="truncate">{t.label.replace(/ Tool$/, '')}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="px-4 py-3 border-t border-pea-border bg-pea-darker/70 flex items-center justify-between gap-4">
+              <div className="flex items-center">
+                <ColorSwatches />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  toggleQuickMask();
+                  setMoreOpen(false);
+                }}
+                aria-label={quickMaskMode ? 'Exit Quick Mask Mode' : 'Enter Quick Mask Mode'}
+                aria-pressed={quickMaskMode}
+                className={`min-h-[44px] px-3 py-2 rounded-md border flex items-center gap-2 text-xs transition-colors cursor-pointer touch-manipulation ${
+                  quickMaskMode
+                    ? 'bg-red-500/20 text-red-400 border-red-500/40'
+                    : 'bg-pea-panel text-pea-text border-pea-border hover:text-pea-bright'
+                }`}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" />
+                  <circle cx="12" cy="12" r="5" fill={quickMaskMode ? 'currentColor' : 'none'} />
+                </svg>
+                <span>Quick Mask</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+};
