@@ -179,7 +179,11 @@ describe('Stability hardening: undo releases live canvases (F8)', () => {
 
     const live = useEditorStore.getState().layers[0];
     store.pushHistory('Open');
-    live.ctx.fillRect(0, 0, 8, 8);
+    // A real pixel change: the test canvas mock paints fillRect white on the
+    // white background, which history now correctly treats as no change.
+    const dab = live.ctx.getImageData(0, 0, 8, 8);
+    dab.data.fill(0);
+    live.ctx.putImageData(dab, 0, 0);
     live.invalidateRenderCache();
     store.pushHistory('Paint');
 

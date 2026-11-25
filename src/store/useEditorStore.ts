@@ -79,6 +79,10 @@ export interface EditorStore {
   history: HistoryManager;
   historyEntries: HistoryEntry[];
   selectionMask: SelectionMask;
+  /** Clears the selection as one undoable step (no-op without a selection). */
+  deselect: () => void;
+  /** Records a selection change made directly on `selectionMask` as one undo step. */
+  commitSelection: (label: string) => void;
 
   // Quick Mask Mode
   quickMaskMode: boolean;
@@ -288,7 +292,8 @@ export interface EditorStore {
   strokeSelection: (color?: string, width?: number) => void;
   executeCrop: (rect: Rect) => void;
   resampleDocument: (newWidth: number, newHeight: number, quality?: 'bilinear' | 'nearest') => void;
-  trimDocument: (basedOn?: 'transparent' | 'top-left') => void;
+  /** 'unchanged' when there was nothing to trim, 'empty' when nothing is visible. */
+  trimDocument: (basedOn?: 'transparent' | 'top-left') => 'trimmed' | 'unchanged' | 'empty';
   copyMerged: () => Promise<void>;
   pasteInPlace: () => Promise<void>;
 
@@ -845,10 +850,17 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const target = state.layers.find((l) => l.id === id);
       if (!target) return;
       target.styles = JSON.parse(JSON.stringify(styles));
-      history.pushState(`Layer Styles (${target.name})`, state.layers, state.activeLayerId);
+      const recorded = history.pushState(
+        `Layer Styles (${target.name})`,
+        state.layers,
+        state.activeLayerId,
+        undefined,
+        undefined,
+        { skipIfUnchanged: true }
+      );
       set({
         layers: [...state.layers],
-        historyEntries: history.getEntries(),
+        ...(recorded ? { historyEntries: history.getEntries() } : {}),
       });
     },
 
@@ -2683,14 +2695,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     trimDocument: (basedOn: 'transparent' | 'top-left' = 'transparent') => {
       const state = get();
-      if (!state.hasDocument || state.layers.length === 0) return;
+      if (!state.hasDocument || state.layers.length === 0) return 'empty';
 
       const docW = state.document.width;
       const docH = state.document.height;
 
       const tempCanvas = createCanvas(docW, docH);
       const tempCtx = tempCanvas.getContext('2d', { willReadFrequently: true });
-      if (!tempCtx) return;
+      if (!tempCtx) return 'unchanged';
 
       Compositor.compositeLayers(state.layers, tempCtx, docW, docH, true);
       const imgData = tempCtx.getImageData(0, 0, docW, docH);
@@ -2721,14 +2733,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
 
       if (maxX < minX || maxY < minY) {
-        return;
+        return 'empty';
       }
 
       const nw = maxX - minX + 1;
       const nh = maxY - minY + 1;
 
       if (nw === docW && nh === docH && minX === 0 && minY === 0) {
-        return;
+        return 'unchanged';
       }
 
       for (const layer of state.layers) {
@@ -2783,6 +2795,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       state.pushHistory(`Trim Canvas: ${nw}×${nh}`);
       state.fitToScreen();
+      return 'trimmed';
     },
 
     copyMerged: async () => {
@@ -3125,7 +3138,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         ]);
       }
 
-      history.pushState(
+      const recorded = history.pushState(
         description,
         state.layers,
         state.activeLayerId,
@@ -3134,12 +3147,26 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         {
           ...(beforePixels ? { beforePixels } : {}),
           selection: state.selectionMask.captureSnapshot(state.document.width, state.document.height),
+          skipIfUnchanged: true,
         }
       );
-      set({
-        historyEntries: history.getEntries(),
-        isDirty: true,
-      });
+      // Still dirty when nothing was recorded: some edits (paths, guides) live
+      // outside history and rely on this call for the unsaved-changes warning.
+      set(recorded ? { historyEntries: history.getEntries(), isDirty: true } : { isDirty: true });
+    },
+
+    deselect: () => {
+      const state = get();
+      if (!state.selectionMask.hasSelection()) return;
+      state.selectionMask.clear();
+      set({ selectionMask: state.selectionMask });
+      get().pushHistory('Deselect');
+    },
+
+    commitSelection: (label) => {
+      const state = get();
+      set({ selectionMask: state.selectionMask });
+      get().pushHistory(label);
     },
 
     undo: () => {

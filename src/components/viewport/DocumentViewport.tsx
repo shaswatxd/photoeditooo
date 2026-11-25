@@ -198,7 +198,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               state.document.width,
               state.document.height
             );
-            useEditorStore.setState({ selectionMask: state.selectionMask });
+            state.commitSelection('Polygonal Lasso');
           }
           return [];
         });
@@ -509,7 +509,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           store.document.width,
           store.document.height
         );
-        useEditorStore.setState({ selectionMask: store.selectionMask });
+        store.commitSelection('Magic Wand');
         showToast(`Selected ${selBox.width}×${selBox.height}px region (Press Del to clear)`);
       } else {
         showToast('No matching color region found');
@@ -761,7 +761,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               store.document.width,
               store.document.height
             );
-            useEditorStore.setState({ selectionMask: store.selectionMask });
+            store.commitSelection('Polygonal Lasso');
             setLassoPoints([]);
             setIsToolActive(false);
             return;
@@ -1218,7 +1218,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.commitSelection('Rectangular Marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
       const draft = new SelectionMask();
@@ -1234,7 +1234,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.commitSelection('Elliptical Marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
       const draft = new SelectionMask();
@@ -1245,7 +1245,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.commitSelection('Lasso');
       setLassoPoints([]);
     } else if (store.activeTool.startsWith('shape-') && (dragSelectionRect || startPoint)) {
       const shapeType: ShapeType =
@@ -1462,10 +1462,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             label: 'Deselect',
             shortcut: 'Ctrl+D',
             disabled: !hasSel,
-            onClick: () => {
-              state.selectionMask.clear();
-              useEditorStore.setState({ selectionMask: state.selectionMask });
-            },
+            onClick: () => state.deselect(),
           },
           {
             label: 'Inverse',

@@ -1052,6 +1052,24 @@ export class Layer {
     this.shapeData = undefined;
   }
 
+  /** Every user-visible property (not pixels), for "did anything change?" checks. */
+  public propertySignature(): string {
+    // Only enabled effects change what is drawn; the Layer Styles dialog writes
+    // every effect (disabled ones included) even when nothing was touched.
+    const effectiveStyles = Object.fromEntries(
+      Object.entries(this.styles ?? {}).filter(([, style]) => (style as { enabled?: boolean } | undefined)?.enabled)
+    );
+    return JSON.stringify({ ...this.optionsForCopy(this.id, this.name), styles: effectiveStyles });
+  }
+
+  /**
+   * True when this live layer's pixels and mask are exactly what `snapshot`
+   * holds, judged by version (call `settlePixelWrites()` first).
+   */
+  public hasSamePixelsAs(snapshot: Layer): boolean {
+    return this.canSharePixelsWith(snapshot) && !this.dirtyRegion;
+  }
+
   private optionsForCopy(id: string | undefined, name: string): LayerOptions {
     return {
       id: id || undefined,

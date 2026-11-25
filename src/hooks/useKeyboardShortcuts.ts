@@ -190,7 +190,7 @@ export function useKeyboardShortcuts() {
       // Deselect (Ctrl+D)
       if (isCtrl && (e.key === 'd' || e.key === 'D')) {
         e.preventDefault();
-        store.selectionMask.clear();
+        store.deselect();
         return;
       }
 
@@ -326,7 +326,7 @@ export function useKeyboardShortcuts() {
         }
         if (store.selectionMask.hasSelection()) {
           e.preventDefault();
-          store.selectionMask.clear();
+          store.deselect();
           return;
         }
       }
