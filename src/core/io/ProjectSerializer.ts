@@ -444,6 +444,9 @@ export class ProjectSerializer {
     const serializedLayers: SerializedLayer[] = [];
     for (let i = 0; i < project.layers.length; i++) {
       const layer = project.layers[i];
+      // The encode cache is keyed on contentVersion; an in-place edit that never
+      // bumped it would otherwise autosave the previous pixels.
+      layer.settlePixelWrites();
       const serialized = this.serializeLayerProps(layer);
       serialized.dataUrl = await this.encodeCanvasIncremental(layer.canvas, layer.contentVersion);
       if (layer.maskCanvas) {

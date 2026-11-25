@@ -132,6 +132,11 @@ export class HistoryManager {
       }
     }
 
+    // In-place edits that never bumped contentVersion would otherwise be
+    // mistaken for unchanged layers, and the new step would share the previous
+    // step's pixels (redo then restores the old image).
+    for (const layer of layers) layer.settlePixelWrites();
+
     const previous = this.entries[this.entries.length - 1] ?? null;
     const previousById = new Map<string, Layer>();
     if (previous) {

@@ -3,6 +3,54 @@ import { layoutCurvedText, layoutWarpedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 import { applyFilterToPixels, type FilterId } from './workers/filterJob';
 
+const WRITE_EPOCH = Symbol('photoeditooo.writeEpoch');
+type TrackedContext = CanvasRenderingContext2D & { [WRITE_EPOCH]?: number };
+
+/** Context methods that change pixels. */
+const PIXEL_WRITING_METHODS = [
+  'putImageData',
+  'drawImage',
+  'fillRect',
+  'clearRect',
+  'fill',
+  'stroke',
+  'fillText',
+  'strokeText',
+  'reset',
+] as const;
+
+/**
+ * Counts pixel writes on a 2D context (idempotent). Many edits change a layer
+ * in place with `putImageData`/`drawImage` and never call
+ * `invalidateRenderCache()`; history then shared the *previous* step's pixels
+ * for the new step, so redo restored the old image. Counting writes lets
+ * `settlePixelWrites()` catch every such edit without touching each call site.
+ */
+export function trackContextWrites<T extends CanvasRenderingContext2D | null>(ctx: T): T {
+  if (!ctx) return ctx;
+  const tracked = ctx as TrackedContext;
+  if (tracked[WRITE_EPOCH] !== undefined) return ctx;
+  tracked[WRITE_EPOCH] = 0;
+  const methods = ctx as unknown as Record<string, unknown>;
+  for (const name of PIXEL_WRITING_METHODS) {
+    const original = methods[name];
+    if (typeof original !== 'function') continue;
+    Object.defineProperty(ctx, name, {
+      configurable: true,
+      writable: true,
+      value: (...args: unknown[]) => {
+        tracked[WRITE_EPOCH] = (tracked[WRITE_EPOCH] ?? 0) + 1;
+        return (original as (...a: unknown[]) => unknown).apply(ctx, args);
+      },
+    });
+  }
+  return ctx;
+}
+
+function writeEpoch(ctx: CanvasRenderingContext2D | null): number {
+  return ctx ? ((ctx as TrackedContext)[WRITE_EPOCH] ?? 0) : 0;
+}
+
 export interface LayerOptions {
   id?: string;
   name: string;
@@ -105,7 +153,13 @@ export class Layer {
   public colorLabel: LayerColorLabel;
   public maskEnabled: boolean;
   public maskCanvas: HTMLCanvasElement | null = null;
-  public maskCtx: CanvasRenderingContext2D | null = null;
+  private _maskCtx: CanvasRenderingContext2D | null = null;
+  public get maskCtx(): CanvasRenderingContext2D | null {
+    return this._maskCtx;
+  }
+  public set maskCtx(value: CanvasRenderingContext2D | null) {
+    this._maskCtx = trackContextWrites(value);
+  }
   public editingTarget: 'layer' | 'mask' = 'layer';
   public adjustment?: AdjustmentData;
   public textData?: TextData;
@@ -113,7 +167,19 @@ export class Layer {
   /** Non-destructive filter stack, applied in order before the layer mask. */
   public filters: SmartFilter[] = [];
   public canvas: HTMLCanvasElement;
-  public ctx: CanvasRenderingContext2D;
+  private _ctx!: CanvasRenderingContext2D;
+  /** Every context assigned here is write-tracked, whoever assigns it. */
+  public get ctx(): CanvasRenderingContext2D {
+    return this._ctx;
+  }
+  public set ctx(value: CanvasRenderingContext2D) {
+    this._ctx = trackContextWrites(value);
+  }
+  /** Write counts (and the contexts they belong to) that `contentVersion` already reflects. */
+  private settledCtx: CanvasRenderingContext2D | null = null;
+  private settledEpoch = 0;
+  private settledMaskCtx: CanvasRenderingContext2D | null = null;
+  private settledMaskEpoch = 0;
 
   /**
    * Bumped whenever pixel or mask content changes. Cached render buffers are
@@ -192,6 +258,7 @@ export class Layer {
       this.maskEnabled = shared.maskEnabled;
       this.contentVersion = shared.contentVersion;
       this.contentCanvas = shared.canvas;
+      this.markWritesSettled();
       return;
     }
 
@@ -208,6 +275,7 @@ export class Layer {
     } else if (this.type === 'shape' && this.shapeData) {
       this.renderShapeLayer();
     }
+    this.markWritesSettled();
   }
 
   public setVisible(visible: boolean): void {
@@ -265,6 +333,33 @@ export class Layer {
     this.contentCanvas = this.canvas;
     this.maskAlphaCanvas = null;
     this.maskAlphaVersion = -1;
+    this.markWritesSettled();
+  }
+
+  /** Records that `contentVersion` describes everything written so far. */
+  private markWritesSettled(): void {
+    this.settledCtx = this._ctx;
+    this.settledEpoch = writeEpoch(this._ctx);
+    this.settledMaskCtx = this._maskCtx;
+    this.settledMaskEpoch = writeEpoch(this._maskCtx);
+  }
+
+  /**
+   * Bumps `contentVersion` if pixels or mask were written since it was last
+   * bumped. Called before anything that trusts the version (history sharing,
+   * autosave encoding). Returns true when the version changed.
+   */
+  public settlePixelWrites(): boolean {
+    if (
+      this.settledCtx === this._ctx &&
+      this.settledEpoch === writeEpoch(this._ctx) &&
+      this.settledMaskCtx === this._maskCtx &&
+      this.settledMaskEpoch === writeEpoch(this._maskCtx)
+    ) {
+      return false;
+    }
+    this.invalidateRenderCache();
+    return true;
   }
 
   /**
@@ -1004,6 +1099,8 @@ export class Layer {
       }
     }
 
+    // The copied pixels are exactly what the copied version describes.
+    clone.markWritesSettled();
     return clone;
   }
 

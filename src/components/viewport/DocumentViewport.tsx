@@ -435,11 +435,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         setPanStart({ x: e.clientX - store.pan.x, y: e.clientY - store.pan.y });
         return;
       }
+      // A refused edit must not leave the tool armed: pointer-up would record
+      // an empty history step for an edit that never happened.
+      setIsToolActive(false);
       showToast('Cannot modify locked layer');
       return;
     }
 
     if (activeLayer.lockPosition && store.activeTool === 'move') {
+      setIsToolActive(false);
       showToast('Layer position is locked');
       return;
     }
@@ -450,6 +454,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.activeTool
       )
     ) {
+      setIsToolActive(false);
       showToast('Layer image pixels are locked');
       return;
     }
@@ -678,12 +683,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Clone Stamp tool
     if (store.activeTool === 'clone-stamp') {
+      // Neither branch paints, so neither may leave a stroke open: pointer-up
+      // would otherwise record an empty "Clone Stamp" history step.
       if (e.altKey) {
         toolsRef.current.clone.setSource(docPos.x, docPos.y);
+        discardInProgressStroke();
+        setIsToolActive(false);
         showToast(`Clone stamp source set to (${Math.round(docPos.x)}, ${Math.round(docPos.y)})`);
         return;
       }
       if (!toolsRef.current.clone.hasSource()) {
+        discardInProgressStroke();
+        setIsToolActive(false);
         showToast('Hold Alt and click to set a clone stamp source point first.');
         return;
       }
