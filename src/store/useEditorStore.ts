@@ -76,6 +76,7 @@ export interface EditorStore {
 
   layers: Layer[];
   activeLayerId: string;
+  selectedLayerIds: string[];
   history: HistoryManager;
   historyEntries: HistoryEntry[];
   selectionMask: SelectionMask;
@@ -224,9 +225,12 @@ export interface EditorStore {
   // Layer actions
   addLayer: (nameOrLayer?: string | Layer) => Layer;
   duplicateLayer: (id: string) => void;
+  duplicateSelectedLayers: () => void;
   deleteLayer: (id: string) => void;
-  selectLayer: (id: string) => void;
+  deleteSelectedLayers: () => void;
+  selectLayer: (id: string, mode?: 'single' | 'toggle' | 'range') => void;
   setLayerVisibility: (id: string, visible: boolean) => void;
+  toggleSelectedLayersVisibility: (visible?: boolean) => void;
   setLayerOpacity: (id: string, opacity: number) => void;
   commitLayerOpacity: (id: string) => void;
   setLayerFillOpacity: (id: string, fill: number) => void;
@@ -280,6 +284,7 @@ export interface EditorStore {
   bringToFront: (id?: string) => void;
   sendToBack: (id?: string) => void;
   mergeDown: (id: string) => void;
+  mergeSelectedLayers: () => void;
   mergeVisibleLayers: () => void;
   flattenImage: () => void;
   copiedLayerStyles: LayerStyles | null;
@@ -328,6 +333,32 @@ export interface EditorStore {
 export const useEditorStore = create<EditorStore>((set, get) => {
   let history = new HistoryManager(25);
 
+  /** Keeps `selectedLayerIds` valid and guarantees `activeLayerId` is inside it. */
+  const normalizeSelectedLayerIds = (
+    layers: Layer[],
+    activeLayerId: string,
+    candidateIds?: string[]
+  ): string[] => {
+    const validIds = new Set(layers.map((l) => l.id));
+    const result: string[] = [];
+    const seen = new Set<string>();
+    if (candidateIds) {
+      for (const id of candidateIds) {
+        if (validIds.has(id) && !seen.has(id)) {
+          seen.add(id);
+          result.push(id);
+        }
+      }
+    }
+    if (activeLayerId && validIds.has(activeLayerId) && !seen.has(activeLayerId)) {
+      result.push(activeLayerId);
+    }
+    if (result.length === 0 && layers.length > 0) {
+      result.push(layers[0].id);
+    }
+    return result;
+  };
+
   const syncCurrentSession = (state: EditorStore): DocumentSession[] => {
     if (!state.hasDocument || !state.document?.id) {
       return state.documents || [];
@@ -341,6 +372,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       pan: state.pan,
       layers: state.layers,
       activeLayerId: state.activeLayerId,
+      selectedLayerIds: state.selectedLayerIds,
       isDirty: state.isDirty,
       history,
       historyEntries: state.historyEntries,
@@ -446,6 +478,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: target.pan,
         layers: target.layers,
         activeLayerId: target.activeLayerId,
+        selectedLayerIds: normalizeSelectedLayerIds(
+          target.layers,
+          target.activeLayerId,
+          target.selectedLayerIds
+        ),
         history,
         historyEntries: target.historyEntries || (target.history ? target.history.getEntries() : []),
         guides: target.guides || [],
@@ -490,6 +527,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
               pan: nextSession.pan,
               layers: nextSession.layers,
               activeLayerId: nextSession.activeLayerId,
+              selectedLayerIds: normalizeSelectedLayerIds(
+                nextSession.layers,
+                nextSession.activeLayerId,
+                nextSession.selectedLayerIds
+              ),
               history,
               historyEntries: nextSession.historyEntries || (nextSession.history ? nextSession.history.getEntries() : []),
               guides: nextSession.guides || [],
@@ -507,6 +549,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
               activeDocumentId: null,
               layers: [],
               activeLayerId: '',
+              selectedLayerIds: [],
               historyEntries: [],
               hasDocument: false,
               isWelcomeScreen: true,
@@ -572,6 +615,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { ...source.pan },
         layers: clonedLayers,
         activeLayerId: targetActiveId,
+        selectedLayerIds: targetActiveId ? [targetActiveId] : [],
         isDirty: true,
         history: docHistory,
         historyEntries: docHistory.getEntries(),
@@ -595,6 +639,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { ...source.pan },
         layers: clonedLayers,
         activeLayerId: targetActiveId,
+        selectedLayerIds: targetActiveId ? [targetActiveId] : [],
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         guides: [...(source.guides || [])],
@@ -615,6 +660,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeDocumentId: null,
         layers: [],
         activeLayerId: '',
+        selectedLayerIds: [],
         historyEntries: [],
         hasDocument: false,
         isWelcomeScreen: true,
@@ -659,6 +705,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { x: initialPanX, y: initialPanY },
         layers,
         activeLayerId: targetActiveId,
+        selectedLayerIds: targetActiveId ? [targetActiveId] : [],
         isDirty: false,
         history: docHistory,
         historyEntries: docHistory.getEntries(),
@@ -682,6 +729,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { x: initialPanX, y: initialPanY },
         layers,
         activeLayerId: targetActiveId,
+        selectedLayerIds: targetActiveId ? [targetActiveId] : [],
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         hasDocument: true,
@@ -714,6 +762,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { x: 40, y: 30 },
         layers: sampleLayers,
         activeLayerId: sampleLayers[1].id,
+        selectedLayerIds: [sampleLayers[1].id],
         isDirty: false,
         history: docHistory,
         historyEntries: docHistory.getEntries(),
@@ -735,6 +784,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         },
         layers: sampleLayers,
         activeLayerId: sampleLayers[1].id,
+        selectedLayerIds: [sampleLayers[1].id],
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         hasDocument: true,
@@ -750,6 +800,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     activeDocumentId: null,
     layers: [],
     activeLayerId: '',
+    selectedLayerIds: [],
     history,
     historyEntries: [],
     selectionMask,
@@ -1525,6 +1576,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         pan: { x: 40, y: 30 },
         layers,
         activeLayerId: bgLayer.id,
+        selectedLayerIds: [bgLayer.id],
         isDirty: false,
         history: docHistory,
         historyEntries: docHistory.getEntries(),
@@ -1546,6 +1598,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         },
         layers,
         activeLayerId: bgLayer.id,
+        selectedLayerIds: [bgLayer.id],
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         hasDocument: true,
@@ -1607,6 +1660,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: layer.id,
+        selectedLayerIds: [layer.id],
         historyEntries: history.getEntries(),
       });
 
@@ -1632,7 +1686,39 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: clone.id,
+        selectedLayerIds: [clone.id],
         historyEntries: history.getEntries(),
+      });
+    },
+
+    duplicateSelectedLayers: () => {
+      const state = get();
+      if (state.transformState.active) {
+        state.commitTransform();
+      }
+      const selectedSet = new Set(normalizeSelectedLayerIds(state.layers, state.activeLayerId, state.selectedLayerIds));
+      const targets = state.layers.filter((l) => selectedSet.has(l.id));
+      if (targets.length === 0) return;
+      if (targets.length === 1) {
+        get().duplicateLayer(targets[0].id);
+        return;
+      }
+
+      const topIndex = state.layers.reduce((max, l, idx) => (selectedSet.has(l.id) ? idx : max), -1);
+      const clones = targets.map((t) => t.clone());
+      const newLayers = [...state.layers];
+      newLayers.splice(topIndex + 1, 0, ...clones);
+
+      const cloneIds = clones.map((c) => c.id);
+      const nextActiveId = cloneIds[cloneIds.length - 1];
+      history.pushState(`Duplicate ${clones.length} Layers`, newLayers, nextActiveId);
+
+      set({
+        layers: newLayers,
+        activeLayerId: nextActiveId,
+        selectedLayerIds: cloneIds,
+        historyEntries: history.getEntries(),
+        isDirty: true,
       });
     },
 
@@ -1641,18 +1727,107 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (state.layers.length <= 1) return; // Keep at least one layer
 
       const newLayers = state.layers.filter((l) => l.id !== id);
-      const newActive = newLayers[Math.max(0, newLayers.length - 1)].id;
+      const remainingSelected = state.selectedLayerIds.filter(
+        (sid) => sid !== id && newLayers.some((l) => l.id === sid)
+      );
+      const fallbackActive =
+        state.activeLayerId !== id && newLayers.some((l) => l.id === state.activeLayerId)
+          ? state.activeLayerId
+          : remainingSelected[remainingSelected.length - 1] ??
+            newLayers[Math.max(0, newLayers.length - 1)].id;
+      const nextSelected = normalizeSelectedLayerIds(newLayers, fallbackActive, remainingSelected);
 
-      history.pushState('Delete Layer', newLayers, newActive);
+      history.pushState('Delete Layer', newLayers, fallbackActive);
 
       set({
         layers: newLayers,
-        activeLayerId: newActive,
+        activeLayerId: fallbackActive,
+        selectedLayerIds: nextSelected,
         historyEntries: history.getEntries(),
       });
     },
 
-    selectLayer: (id) => set({ activeLayerId: id }),
+    deleteSelectedLayers: () => {
+      const state = get();
+      if (state.layers.length <= 1) return;
+      const selectedSet = new Set(normalizeSelectedLayerIds(state.layers, state.activeLayerId, state.selectedLayerIds));
+      if (selectedSet.size <= 1) {
+        const targetId = Array.from(selectedSet)[0] ?? state.activeLayerId;
+        if (targetId) get().deleteLayer(targetId);
+        return;
+      }
+
+      let newLayers = state.layers.filter((l) => !selectedSet.has(l.id));
+      // Always keep at least one layer in the document.
+      if (newLayers.length === 0) {
+        newLayers = [state.layers[0]];
+      }
+      const deletedCount = state.layers.length - newLayers.length;
+      if (deletedCount === 0) return;
+
+      const newActive = newLayers[Math.max(0, newLayers.length - 1)].id;
+      history.pushState(`Delete ${deletedCount} Layers`, newLayers, newActive);
+
+      set({
+        layers: newLayers,
+        activeLayerId: newActive,
+        selectedLayerIds: [newActive],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    selectLayer: (id, mode = 'single') => {
+      const state = get();
+      const targetExists = state.layers.some((l) => l.id === id);
+      if (!targetExists) return;
+
+      const currentSelected = normalizeSelectedLayerIds(
+        state.layers,
+        state.activeLayerId,
+        state.selectedLayerIds
+      );
+
+      if (mode === 'single') {
+        set({ activeLayerId: id, selectedLayerIds: [id] });
+        return;
+      }
+
+      if (mode === 'toggle') {
+        if (currentSelected.includes(id)) {
+          // Never deselect the last remaining layer.
+          if (currentSelected.length <= 1) return;
+          const remaining = currentSelected.filter((sid) => sid !== id);
+          const nextActive =
+            state.activeLayerId === id ? remaining[remaining.length - 1] : state.activeLayerId;
+          set({
+            activeLayerId: nextActive,
+            selectedLayerIds: remaining,
+          });
+        } else {
+          set({
+            activeLayerId: id,
+            selectedLayerIds: [...currentSelected, id],
+          });
+        }
+        return;
+      }
+
+      // Range selection from the active layer to `id`.
+      const activeIdx = state.layers.findIndex((l) => l.id === state.activeLayerId);
+      const targetIdx = state.layers.findIndex((l) => l.id === id);
+      if (activeIdx === -1 || targetIdx === -1) {
+        set({ activeLayerId: id, selectedLayerIds: [id] });
+        return;
+      }
+      const start = Math.min(activeIdx, targetIdx);
+      const end = Math.max(activeIdx, targetIdx);
+      const rangeIds = state.layers.slice(start, end + 1).map((l) => l.id);
+      set({
+        activeLayerId: id,
+        selectedLayerIds: rangeIds,
+      });
+    },
 
     setLayerVisibility: (id, visible) => {
       const state = get();
@@ -1671,6 +1846,35 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           isDirty: true,
         });
       }
+    },
+
+    toggleSelectedLayersVisibility: (visible) => {
+      const state = get();
+      const selectedIds = normalizeSelectedLayerIds(
+        state.layers,
+        state.activeLayerId,
+        state.selectedLayerIds
+      );
+      const selectedLayers = state.layers.filter((l) => selectedIds.includes(l.id));
+      if (selectedLayers.length === 0) return;
+
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId) ?? selectedLayers[0];
+      const nextVisible = visible ?? !activeLayer.visible;
+      for (const layer of selectedLayers) {
+        layer.setVisible(nextVisible);
+      }
+
+      const newLayers = [...state.layers];
+      const label =
+        selectedLayers.length > 1
+          ? `${nextVisible ? 'Show' : 'Hide'} ${selectedLayers.length} Layers`
+          : `${nextVisible ? 'Show' : 'Hide'} Layer (${selectedLayers[0].name})`;
+      history.pushState(label, newLayers, state.activeLayerId);
+      set({
+        layers: newLayers,
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
     },
 
     setLayerOpacity: (id, opacity) => {
@@ -1970,6 +2174,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       set({
         activeLayerId: layerId,
+        selectedLayerIds: [layerId],
         smartFilterEdit: { layerId, filterId },
         modalOpen: 'filter-gallery',
         isSidebarOpen: false,
@@ -2121,6 +2326,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: groupLayer.id,
+        selectedLayerIds: [groupLayer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2129,8 +2335,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     groupSelectedLayers: () => {
       const state = get();
-      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer) return;
+      const selectedIds = normalizeSelectedLayerIds(
+        state.layers,
+        state.activeLayerId,
+        state.selectedLayerIds
+      );
+      const targets = state.layers.filter((l) => selectedIds.includes(l.id));
+      if (targets.length === 0) return;
 
       const count = state.layers.filter((l) => l.isGroup).length;
       const groupLayer = new Layer({
@@ -2141,16 +2352,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         type: 'group',
       });
 
-      const activeIndex = state.layers.findIndex((l) => l.id === activeLayer.id);
-      activeLayer.groupId = groupLayer.id;
+      const selectedSet = new Set(targets.map((t) => t.id));
+      let topIndex = -1;
+      for (let i = 0; i < state.layers.length; i++) {
+        if (selectedSet.has(state.layers[i].id)) {
+          state.layers[i].groupId = groupLayer.id;
+          topIndex = i;
+        }
+      }
 
       const newLayers = [...state.layers];
-      newLayers.splice(activeIndex + 1, 0, groupLayer);
+      newLayers.splice(topIndex + 1, 0, groupLayer);
 
       history.pushState(`Group Layers (${groupLayer.name})`, newLayers, groupLayer.id);
       set({
         layers: newLayers,
         activeLayerId: groupLayer.id,
+        selectedLayerIds: [groupLayer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2207,6 +2425,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: adjLayer.id,
+        selectedLayerIds: [adjLayer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2305,6 +2524,57 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: mergedLayer.id,
+        selectedLayerIds: [mergedLayer.id],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    mergeSelectedLayers: () => {
+      const state = get();
+      const selectedIds = normalizeSelectedLayerIds(
+        state.layers,
+        state.activeLayerId,
+        state.selectedLayerIds
+      );
+      if (selectedIds.length < 2) return;
+
+      const selectedSet = new Set(selectedIds);
+      const selectedLayers = state.layers.filter((l) => selectedSet.has(l.id));
+      if (selectedLayers.length < 2) return;
+
+      const docW = state.document.width;
+      const docH = state.document.height;
+      const bottomSelectedIdx = state.layers.findIndex((l) => selectedSet.has(l.id));
+      const bottomLayer = state.layers[bottomSelectedIdx];
+
+      const mergedLayer = new Layer({
+        name: bottomLayer ? `${bottomLayer.name} (Merged)` : 'Merged Layers',
+        width: docW,
+        height: docH,
+        x: 0,
+        y: 0,
+        opacity: 1,
+        blendMode: 'source-over',
+      });
+
+      Compositor.compositeLayers(selectedLayers, mergedLayer.ctx, docW, docH, true);
+
+      const newLayers: Layer[] = [];
+      for (let i = 0; i < state.layers.length; i++) {
+        const l = state.layers[i];
+        if (i === bottomSelectedIdx) {
+          newLayers.push(mergedLayer);
+        } else if (!selectedSet.has(l.id)) {
+          newLayers.push(l);
+        }
+      }
+
+      history.pushState(`Merge ${selectedLayers.length} Layers`, newLayers, mergedLayer.id);
+      set({
+        layers: newLayers,
+        activeLayerId: mergedLayer.id,
+        selectedLayerIds: [mergedLayer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2337,6 +2607,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: flatLayer.id,
+        selectedLayerIds: [flatLayer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2397,6 +2668,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: bottom.id,
+        selectedLayerIds: [bottom.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2470,6 +2742,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: newLayer.id,
+        selectedLayerIds: [newLayer.id],
         selectionMask: state.selectionMask,
         historyEntries: history.getEntries(),
         isDirty: true,
@@ -2549,6 +2822,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: newLayer.id,
+        selectedLayerIds: [newLayer.id],
         selectionMask: state.selectionMask,
         historyEntries: history.getEntries(),
         isDirty: true,
@@ -2865,6 +3139,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: newLayer.id,
+        selectedLayerIds: [newLayer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -2941,6 +3216,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: textLayer.id,
+        selectedLayerIds: [textLayer.id],
         editingTextLayerId: textLayer.id,
         historyEntries: history.getEntries(),
         isDirty: true,
@@ -3011,6 +3287,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         activeLayerId: layer.id,
+        selectedLayerIds: [layer.id],
         historyEntries: history.getEntries(),
         isDirty: true,
       });
@@ -3187,6 +3464,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             },
             layers: snapshot.layers,
             activeLayerId: snapshot.activeLayerId,
+            selectedLayerIds: normalizeSelectedLayerIds(
+              snapshot.layers,
+              snapshot.activeLayerId,
+              state.selectedLayerIds
+            ),
             historyEntries: history.getEntries(),
           };
         });
@@ -3214,6 +3496,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             },
             layers: snapshot.layers,
             activeLayerId: snapshot.activeLayerId,
+            selectedLayerIds: normalizeSelectedLayerIds(
+              snapshot.layers,
+              snapshot.activeLayerId,
+              state.selectedLayerIds
+            ),
             historyEntries: history.getEntries(),
           };
         });
@@ -3239,6 +3526,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             },
             layers: snapshot.layers,
             activeLayerId: snapshot.activeLayerId,
+            selectedLayerIds: normalizeSelectedLayerIds(
+              snapshot.layers,
+              snapshot.activeLayerId,
+              state.selectedLayerIds
+            ),
             historyEntries: history.getEntries(),
           };
         });

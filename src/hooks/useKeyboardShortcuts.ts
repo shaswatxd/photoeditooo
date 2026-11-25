@@ -128,11 +128,13 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Merge Visible (Shift+Ctrl+E) vs Merge Down (Ctrl+E)
+      // Merge Visible (Shift+Ctrl+E) vs Merge Selected / Merge Down (Ctrl+E)
       if (isCtrl && (e.key === 'e' || e.key === 'E')) {
         e.preventDefault();
         if (e.shiftKey) {
           store.mergeVisibleLayers();
+        } else if (store.selectedLayerIds.length > 1) {
+          store.mergeSelectedLayers();
         } else if (store.activeLayerId) {
           store.mergeDown(store.activeLayerId);
         }
@@ -343,10 +345,14 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Delete / Backspace (Clear Selection Content or Layer)
+      // Delete / Backspace (Delete Selected Layers when multi-selected without a pixel selection, else Clear)
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        store.clearSelectionContent();
+        if (!store.selectionMask.hasSelection() && store.selectedLayerIds.length > 1) {
+          store.deleteSelectedLayers();
+        } else {
+          store.clearSelectionContent();
+        }
         return;
       }
 

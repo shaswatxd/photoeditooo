@@ -163,9 +163,21 @@ export const CommandPalette: React.FC = () => {
       const aid = store.activeLayerId;
       if (aid) store.rasterizeLayer(aid);
     } },
-    { id: 'layer-dup', title: 'Duplicate Layer', category: 'Layers', shortcut: 'Ctrl+J', action: () => {
-      const aid = store.activeLayerId;
-      if (aid) store.duplicateLayer(aid);
+    { id: 'layer-dup', title: 'Duplicate Layer(s)', category: 'Layers', shortcut: 'Ctrl+J', action: () => {
+      if (store.selectedLayerIds.length > 1) {
+        store.duplicateSelectedLayers();
+      } else {
+        const aid = store.activeLayerId;
+        if (aid) store.duplicateLayer(aid);
+      }
+    } },
+    { id: 'layer-delete', title: 'Delete Layer(s)', category: 'Layers', shortcut: 'Del', action: () => {
+      if (store.selectedLayerIds.length > 1) {
+        store.deleteSelectedLayers();
+      } else {
+        const aid = store.activeLayerId;
+        if (aid) store.deleteLayer(aid);
+      }
     } },
     { id: 'layer-mask', title: 'Add Layer Mask', category: 'Layers', action: () => {
       const aid = store.activeLayerId;
@@ -189,6 +201,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'image-trim', title: 'Trim Transparent Borders', category: 'Image & Filters', action: () => notifyTrimResult(store.trimDocument('transparent')) },
     { id: 'layer-flatten', title: 'Flatten Image', category: 'Layers', action: () => store.flattenImage() },
     { id: 'layer-merge-visible', title: 'Merge Visible', category: 'Layers', action: () => store.mergeVisibleLayers() },
+    { id: 'layer-merge-selected', title: 'Merge Selected Layers', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeSelectedLayers() },
     { id: 'layer-merge-down', title: 'Merge Down', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeDown(store.activeLayerId) },
     { id: 'layer-front', title: 'Bring to Front', category: 'Layers', action: () => store.bringToFront() },
     { id: 'layer-forward', title: 'Bring Forward', category: 'Layers', action: () => store.bringForward() },

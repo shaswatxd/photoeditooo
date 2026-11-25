@@ -353,6 +353,7 @@ export interface DocumentSession {
   pan: Point;
   layers: Layer[];
   activeLayerId: string;
+  selectedLayerIds?: string[];
   isDirty?: boolean;
   history?: HistoryManager;
   historyEntries?: HistoryEntry[];
