@@ -172,7 +172,7 @@ export function createSampleProject(): Layer[] {
   hudCtx.strokeRect(960, 68, 170, 32);
   hudCtx.fillStyle = '#38bdf8';
   hudCtx.font = '700 12px monospace';
-  hudCtx.fillText('REC • 60 FPS 4K HDR', 975, 89);
+  hudCtx.fillText('1200 × 800 • RGB', 985, 89);
 
   // Central Reticle Ring
   hudCtx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
@@ -218,7 +218,7 @@ export function createSampleProject(): Layer[] {
   // Pro Stamp Badge
   tCtx.font = '600 11px monospace';
   tCtx.fillStyle = '#94a3b8';
-  tCtx.fillText('PSD • RAW • VECTOR • AI SELECT • 300 DPI EXPORT', 600, 700);
+  tCtx.fillText('LAYERS • MASKS • PSD • AI SELECT • SVG EXPORT', 600, 700);
 
   return [bgLayer, sunLayer, mountainLayer, hudLayer, typographyLayer];
 }

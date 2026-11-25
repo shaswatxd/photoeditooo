@@ -25,6 +25,7 @@ import { QuickSelectionTool } from '../../core/tools/QuickSelectionTool';
 import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
+import { TouchTapGesture } from '../../core/tools/TouchTapGesture';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
@@ -70,6 +71,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const touchStartZoomRef = useRef<number>(1);
   const touchStartCenterRef = useRef<Point>({ x: 0, y: 0 });
   const touchStartPanRef = useRef<Point>({ x: 0, y: 0 });
+  // Two-finger tap = undo, three-finger tap = redo.
+  const touchTapRef = useRef(new TouchTapGesture());
 
   // Tool instances
   const toolsRef = useRef({
@@ -94,6 +97,32 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
   const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
   const preStrokeTargetRef = useRef<'layer' | 'mask'>('layer');
+
+  /**
+   * Rolls the active layer back to its pre-stroke pixels. Used when a stroke is
+   * cancelled, and when a second finger lands mid-stroke: the first finger's
+   * dab was never meant as paint and would otherwise stay on the layer without
+   * a history entry.
+   */
+  const discardInProgressStroke = () => {
+    const { layers, activeLayerId } = useEditorStore.getState();
+    const currentActiveLayer = layers.find((l) => l.id === activeLayerId);
+    if (preStrokeSnapshotRef.current && currentActiveLayer) {
+      const restoreCtx =
+        preStrokeTargetRef.current === 'mask' ? currentActiveLayer.maskCtx : currentActiveLayer.ctx;
+      if (restoreCtx) {
+        restoreCtx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
+        restoreCtx.drawImage(preStrokeSnapshotRef.current, 0, 0);
+      }
+      currentActiveLayer.clearDirtyRegion();
+      try {
+        preStrokeSnapshotRef.current.width = 0;
+        preStrokeSnapshotRef.current.height = 0;
+      } catch {}
+      preStrokeSnapshotRef.current = null;
+      useEditorStore.setState({ layers: [...layers] });
+    }
+  };
 
   /**
    * Commits a painting step. The pre-stroke snapshot travels with the call so
@@ -313,8 +342,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // Touch only: Track multi-touch for pinch-to-zoom
     if (e.pointerType === 'touch') {
       activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      touchTapRef.current.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 
       if (activeTouchPointersRef.current.size >= 2) {
+        // The snapshot ref, unlike isToolActive state, is current even when both
+        // fingers land within the same frame.
+        if (preStrokeSnapshotRef.current) {
+          discardInProgressStroke();
+          const t = toolsRef.current;
+          [t.brush, t.eraser, t.shape, t.clone, t.healing, t.dodgeBurn, t.blurSharpen].forEach((tool) =>
+            tool.reset?.()
+          );
+        }
         setIsToolActive(false);
         const points = Array.from(activeTouchPointersRef.current.values());
         const p1 = points[0];
@@ -730,6 +769,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // Multi-touch gestures (Pinch-to-zoom & two-finger pan on touch)
     if (e.pointerType === 'touch' && activeTouchPointersRef.current.has(e.pointerId)) {
       activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      touchTapRef.current.move(e.pointerId, e.clientX, e.clientY);
 
       if (activeTouchPointersRef.current.size >= 2 && touchStartDistRef.current && containerRef.current) {
         const points = Array.from(activeTouchPointersRef.current.values());
@@ -1047,6 +1087,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       // Ignore
     }
 
+    if (e.pointerType === 'touch') {
+      const tap = touchTapRef.current.up(e.pointerId, e.timeStamp);
+      if (tap === 'undo') store.undo();
+      else if (tap === 'redo') store.redo();
+    }
+
     if (transformHandle) {
       setTransformHandle(null);
       setTransformDragStart(null);
@@ -1287,22 +1333,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } catch {}
 
     // 1. If active layer was partially drawn on during this stroke, restore clean pre-stroke state
-    const currentActiveLayer = store.layers.find((l) => l.id === store.activeLayerId);
-    if (preStrokeSnapshotRef.current && currentActiveLayer) {
-      const restoreCtx =
-        preStrokeTargetRef.current === 'mask' ? currentActiveLayer.maskCtx : currentActiveLayer.ctx;
-      if (restoreCtx) {
-        restoreCtx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
-        restoreCtx.drawImage(preStrokeSnapshotRef.current, 0, 0);
-      }
-      currentActiveLayer.clearDirtyRegion();
-      try {
-        preStrokeSnapshotRef.current.width = 0;
-        preStrokeSnapshotRef.current.height = 0;
-      } catch {}
-      preStrokeSnapshotRef.current = null;
-      useEditorStore.setState({ layers: [...store.layers] });
-    }
+    discardInProgressStroke();
 
     // 2. Reset tool internal stroke states
     Object.values(toolsRef.current).forEach((tool) => {
@@ -1314,6 +1345,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // 3. Reset in-progress interaction states
     activeTouchPointersRef.current.clear();
     touchStartDistRef.current = null;
+    touchTapRef.current.cancel();
     setIsPanning(false);
     setIsToolActive(false);
     setCursorPos(null);
