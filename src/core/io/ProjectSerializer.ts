@@ -4,6 +4,7 @@ import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 import { yieldToMainThread } from '../../utils/scheduling';
 import { FILTER_IDS } from '../workers/filterJob';
 import type { SmartFilter } from '../../types/editor';
+import { encodeMask, decodeMask } from './selectionCodec';
 
 export interface SerializedLayer {
   id?: string;
@@ -50,7 +51,20 @@ export interface SerializedProject {
   layers: SerializedLayer[];
   version: string;
   activeLayerId?: string;
+  /** Active selection, document-sized (project format 1.5+). */
+  selection?: string;
+  /** Named selections (project format 1.5+). */
+  savedSelections?: Array<{ name: string; mask: string }>;
 }
+
+/** Selection state carried in and out of a project file. */
+export interface ProjectSelections {
+  /** Document-sized mask of the active selection. */
+  selection?: Uint8Array | null;
+  savedSelections?: Array<{ name: string; mask: Uint8Array; width: number; height: number }>;
+}
+
+const MAX_SAVED_SELECTIONS = 20;
 
 export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'source-over',
@@ -71,7 +85,7 @@ export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'luminosity',
 ];
 
-export const PROJECT_FORMAT_VERSION = '1.4.0';
+export const PROJECT_FORMAT_VERSION = '1.5.0';
 
 const SAFE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PROJECT_LAYERS = 100;
@@ -386,7 +400,43 @@ export class ProjectSerializer {
     };
   }
 
-  public static serialize(project: {
+  private static serializeSelections(
+    project: ProjectSelections & { width: number; height: number }
+  ): Pick<SerializedProject, 'selection' | 'savedSelections'> {
+    // A saved selection from before a canvas resize no longer fits the document.
+    const saved = (project.savedSelections ?? [])
+      .filter((s) => s.width === project.width && s.height === project.height)
+      .slice(0, MAX_SAVED_SELECTIONS);
+    return {
+      selection: project.selection ? encodeMask(project.selection) : undefined,
+      savedSelections: saved.length
+        ? saved.map((s) => ({ name: s.name, mask: encodeMask(s.mask) }))
+        : undefined,
+    };
+  }
+
+  private static deserializeSelections(
+    data: Partial<SerializedProject>,
+    width: number,
+    height: number
+  ): ProjectSelections {
+    const pixels = width * height;
+    const savedSelections: NonNullable<ProjectSelections['savedSelections']> = [];
+    const raw = Array.isArray(data.savedSelections) ? data.savedSelections : [];
+    for (const entry of raw.slice(0, MAX_SAVED_SELECTIONS)) {
+      const mask = decodeMask(entry?.mask, pixels);
+      if (!mask) continue;
+      savedSelections.push({
+        name: String(entry.name || `Selection ${savedSelections.length + 1}`).slice(0, 60),
+        mask,
+        width,
+        height,
+      });
+    }
+    return { selection: decodeMask(data.selection, pixels), savedSelections };
+  }
+
+  public static serialize(project: ProjectSelections & {
     name: string;
     width: number;
     height: number;
@@ -406,6 +456,7 @@ export class ProjectSerializer {
       activeLayerId: project.activeLayerId,
       layers: serializedLayers,
       version: PROJECT_FORMAT_VERSION,
+      ...this.serializeSelections(project),
     };
 
     return JSON.stringify(data);
@@ -417,7 +468,7 @@ export class ProjectSerializer {
    * refused before the expensive work starts.
    */
   public static async serializeAsync(
-    project: {
+    project: ProjectSelections & {
       name: string;
       width: number;
       height: number;
@@ -467,6 +518,7 @@ export class ProjectSerializer {
       activeLayerId: project.activeLayerId,
       layers: serializedLayers,
       version: PROJECT_FORMAT_VERSION,
+      ...this.serializeSelections(project),
     };
 
     return JSON.stringify(data);
@@ -474,7 +526,7 @@ export class ProjectSerializer {
 
   public static async deserialize(
     jsonString: string
-  ): Promise<{ name: string; width: number; height: number; layers: Layer[]; activeLayerId?: string }> {
+  ): Promise<ProjectSelections & { name: string; width: number; height: number; layers: Layer[]; activeLayerId?: string }> {
     let parsed: unknown;
     try {
       parsed = JSON.parse(jsonString);
@@ -596,6 +648,7 @@ export class ProjectSerializer {
         typeof data.activeLayerId === 'string' && validIds.has(data.activeLayerId)
           ? data.activeLayerId
           : undefined,
+      ...this.deserializeSelections(data, docW, docH),
     };
   }
 
@@ -677,7 +730,7 @@ export class ProjectSerializer {
     layer.invalidateRenderCache();
   }
 
-  public static downloadProject(project: {
+  public static downloadProject(project: ProjectSelections & {
     name: string;
     width: number;
     height: number;

@@ -1,5 +1,5 @@
 import { Layer } from '../Layer';
-import { ProjectSerializer } from './ProjectSerializer';
+import { ProjectSerializer, type ProjectSelections } from './ProjectSerializer';
 
 export interface AutosaveSnapshot {
   version: 1;
@@ -14,7 +14,7 @@ export interface AutosaveStorage {
   clear(): Promise<void>;
 }
 
-export interface AutosaveProjectSource {
+export interface AutosaveProjectSource extends ProjectSelections {
   name: string;
   width: number;
   height: number;
@@ -215,6 +215,8 @@ export class AutosaveManager {
           height: source.height,
           layers: source.layers,
           activeLayerId: source.activeLayerId,
+          selection: source.selection,
+          savedSelections: source.savedSelections,
         },
         { maxPixels: this.options.maxPixels }
       );

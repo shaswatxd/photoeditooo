@@ -40,6 +40,7 @@ import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
+import { restoreCustomFonts } from './utils/customFonts';
 import { downloadBytes } from './core/io/download';
 import { Compositor } from './core/Compositor';
 import {
@@ -162,9 +163,13 @@ export const App: React.FC = () => {
   }, []);
 
   // Enable keyboard shortcuts
-  useKeyboardShortcuts();
 
   // Quietly preload welcome-screen modals on idle so first tap opens instantly on mobile.
+  // Uploaded fonts must be registered before any text layer is edited.
+  useEffect(() => {
+    void restoreCustomFonts();
+  }, []);
+
   useEffect(() => {
     const preload = () => {
       void loadElementsModal();
@@ -246,6 +251,10 @@ export const App: React.FC = () => {
           height: state.document.height,
           layers: state.layers,
           activeLayerId: state.activeLayerId,
+          selection: state.selectionMask.hasSelection()
+            ? state.selectionMask.getMaskData(state.document.width, state.document.height)
+            : null,
+          savedSelections: state.savedSelections,
         };
       });
     }
@@ -255,7 +264,9 @@ export const App: React.FC = () => {
         state.layers !== previous.layers ||
         state.document.width !== previous.document.width ||
         state.document.height !== previous.document.height ||
-        state.document.name !== previous.document.name;
+        state.document.name !== previous.document.name ||
+        state.historyEntries !== previous.historyEntries ||
+        state.savedSelections !== previous.savedSelections;
       if (documentChanged && state.hasDocument) {
         autosave.markDirty();
       }
@@ -333,6 +344,8 @@ export const App: React.FC = () => {
         height: project.height,
         layers: project.layers,
         activeLayerId: project.activeLayerId || project.layers[0]?.id,
+        selection: project.selection,
+        savedSelections: project.savedSelections,
       });
       setRecoverySnapshot(null);
       notify('Recovered autosaved session', 'success');
@@ -477,6 +490,8 @@ export const App: React.FC = () => {
                 height: project.height,
                 layers: project.layers,
                 activeLayerId: project.activeLayerId || project.layers[0]?.id,
+                selection: project.selection,
+                savedSelections: project.savedSelections,
               });
               notify(`Loaded Project: ${project.name}`, 'success');
               reportCanvasWarnings();
@@ -640,6 +655,10 @@ export const App: React.FC = () => {
               height: doc.height,
               layers,
               activeLayerId: store.activeLayerId,
+              selection: store.selectionMask.hasSelection()
+                ? store.selectionMask.getMaskData(doc.width, doc.height)
+                : null,
+              savedSelections: store.savedSelections,
             });
           } else {
             await reportAndYield(55, `Encoding ${format.toUpperCase()} image…`);
@@ -676,6 +695,11 @@ export const App: React.FC = () => {
       await processIncomingFile(file);
     }
   };
+
+  useKeyboardShortcuts({
+    save: () => void handleSaveFile('json'),
+    open: triggerOpenFile,
+  });
 
   return (
     <div
