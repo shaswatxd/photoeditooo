@@ -8,6 +8,7 @@
  */
 
 import { createDownloadReporter } from './modelDownloadProgress';
+import { MODEL_BYTES } from './modelSizes';
 
 export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab';
 
@@ -106,7 +107,9 @@ async function loadCachedModelBuffer(
   }
 
   const totalHeader = Number(response.headers.get('content-length') || 0);
-  const totalBytes = totalHeader > 0 ? totalHeader : null;
+  // The known size wins: Content-Length is missing or counts compressed bytes.
+  const knownBytes = MODEL_BYTES[modelUrl.slice(modelUrl.lastIndexOf('/') + 1)];
+  const totalBytes = knownBytes ?? (totalHeader > 0 ? totalHeader : null);
   let bytes: Uint8Array;
 
   if (response.body) {

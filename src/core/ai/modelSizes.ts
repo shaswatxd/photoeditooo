@@ -1,0 +1,10 @@
+/**
+ * Uncompressed size of each file in /public/models. The live server compresses
+ * these and sends no Content-Length, so progress percent is worked out from here.
+ * A test fails if a model file changes without this being updated.
+ */
+export const MODEL_BYTES: Record<string, number> = {
+  'selfie_multiclass_256x256.tflite': 16371837,
+  'selfie_segmenter.tflite': 249537,
+  'deeplab_v3.tflite': 2780176,
+};
