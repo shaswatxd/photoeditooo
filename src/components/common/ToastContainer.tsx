@@ -49,7 +49,7 @@ export const ToastContainer: React.FC = () => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-8 right-6 z-50 flex flex-col space-y-2 pointer-events-none select-none">
+    <div className="fixed bottom-24 right-3 md:bottom-8 md:right-6 z-50 flex flex-col space-y-2 pointer-events-none select-none">
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';
