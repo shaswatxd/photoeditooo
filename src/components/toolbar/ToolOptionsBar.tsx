@@ -35,6 +35,7 @@ import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
 import { PercentInput } from './PercentInput';
+import { BrushPresetMenu } from './BrushPresetMenu';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -252,9 +253,9 @@ export const ToolOptionsBar: React.FC = () => {
   }
 
   return (
-    <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
+    <div className="tool-options-bar h-10 sm:h-8 md:h-auto md:min-h-8 md:py-0.5 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
       {/* Left tool options */}
-      <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap">
+      <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap md:flex-wrap md:gap-y-1">
         <span className="font-semibold text-pea-bright uppercase tracking-wider text-ui-xs pr-2.5 border-r border-pea-border shrink-0 select-none">
           {activeTool.replace('-', ' ')}
         </span>
@@ -482,6 +483,7 @@ export const ToolOptionsBar: React.FC = () => {
         {/* Brush & Clone Stamp Controls */}
         {(activeTool === 'brush' || activeTool === 'clone-stamp') && (
           <div className="flex items-center space-x-3">
+            {activeTool === 'brush' && <BrushPresetMenu />}
             <label className="flex items-center space-x-1.5">
               <span>Size:</span>
               <input
