@@ -1469,8 +1469,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           <Settings size={13} />
         </button>
 
-        {/* Mobile right sidebar toggle */}
-        <div className="flex items-center md:hidden">
+        {/* Mobile right sidebar toggle: there are no panels without a document */}
+        <div className={store.hasDocument ? 'flex items-center md:hidden' : 'hidden'}>
           <button
             onClick={store.toggleSidebar}
             title="Toggle Layers & Panels"
