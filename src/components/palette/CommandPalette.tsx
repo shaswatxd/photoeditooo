@@ -66,6 +66,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'edit-undo', title: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: () => store.undo() },
     { id: 'edit-redo', title: 'Redo', category: 'Edit', shortcut: 'Ctrl+Y', action: () => store.redo() },
     { id: 'edit-free-transform', title: 'Free Transform', category: 'Edit', shortcut: 'Ctrl+T', action: () => store.startTransform() },
+    { id: 'edit-perspective', title: 'Perspective / Distort', category: 'Edit', action: () => store.openModal('perspective') },
     { id: 'edit-transform-selection', title: 'Transform Selection', category: 'Edit', action: () => store.startTransformSelection() },
     { id: 'edit-clear-sel', title: 'Clear Selection Content', category: 'Edit', shortcut: 'Del', action: () => store.clearSelectionContent() },
     { id: 'edit-fill-fg', title: 'Fill with Foreground Color', category: 'Edit', shortcut: 'Alt+Backspace', action: () => store.fillSelectionContent(store.foregroundColor) },

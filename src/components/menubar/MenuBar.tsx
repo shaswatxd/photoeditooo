@@ -480,6 +480,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           label: 'Rotate',
           onClick: () => store.startTransform(),
         },
+        {
+          label: 'Perspective / Distort...',
+          onClick: () => store.openModal('perspective'),
+        },
         { divider: true },
         {
           label: 'Rotate 180°',

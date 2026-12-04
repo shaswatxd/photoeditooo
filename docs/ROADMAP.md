@@ -14,7 +14,7 @@ Current planned work, trimmed to active and realistic items.
 ## Editing capabilities
 
 - **Vector and typography:** Boolean path operations using a dedicated path-geometry engine; embedding uploaded fonts in project files.
-- **Transform:** Perspective, skew, distort, and warp grid transforms.
+- **Transform:** Warp grid transform, and on-canvas handles for perspective.
 
 ## Quality and accessibility
 

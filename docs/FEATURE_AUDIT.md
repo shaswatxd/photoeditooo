@@ -50,7 +50,7 @@ Fixed: "Layer/Group" dropdown hata diya (woh kuch karta hi nahi tha). Layers but
 
 ### P3: Missing features
 
-6. Perspective, skew, warp transform
+6. Perspective/distort ban gaya (Edit > Transform), skew pehle se tha. Warp grid baaki hai.
 7. Fixed: Brush presets, flow, smoothing, custom image tip
 8. Fixed: Custom font upload (font project file mein embed nahi hota)
 9. Fixed: Batch / multi-size export
@@ -71,4 +71,4 @@ Fixed: "Layer/Group" dropdown hata diya (woh kuch karta hi nahi tha). Layers but
 
 ## Kahan se shuru karein
 
-P3 mein 6, 10, 12, 13 bache hain. TIFF/PDF import (10) ke liye nayi library chahiye; baaki bade kaam hain.
+P3 mein warp grid (6), 10, 12, 13 bache hain. TIFF/PDF import (10) ke liye nayi library chahiye; baaki bade kaam hain.
