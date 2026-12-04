@@ -34,6 +34,7 @@ import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
+import { PercentInput } from './PercentInput';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -557,35 +558,18 @@ export const ToolOptionsBar: React.FC = () => {
         {/* Brush dynamics: dab spacing and stylus pressure */}
         {activeTool === 'brush' && (
           <div className="hidden sm:flex items-center space-x-3">
-            <label className="flex items-center space-x-1">
-              <span>Flow:</span>
-              <input
-                type="number"
-                min="1"
-                max="100"
-                value={Math.round((toolOptions.brushFlow ?? 1) * 100)}
-                onChange={(e) =>
-                  setToolOptions({ brushFlow: Math.max(1, Math.min(100, Number(e.target.value) || 0)) / 100 })
-                }
-                className="w-11 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span>%</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span>Smooth:</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
-                value={Math.round((toolOptions.brushSmoothing ?? 0) * 100)}
-                onChange={(e) =>
-                  setToolOptions({ brushSmoothing: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })
-                }
-                className="w-11 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span>%</span>
-            </label>
+            <PercentInput
+              label="Flow"
+              value={toolOptions.brushFlow ?? 1}
+              min={1}
+              onChange={(brushFlow) => setToolOptions({ brushFlow })}
+            />
+            <PercentInput
+              label="Smooth"
+              value={toolOptions.brushSmoothing ?? 0}
+              min={0}
+              onChange={(brushSmoothing) => setToolOptions({ brushSmoothing })}
+            />
 
             <label className="flex items-center space-x-1.5">
               <span>Spacing:</span>
