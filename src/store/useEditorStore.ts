@@ -62,6 +62,8 @@ export interface EditorStore {
   closeDocument: () => void;
   loadSampleProject: () => void;
   openDocumentSafe: (params: {
+    selection?: Uint8Array | null;
+    savedSelections?: Array<{ name: string; mask: Uint8Array; width: number; height: number }>;
     name: string;
     width: number;
     height: number;
@@ -382,6 +384,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       historyEntries: state.historyEntries,
       guides: state.guides || [],
       lastSavedAt: state.lastSavedAt,
+      savedSelections: state.savedSelections,
     };
     const list = state.documents ? [...state.documents] : [];
     const idx = list.findIndex((d) => d.id === state.document.id);
@@ -426,9 +429,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           state.transformState.originalSnapshot.height = 0;
         } catch {}
       }
-
-      // 3. Clear previous history snapshots to reclaim layer canvases
-      history.clear();
 
       if (state.beforeSnapshot) {
         try {
@@ -490,6 +490,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         history,
         historyEntries: target.historyEntries || (target.history ? target.history.getEntries() : []),
         guides: target.guides || [],
+        savedSelections: target.savedSelections || [],
         isDirty: target.isDirty ?? false,
         lastSavedAt: target.lastSavedAt ?? Date.now(),
         hasDocument: true,
@@ -507,6 +508,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const performClose = () => {
         const remaining = currentDocs.filter((d) => d.id !== id);
         // Release layer canvases of closed document
+        target.history?.clear();
         Layer.releaseCanvases(target.layers);
 
         if (state.document.id === id) {
@@ -539,6 +541,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
               history,
               historyEntries: nextSession.historyEntries || (nextSession.history ? nextSession.history.getEntries() : []),
               guides: nextSession.guides || [],
+              savedSelections: nextSession.savedSelections || [],
               isDirty: nextSession.isDirty ?? false,
               lastSavedAt: nextSession.lastSavedAt ?? Date.now(),
               hasDocument: true,
@@ -657,6 +660,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     closeDocument: () => {
+      // Every tab goes away here, so every history can be released.
+      history.clear();
+      for (const session of get().documents) session.history?.clear();
       get().resetDocumentState();
       history = new HistoryManager(25);
       set({
@@ -675,7 +681,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       });
     },
 
-    openDocumentSafe: ({ name, width, height, layers, activeLayerId }) => {
+    openDocumentSafe: ({ name, width, height, layers, activeLayerId, selection, savedSelections }) => {
       const state = get();
       const currentDocs = syncCurrentSession(state);
       state.resetDocumentState();
@@ -686,7 +692,18 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           : layers[0]?.id || '';
 
       const docHistory = new HistoryManager(25);
-      docHistory.pushState(`Open ${name}`, layers, targetActiveId, width, height);
+      // Restore before the first history step so undo returns to it.
+      if (selection?.some((value) => value > 0)) {
+        selectionMask.syncFromMaskData(new Uint8Array(selection), width, height);
+      }
+      const restoredSelections = (savedSelections ?? []).map((entry, index) => ({
+        ...entry,
+        id: `sel_${Date.now()}_${index}`,
+        createdAt: Date.now(),
+      }));
+      docHistory.pushState(`Open ${name}`, layers, targetActiveId, width, height, {
+        selection: selectionMask.captureSnapshot(width, height),
+      });
       history = docHistory;
 
       // Auto-fit document on screen
@@ -741,6 +758,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeTool: 'move',
         isDirty: false,
         lastSavedAt: Date.now(),
+        savedSelections: restoredSelections,
         discardConfirmation: null,
       });
       get().captureBeforeSnapshot();

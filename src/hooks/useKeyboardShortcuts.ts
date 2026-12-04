@@ -1,7 +1,30 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
+import { Adjustments } from '../core/filters/Adjustments';
+import { notify } from '../components/common/ToastContainer';
 
-export function useKeyboardShortcuts() {
+export interface FileCommands {
+  save: () => void;
+  open: () => void;
+}
+
+/** In-place pixel edit of the active layer, as one history step. */
+function filterActiveLayer(label: string, apply: (data: ImageData) => void): void {
+  const store = useEditorStore.getState();
+  const layer = store.layers.find((l) => l.id === store.activeLayerId);
+  if (!layer || layer.locked) return;
+  const data = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+  apply(data);
+  layer.ctx.putImageData(data, 0, 0);
+  useEditorStore.setState({ layers: [...store.layers] });
+  useEditorStore.getState().pushHistory(`Filter: ${label}`);
+}
+
+export function useKeyboardShortcuts(fileCommands: FileCommands) {
+  // The listener is bound once; the ref keeps it calling the latest handlers.
+  const commands = useRef(fileCommands);
+  commands.current = fileCommands;
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if user is typing in an input or textarea
@@ -28,6 +51,98 @@ export function useKeyboardShortcuts() {
         } else {
           store.undo();
         }
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+
+      // Open (Ctrl+O)
+      if (isCtrl && key === 'o') {
+        e.preventDefault();
+        commands.current.open();
+        return;
+      }
+
+      // Save Project (Ctrl+S) & Export As (Ctrl+Shift+S). Always swallow the
+      // browser's "save page" dialog.
+      if (isCtrl && key === 's') {
+        e.preventDefault();
+        if (!store.hasDocument) return;
+        if (e.shiftKey) store.openModal('export-as');
+        else commands.current.save();
+        return;
+      }
+
+      // Select All (Ctrl+A)
+      if (isCtrl && key === 'a') {
+        e.preventDefault();
+        if (store.hasDocument) {
+          store.selectionMask.selectAll(store.document.width, store.document.height);
+          useEditorStore.setState({ selectionMask: store.selectionMask });
+          store.pushHistory('Select All');
+        }
+        return;
+      }
+
+      // New Layer (Shift+Ctrl+N), checked before New Project
+      if (isCtrl && e.shiftKey && key === 'n') {
+        e.preventDefault();
+        if (store.hasDocument) store.addLayer();
+        return;
+      }
+
+      // Adjustments (Ctrl+U) & Desaturate (Ctrl+Shift+U)
+      if (isCtrl && key === 'u') {
+        e.preventDefault();
+        if (!store.hasDocument) return;
+        if (e.shiftKey) filterActiveLayer('Grayscale', (d) => Adjustments.applyGrayscale(d));
+        else store.openModal('adjustments');
+        return;
+      }
+
+      // Invert Colors (Ctrl+I)
+      if (isCtrl && !e.shiftKey && !e.altKey && key === 'i') {
+        e.preventDefault();
+        filterActiveLayer('Invert', (d) => Adjustments.applyInvert(d));
+        return;
+      }
+
+      // Select Subject (Alt+Shift+S)
+      if (!isCtrl && e.altKey && e.shiftKey && e.code === 'KeyS') {
+        e.preventDefault();
+        if (store.hasDocument && !store.aiBusy) {
+          void store.selectSubject().then((ok) => {
+            if (ok) notify('Subject selected', 'success');
+            else notify('Could not clearly isolate subject', 'warn');
+          });
+        }
+        return;
+      }
+
+      // Feather Selection (Shift+F6)
+      if (e.shiftKey && e.key === 'F6') {
+        e.preventDefault();
+        if (!store.selectionMask.hasSelection()) return;
+        store.openPromptModal({
+          title: 'Feather Selection',
+          label: 'Feather radius in pixels (1 - 50):',
+          defaultValue: '5',
+          confirmText: 'Feather',
+          onConfirm: (val) => {
+            const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
+            store.selectionMask.feather(px, store.document.width, store.document.height);
+            useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
+            store.pushHistory(`Feather Selection (${px}px)`);
+          },
+        });
+        return;
+      }
+
+      // Actual Pixels (Ctrl+1)
+      if (isCtrl && e.key === '1') {
+        e.preventDefault();
+        store.setZoom(1);
+        store.setPan({ x: 0, y: 0 });
         return;
       }
 
@@ -355,6 +470,9 @@ export function useKeyboardShortcuts() {
         }
         return;
       }
+
+      // Unhandled Ctrl/Alt combinations (Ctrl+C, Ctrl+V, ...) are not tool keys.
+      if (isCtrl || e.altKey) return;
 
       // Tool Hotkeys
       switch (e.key.toLowerCase()) {

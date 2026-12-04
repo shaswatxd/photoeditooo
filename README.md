@@ -16,7 +16,7 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | Selection | Marquee, polygon lasso, magic wand, quick selection, color range, on-device Select Subject and Remove Background, Select and Mask, saved selections, quick mask | Cloud generative fill or object inpainting |
 | Painting and retouching | Brush (pressure dynamics and spacing), eraser, clone stamp, spot healing, patch, dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Custom brush preset import (.abr), puppet warp |
 | Filters and color | Web Worker filter gallery (12 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Non-destructive RAW (.cr2/.nef/.dng) decoding |
-| Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, editable rectangle and ellipse shape layers, pen paths | Boolean path operations, custom font file upload |
+| Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths | Boolean path operations |
 | Workspace | Multi-document tabs, copy-on-write undo history, rulers, guides, snapping, command palette, IndexedDB autosave and crash recovery, responsive mobile layout | Custom dockable panel layouts |
 
 ## Supported file formats
@@ -30,7 +30,7 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | SVG | Supported (rasterized on import) | Supported (vector shapes and text, embedded raster layers) |
 | TIFF | Not supported | Supported (baseline RGBA, 300 DPI) |
 | PDF | Not supported | Supported (single-page flattened image) |
-| `.photoeditooo` | Supported (v1.0 to v1.4) | Supported (v1.4) |
+| `.photoeditooo` | Supported (v1.0 to v1.5) | Supported (v1.5) |
 
 See [docs/PSD_COMPATIBILITY.md](docs/PSD_COMPATIBILITY.md) for PSD round-trip details.
 
@@ -77,7 +77,7 @@ docs/              Architecture, PSD compatibility, performance, testing, roadma
 
 ## Known limitations
 
-- Selections are session-only (undo/redo is supported, but active selections are not saved inside `.photoeditooo` project files).
+- Active and named selections are saved inside `.photoeditooo` files (format 1.5). Uploaded fonts stay on the device and are not embedded in project files.
 - Adjustment layers recompute on composite and have no tile cache; large documents (8K+) at high zoom are CPU-bound in Canvas 2D.
 - PSD import/export does not preserve layer effects, vector masks, smart objects, or ICC color profiles; unsupported items produce warnings.
 - Text layers imported from PSD use browser font metrics and line breaking rather than original desktop layout engines; PSD export writes text as rasterized pixels.

@@ -179,7 +179,7 @@ describe('Smart filters (non-destructive stack)', () => {
       activeLayerId: layer.id,
     });
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe('1.4.0');
+    expect(parsed.version).toBe('1.5.0');
     expect(parsed.layers[0].filters.length).toBe(1);
 
     const restored = await ProjectSerializer.deserialize(json);

@@ -359,6 +359,14 @@ export interface DocumentSession {
   historyEntries?: HistoryEntry[];
   guides?: Guide[];
   lastSavedAt?: number | null;
+  savedSelections?: Array<{
+    id: string;
+    name: string;
+    mask: Uint8Array;
+    width: number;
+    height: number;
+    createdAt: number;
+  }>;
 }
 
 export interface ContextMenuItem {
