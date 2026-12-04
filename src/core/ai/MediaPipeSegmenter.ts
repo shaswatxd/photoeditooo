@@ -7,6 +7,8 @@
  * the ~15 MB runtime is only fetched the first time a user runs an AI tool.
  */
 
+import { createDownloadReporter } from './modelDownloadProgress';
+
 export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab';
 
 export interface RawAlphaMask {
@@ -91,7 +93,6 @@ async function loadCachedModelBuffer(
       const cached = await cache.match(modelUrl);
       if (cached && cached.ok) {
         const buf = new Uint8Array(await cached.arrayBuffer());
-        onProgress?.(buf.byteLength, buf.byteLength);
         return buf;
       }
     } catch {
@@ -149,14 +150,14 @@ async function loadCachedModelBuffer(
   return bytes;
 }
 
-async function createSegmenter(
-  engine: SegmentEngine,
-  onProgress?: (loadedBytes: number, totalBytes: number | null) => void
-): Promise<SegmenterLike> {
+async function createSegmenter(engine: SegmentEngine): Promise<SegmenterLike> {
   const vision = await loadVision();
   const fileset = await getFileset();
   const modelAssetPath = `${appBase()}/models/${MODELS[engine]}`;
-  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, onProgress);
+  const download = createDownloadReporter();
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
+    download.done
+  );
 
   const build = (delegate: 'GPU' | 'CPU') =>
     vision.ImageSegmenter.createFromOptions(fileset as never, {

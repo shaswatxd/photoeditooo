@@ -9,7 +9,6 @@ Current planned work, trimmed to active and realistic items.
 
 ## Performance and platform
 
-- **AI model management:** Show model download progress.
 - **PSD worker offloading:** Move `ag-psd` parse/encode off the main thread for large PSD files.
 
 ## Editing capabilities
