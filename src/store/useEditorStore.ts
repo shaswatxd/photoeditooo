@@ -25,6 +25,10 @@ import {
 } from './slices/defaults';
 import { createViewUiSlice } from './slices/viewUiSlice';
 
+let documentSequence = 0;
+/** Unique even when two documents are created in the same millisecond. */
+const createDocumentId = (prefix: string): string => `${prefix}_${Date.now()}_${++documentSequence}`;
+
 export interface HistoryPushOptions {
   /**
    * Pixels of the active layer as they were before this edit. Painting tools
@@ -604,7 +608,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       docHistory.pushState(`Duplicate ${source.name}`, clonedLayers, targetActiveId, source.width, source.height);
       history = docHistory;
 
-      const newId = 'doc_' + Date.now();
+      const newId = createDocumentId('doc');
       const copyName = `${source.name} copy`;
       const newSession: DocumentSession = {
         id: newId,
@@ -695,7 +699,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const initialPanX = Math.round((w - width * initialZoom) / 2);
       const initialPanY = Math.round((h - height * initialZoom) / 2);
 
-      const newId = 'doc_' + Date.now();
+      const newId = createDocumentId('doc');
       const newSession: DocumentSession = {
         id: newId,
         name,
@@ -752,7 +756,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       docHistory.pushState('Initial Document', sampleLayers, sampleLayers[1].id, 1200, 800);
       history = docHistory;
 
-      const newId = 'doc_sample_' + Date.now();
+      const newId = createDocumentId('doc_sample');
       const newSession: DocumentSession = {
         id: newId,
         name: 'photoeditooo-sample-art',
@@ -1566,7 +1570,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       docHistory.pushState('New Document', layers, bgLayer.id, width, height);
       history = docHistory;
 
-      const newId = 'doc_' + Date.now();
+      const newId = createDocumentId('doc');
       const newSession: DocumentSession = {
         id: newId,
         name,
