@@ -1,5 +1,6 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
+import { createCanvas } from '../../utils/canvasHelper';
 
 export interface BrushOptions {
   size: number;
@@ -19,7 +20,9 @@ export interface BrushOptions {
   /** Symmetry painting mode around canvas center. */
   symmetry?: 'off' | 'vertical' | 'horizontal' | 'quad' | 'radial-6';
   /** Brush tip preset. */
-  preset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter';
+  preset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter' | 'custom';
+  /** Alpha shape stamped by the 'custom' preset. */
+  tip?: HTMLCanvasElement | null;
   /** Document dimensions for symmetry axes (falls back to layer dimensions). */
   docWidth?: number;
   docHeight?: number;
@@ -40,6 +43,7 @@ export class BrushTool extends BaseTool {
   private lastX: number = 0;
   private lastY: number = 0;
   private pressure: number = 1;
+  private tinted: { tip: HTMLCanvasElement; color: string; canvas: HTMLCanvasElement } | null = null;
   /** Latest raw pointer position; a smoothed stroke trails behind it. */
   private targetX: number = 0;
   private targetY: number = 0;
@@ -56,6 +60,7 @@ export class BrushTool extends BaseTool {
       pressureOpacity: options?.pressureOpacity ?? true,
       symmetry: options?.symmetry ?? 'off',
       preset: options?.preset ?? 'round',
+      tip: options?.tip,
       docWidth: options?.docWidth,
       docHeight: options?.docHeight,
       flow: options?.flow ?? 1,
@@ -284,6 +289,19 @@ export class BrushTool extends BaseTool {
     this.pressure = Math.max(0, Math.min(1, value));
   }
 
+  /** The custom tip filled with the paint colour, reused between dabs. */
+  private tintedTip(tip: HTMLCanvasElement, color: string): HTMLCanvasElement {
+    if (this.tinted?.tip === tip && this.tinted.color === color) return this.tinted.canvas;
+    const canvas = createCanvas(tip.width, tip.height);
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(tip, 0, 0);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    this.tinted = { tip, color, canvas };
+    return canvas;
+  }
+
   private drawPoint(x: number, y: number, layer: Layer): void {
     const { ctx, color, target } = this.getTarget(layer);
     ctx.save();
@@ -325,7 +343,14 @@ export class BrushTool extends BaseTool {
       ctx.fillStyle = color;
     }
 
-    if (preset === 'calligraphy' && typeof ctx.ellipse === 'function') {
+    const tip = preset === 'custom' ? this.options.tip : null;
+    if (tip) {
+      // The longer side of the tip spans the brush diameter.
+      const scale = (radius * 2) / Math.max(tip.width, tip.height);
+      const width = tip.width * scale;
+      const height = tip.height * scale;
+      ctx.drawImage(this.tintedTip(tip, color), lx - width / 2, ly - height / 2, width, height);
+    } else if (preset === 'calligraphy' && typeof ctx.ellipse === 'function') {
       ctx.beginPath();
       ctx.ellipse(lx, ly, radius, Math.max(1, radius * 0.32), -Math.PI / 4, 0, Math.PI * 2);
       ctx.fill();

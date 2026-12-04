@@ -1,12 +1,12 @@
 # PhotoEditooo: Feature aur Improvement Report
 
-Version 2.2.0, 4 December 2026
+Version 2.2.0, 4 December 2026 (status 5 December 2026 ko update hua)
 
 ## Health check
 
 | Check | Result |
 | :--- | :--- |
-| Unit tests | 619/619 pass (91 files) |
+| Unit tests | 638/638 pass (99 files) |
 | Lint | Pass |
 | Type-check + production build | Pass |
 | Headless Chrome: welcome screen aur sample image (1366px, 390px) | Console error/warning nahi, page horizontal scroll nahi |
@@ -51,17 +51,17 @@ Fixed: "Layer/Group" dropdown hata diya (woh kuch karta hi nahi tha). Layers but
 ### P3: Missing features
 
 6. Perspective, skew, warp transform
-7. Brush presets, flow, smoothing, custom tips
-8. Custom font upload
-9. Batch / multi-size export
+7. Fixed: Brush presets, flow, smoothing, custom image tip
+8. Fixed: Custom font upload (font project file mein embed nahi hota)
+9. Fixed: Batch / multi-size export
 10. TIFF aur PDF import, RAW decoding
-11. Selections ko project file mein save karna
+11. Fixed: Selections ab project file mein save hoti hain
 12. Vector masks, smart objects, boolean path operations
 13. PSD mein layer effects aur editable text export
 
 ### P4: Performance aur code
 
-14. PSD parse/encode ko worker mein le jaana
+14. PSD parse/encode ko worker mein le jaana. Parse worker try kiya (87 MB test file): atakna ~430 ms se ~350 ms hua, par kholne ka samay ~0.65 s se ~1.2 s. Isliye ship nahi kiya; pehle baaki atakne ki wajah naapni hogi.
 15. Adjustment layers ke liye tile cache; bade documents ke liye WebGL/WebGPU
 16. Bade files todna: `useEditorStore.ts` (~3700 lines), `DocumentViewport.tsx` (~2000), `MenuBar.tsx` (~1500)
 
@@ -71,4 +71,4 @@ Fixed: "Layer/Group" dropdown hata diya (woh kuch karta hi nahi tha). Layers but
 
 ## Kahan se shuru karein
 
-P3 mein 9 ya 8 se shuru karna aasaan rahega.
+P3 mein 6, 10, 12, 13 bache hain. TIFF/PDF import (10) ke liye nayi library chahiye; baaki bade kaam hain.

@@ -36,6 +36,7 @@ import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
 import { PercentInput } from './PercentInput';
 import { BrushPresetMenu } from './BrushPresetMenu';
+import { BrushTipSelect } from './BrushTipSelect';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -605,33 +606,7 @@ export const ToolOptionsBar: React.FC = () => {
               Pressure
             </button>
 
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
-              <span>Tip:</span>
-              <select
-                value={toolOptions.brushPreset ?? 'round'}
-                onChange={(e) => {
-                  const preset = e.target.value as ToolOptions['brushPreset'];
-                  if (preset === 'airbrush') {
-                    setToolOptions({ brushPreset: preset, brushHardness: 0.2, brushSpacing: 0.12 });
-                  } else if (preset === 'calligraphy') {
-                    setToolOptions({ brushPreset: preset, brushHardness: 0.95, brushSpacing: 0.08 });
-                  } else if (preset === 'chalk') {
-                    setToolOptions({ brushPreset: preset, brushHardness: 0.75, brushSpacing: 0.22 });
-                  } else if (preset === 'splatter') {
-                    setToolOptions({ brushPreset: preset, brushHardness: 0.9, brushSpacing: 0.45 });
-                  } else {
-                    setToolOptions({ brushPreset: 'round', brushHardness: 0.9, brushSpacing: 0.25 });
-                  }
-                }}
-                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
-              >
-                <option value="round">Round</option>
-                <option value="airbrush">Soft Airbrush</option>
-                <option value="calligraphy">Calligraphy</option>
-                <option value="chalk">Textured Chalk</option>
-                <option value="splatter">Splatter</option>
-              </select>
-            </label>
+            <BrushTipSelect />
 
             <label className="flex items-center space-x-1">
               <span>Symmetry:</span>

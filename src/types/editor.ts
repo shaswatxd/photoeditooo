@@ -267,7 +267,7 @@ export interface ToolOptions {
   /** Symmetry painting mode around canvas center. */
   brushSymmetry?: 'off' | 'vertical' | 'horizontal' | 'quad' | 'radial-6';
   /** Brush tip preset. */
-  brushPreset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter';
+  brushPreset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter' | 'custom';
   /** Lasso tool interaction mode. */
   lassoMode?: 'freehand' | 'polygonal' | 'magnetic';
   eraserSize: number;
