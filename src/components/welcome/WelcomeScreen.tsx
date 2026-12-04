@@ -130,7 +130,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         </div>
 
         {/* 2. Main Action Buttons (Pro Studio Workstation Style) */}
-        <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 lg:grid lg:grid-cols-3 lg:max-w-4xl lg:w-full lg:mx-auto [&>*]:justify-center [&>*]:whitespace-nowrap">
           <button
             type="button"
             onClick={() => openModal('new-doc')}

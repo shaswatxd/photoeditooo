@@ -704,7 +704,7 @@ export const App: React.FC = () => {
         />
 
         {/* Contextual Tool Options Bar */}
-        <ToolOptionsBar />
+        {store.hasDocument && <ToolOptionsBar />}
 
         {/* Main Workspace: Left Tool Dock, Central Canvas / Welcome Screen, Right Panels */}
         <div className="flex-1 flex overflow-hidden relative">
@@ -714,7 +714,7 @@ export const App: React.FC = () => {
             onFileSelect={(file) => void processIncomingFile(file)}
             onOpenUrl={handleOpenUrl}
           />
-          <RightSidebar />
+          {store.hasDocument && <RightSidebar />}
         </div>
 
         {/* Mobile Bottom Toolbar (replaces left ToolDock below 768px) */}
