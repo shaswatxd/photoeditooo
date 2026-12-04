@@ -61,6 +61,9 @@ const NewDocumentModal = lazy(() =>
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
 );
+const PerspectiveModal = lazy(() =>
+  import('./components/modals/PerspectiveModal').then((m) => ({ default: m.PerspectiveModal }))
+);
 const CanvasSizeModal = lazy(() =>
   import('./components/modals/CanvasSizeModal').then((m) => ({ default: m.CanvasSizeModal }))
 );
@@ -784,6 +787,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
         {store.modalOpen === 'liquify' && <LiquifyModal />}
         {store.modalOpen === 'canvas-size' && <CanvasSizeModal />}
+        {store.modalOpen === 'perspective' && <PerspectiveModal />}
         {store.modalOpen === 'image-size' && <ImageSizeModal />}
         {store.modalOpen === 'fill' && <FillModal />}
         {store.modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
