@@ -1,7 +1,7 @@
 import { Layer } from '../Layer';
 import { Compositor } from '../Compositor';
 import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
-import { ExportPreset, fitInside, presetSlug } from './exportPresets';
+import { ExportPreset, fitInside, fillCrop, presetSlug } from './exportPresets';
 
 export type ExportFormat = 'png' | 'jpeg' | 'webp';
 
@@ -27,7 +27,8 @@ export class ImageExporter {
     docWidth: number,
     docHeight: number,
     preset: ExportPreset,
-    format: ExportFormat = 'png'
+    format: ExportFormat = 'png',
+    mode: 'fit' | 'fill' = 'fit'
   ): HTMLCanvasElement | null {
     const target = createCanvas(preset.width, preset.height);
     const ctx = target.getContext('2d');
@@ -43,7 +44,7 @@ export class ImageExporter {
     if (!sourceCtx) return null;
     Compositor.compositeLayers(layers, sourceCtx, docWidth, docHeight);
 
-    const fit = fitInside(docWidth, docHeight, preset);
+    const fit = (mode === 'fill' ? fillCrop : fitInside)(docWidth, docHeight, preset);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     try {
@@ -62,9 +63,10 @@ export class ImageExporter {
     docHeight: number,
     preset: ExportPreset,
     format: ExportFormat = 'png',
-    quality: number = 0.92
+    quality: number = 0.92,
+    mode: 'fit' | 'fill' = 'fit'
   ): Promise<Blob | null> {
-    const canvas = this.renderPresetCanvas(layers, docWidth, docHeight, preset, format);
+    const canvas = this.renderPresetCanvas(layers, docWidth, docHeight, preset, format, mode);
     if (!canvas) return null;
 
     if (typeof canvas.toBlob === 'function') {
@@ -82,9 +84,10 @@ export class ImageExporter {
     docHeight: number,
     preset: ExportPreset,
     baseName: string,
-    format: ExportFormat = 'png'
+    format: ExportFormat = 'png',
+    mode: 'fit' | 'fill' = 'fit'
   ): Promise<boolean> {
-    const blob = await this.exportPresetToBlob(layers, docWidth, docHeight, preset, format);
+    const blob = await this.exportPresetToBlob(layers, docWidth, docHeight, preset, format, 0.92, mode);
     if (!blob) return false;
 
     const safeName = sanitizeFilename(baseName, 'photoeditooo-export');
