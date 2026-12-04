@@ -147,17 +147,38 @@ export const SocialResizerModal: React.FC = () => {
     openModal(null);
   };
 
+  const downloadPreset = (preset: ExportPreset) =>
+    ImageExporter.downloadPreset(
+      layers,
+      doc.width,
+      doc.height,
+      preset,
+      doc.name.replace(/\.[^/.]+$/, ''),
+      'png',
+      cropMode
+    );
+
+  const handleDownloadAll = async () => {
+    setIsExporting(true);
+    let done = 0;
+    for (const preset of filteredPresets) {
+      try {
+        if (await downloadPreset(preset)) done += 1;
+      } catch {
+        // Counted as failed below; carry on with the remaining sizes.
+      }
+      // Browsers drop downloads fired back to back.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    setIsExporting(false);
+    const total = filteredPresets.length;
+    notify(`Exported ${done} of ${total} sizes`, done === total ? 'success' : 'warn', 3000);
+  };
+
   const handleDownloadSingle = async () => {
     setIsExporting(true);
     try {
-      await ImageExporter.downloadPreset(
-        layers,
-        doc.width,
-        doc.height,
-        selectedPreset,
-        doc.name.replace(/\.[^/.]+$/, ''),
-        'png'
-      );
+      if (!(await downloadPreset(selectedPreset))) throw new Error('Export failed');
       notify(`Downloaded ${selectedPreset.label} (${selectedPreset.width}×${selectedPreset.height})`, 'success', 2500);
     } catch {
       notify('Export failed', 'error');
@@ -315,6 +336,15 @@ export const SocialResizerModal: React.FC = () => {
               >
                 <Download size={13} className="text-sky-400" />
                 <span>Download Preset PNG ({selectedPreset.width}×{selectedPreset.height})</span>
+              </button>
+
+              <button
+                disabled={isExporting}
+                onClick={handleDownloadAll}
+                className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Download size={13} className="text-sky-400" />
+                <span>Download All Listed ({filteredPresets.length} PNGs)</span>
               </button>
             </div>
           </div>
