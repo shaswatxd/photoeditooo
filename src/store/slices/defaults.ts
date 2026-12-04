@@ -15,6 +15,8 @@ export const DEFAULT_TOOL_OPTIONS: ToolOptions = {
   brushHardness: 0.9,
   brushOpacity: 1.0,
   brushSpacing: 0.25,
+  brushFlow: 1,
+  brushSmoothing: 0,
   brushPressureSize: true,
   brushSymmetry: 'off',
   brushPreset: 'round',

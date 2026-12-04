@@ -557,6 +557,36 @@ export const ToolOptionsBar: React.FC = () => {
         {/* Brush dynamics: dab spacing and stylus pressure */}
         {activeTool === 'brush' && (
           <div className="hidden sm:flex items-center space-x-3">
+            <label className="flex items-center space-x-1">
+              <span>Flow:</span>
+              <input
+                type="number"
+                min="1"
+                max="100"
+                value={Math.round((toolOptions.brushFlow ?? 1) * 100)}
+                onChange={(e) =>
+                  setToolOptions({ brushFlow: Math.max(1, Math.min(100, Number(e.target.value) || 0)) / 100 })
+                }
+                className="w-11 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span>%</span>
+            </label>
+
+            <label className="flex items-center space-x-1">
+              <span>Smooth:</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={Math.round((toolOptions.brushSmoothing ?? 0) * 100)}
+                onChange={(e) =>
+                  setToolOptions({ brushSmoothing: Math.max(0, Math.min(100, Number(e.target.value) || 0)) / 100 })
+                }
+                className="w-11 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+              />
+              <span>%</span>
+            </label>
+
             <label className="flex items-center space-x-1.5">
               <span>Spacing:</span>
               <input

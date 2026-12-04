@@ -258,6 +258,10 @@ export interface ToolOptions {
   brushOpacity: number;
   /** Dab spacing as a fraction of the brush diameter (0.05 = dense, 1 = loose). */
   brushSpacing?: number;
+  /** Paint laid down per dab, 0…1. */
+  brushFlow?: number;
+  /** Brush stroke stabilisation, 0…1. */
+  brushSmoothing?: number;
   /** Scale dab size with stylus/touch pressure. */
   brushPressureSize?: boolean;
   /** Symmetry painting mode around canvas center. */
