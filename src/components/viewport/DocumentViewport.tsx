@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { getBrushTip } from '../../utils/brushTip';
 import { useEditorStore } from '../../store/useEditorStore';
 import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
@@ -661,6 +662,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         pressureSize: store.toolOptions.brushPressureSize ?? true,
         symmetry: store.toolOptions.brushSymmetry ?? 'off',
         preset: store.toolOptions.brushPreset ?? 'round',
+        tip: getBrushTip(),
         docWidth: store.document.width,
         docHeight: store.document.height,
       };

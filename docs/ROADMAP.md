@@ -9,14 +9,12 @@ Current planned work, trimmed to active and realistic items.
 
 ## Performance and platform
 
-- **PSD worker offloading:** Move `ag-psd` parse/encode off the main thread for large PSD files.
+- **PSD worker offloading:** Profile large PSD open and export, then move the costly part off the main thread. A parse-only worker gave too little gain to ship.
 
 ## Editing capabilities
 
-- **Vector and typography:** Boolean path operations using a dedicated path-geometry engine; custom font file upload with validation.
+- **Vector and typography:** Boolean path operations using a dedicated path-geometry engine; embedding uploaded fonts in project files.
 - **Transform:** Perspective, skew, distort, and warp grid transforms.
-- **Brushes:** Brush presets, flow/smoothing controls, and custom tip import.
-- **Export:** Multi-size batch export queue.
 
 ## Quality and accessibility
 
