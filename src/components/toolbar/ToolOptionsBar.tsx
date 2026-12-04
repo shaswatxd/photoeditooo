@@ -34,6 +34,7 @@ import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
+import { PercentInput } from './PercentInput';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -557,6 +558,19 @@ export const ToolOptionsBar: React.FC = () => {
         {/* Brush dynamics: dab spacing and stylus pressure */}
         {activeTool === 'brush' && (
           <div className="hidden sm:flex items-center space-x-3">
+            <PercentInput
+              label="Flow"
+              value={toolOptions.brushFlow ?? 1}
+              min={1}
+              onChange={(brushFlow) => setToolOptions({ brushFlow })}
+            />
+            <PercentInput
+              label="Smooth"
+              value={toolOptions.brushSmoothing ?? 0}
+              min={0}
+              onChange={(brushSmoothing) => setToolOptions({ brushSmoothing })}
+            />
+
             <label className="flex items-center space-x-1.5">
               <span>Spacing:</span>
               <input

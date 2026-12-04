@@ -12,6 +12,10 @@ export interface BrushOptions {
   pressureSize?: boolean;
   /** Scale opacity with stylus pressure (default on). */
   pressureOpacity?: boolean;
+  /** Paint laid down by each dab, 0…1 (default 1). */
+  flow?: number;
+  /** Stroke stabilisation, 0 (follow the pointer exactly) … 1 (heaviest lag). */
+  smoothing?: number;
   /** Symmetry painting mode around canvas center. */
   symmetry?: 'off' | 'vertical' | 'horizontal' | 'quad' | 'radial-6';
   /** Brush tip preset. */
@@ -36,6 +40,9 @@ export class BrushTool extends BaseTool {
   private lastX: number = 0;
   private lastY: number = 0;
   private pressure: number = 1;
+  /** Latest raw pointer position; a smoothed stroke trails behind it. */
+  private targetX: number = 0;
+  private targetY: number = 0;
 
   constructor(options?: Partial<BrushOptions>) {
     super();
@@ -51,6 +58,8 @@ export class BrushTool extends BaseTool {
       preset: options?.preset ?? 'round',
       docWidth: options?.docWidth,
       docHeight: options?.docHeight,
+      flow: options?.flow ?? 1,
+      smoothing: options?.smoothing ?? 0,
     };
   }
 
@@ -101,8 +110,12 @@ export class BrushTool extends BaseTool {
     return Math.max(1, this.options.size * scaled);
   }
 
+  private getFlow(): number {
+    return Math.max(0.01, Math.min(1, this.options.flow ?? 1));
+  }
+
   private getEffectiveOpacity(): number {
-    const base = Math.max(0, Math.min(1, this.options.opacity));
+    const base = Math.max(0, Math.min(1, this.options.opacity)) * this.getFlow();
     if (this.options.pressureOpacity === false) return base;
     return Math.max(0, Math.min(1, base * (0.25 + 0.75 * this.pressure)));
   }
@@ -162,6 +175,8 @@ export class BrushTool extends BaseTool {
     this.isDrawing = true;
     this.lastX = x;
     this.lastY = y;
+    this.targetX = x;
+    this.targetY = y;
     if (pressure !== undefined) this.applyPressure(pressure);
 
     const pts = this.getSymmetryPoints(x, y, layer);
@@ -174,6 +189,14 @@ export class BrushTool extends BaseTool {
     if (!this.isDrawing || layer.locked) return;
     if (pressure !== undefined) this.applyPressure(pressure);
 
+    this.targetX = x;
+    this.targetY = y;
+    // Never fully stall: even at 100% the brush closes 10% of the gap per event.
+    const follow = 1 - 0.9 * Math.max(0, Math.min(1, this.options.smoothing ?? 0));
+    this.strokeTo(this.lastX + (x - this.lastX) * follow, this.lastY + (y - this.lastY) * follow, layer);
+  }
+
+  private strokeTo(x: number, y: number, layer: Layer): void {
     const hardness = Math.max(0.05, Math.min(1.0, this.options.hardness ?? 0.9));
     const dist = Math.hypot(x - this.lastX, y - this.lastY);
     const preset = this.options.preset ?? 'round';
@@ -183,6 +206,7 @@ export class BrushTool extends BaseTool {
     const needsDabs =
       hardness < 0.95 ||
       this.pressure < 0.999 ||
+      this.getFlow() < 1 ||
       (preset !== 'round' && preset !== 'airbrush');
 
     if (needsDabs && dist > 0) {
@@ -240,7 +264,11 @@ export class BrushTool extends BaseTool {
     this.lastY = y;
   }
 
-  public onPointerUp(_layer: Layer): void {
+  public onPointerUp(layer: Layer): void {
+    // Finish a smoothed stroke where the pointer was lifted.
+    if (this.isDrawing && !layer.locked && (this.targetX !== this.lastX || this.targetY !== this.lastY)) {
+      this.strokeTo(this.targetX, this.targetY, layer);
+    }
     this.isDrawing = false;
   }
 
