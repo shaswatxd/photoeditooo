@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ToolType } from '../../types/editor';
+import { notify } from '../common/ToastContainer';
 import { ColorSwatches } from './ColorSwatches';
 import { EscapeToCancel } from '../common/EscapeToCancel';
 import {
@@ -17,9 +18,10 @@ import {
   Type,
   Undo2,
   Redo2,
-  Layers,
   MoreHorizontal,
   X,
+  Scan,
+  Scissors,
 } from 'lucide-react';
 
 interface QuickBarTool {
@@ -39,7 +41,7 @@ const PRIMARY_TOOLS: QuickBarTool[] = [
 
 /**
  * Fixed-slot bottom action bar shown below the `md` (768px) breakpoint.
- * Keeps primary tools, Undo/Redo, Layers toggle, and a "More" sheet of all tools
+ * Keeps primary tools, Undo/Redo, and a "More" sheet of all tools
  * within thumb reach without overlapping the viewport.
  */
 export const MobileBottomToolbar: React.FC = () => {
@@ -51,12 +53,11 @@ export const MobileBottomToolbar: React.FC = () => {
     historyEntries: _historyEntries,
     undo,
     redo,
-    isSidebarOpen,
-    setSidebarOpen,
-    rightSidebarTab,
-    setRightSidebarTab,
     quickMaskMode,
     toggleQuickMask,
+    selectSubject,
+    removeBackground,
+    aiBusy,
   } = useEditorStore();
 
   const [moreOpen, setMoreOpen] = useState(false);
@@ -64,7 +65,16 @@ export const MobileBottomToolbar: React.FC = () => {
 
   const canUndo = hasDocument && history.canUndo();
   const canRedo = hasDocument && history.canRedo();
-  const layersOpen = isSidebarOpen && rightSidebarTab === 'layers';
+
+  const runAiAction = async (
+    action: () => Promise<boolean>,
+    success: string,
+    failure: string
+  ) => {
+    setMoreOpen(false);
+    if (await action()) notify(success, 'success');
+    else notify(failure, 'warn');
+  };
 
   const handleSelectTool = (itemId: ToolType) => {
     setActiveTool(resolveToolSelection(itemId, activeTool));
@@ -98,7 +108,9 @@ export const MobileBottomToolbar: React.FC = () => {
               </button>
             );
           })}
+        </div>
 
+        <div className="flex items-center gap-0.5 pl-1 ml-1 border-l border-pea-border shrink-0">
           <button
             type="button"
             onClick={() => undo()}
@@ -119,26 +131,6 @@ export const MobileBottomToolbar: React.FC = () => {
             className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
           >
             <Redo2 size={18} />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-0.5 pl-1 ml-1 border-l border-pea-border shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setRightSidebarTab('layers');
-              setSidebarOpen(!layersOpen);
-            }}
-            aria-label="Layers panel"
-            aria-pressed={layersOpen}
-            title="Layers"
-            className={`min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer touch-manipulation ${
-              layersOpen
-                ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
-                : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
-            }`}
-          >
-            <Layers size={18} />
           </button>
 
           <button
@@ -185,6 +177,35 @@ export const MobileBottomToolbar: React.FC = () => {
                 className="min-w-[44px] min-h-[44px] flex items-center justify-center text-pea-text hover:text-pea-bright rounded-sm cursor-pointer touch-manipulation"
               >
                 <X size={18} />
+              </button>
+            </div>
+
+            <div className="px-3 pt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={!hasDocument || aiBusy}
+                onClick={() =>
+                  runAiAction(selectSubject, 'Subject selected', 'Could not clearly isolate subject')
+                }
+                className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-30 cursor-pointer touch-manipulation"
+              >
+                <Scan size={16} className="text-sky-400" />
+                <span>Select Subject</span>
+              </button>
+              <button
+                type="button"
+                disabled={!hasDocument || aiBusy}
+                onClick={() =>
+                  runAiAction(
+                    removeBackground,
+                    'Background removed',
+                    'Could not remove background on active layer'
+                  )
+                }
+                className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-30 cursor-pointer touch-manipulation"
+              >
+                <Scissors size={16} />
+                <span>Remove BG</span>
               </button>
             </div>
 

@@ -270,11 +270,6 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span>Auto-Select</span>
             </label>
-            <select className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none">
-              <option value="layer">Layer</option>
-              <option value="group">Group</option>
-            </select>
-
             <label className="flex items-center space-x-1.5 cursor-pointer border-l border-pea-border pl-2.5">
               <input
                 type="checkbox"
@@ -1399,8 +1394,8 @@ export const ToolOptionsBar: React.FC = () => {
       {/* Right history, zoom & Before/After comparison controls */}
       <div className="flex items-center space-x-1 sm:space-x-1.5 pl-2 sm:pl-3 border-l border-pea-border/60 shrink-0">
         {hasDocument && (
-          // Touch devices have no Ctrl+Z, so undo/redo must always be one tap away.
-          <div className="flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
+          // Below md, MobileBottomToolbar pins Undo/Redo instead.
+          <div className="hidden md:flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
             <button
               type="button"
               onClick={() => undo()}
