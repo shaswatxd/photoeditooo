@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TouchTapGesture } from '../../src/core/tools/TouchTapGesture';
+import { TouchTapGesture, computePinchViewport } from '../../src/core/tools/TouchTapGesture';
 
 describe('multi-finger tap gestures', () => {
   it('a quick two-finger tap means undo', () => {
@@ -72,5 +72,38 @@ describe('multi-finger tap gestures', () => {
     g.down(4, 200, 100, 1030);
     g.up(3, 1100);
     expect(g.up(4, 1110)).toBe('undo');
+  });
+
+  it('keeps the pinch midpoint pinned under the user fingers while zooming and panning', () => {
+    const startZoom = 2;
+    const startPan = { x: -100, y: -50 };
+    const startCenterLocal = { x: 200, y: 150 };
+    // Document point initially under startCenterLocal: ((200 - (-100))/2, (150 - (-50))/2) = (150, 100)
+    const next = computePinchViewport({
+      startDist: 100,
+      currentDist: 200,
+      startZoom,
+      startPan,
+      startCenterLocal,
+      currentCenterLocal: { x: 240, y: 180 },
+    });
+    expect(next.zoom).toBe(4);
+    // At zoom=4, doc (150, 100) should now render exactly at (240, 180)
+    expect(150 * next.zoom + next.pan.x).toBe(240);
+    expect(100 * next.zoom + next.pan.y).toBe(180);
+  });
+
+  it('guards near-zero start distance and clamps extreme pinch zoom safely', () => {
+    const zoomedOut = computePinchViewport({
+      startDist: 0,
+      currentDist: 0.01,
+      startZoom: 1,
+      startPan: { x: 0, y: 0 },
+      startCenterLocal: { x: 100, y: 100 },
+      currentCenterLocal: { x: 100, y: 100 },
+    });
+    expect(zoomedOut.zoom).toBe(0.05);
+    expect(Number.isFinite(zoomedOut.pan.x)).toBe(true);
+    expect(Number.isFinite(zoomedOut.pan.y)).toBe(true);
   });
 });

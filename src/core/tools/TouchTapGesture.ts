@@ -90,3 +90,43 @@ export class TouchTapGesture {
     this.invalid = false;
   }
 }
+
+export interface PinchViewportInput {
+  startDist: number;
+  currentDist: number;
+  startZoom: number;
+  startPan: { x: number; y: number };
+  startCenterLocal: { x: number; y: number };
+  currentCenterLocal: { x: number; y: number };
+  minZoom?: number;
+  maxZoom?: number;
+}
+
+/**
+ * Computes pinch-to-zoom and two-finger pan anchored at the pinch midpoint so
+ * the document coordinate between the user's fingers stays fixed under them.
+ */
+export function computePinchViewport({
+  startDist,
+  currentDist,
+  startZoom,
+  startPan,
+  startCenterLocal,
+  currentCenterLocal,
+  minZoom = 0.05,
+  maxZoom = 15,
+}: PinchViewportInput): { zoom: number; pan: { x: number; y: number } } {
+  const safeStartDist = Math.max(1, startDist);
+  const rawZoom = startZoom * (currentDist / safeStartDist);
+  const zoom = Math.max(minZoom, Math.min(maxZoom, rawZoom));
+  const safeStartZoom = Math.max(1e-6, startZoom);
+  const docCenterX = (startCenterLocal.x - startPan.x) / safeStartZoom;
+  const docCenterY = (startCenterLocal.y - startPan.y) / safeStartZoom;
+  return {
+    zoom,
+    pan: {
+      x: currentCenterLocal.x - docCenterX * zoom,
+      y: currentCenterLocal.y - docCenterY * zoom,
+    },
+  };
+}
