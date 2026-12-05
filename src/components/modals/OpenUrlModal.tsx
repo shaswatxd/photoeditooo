@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { detectUrlPlatform, normalizeUrlInput, extractKeywordsFromUrl } from '../../core/io/urlInput';
+import { detectUrlPlatform, normalizeUrlInput, extractKeywordsFromUrl, layerNameFromUrl } from '../../core/io/urlInput';
 import { ImageLoader } from '../../core/io/ImageLoader';
+import { placeLayerOnCanvas } from '../../core/io/placeLayer';
 import { notify } from '../common/ToastContainer';
 import {
   Globe,
@@ -118,7 +119,9 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
     try {
       if (hasDocument && importMode === 'insert-layer') {
-        const layer = await ImageLoader.loadUrlToLayer(normalized);
+        const loaded = await ImageLoader.loadUrlToLayer(normalized, layerNameFromUrl(normalized));
+        const { document: target } = useEditorStore.getState();
+        const layer = placeLayerOnCanvas(loaded, target.width, target.height);
         addLayer(layer);
         setActiveTool('move');
         notify(`Inserted "${layer.name}" from URL as layer`, 'success');
@@ -168,6 +171,9 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
     <div
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 select-none animate-in fade-in duration-150"
       onKeyDown={handleKeyDown}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
     >
       <div
         role="dialog"
@@ -226,7 +232,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   setErrorMessage(null);
                 }}
                 disabled={loading}
-                placeholder="https://images.unsplash.com/... or Pexels, Pinterest, Wikimedia, Drive, Imgur..."
+                placeholder="Paste an image or page link (https://...)"
                 className="w-full pl-3 pr-8 py-2 bg-pea-darkest border border-pea-border focus:border-sky-500 rounded-xs text-xs text-pea-bright placeholder:text-pea-text/40 outline-hidden font-mono transition-colors"
               />
               {inputUrl && (
@@ -396,10 +402,10 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   <ImageIcon size={14} />
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-medium text-pea-bright truncate">
+                  <div className="text-xs font-medium text-pea-bright">
                     Built-in Royalty-Free Stock Library
                   </div>
-                  <div className="text-ui-xs text-pea-text/60 truncate">
+                  <div className="text-ui-xs text-pea-text/60">
                     Search high-resolution photography &amp; studio textures with 1-click import
                   </div>
                 </div>

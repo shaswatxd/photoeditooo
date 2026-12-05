@@ -136,19 +136,6 @@ export function unwrapPopularPhotoUrls(value: string): string {
       return value;
     }
 
-    // 7. Google Drive share link -> uc direct export
-    if (/(^|\.)drive\.google\.com$/i.test(host)) {
-      let fileId = url.searchParams.get('id');
-      if (!fileId) {
-        const match = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i);
-        if (match) fileId = match[1];
-      }
-      if (fileId) {
-        return `https://drive.google.com/uc?export=view&id=${fileId}`;
-      }
-      return value;
-    }
-
     // 8. Dropbox share link -> raw=1
     if (/(^|\.)dropbox\.com$/i.test(host)) {
       const copy = new URL(url.href);
@@ -341,4 +328,18 @@ export function extractKeywordsFromUrl(urlStr: string): string {
     }
   } catch {}
   return '';
+}
+
+/** A readable layer name from the file part of a URL. */
+export function layerNameFromUrl(urlStr: string): string {
+  const fallback = 'Image from URL';
+  try {
+    const url = new URL(urlStr);
+    if (!/^https?:$/.test(url.protocol)) return fallback;
+    const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
+    const name = decodeURIComponent(last).replace(/\.[a-z0-9]{2,5}$/i, '').trim();
+    return name.slice(0, 60) || fallback;
+  } catch {
+    return fallback;
+  }
 }

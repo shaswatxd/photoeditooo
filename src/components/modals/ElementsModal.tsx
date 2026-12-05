@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   X,
@@ -25,9 +25,11 @@ import {
   resolveElementSvg,
 } from '../../core/io/OnlineElements';
 import { Layer } from '../../core/Layer';
+import { Compositor } from '../../core/Compositor';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { sanitizeSvg } from '../../utils/sanitizeSvg';
+import { applySvgTint, contrastColor, ensureSvgNamespace, recolorMono } from '../../core/io/svgPrepare';
 import { getErrorMessage } from '../../utils/logger';
 
 import { EscapeToCancel } from '../common/EscapeToCancel';
@@ -40,26 +42,20 @@ interface PlacementOptions {
 }
 
 /**
- * Optionally applies a color tint override to an SVG string.
- */
-function applySvgTint(svg: string, tintEnabled: boolean, tintColor: string): string {
-  if (!tintEnabled) return svg;
-  // Inject a root color override filter or replace primary non-none fills/strokes
-  return svg
-    .replace(/stroke="#[0-9a-fA-F]{3,6}"/g, `stroke="${tintColor}"`)
-    .replace(/stop-color="#[0-9a-fA-F]{3,6}"/g, `stop-color="${tintColor}"`);
-}
-
-/**
  * Converts an SVG string (or remote SVG URL) into a Layer sized for the canvas.
  */
 async function svgElementToLayer(
   element: CreatorElement,
   targetWidth: number,
   targetHeight: number,
-  options: PlacementOptions
+  options: PlacementOptions,
+  backdropContrast: string = contrastColor(new Uint8ClampedArray())
 ): Promise<Layer> {
-  const rawSvg = await resolveElementSvg(element);
+  let rawSvg = ensureSvgNamespace(await resolveElementSvg(element));
+  // Single-colour icons must read on the canvas, not keep the pale preview colour.
+  if (element.isMono && !options.tintEnabled) {
+    rawSvg = recolorMono(rawSvg, backdropContrast);
+  }
 
   return new Promise((resolve, reject) => {
     const ratioFactor = Math.max(0.15, Math.min(0.95, options.scalePercent / 100));
@@ -129,6 +125,17 @@ async function svgElementToLayer(
   });
 }
 
+/** Contrast colour for the middle of the canvas, where new elements land. */
+function centreContrast(layers: Layer[], width: number, height: number): string {
+  const canvas = document.createElement('canvas');
+  Compositor.renderToCanvas(layers, width, height, canvas);
+  const side = Math.max(1, Math.round(Math.min(width, height) * 0.3));
+  const pixels = canvas
+    .getContext('2d')
+    ?.getImageData(Math.round((width - side) / 2), Math.round((height - side) / 2), side, side).data;
+  return contrastColor(pixels ?? new Uint8ClampedArray());
+}
+
 export const ElementsModal: React.FC = () => {
   const { modalOpen, openModal, hasDocument, document: doc, addLayer, openDocumentSafe, setActiveTool } =
     useEditorStore();
@@ -160,6 +167,8 @@ export const ElementsModal: React.FC = () => {
   );
 
   const isOpen = modalOpen === 'elements';
+  // State updates too late to stop a fast second click; a ref does not.
+  const insertingRef = useRef(false);
   const hasSearchQuery = search.trim().length >= 2;
 
   // Auto-load online stickers whenever the modal opens or category changes
@@ -364,11 +373,24 @@ export const ElementsModal: React.FC = () => {
 
   if (!isOpen) return null;
 
-  const handleInsertAsLayer = async (element: CreatorElement) => {
+  const runOnce = async (task: () => Promise<void>) => {
+    if (insertingRef.current) return;
+    insertingRef.current = true;
+    try {
+      await task();
+    } finally {
+      insertingRef.current = false;
+    }
+  };
+
+  const handleInsertAsLayer = (element: CreatorElement) => runOnce(() => insertAsLayer(element));
+  const handleOpenAsProject = (element: CreatorElement) => runOnce(() => openAsProject(element));
+
+  const insertAsLayer = async (element: CreatorElement) => {
     setIsInserting(true);
     try {
       if (!hasDocument || !doc) {
-        await handleOpenAsProject(element);
+        await openAsProject(element);
         return;
       }
 
@@ -380,7 +402,15 @@ export const ElementsModal: React.FC = () => {
           completeDetail: 'Layer inserted',
         },
         async ({ report }) => {
-          const created = await svgElementToLayer(element, doc.width, doc.height, placementOptions);
+          const created = await svgElementToLayer(
+            element,
+            doc.width,
+            doc.height,
+            placementOptions,
+            element.isMono
+              ? centreContrast(useEditorStore.getState().layers, doc.width, doc.height)
+              : undefined
+          );
           report(92, 'Adding to canvas…');
           return created;
         }
@@ -396,7 +426,7 @@ export const ElementsModal: React.FC = () => {
     }
   };
 
-  const handleOpenAsProject = async (element: CreatorElement) => {
+  const openAsProject = async (element: CreatorElement) => {
     setIsInserting(true);
     try {
       const canvasW = 1280;
@@ -760,7 +790,7 @@ export const ElementsModal: React.FC = () => {
                         )}
 
                         {/* Quick Insert Overlay on Hover */}
-                        <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1.5 p-2">
+                        <div className="absolute inset-0 bg-black/65 opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col items-center justify-center gap-1.5 p-2">
                           <button
                             type="button"
                             disabled={isInserting}
@@ -795,7 +825,7 @@ export const ElementsModal: React.FC = () => {
                           {element.title}
                         </h3>
                         <div className="flex items-center justify-between mt-0.5">
-                          <span className="text-ui-xs text-pea-muted truncate">{element.category}</span>
+                          <span className="text-ui-xs text-pea-muted truncate">{element.isOnline && element.category === 'All' ? 'Online' : element.category}</span>
                           <span className="text-ui-xs text-pea-muted/60 font-mono shrink-0 ml-1">
                             {element.width}×{element.height}
                           </span>

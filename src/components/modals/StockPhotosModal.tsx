@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ImageLoader } from '../../core/io/ImageLoader';
+import { placeLayerOnCanvas } from '../../core/io/placeLayer';
+import { searchWikimedia } from '../../core/io/stockSearch';
 import { runWithProgress } from '../../store/useProgressStore';
 import {
   X,
@@ -278,42 +280,11 @@ async function fetchWikimediaBatch(
   query: string,
   offset: number,
   category: StockPhoto['category'],
-  limit = 20
+  limit = 20,
+  signal?: AbortSignal
 ): Promise<StockPhoto[]> {
-  const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-    query + ' filetype:bitmap'
-  )}&gsroffset=${offset}&gsrlimit=${limit}&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
-
-  const res = await fetch(endpoint);
-  if (!res.ok) throw new Error('Wikimedia fetch failed');
-  const data = await res.json();
-  const pages = data?.query?.pages;
-  if (!pages || typeof pages !== 'object') return [];
-
-  const results: StockPhoto[] = [];
-  for (const key of Object.keys(pages)) {
-    const page = pages[key];
-    const info = page?.imageinfo?.[0];
-    if (info && info.url && info.mime && info.mime.startsWith('image/')) {
-      if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
-      const w = info.width || 1920;
-      const h = info.height || 1080;
-      const cleanTitle = (page.title || 'Wikimedia Photo')
-        .replace(/^File:/i, '')
-        .replace(/\.[^.]+$/, '');
-      results.push({
-        id: `wiki-${page.pageid}`,
-        title: cleanTitle.length > 32 ? cleanTitle.slice(0, 32) + '...' : cleanTitle,
-        author: 'Wikimedia Commons',
-        category,
-        thumbUrl: info.thumburl || info.url,
-        fullUrl: info.url,
-        width: w,
-        height: h,
-      });
-    }
-  }
-  return results;
+  const photos = await searchWikimedia(query, { offset, limit, signal });
+  return photos.map((photo) => ({ ...photo, category }));
 }
 
 export const StockPhotosModal: React.FC = () => {
@@ -358,60 +329,38 @@ export const StockPhotosModal: React.FC = () => {
     }
   }, [isOpen, stockPhotosInitialQuery, setStockPhotosInitialQuery]);
 
-  // Online search via Wikimedia Commons public API with CORS origin=*
+  // Online results for a typed search, or for a category with no built-in photos.
   useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (!trimmed || trimmed.length < 2) {
-      setLiveResults([]);
+    if (!isOpen) return;
+    const typed = searchQuery.trim();
+    const hasBuiltIn =
+      selectedCategory === 'All' || CURATED_STOCK_PHOTOS.some((p) => p.category === selectedCategory);
+    const query = typed.length >= 2 ? typed : hasBuiltIn ? '' : CATEGORY_PHOTO_SEEDS[selectedCategory][0];
+
+    setLiveResults([]);
+    if (!query) {
       setIsSearchingOnline(false);
       return;
     }
 
+    const controller = new AbortController();
+    setIsSearchingOnline(true);
     const timer = setTimeout(async () => {
-      setIsSearchingOnline(true);
       try {
-        const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-          trimmed
-        )}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
-
-        const res = await fetch(endpoint);
-        if (!res.ok) throw new Error('Search failed');
-        const data = await res.json();
-        const pages = data?.query?.pages;
-
-        if (pages && typeof pages === 'object') {
-          const results: StockPhoto[] = [];
-          for (const key of Object.keys(pages)) {
-            const page = pages[key];
-            const info = page?.imageinfo?.[0];
-            if (info && info.url && info.mime && info.mime.startsWith('image/')) {
-              if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
-              const w = info.width || 1920;
-              const h = info.height || 1080;
-              const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
-              results.push({
-                id: `wiki-${page.pageid}`,
-                title: cleanTitle.length > 30 ? cleanTitle.slice(0, 30) + '...' : cleanTitle,
-                author: 'Wikimedia Commons',
-                category: 'All',
-                thumbUrl: info.thumburl || info.url,
-                fullUrl: info.url,
-                width: w,
-                height: h,
-              });
-            }
-          }
-          setLiveResults(results);
-        }
+        const results = await fetchWikimediaBatch(query, 0, selectedCategory, 20, controller.signal);
+        if (!controller.signal.aborted) setLiveResults(results);
       } catch {
-        // Fallback silently to curated items
+        // Offline: the built-in photos stay usable
       } finally {
-        setIsSearchingOnline(false);
+        if (!controller.signal.aborted) setIsSearchingOnline(false);
       }
-    }, 400);
+    }, typed ? 400 : 0);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, searchQuery, selectedCategory]);
 
   // Handle Refresh / Fetch Brand-New Batch (works for All, every Category, and Search)
   const handleRefreshPhotos = useCallback(async () => {
@@ -597,7 +546,8 @@ export const StockPhotosModal: React.FC = () => {
             layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
           }
           report(92, 'Adding layer to canvas…');
-          addLayer(layer);
+          const { document: target } = useEditorStore.getState();
+          addLayer(placeLayerOnCanvas(layer, target.width, target.height));
           openModal(null);
         }
       );
@@ -679,8 +629,8 @@ export const StockPhotosModal: React.FC = () => {
                 <button
                   key={cat}
                   onClick={() => {
+                    if (cat !== selectedCategory) setLiveResults([]);
                     setSelectedCategory(cat);
-                    setLiveResults([]);
                     setFailedImages({});
                   }}
                   className={`px-2.5 py-1 rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer touch-manipulation ${
@@ -721,7 +671,13 @@ export const StockPhotosModal: React.FC = () => {
           {displayedPhotos.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-center text-pea-text/70 space-y-2">
               <ImageIcon size={32} className="text-pea-text/40" />
-              <p className="text-xs">No photos found matching &quot;{searchQuery}&quot;</p>
+              <p className="text-xs">
+                {isSearchingOnline
+                  ? 'Searching online…'
+                  : searchQuery
+                  ? `No photos found matching "${searchQuery}"`
+                  : 'No photos available. Check your internet connection and press Refresh.'}
+              </p>
               <button
                 onClick={() => {
                   setSearchQuery('');
@@ -790,7 +746,7 @@ export const StockPhotosModal: React.FC = () => {
                       )}
 
                       {/* Desktop Hover Quick Action Bar */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
@@ -845,7 +801,7 @@ export const StockPhotosModal: React.FC = () => {
                           </div>
 
                           {/* Always-visible compact mobile buttons */}
-                          <div className="flex sm:hidden items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
+                          <div className="flex sm:hidden [@media(hover:none)]:!flex items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
                             <button
                               disabled={isLoading}
                               onClick={() => handleOpenAsProject(photo)}
