@@ -5,6 +5,7 @@ import { yieldToMainThread } from '../../utils/scheduling';
 import { FILTER_IDS } from '../workers/filterJob';
 import type { SmartFilter } from '../../types/editor';
 import { encodeMask, decodeMask } from './selectionCodec';
+import { loadGoogleFont } from '../../utils/fontLoader';
 
 export interface SerializedLayer {
   id?: string;
@@ -168,11 +169,16 @@ export class ProjectSerializer {
         typeof raw.lineHeight === 'number' && Number.isFinite(raw.lineHeight)
           ? Math.max(1, Math.min(4000, raw.lineHeight))
           : undefined,
+      letterSpacing:
+        typeof raw.letterSpacing === 'number' && Number.isFinite(raw.letterSpacing)
+          ? Math.max(-200, Math.min(500, raw.letterSpacing))
+          : undefined,
       curve:
         typeof raw.curve === 'number' && Number.isFinite(raw.curve)
           ? Math.max(-100, Math.min(100, raw.curve))
           : undefined,
       warpStyle:
+        raw.warpStyle === 'none' ||
         raw.warpStyle === 'arc' ||
         raw.warpStyle === 'arch' ||
         raw.warpStyle === 'bulge' ||
@@ -623,6 +629,14 @@ export class ProjectSerializer {
       // Strictly allow ONLY verified base64 raster data URIs; reject session blob: URLs
       await this.restoreCanvas(layer, sLayer.dataUrl, layer.name);
       await this.restoreMask(layer, sLayer.maskDataUrl, sLayer.maskEnabled ?? true);
+      if (layer.type === 'text' && layer.textData?.fontFamily && typeof document !== 'undefined') {
+        void loadGoogleFont(layer.textData.fontFamily).then(() => {
+          // Only re-render automatically when no pixel snapshot was saved.
+          if (typeof sLayer.dataUrl !== 'string') {
+            layer.renderTextLayer();
+          }
+        }).catch(() => undefined);
+      }
 
       usedLayerIds.add(layer.id);
       loadedLayers.push(layer);
@@ -677,7 +691,10 @@ export class ProjectSerializer {
       const img = new Image();
       img.onload = () => {
         try {
+          // Clear constructor-rendered text/shape pixels before painting the saved snapshot.
+          layer.ctx.clearRect(0, 0, layer.width, layer.height);
           layer.ctx.drawImage(img, 0, 0);
+          layer.invalidateRenderCache();
           resolve();
         } catch (drawErr: unknown) {
           reject(

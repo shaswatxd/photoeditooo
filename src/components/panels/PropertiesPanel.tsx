@@ -572,7 +572,7 @@ export const PropertiesPanel: React.FC = () => {
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  disabled={aiBusy}
+                  disabled={aiBusy || activeLayer.type === 'group' || activeLayer.type === 'adjustment'}
                   onClick={async () => {
                     if (aiBusy) return;
                     notify('Isolating subject…', 'info', 2000);
@@ -587,7 +587,7 @@ export const PropertiesPanel: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  disabled={aiBusy || activeLayer.locked}
+                  disabled={aiBusy || activeLayer.locked || activeLayer.lockPixels || activeLayer.type !== 'raster'}
                   onClick={async () => {
                     if (aiBusy) return;
                     notify('Removing background…', 'info', 2000);

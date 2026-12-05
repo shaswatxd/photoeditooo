@@ -17,6 +17,7 @@ import {
   computeSubjectMatte,
   applySubjectMatte,
   matteToDocumentMask,
+  detectSubjectFaces,
 } from '../core/ai/SubjectMatte';
 import { runWithProgress } from './useProgressStore';
 import {
@@ -335,7 +336,7 @@ export interface EditorStore {
   removeBackground: () => Promise<boolean>;
   blurBackground: (radius?: number) => boolean;
   replaceBackground: (r?: number, g?: number, b?: number) => boolean;
-  blurFaces: (radius?: number) => boolean;
+  blurFaces: (radius?: number) => Promise<boolean>;
   createMaskFromSubject: () => boolean;
   contentAwareFill: () => boolean;
 }
@@ -3583,7 +3584,16 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     selectSubject: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || !state.document) return false;
+      if (
+        !activeLayer ||
+        activeLayer.type === 'group' ||
+        activeLayer.type === 'adjustment' ||
+        activeLayer.width <= 0 ||
+        activeLayer.height <= 0 ||
+        !state.document
+      ) {
+        return false;
+      }
 
       set({ aiBusy: true });
       try {
@@ -3653,7 +3663,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     removeBackground: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      if (
+        !activeLayer ||
+        activeLayer.locked ||
+        activeLayer.lockPixels ||
+        activeLayer.type !== 'raster' ||
+        !state.document
+      ) {
+        return false;
+      }
 
       set({ aiBusy: true });
       try {
@@ -3703,7 +3721,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     contentAwareFill: () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || activeLayer.locked || !state.document || !state.selectionMask.hasSelection()) {
+      if (
+        !activeLayer ||
+        activeLayer.locked ||
+        activeLayer.lockPixels ||
+        activeLayer.type !== 'raster' ||
+        !state.document ||
+        !state.selectionMask.hasSelection()
+      ) {
         return false;
       }
 
@@ -3727,7 +3752,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     blurBackground: (radius = 8) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      if (
+        !activeLayer ||
+        activeLayer.locked ||
+        activeLayer.lockPixels ||
+        activeLayer.type !== 'raster' ||
+        !state.document
+      ) {
+        return false;
+      }
       const success = SmartSegmentation.blurBackground(
         activeLayer,
         state.document.width,
@@ -3744,7 +3777,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     replaceBackground: (r = 240, g = 240, b = 240) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      if (
+        !activeLayer ||
+        activeLayer.locked ||
+        activeLayer.lockPixels ||
+        activeLayer.type !== 'raster' ||
+        !state.document
+      ) {
+        return false;
+      }
       const success = SmartSegmentation.replaceBackground(
         activeLayer,
         state.document.width,
@@ -3760,22 +3801,73 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       return success;
     },
 
-    blurFaces: (radius = 12) => {
+    blurFaces: async (radius = 12) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || activeLayer.locked || !state.document) return false;
-      const success = SmartSegmentation.blurFaces(activeLayer, radius);
-      if (success) {
-        set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Privacy Face Blur');
+      if (
+        !activeLayer ||
+        activeLayer.locked ||
+        activeLayer.lockPixels ||
+        activeLayer.type !== 'raster' ||
+        !state.document
+      ) {
+        return false;
       }
-      return success;
+
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          {
+            label: 'Privacy Face Blur',
+            detail: 'Starting on-device face detection…',
+            percent: 10,
+            completeDetail: 'Faces blurred',
+          },
+          async ({ report, reportAndYield }) => {
+            try {
+              const faces = await detectSubjectFaces(activeLayer, (pct, detail) =>
+                report(pct, detail)
+              );
+              if (faces.length === 0) {
+                return false;
+              }
+              await reportAndYield(88, `Blurring ${faces.length} detected face${faces.length > 1 ? 's' : ''}…`);
+              if (SmartSegmentation.blurFaceRegions(activeLayer, faces, radius)) {
+                set({ layers: [...get().layers], isDirty: true });
+                get().pushHistory('Privacy Face Blur (AI)');
+                return true;
+              }
+              return false;
+            } catch {
+              // Face detector WASM unavailable — fall back to heuristic skin clustering.
+            }
+
+            await reportAndYield(70, 'Running fallback face detection…');
+            const success = SmartSegmentation.blurFaces(activeLayer, radius);
+            if (success) {
+              set({ layers: [...get().layers], isDirty: true });
+              get().pushHistory('Privacy Face Blur');
+            }
+            return success;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
+      }
     },
 
     createMaskFromSubject: () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!activeLayer || activeLayer.locked || !state.document) return false;
+      if (
+        !activeLayer ||
+        activeLayer.locked ||
+        activeLayer.type === 'group' ||
+        activeLayer.type === 'adjustment' ||
+        !state.document
+      ) {
+        return false;
+      }
       const success = SmartSegmentation.createMaskFromSubject(
         activeLayer,
         state.document.width,

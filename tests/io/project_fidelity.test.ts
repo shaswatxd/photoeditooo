@@ -228,6 +228,51 @@ describe('Project file fidelity', () => {
     expect(restored.layers[1].textData?.curve).toBe(40);
   });
 
+  it('preserves text letterSpacing, lineHeight, warpStyle, shadow and disabled masks', async () => {
+    const text = new Layer({
+      name: 'StyledText',
+      width: 120,
+      height: 60,
+      type: 'text',
+      textData: {
+        text: 'TRACKED',
+        fontSize: 28,
+        fontFamily: 'Inter, sans-serif',
+        color: '#ffcc00',
+        letterSpacing: 6,
+        lineHeight: 36,
+        warpStyle: 'none',
+        strokeColor: '#000000',
+        strokeWidth: 2,
+        shadowColor: 'rgba(0,0,0,0.5)',
+        shadowBlur: 4,
+      },
+    });
+    text.addMask(true);
+    text.setMaskEnabled(false);
+    (text.maskCanvas as any).toDataURL = () => FAKE_PNG;
+
+    const json = ProjectSerializer.serialize({
+      name: 'text-mask',
+      width: 120,
+      height: 60,
+      layers: [text],
+    });
+    const restored = await ProjectSerializer.deserialize(json);
+
+    expect(restored.layers[0].textData).toMatchObject({
+      text: 'TRACKED',
+      letterSpacing: 6,
+      lineHeight: 36,
+      warpStyle: 'none',
+      strokeWidth: 2,
+      shadowBlur: 4,
+    });
+    expect(restored.layers[0].maskCanvas).not.toBeNull();
+    expect(restored.layers[0].maskEnabled).toBe(false);
+    expect(restored.layers[0].editingTarget).toBe('layer');
+  });
+
   it('downgrades a shape layer with invalid geometry instead of leaving it empty', async () => {
     const shape = new Layer({
       name: 'Broken',

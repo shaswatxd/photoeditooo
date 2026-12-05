@@ -16,6 +16,14 @@ export interface LiquifyBrush {
   pressure: number; // 1 - 100 % (strength per step)
 }
 
+/** Pixel rectangle, right and bottom exclusive. */
+export interface LiquifyRect {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 export class LiquifyMesh {
   public readonly width: number;
   public readonly height: number;
@@ -59,6 +67,7 @@ export class LiquifyMesh {
 
   /**
    * Applies an interactive brush stroke step to the mesh displacement vertices.
+   * Returns the pixel area whose warp may have changed, for a partial re-render.
    */
   public applyBrush(
     tool: LiquifyToolType,
@@ -67,7 +76,7 @@ export class LiquifyMesh {
     deltaX: number,
     deltaY: number,
     brush: LiquifyBrush
-  ): void {
+  ): LiquifyRect {
     const r = brush.size / 2;
     const rSq = r * r;
     const strength = (brush.pressure / 100) * 0.8;
@@ -77,6 +86,13 @@ export class LiquifyMesh {
     const maxCol = Math.min(this.cols - 1, Math.ceil((cx + r) / this.spacing));
     const minRow = Math.max(0, Math.floor((cy - r) / this.spacing));
     const maxRow = Math.min(this.rows - 1, Math.ceil((cy + r) / this.spacing));
+    // A vertex shapes the pixels of the four cells around it.
+    const dirty: LiquifyRect = {
+      x0: Math.max(0, (minCol - 1) * this.spacing),
+      y0: Math.max(0, (minRow - 1) * this.spacing),
+      x1: Math.min(this.width, (maxCol + 1) * this.spacing + 1),
+      y1: Math.min(this.height, (maxRow + 1) * this.spacing + 1),
+    };
 
     for (let row = minRow; row <= maxRow; row++) {
       const vy = row * this.spacing;
@@ -179,11 +195,12 @@ export class LiquifyMesh {
             break;
           }
           case 'push-left': {
-            // Push perpendicular to stroke delta: left vector of (dx, dy) is (-dy, dx)
+            // Push to the left of the stroke. With y pointing down, the left of
+            // (dx, dy) is (dy, -dx): dragging up pushes pixels left, as in Photoshop.
             const speed = Math.sqrt(deltaX * deltaX + deltaY * deltaY);
             if (speed > 0.001) {
-              const perpX = -deltaY / speed;
-              const perpY = deltaX / speed;
+              const perpX = deltaY / speed;
+              const perpY = -deltaX / speed;
               this.dx[idx] += perpX * speed * effectFactor;
               this.dy[idx] += perpY * speed * effectFactor;
             }
@@ -192,30 +209,80 @@ export class LiquifyMesh {
         }
       }
     }
+    return dirty;
   }
 
   /**
    * Warps the source ImageData into destination ImageData using smooth inverse mapping.
+   * `region` limits the work to part of the image. `keep` is an optional
+   * layer-sized mask (0-255): where it is below 255 the result is blended back
+   * towards the source, so a selection limits the warp.
    */
-  public renderWarp(source: ImageData, destination: ImageData): void {
+  public renderWarp(
+    source: ImageData,
+    destination: ImageData,
+    region?: LiquifyRect,
+    keep?: Uint8Array
+  ): void {
+    const sw = source.width;
+    const sh = source.height;
+    const xStart = region ? Math.max(0, Math.floor(region.x0)) : 0;
+    const xEnd = region ? Math.min(sw, Math.ceil(region.x1)) : sw;
+    const yStart = region ? Math.max(0, Math.floor(region.y0)) : 0;
+    const yEnd = region ? Math.min(sh, Math.ceil(region.y1)) : sh;
+    this.warpRows(source, destination, xStart, xEnd, yStart, yEnd, 0, keep);
+  }
+
+  /**
+   * Renders one horizontal strip `[yStart..yEnd)` of a full-resolution `source`
+   * image from a preview-sized mesh, scaling coordinates automatically so large
+   * photos do not need a second full-resolution destination buffer in memory.
+   */
+  public renderScaledStrip(
+    source: ImageData,
+    stripDestination: ImageData,
+    yStart: number,
+    yEnd: number,
+    keep?: Uint8Array
+  ): void {
+    const sw = source.width;
+    const clampedStart = Math.max(0, Math.floor(yStart));
+    const clampedEnd = Math.min(source.height, Math.ceil(yEnd));
+    if (clampedEnd <= clampedStart) return;
+    this.warpRows(source, stripDestination, 0, sw, clampedStart, clampedEnd, clampedStart, keep);
+  }
+
+  private warpRows(
+    source: ImageData,
+    destination: ImageData,
+    xStart: number,
+    xEnd: number,
+    yStart: number,
+    yEnd: number,
+    dstOffsetY: number,
+    keep?: Uint8Array
+  ): void {
     const sw = source.width;
     const sh = source.height;
     const src = source.data;
     const dst = destination.data;
     const sp = this.spacing;
+    const scaleX = sw / Math.max(1, this.width);
+    const scaleY = sh / Math.max(1, this.height);
 
-    for (let y = 0; y < sh; y++) {
-      const gy = y / sp;
+    for (let y = yStart; y < yEnd; y++) {
+      const gy = Math.min(this.rows - 1, Math.max(0, y / scaleY / sp));
       const r0 = Math.floor(gy);
       const r1 = Math.min(this.rows - 1, r0 + 1);
       const ty = gy - r0;
 
       const rowOffset0 = r0 * this.cols;
       const rowOffset1 = r1 * this.cols;
-      const yOffset = y * sw;
+      const srcRowOffset = y * sw;
+      const dstRowOffset = (y - dstOffsetY) * sw;
 
-      for (let x = 0; x < sw; x++) {
-        const gx = x / sp;
+      for (let x = xStart; x < xEnd; x++) {
+        const gx = Math.min(this.cols - 1, Math.max(0, x / scaleX / sp));
         const c0 = Math.floor(gx);
         const c1 = Math.min(this.cols - 1, c0 + 1);
         const tx = gx - c0;
@@ -228,17 +295,17 @@ export class LiquifyMesh {
 
         const dx0 = this.dx[idx00] * (1 - tx) + this.dx[idx10] * tx;
         const dx1 = this.dx[idx01] * (1 - tx) + this.dx[idx11] * tx;
-        const interpDx = dx0 * (1 - ty) + dx1 * ty;
+        const interpDx = (dx0 * (1 - ty) + dx1 * ty) * scaleX;
 
         const dy0 = this.dy[idx00] * (1 - tx) + this.dy[idx10] * tx;
         const dy1 = this.dy[idx01] * (1 - tx) + this.dy[idx11] * tx;
-        const interpDy = dy0 * (1 - ty) + dy1 * ty;
+        const interpDy = (dy0 * (1 - ty) + dy1 * ty) * scaleY;
 
         // Inverse sample coordinate
         const sx = x - interpDx;
         const sy = y - interpDy;
 
-        const dstIdx = (yOffset + x) * 4;
+        const dstIdx = (dstRowOffset + x) * 4;
 
         if (sx < 0 || sx >= sw - 1 || sy < 0 || sy >= sh - 1) {
           // Nearest/clamp fallback at boundary
@@ -270,6 +337,17 @@ export class LiquifyMesh {
           dst[dstIdx + 1] = Math.round(src[p00 + 1] * w00 + src[p10 + 1] * w10 + src[p01 + 1] * w01 + src[p11 + 1] * w11);
           dst[dstIdx + 2] = Math.round(src[p00 + 2] * w00 + src[p10 + 2] * w10 + src[p01 + 2] * w01 + src[p11 + 2] * w11);
           dst[dstIdx + 3] = Math.round(src[p00 + 3] * w00 + src[p10 + 3] * w10 + src[p01 + 3] * w01 + src[p11 + 3] * w11);
+        }
+
+        if (keep) {
+          const k = keep[srcRowOffset + x];
+          if (k < 255) {
+            const o = (srcRowOffset + x) * 4;
+            const t = k / 255;
+            for (let c = 0; c < 4; c++) {
+              dst[dstIdx + c] = Math.round(src[o + c] + (dst[dstIdx + c] - src[o + c]) * t);
+            }
+          }
         }
       }
     }

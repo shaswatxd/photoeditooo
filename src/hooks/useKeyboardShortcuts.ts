@@ -341,7 +341,8 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       // Liquify & Warp (Shift+Ctrl+X)
       if (isCtrl && e.shiftKey && (e.key === 'x' || e.key === 'X')) {
         e.preventDefault();
-        if (store.hasDocument && store.activeLayerId) {
+        const layer = store.layers.find((l) => l.id === store.activeLayerId);
+        if (store.hasDocument && layer && !layer.locked) {
           store.openModal('liquify');
         }
         return;

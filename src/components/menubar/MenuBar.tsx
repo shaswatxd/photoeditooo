@@ -318,6 +318,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   ];
 
   const isLayerLocked = !activeLayer || activeLayer.locked;
+  const isPixelEditable = Boolean(
+    activeLayer && !activeLayer.locked && !activeLayer.lockPixels && activeLayer.type === 'raster'
+  );
+  const isLayerInspectable = Boolean(
+    activeLayer && activeLayer.type !== 'group' && activeLayer.type !== 'adjustment'
+  );
 
   // Shared AI entry points. Kept in one place because the same commands are
   // offered by the Edit menu, the Select menu and the phone menus, so each of
@@ -356,12 +362,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     // screen and reachable by touch.
     {
       label: 'Remove Background (AI)',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
     },
     {
       label: 'Blur Background (Portrait Bokeh AI)...',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
         void runWithProgress(
           {
@@ -381,7 +387,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     {
       label: 'Replace Background with Studio Backdrop...',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
         void runWithProgress(
           {
@@ -401,27 +407,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     {
       label: 'Privacy Face Blur (AI)...',
-      disabled: !store.hasDocument || isLayerLocked,
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
-        void runWithProgress(
-          {
-            label: 'Privacy Face Blur',
-            detail: 'Scanning for facial regions…',
-            percent: 25,
-            completeDetail: 'Face blur complete',
-          },
-          async ({ reportAndYield }) => {
-            await reportAndYield(65, 'Blurring detected faces…');
-            const ok = store.blurFaces(14);
-            if (ok) notify('Detected facial regions blurred for privacy', 'success');
-            else notify('No prominent faces detected on this layer', 'info');
-          }
-        );
+        void store.blurFaces(14).then((ok) => {
+          if (ok) notify('Detected facial regions blurred for privacy', 'success');
+          else notify('No faces detected on this layer', 'info');
+        });
       },
     },
     {
       label: 'Select Subject (AI)',
-      disabled: !store.hasDocument || store.aiBusy,
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
       onClick: handleSelectSubject,
     },
     { divider: true },
@@ -903,12 +899,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Select Subject (AI)',
       shortcut: 'Alt+Shift+S',
-      disabled: !store.hasDocument || store.aiBusy,
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
       onClick: handleSelectSubject,
     },
     {
       label: 'Create Layer Mask from Subject (AI)',
-      disabled: !store.hasDocument || isLayerLocked,
+      disabled: !store.hasDocument || isLayerLocked || !isLayerInspectable,
       onClick: () => {
         void runWithProgress(
           {
@@ -928,7 +924,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     {
       label: 'Remove Background (AI)',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
     },
     { divider: true },

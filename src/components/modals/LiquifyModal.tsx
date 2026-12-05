@@ -1,6 +1,6 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { LiquifyMesh, LiquifyToolType, LiquifyBrush } from '../../core/tools/LiquifyEngine';
+import { LiquifyMesh, LiquifyToolType, LiquifyBrush, LiquifyRect } from '../../core/tools/LiquifyEngine';
 import { notify } from '../common/ToastContainer';
 import {
   X,
@@ -18,6 +18,75 @@ import {
 } from 'lucide-react';
 
 import { EscapeToCancel } from '../common/EscapeToCancel';
+/** Tools that keep working while the pointer is held still, like Photoshop's. */
+const TIMED_TOOLS = new Set<LiquifyToolType>([
+  'reconstruct',
+  'smooth',
+  'twirl-cw',
+  'twirl-ccw',
+  'pucker',
+  'bloat',
+  'freeze',
+  'thaw',
+]);
+
+const TOOL_KEYS: Record<string, LiquifyToolType> = {
+  w: 'forward-warp',
+  r: 'reconstruct',
+  s: 'smooth',
+  c: 'twirl-cw',
+  p: 'pucker',
+  b: 'bloat',
+  o: 'push-left',
+  f: 'freeze',
+  t: 'thaw',
+};
+
+const PREVIEW_MAX_EDGE = 1024;
+const APPLY_STRIP_ROWS = 256;
+
+const buildSelectionKeepMask = (
+  selectionMask: ReturnType<typeof useEditorStore.getState>['selectionMask'],
+  docW: number,
+  docH: number,
+  layerX: number,
+  layerY: number,
+  layerW: number,
+  layerH: number,
+  targetW: number,
+  targetH: number
+): Uint8Array | null => {
+  if (!selectionMask.hasSelection()) return null;
+  const mask = selectionMask.getMaskData(docW, docH);
+  const keep = new Uint8Array(targetW * targetH);
+  const ox = Math.round(layerX);
+  const oy = Math.round(layerY);
+  const scaleX = layerW / Math.max(1, targetW);
+  const scaleY = layerH / Math.max(1, targetH);
+
+  for (let y = 0; y < targetH; y++) {
+    const docY = Math.round(y * scaleY) + oy;
+    if (docY < 0 || docY >= docH) continue;
+    const docRow = docY * docW;
+    const keepRow = y * targetW;
+    for (let x = 0; x < targetW; x++) {
+      const docX = Math.round(x * scaleX) + ox;
+      if (docX >= 0 && docX < docW) keep[keepRow + x] = mask[docRow + docX];
+    }
+  }
+  return keep;
+};
+
+const unionRect = (a: LiquifyRect | null, b: LiquifyRect): LiquifyRect =>
+  a
+    ? {
+        x0: Math.min(a.x0, b.x0),
+        y0: Math.min(a.y0, b.y0),
+        x1: Math.max(a.x1, b.x1),
+        y1: Math.max(a.y1, b.y1),
+      }
+    : { ...b };
+
 export const LiquifyModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
   const openModal = useEditorStore((state) => state.openModal);
@@ -34,8 +103,12 @@ export const LiquifyModal: React.FC = () => {
     density: 50,
     pressure: 50,
   });
+  const [maxBrushSize, setMaxBrushSize] = useState(250);
   const [showMesh, setShowMesh] = useState(false);
   const [showFreeze, setShowFreeze] = useState(true);
+  // Bumped when the undo stacks change, so the Undo/Redo buttons re-enable.
+  const [, setHistoryVersion] = useState(0);
+  const bumpHistory = () => setHistoryVersion((v) => v + 1);
 
   // Mesh & Canvas references
   const meshRef = useRef<LiquifyMesh | null>(null);
@@ -46,65 +119,40 @@ export const LiquifyModal: React.FC = () => {
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const sourceImageRef = useRef<ImageData | null>(null);
   const destImageRef = useRef<ImageData | null>(null);
+  /** Layer-sized selection mask, or null to warp the whole layer. */
+  const keepMaskRef = useRef<Uint8Array | null>(null);
 
   const isDraggingRef = useRef(false);
   const lastPosRef = useRef<{ x: number; y: number } | null>(null);
-  const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
+  const cursorRef = useRef<{ x: number; y: number } | null>(null);
+  /** Canvas pixels per screen pixel, so the cursor ring stays visible when scaled down. */
+  const pixelScaleRef = useRef(1);
+  const dirtyRef = useRef<LiquifyRect | null>(null);
+  const overlayDirtyRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
   const [isApplying, setIsApplying] = useState(false);
 
-  // Initialize Liquify workspace on modal open
-  useEffect(() => {
-    if (modalOpen !== 'liquify' || !activeLayer) return;
+  // The animation frame reads these, so it always sees the current values.
+  const toolRef = useRef(selectedTool);
+  const brushRef = useRef(brush);
+  const viewRef = useRef({ showMesh, showFreeze });
+  toolRef.current = selectedTool;
+  brushRef.current = brush;
+  viewRef.current = { showMesh, showFreeze };
 
-    const w = activeLayer.width;
-    const h = activeLayer.height;
-
-    // Use cell spacing of 8px for responsive and high-fidelity mesh deformation
-    const mesh = new LiquifyMesh(w, h, 8);
-    meshRef.current = mesh;
-    undoStackRef.current = [mesh.clone()];
-    redoStackRef.current = [];
-
-    // Capture source pixels
-    const lctx = activeLayer.canvas.getContext('2d');
-    if (lctx) {
-      const src = lctx.getImageData(0, 0, w, h);
-      sourceImageRef.current = src;
-      const dst = lctx.createImageData(w, h);
-      dst.data.set(src.data);
-      destImageRef.current = dst;
-    }
-
-    // Set preview canvas dimensions
-    if (previewCanvasRef.current && overlayCanvasRef.current) {
-      previewCanvasRef.current.width = w;
-      previewCanvasRef.current.height = h;
-      overlayCanvasRef.current.width = w;
-      overlayCanvasRef.current.height = h;
-
-      const pctx = previewCanvasRef.current.getContext('2d');
-      if (pctx && destImageRef.current) {
-        pctx.putImageData(destImageRef.current, 0, 0);
-      }
-    }
-  }, [modalOpen, activeLayer]);
-
-  // Re-draw overlay (mesh and freeze mask)
-  const renderOverlay = useCallback(() => {
+  const drawOverlay = () => {
     const overlay = overlayCanvasRef.current;
-    if (!overlay || !meshRef.current) return;
+    const mesh = meshRef.current;
+    if (!overlay || !mesh) return;
     const ctx = overlay.getContext('2d');
     if (!ctx) return;
 
     ctx.clearRect(0, 0, overlay.width, overlay.height);
 
-    // 1. Draw freeze mask if enabled
-    if (showFreeze) {
-      const mesh = meshRef.current;
+    if (viewRef.current.showFreeze) {
       for (let r = 0; r < mesh.rows; r++) {
         for (let c = 0; c < mesh.cols; c++) {
-          const idx = r * mesh.cols + c;
-          const f = mesh.freeze[idx];
+          const f = mesh.freeze[r * mesh.cols + c];
           if (f > 0.05) {
             ctx.fillStyle = `rgba(239, 68, 68, ${f * 0.45})`;
             ctx.fillRect(
@@ -118,139 +166,400 @@ export const LiquifyModal: React.FC = () => {
       }
     }
 
-    // 2. Draw wireframe mesh if enabled
-    if (showMesh) {
-      meshRef.current.drawMeshOverlay(ctx);
+    if (viewRef.current.showMesh) {
+      mesh.drawMeshOverlay(ctx);
     }
 
-    // 3. Draw brush cursor ring
-    if (cursorPos) {
+    const cursor = cursorRef.current;
+    if (cursor) {
+      const { size, density } = brushRef.current;
+      const px = pixelScaleRef.current;
       ctx.beginPath();
-      ctx.arc(cursorPos.x, cursorPos.y, brush.size / 2, 0, Math.PI * 2);
+      ctx.arc(cursor.x, cursor.y, size / 2, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.6)';
+      ctx.lineWidth = 3 * px;
+      ctx.stroke();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.5 * px;
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cursorPos.x, cursorPos.y, (brush.size / 2) * (brush.density / 100), 0, Math.PI * 2);
+      ctx.arc(cursor.x, cursor.y, (size / 2) * (density / 100), 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-      ctx.lineWidth = 1;
+      ctx.lineWidth = px;
       ctx.stroke();
     }
-  }, [showMesh, showFreeze, cursorPos, brush.size, brush.density]);
+  };
 
+  /** Re-warps only the changed area and copies just that area to the preview. */
+  const flushWarp = () => {
+    const mesh = meshRef.current;
+    const src = sourceImageRef.current;
+    const dst = destImageRef.current;
+    const dirty = dirtyRef.current;
+    dirtyRef.current = null;
+    if (!mesh || !src || !dst || !dirty) return;
+    const x0 = Math.max(0, Math.floor(dirty.x0));
+    const y0 = Math.max(0, Math.floor(dirty.y0));
+    const x1 = Math.min(dst.width, Math.ceil(dirty.x1));
+    const y1 = Math.min(dst.height, Math.ceil(dirty.y1));
+    if (x1 <= x0 || y1 <= y0) return;
+    mesh.renderWarp(src, dst, { x0, y0, x1, y1 }, keepMaskRef.current ?? undefined);
+    previewCanvasRef.current
+      ?.getContext('2d')
+      ?.putImageData(dst, 0, 0, x0, y0, x1 - x0, y1 - y0);
+  };
+
+  /** Stamps a held tool along the path since the last frame, at least once. */
+  const stampTimedTool = () => {
+    const mesh = meshRef.current;
+    const pos = cursorRef.current;
+    if (!mesh || !pos) return;
+    const tool = toolRef.current;
+    const b = brushRef.current;
+    const from = lastPosRef.current ?? pos;
+    const dist = Math.hypot(pos.x - from.x, pos.y - from.y);
+    const steps = Math.max(1, Math.ceil(dist / Math.max(2, b.size / 4)));
+    for (let i = 1; i <= steps; i++) {
+      const t = i / steps;
+      const x = from.x + (pos.x - from.x) * t;
+      const y = from.y + (pos.y - from.y) * t;
+      const area = mesh.applyBrush(tool, x, y, 0, 0, b);
+      if (tool !== 'freeze' && tool !== 'thaw') {
+        dirtyRef.current = unionRect(dirtyRef.current, area);
+      }
+    }
+    lastPosRef.current = { ...pos };
+    overlayDirtyRef.current = true;
+  };
+
+  const frame = () => {
+    rafRef.current = null;
+    const holding = isDraggingRef.current && TIMED_TOOLS.has(toolRef.current);
+    if (holding) stampTimedTool();
+    flushWarp();
+    if (overlayDirtyRef.current) {
+      overlayDirtyRef.current = false;
+      drawOverlay();
+    }
+    if (holding) schedule();
+  };
+
+  const schedule = () => {
+    if (rafRef.current === null) rafRef.current = requestAnimationFrame(frame);
+  };
+
+  const redrawAll = () => {
+    const src = sourceImageRef.current;
+    if (src) dirtyRef.current = { x0: 0, y0: 0, x1: src.width, y1: src.height };
+    overlayDirtyRef.current = true;
+    schedule();
+  };
+
+  // Initialize Liquify workspace on modal open
   useEffect(() => {
-    renderOverlay();
-  }, [renderOverlay]);
+    if (modalOpen !== 'liquify' || !activeLayer) return;
 
-  if (modalOpen !== 'liquify') return null;
+    const close = (message: string) => {
+      notify(message, 'error');
+      openModal(null);
+    };
+    if (activeLayer.locked) {
+      close('This layer is locked. Unlock it to use Liquify.');
+      return;
+    }
+    if (activeLayer.type === 'group' || activeLayer.type === 'adjustment') {
+      close('Liquify works on a layer with pixels. Select an image layer.');
+      return;
+    }
+    if (activeLayer.type !== 'raster') {
+      close('Rasterize this layer before using Liquify.');
+      return;
+    }
+
+    const w = activeLayer.width;
+    const h = activeLayer.height;
+    const scale = Math.min(1, PREVIEW_MAX_EDGE / Math.max(w, h));
+    const pw = Math.max(1, Math.round(w * scale));
+    const ph = Math.max(1, Math.round(h * scale));
+
+    // Use cell spacing of 8px in preview space (~128px grid) to keep memory minimal on large images.
+    const mesh = new LiquifyMesh(pw, ph, 8);
+    meshRef.current = mesh;
+    undoStackRef.current = [mesh.clone()];
+    redoStackRef.current = [];
+
+    // Brush sizes live in preview pixels so big photos get smooth, proportional coverage.
+    const longSide = Math.max(pw, ph);
+    const maxSize = Math.min(600, Math.max(200, Math.round(longSide / 2)));
+    setMaxBrushSize(maxSize);
+    setBrush((b) => ({
+      ...b,
+      size: Math.min(maxSize, Math.max(20, Math.round(longSide / 12))),
+    }));
+
+    const { selectionMask, document: doc } = useEditorStore.getState();
+    keepMaskRef.current = buildSelectionKeepMask(
+      selectionMask,
+      doc.width,
+      doc.height,
+      activeLayer.x,
+      activeLayer.y,
+      w,
+      h,
+      pw,
+      ph
+    );
+
+    const previewCanvas = previewCanvasRef.current;
+    const overlayCanvas = overlayCanvasRef.current;
+    if (previewCanvas && overlayCanvas) {
+      previewCanvas.width = pw;
+      previewCanvas.height = ph;
+      overlayCanvas.width = pw;
+      overlayCanvas.height = ph;
+
+      const pctx = previewCanvas.getContext('2d');
+      if (pctx) {
+        pctx.clearRect(0, 0, pw, ph);
+        pctx.imageSmoothingEnabled = true;
+        pctx.imageSmoothingQuality = 'high';
+        pctx.drawImage(activeLayer.canvas, 0, 0, w, h, 0, 0, pw, ph);
+        const src = pctx.getImageData(0, 0, pw, ph);
+        sourceImageRef.current = src;
+        const dst = pctx.createImageData(pw, ph);
+        dst.data.set(src.data);
+        destImageRef.current = dst;
+      }
+    }
+    bumpHistory();
+
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      sourceImageRef.current = null;
+      destImageRef.current = null;
+      keepMaskRef.current = null;
+      meshRef.current = null;
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      try {
+        if (previewCanvas) {
+          previewCanvas.width = 0;
+          previewCanvas.height = 0;
+        }
+        if (overlayCanvas) {
+          overlayCanvas.width = 0;
+          overlayCanvas.height = 0;
+        }
+      } catch {}
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modalOpen, activeLayer]);
+
+  // Redraw the overlay when a view option or the brush changes.
+  useEffect(() => {
+    overlayDirtyRef.current = true;
+    schedule();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showMesh, showFreeze, brush]);
+
+  const toLayerPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const scaleX = e.currentTarget.width / rect.width;
+    const scaleY = e.currentTarget.height / rect.height;
+    pixelScaleRef.current = Math.max(scaleX, scaleY);
+    return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+  };
 
   // Pointer event handlers on the workspace canvas
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!meshRef.current) return;
+    if (!meshRef.current || e.button > 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scaleX = e.currentTarget.width / rect.width;
-    const scaleY = e.currentTarget.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
+    const pos = toLayerPos(e);
 
     isDraggingRef.current = true;
-    lastPosRef.current = { x, y };
+    lastPosRef.current = pos;
+    cursorRef.current = pos;
 
-    // Push snapshot to undo stack
-    undoStackRef.current.push(meshRef.current.clone());
-    if (undoStackRef.current.length > 25) undoStackRef.current.shift();
-    redoStackRef.current = [];
+    overlayDirtyRef.current = true;
+    schedule();
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const scaleX = e.currentTarget.width / rect.width;
-    const scaleY = e.currentTarget.height / rect.height;
-    const x = (e.clientX - rect.left) * scaleX;
-    const y = (e.clientY - rect.top) * scaleY;
+    const pos = toLayerPos(e);
+    cursorRef.current = pos;
+    overlayDirtyRef.current = true;
 
-    setCursorPos({ x, y });
-
-    if (!isDraggingRef.current || !meshRef.current || !lastPosRef.current) return;
-
-    const deltaX = x - lastPosRef.current.x;
-    const deltaY = y - lastPosRef.current.y;
-    lastPosRef.current = { x, y };
-
-    // Apply deformation
-    meshRef.current.applyBrush(selectedTool, x, y, deltaX, deltaY, brush);
-
-    // Re-render warped image
-    if (sourceImageRef.current && destImageRef.current && previewCanvasRef.current) {
-      meshRef.current.renderWarp(sourceImageRef.current, destImageRef.current);
-      const pctx = previewCanvasRef.current.getContext('2d');
-      if (pctx) {
-        pctx.putImageData(destImageRef.current, 0, 0);
-      }
+    const mesh = meshRef.current;
+    if (isDraggingRef.current && mesh && lastPosRef.current && !TIMED_TOOLS.has(toolRef.current)) {
+      const deltaX = pos.x - lastPosRef.current.x;
+      const deltaY = pos.y - lastPosRef.current.y;
+      lastPosRef.current = pos;
+      const area = mesh.applyBrush(toolRef.current, pos.x, pos.y, deltaX, deltaY, brushRef.current);
+      dirtyRef.current = unionRect(dirtyRef.current, area);
     }
+    // Held tools stamp in the animation frame, following the cursor.
+    schedule();
+  };
 
-    renderOverlay();
+  /** The undo stack holds the state after each step; its top is the current mesh. */
+  const recordStep = () => {
+    if (!meshRef.current) return;
+    undoStackRef.current.push(meshRef.current.clone());
+    if (undoStackRef.current.length > 26) undoStackRef.current.shift();
+    redoStackRef.current = [];
+    bumpHistory();
   };
 
   const handlePointerUp = () => {
+    if (!isDraggingRef.current) return;
     isDraggingRef.current = false;
     lastPosRef.current = null;
+    recordStep();
+  };
+
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // A captured drag keeps going outside the canvas; only hide the idle cursor.
+    if (isDraggingRef.current && e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    cursorRef.current = null;
+    overlayDirtyRef.current = true;
+    schedule();
   };
 
   // Undo / Redo actions
   const handleUndo = () => {
-    if (undoStackRef.current.length <= 1 || !meshRef.current) return;
+    if (isDraggingRef.current || undoStackRef.current.length <= 1 || !meshRef.current) return;
     const current = undoStackRef.current.pop()!;
     redoStackRef.current.push(current);
     const prev = undoStackRef.current[undoStackRef.current.length - 1];
     meshRef.current = prev.clone();
-
-    if (sourceImageRef.current && destImageRef.current && previewCanvasRef.current) {
-      meshRef.current.renderWarp(sourceImageRef.current, destImageRef.current);
-      const pctx = previewCanvasRef.current.getContext('2d');
-      if (pctx) pctx.putImageData(destImageRef.current, 0, 0);
-    }
-    renderOverlay();
+    bumpHistory();
+    redrawAll();
   };
 
   const handleRedo = () => {
-    if (redoStackRef.current.length === 0 || !meshRef.current) return;
+    if (isDraggingRef.current || redoStackRef.current.length === 0 || !meshRef.current) return;
     const next = redoStackRef.current.pop()!;
     undoStackRef.current.push(next.clone());
     meshRef.current = next.clone();
-
-    if (sourceImageRef.current && destImageRef.current && previewCanvasRef.current) {
-      meshRef.current.renderWarp(sourceImageRef.current, destImageRef.current);
-      const pctx = previewCanvasRef.current.getContext('2d');
-      if (pctx) pctx.putImageData(destImageRef.current, 0, 0);
-    }
-    renderOverlay();
+    bumpHistory();
+    redrawAll();
   };
 
   const handleReconstructAll = () => {
     if (!meshRef.current) return;
-    undoStackRef.current.push(meshRef.current.clone());
     meshRef.current.reset();
-    if (sourceImageRef.current && destImageRef.current && previewCanvasRef.current) {
-      meshRef.current.renderWarp(sourceImageRef.current, destImageRef.current);
-      const pctx = previewCanvasRef.current.getContext('2d');
-      if (pctx) pctx.putImageData(destImageRef.current, 0, 0);
-    }
-    renderOverlay();
+    recordStep();
+    redrawAll();
   };
+
+  const handleClearFreeze = () => {
+    if (!meshRef.current) return;
+    meshRef.current.resetFreeze();
+    recordStep();
+    overlayDirtyRef.current = true;
+    schedule();
+  };
+
+  // Keyboard: the editor's own shortcuts are paused while a dialog is open.
+  const keyActionsRef = useRef({ handleUndo, handleRedo });
+  keyActionsRef.current = { handleUndo, handleRedo };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLInputElement && target.type !== 'range' && target.type !== 'checkbox')
+      ) {
+        return;
+      }
+      const key = e.key.toLowerCase();
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (ctrl && key === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) keyActionsRef.current.handleRedo();
+        else keyActionsRef.current.handleUndo();
+        return;
+      }
+      if (ctrl && key === 'y') {
+        e.preventDefault();
+        keyActionsRef.current.handleRedo();
+        return;
+      }
+      if (ctrl || e.altKey) return;
+      if (key === '[' || key === ']') {
+        e.preventDefault();
+        setBrush((b) => {
+          const step = Math.max(2, Math.round(b.size * 0.1));
+          const size = key === ']' ? b.size + step : b.size - step;
+          return { ...b, size: Math.max(10, Math.min(maxBrushSize, size)) };
+        });
+        return;
+      }
+      const tool = TOOL_KEYS[key];
+      if (tool) {
+        e.preventDefault();
+        setSelectedTool(tool);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [maxBrushSize]);
+
+  if (modalOpen !== 'liquify') return null;
 
   // Commit Liquify to layer
   const handleApply = () => {
-    if (!activeLayer || !meshRef.current || !destImageRef.current) return;
+    const mesh = meshRef.current;
+    const src = sourceImageRef.current;
+    const dst = destImageRef.current;
+    if (!activeLayer || !mesh || !src || !dst) return;
+
+    const changed = mesh.dx.some((v) => v !== 0) || mesh.dy.some((v) => v !== 0);
+    if (!changed) {
+      openModal(null);
+      return;
+    }
     setIsApplying(true);
 
     try {
+      const w = activeLayer.width;
+      const h = activeLayer.height;
       const lctx = activeLayer.canvas.getContext('2d');
       if (lctx) {
-        lctx.putImageData(destImageRef.current, 0, 0);
+        if (w === mesh.width && h === mesh.height) {
+          // Small layer (<= 1024px): preview is already 1:1 with layer resolution.
+          mesh.renderWarp(src, dst, undefined, keepMaskRef.current ?? undefined);
+          lctx.putImageData(dst, 0, 0);
+        } else {
+          // Large layer: drop preview buffers first, then warp directly in 256px strips
+          // from one full-res source snapshot so memory peaks around ~1x instead of 4x+.
+          sourceImageRef.current = null;
+          destImageRef.current = null;
+          keepMaskRef.current = null;
+
+          const { selectionMask, document: doc } = useEditorStore.getState();
+          const keepFull = buildSelectionKeepMask(
+            selectionMask,
+            doc.width,
+            doc.height,
+            activeLayer.x,
+            activeLayer.y,
+            w,
+            h,
+            w,
+            h
+          );
+          const fullSrc = lctx.getImageData(0, 0, w, h);
+          const stripRows = Math.min(APPLY_STRIP_ROWS, h);
+          const stripDst = lctx.createImageData(w, stripRows);
+          for (let y0 = 0; y0 < h; y0 += APPLY_STRIP_ROWS) {
+            const y1 = Math.min(h, y0 + APPLY_STRIP_ROWS);
+            mesh.renderScaledStrip(fullSrc, stripDst, y0, y1, keepFull ?? undefined);
+            lctx.putImageData(stripDst, 0, y0, 0, 0, w, y1 - y0);
+          }
+        }
         activeLayer.invalidateRenderCache();
         useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
         pushHistory('Liquify & Warp');
@@ -272,7 +581,7 @@ export const LiquifyModal: React.FC = () => {
     { id: 'twirl-ccw', label: 'Twirl Counter-CW', icon: <RotateCcw size={13} /> },
     { id: 'pucker', label: 'Pucker / Pinch (P)', icon: <Shrink size={13} /> },
     { id: 'bloat', label: 'Bloat / Expand (B)', icon: <Expand size={13} /> },
-    { id: 'push-left', label: 'Push Left', icon: <ArrowLeftRight size={13} /> },
+    { id: 'push-left', label: 'Push Left (O)', icon: <ArrowLeftRight size={13} /> },
     { id: 'freeze', label: 'Freeze Mask (F)', icon: <Shield size={13} /> },
     { id: 'thaw', label: 'Thaw Mask (T)', icon: <Shield size={13} className="text-red-400" /> },
   ];
@@ -302,7 +611,7 @@ export const LiquifyModal: React.FC = () => {
               onClick={handleRedo}
               disabled={redoStackRef.current.length === 0}
               className="p-1 text-pea-text/70 hover:text-pea-bright disabled:opacity-30"
-              title="Redo (Ctrl+Y)"
+              title="Redo (Ctrl+Shift+Z)"
             >
               <Redo2 size={13} />
             </button>
@@ -326,7 +635,8 @@ export const LiquifyModal: React.FC = () => {
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
-                onPointerLeave={() => setCursorPos(null)}
+                onPointerCancel={handlePointerUp}
+                onPointerLeave={handlePointerLeave}
                 className="absolute inset-0 w-full h-full cursor-crosshair touch-none"
               />
             </div>
@@ -376,7 +686,7 @@ export const LiquifyModal: React.FC = () => {
                   <input
                     type="range"
                     min={10}
-                    max={250}
+                    max={maxBrushSize}
                     value={brush.size}
                     onChange={(e) =>
                       setBrush((b) => ({ ...b, size: Number(e.target.value) }))
@@ -461,12 +771,7 @@ export const LiquifyModal: React.FC = () => {
                   <span>Reconstruct All (Reset)</span>
                 </button>
                 <button
-                  onClick={() => {
-                    if (meshRef.current) {
-                      meshRef.current.resetFreeze();
-                      renderOverlay();
-                    }
-                  }}
+                  onClick={handleClearFreeze}
                   className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1"
                 >
                   <Shield size={11} className="text-red-400" />

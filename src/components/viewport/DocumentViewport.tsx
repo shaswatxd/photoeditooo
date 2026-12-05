@@ -26,7 +26,7 @@ import { QuickSelectionTool } from '../../core/tools/QuickSelectionTool';
 import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
-import { TouchTapGesture } from '../../core/tools/TouchTapGesture';
+import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
@@ -35,13 +35,13 @@ interface DocumentViewportProps {
 }
 
 /**
- * Stylus/touch pressure for brush dynamics. A mouse reports 0.5 while a button
- * is held (and 0 when not), so it is deliberately ignored: only a pen or a
- * pressure-aware touch device can taper a stroke.
+ * Stylus pressure for brush dynamics. Only `pointerType === 'pen'` supplies
+ * real pen pressure; a mouse reports 0.5 and finger touch often reports low
+ * contact values or synthetic 0.5, which would thin and fade normal finger
+ * strokes. With no pen pressure the brush paints at full size and opacity.
  */
 function stylusPressure(event: React.PointerEvent): number | undefined {
-  const type = event.pointerType;
-  if (type !== 'pen' && type !== 'touch') return undefined;
+  if (event.pointerType !== 'pen') return undefined;
   const pressure = (event as React.PointerEvent & { pressure?: number }).pressure;
   if (typeof pressure !== 'number' || !Number.isFinite(pressure) || pressure <= 0) {
     return undefined;
@@ -73,8 +73,25 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const touchStartZoomRef = useRef<number>(1);
   const touchStartCenterRef = useRef<Point>({ x: 0, y: 0 });
   const touchStartPanRef = useRef<Point>({ x: 0, y: 0 });
+  const pinchBlockedSingleTouchRef = useRef<boolean>(false);
+  const activeStrokePointerIdRef = useRef<number | null>(null);
   // Two-finger tap = undo, three-finger tap = redo.
   const touchTapRef = useRef(new TouchTapGesture());
+
+  const anchorPinchFromActiveTouches = (zoomOverride?: number, panOverride?: Point) => {
+    if (activeTouchPointersRef.current.size < 2) {
+      touchStartDistRef.current = null;
+      return;
+    }
+    const points = Array.from(activeTouchPointersRef.current.values());
+    const p1 = points[0];
+    const p2 = points[1];
+    touchStartDistRef.current = Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const currentState = useEditorStore.getState();
+    touchStartZoomRef.current = zoomOverride ?? currentState.zoom;
+    touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    touchStartPanRef.current = panOverride ? { ...panOverride } : { ...currentState.pan };
+  };
 
   // Tool instances
   const toolsRef = useRef({
@@ -347,6 +364,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       touchTapRef.current.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 
       if (activeTouchPointersRef.current.size >= 2) {
+        pinchBlockedSingleTouchRef.current = true;
+        activeStrokePointerIdRef.current = null;
         // The snapshot ref, unlike isToolActive state, is current even when both
         // fingers land within the same frame.
         if (preStrokeSnapshotRef.current) {
@@ -356,18 +375,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             tool.reset?.()
           );
         }
+        setIsPanning(false);
         setIsToolActive(false);
-        const points = Array.from(activeTouchPointersRef.current.values());
-        const p1 = points[0];
-        const p2 = points[1];
-        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        touchStartDistRef.current = dist;
-        touchStartZoomRef.current = store.zoom;
-        touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-        touchStartPanRef.current = { ...store.pan };
+        setStartPoint(null);
+        setDragSelectionRect(null);
+        setLassoPoints([]);
+        anchorPinchFromActiveTouches(store.zoom, store.pan);
+        return;
+      }
+
+      if (pinchBlockedSingleTouchRef.current) {
         return;
       }
     }
+
+    activeStrokePointerIdRef.current = e.pointerId;
 
     // Middle click or Spacebar drag initiates pan
     if (e.button === 1 || isSpacePressed || store.activeTool === 'hand') {
@@ -805,26 +827,43 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
       touchTapRef.current.move(e.pointerId, e.clientX, e.clientY);
 
-      if (activeTouchPointersRef.current.size >= 2 && touchStartDistRef.current && containerRef.current) {
+      if (activeTouchPointersRef.current.size >= 2 && touchStartDistRef.current !== null && containerRef.current) {
         const points = Array.from(activeTouchPointersRef.current.values());
         const p1 = points[0];
         const p2 = points[1];
         const currentDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        const currentCenter = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-
-        const scale = currentDist / touchStartDistRef.current;
-        const newZoom = Math.max(0.1, Math.min(10, touchStartZoomRef.current * scale));
-
-        const dx = currentCenter.x - touchStartCenterRef.current.x;
-        const dy = currentCenter.y - touchStartCenterRef.current.y;
-
-        store.setZoom(newZoom);
-        store.setPan({
-          x: touchStartPanRef.current.x + dx,
-          y: touchStartPanRef.current.y + dy,
+        const bounds = containerRef.current.getBoundingClientRect();
+        const next = computePinchViewport({
+          startDist: touchStartDistRef.current,
+          currentDist,
+          startZoom: touchStartZoomRef.current,
+          startPan: touchStartPanRef.current,
+          startCenterLocal: {
+            x: touchStartCenterRef.current.x - bounds.left,
+            y: touchStartCenterRef.current.y - bounds.top,
+          },
+          currentCenterLocal: {
+            x: (p1.x + p2.x) / 2 - bounds.left,
+            y: (p1.y + p2.y) / 2 - bounds.top,
+          },
         });
+
+        store.setZoom(next.zoom);
+        store.setPan(next.pan);
         return;
       }
+
+      if (pinchBlockedSingleTouchRef.current) {
+        return;
+      }
+    }
+
+    if (
+      activeStrokePointerIdRef.current !== null &&
+      e.pointerId !== activeStrokePointerIdRef.current &&
+      (isToolActive || isPanning || transformHandle)
+    ) {
+      return;
     }
 
     const docPos = screenToDoc(e.clientX, e.clientY);
@@ -1133,6 +1172,31 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const tap = touchTapRef.current.up(e.pointerId, e.timeStamp);
       if (tap === 'undo') store.undo();
       else if (tap === 'redo') store.redo();
+
+      activeTouchPointersRef.current.delete(e.pointerId);
+      setCursorPos(null);
+
+      if (activeTouchPointersRef.current.size >= 2) {
+        anchorPinchFromActiveTouches();
+        return;
+      }
+      touchStartDistRef.current = null;
+      if (pinchBlockedSingleTouchRef.current) {
+        if (activeTouchPointersRef.current.size === 0) {
+          pinchBlockedSingleTouchRef.current = false;
+        }
+        setTransformHandle(null);
+        setTransformDragStart(null);
+        setIsDraggingSplit(false);
+        setIsPanning(false);
+        setIsToolActive(false);
+        setStartPoint(null);
+        return;
+      }
+    }
+
+    if (activeStrokePointerIdRef.current === e.pointerId) {
+      activeStrokePointerIdRef.current = null;
     }
 
     if (transformHandle) {
@@ -1143,13 +1207,6 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (isDraggingSplit) {
       setIsDraggingSplit(false);
       return;
-    }
-
-    if (e.pointerType === 'touch') {
-      activeTouchPointersRef.current.delete(e.pointerId);
-      if (activeTouchPointersRef.current.size < 2) {
-        touchStartDistRef.current = null;
-      }
     }
 
     if (isPanning) {
@@ -1362,7 +1419,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     setStartPoint(null);
   };
 
-  const handlePointerLeave = () => {
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    } catch {}
     setIsPanning(false);
     setCursorPos(null);
   };
@@ -1387,6 +1447,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // 3. Reset in-progress interaction states
     activeTouchPointersRef.current.clear();
     touchStartDistRef.current = null;
+    pinchBlockedSingleTouchRef.current = false;
+    activeStrokePointerIdRef.current = null;
     touchTapRef.current.cancel();
     setIsPanning(false);
     setIsToolActive(false);
@@ -1403,6 +1465,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const handleCanvasContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+
+    if (activeTouchPointersRef.current.size > 0 || pinchBlockedSingleTouchRef.current || isToolActive) {
+      return;
+    }
 
     const docPos = screenToDoc(e.clientX, e.clientY);
     const state = useEditorStore.getState();
@@ -1999,7 +2065,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ref={containerRef}
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
-            className={`flex-1 relative overflow-hidden bg-pea-panel ${
+            className={`flex-1 relative overflow-hidden bg-pea-panel touch-none ${
               splitHover || isDraggingSplit
                 ? 'cursor-ew-resize'
                 : store.transformState.active

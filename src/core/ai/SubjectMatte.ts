@@ -1,5 +1,11 @@
 import { Layer } from '../Layer';
-import { segmentSubject, SegmentEngine, RawAlphaMask } from './MediaPipeSegmenter';
+import {
+  segmentSubject,
+  detectFaces,
+  SegmentEngine,
+  RawAlphaMask,
+  DetectedFace,
+} from './MediaPipeSegmenter';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -144,6 +150,55 @@ function pickBest(candidates: RawAlphaMask[]): RawAlphaMask | null {
   return best;
 }
 
+function prepareModelCanvas(layer: Layer): { canvas: HTMLCanvasElement; scale: number } | null {
+  const width = layer.width;
+  const height = layer.height;
+  if (!width || !height) return null;
+
+  const edge = Math.max(width, height);
+  const scale = Math.min(1, SEG_MAX_EDGE / edge);
+  const segWidth = Math.max(32, Math.round(width * scale));
+  const segHeight = Math.max(32, Math.round(height * scale));
+
+  try {
+    return { canvas: drawScaled(layer.canvas, segWidth, segHeight), scale };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Detects faces on a layer using MediaPipe BlazeFace (~230 KB).
+ * Returns face boxes in layer pixel coordinates, or throws if MediaPipe cannot load.
+ */
+export async function detectSubjectFaces(
+  layer: Layer,
+  onProgress?: SubjectMatteProgress
+): Promise<DetectedFace[]> {
+  onProgress?.(15, 'Preparing image for face detection…');
+  await yieldToPaint();
+
+  const prepared = prepareModelCanvas(layer);
+  if (!prepared) return [];
+
+  const detections = await detectFaces(prepared.canvas, (stage) => {
+    if (stage === 'loading-model') {
+      onProgress?.(35, 'Loading face detector model…');
+    } else {
+      onProgress?.(68, 'Detecting faces…');
+    }
+  });
+
+  const invScale = 1 / prepared.scale;
+  return detections.map((d) => ({
+    x: d.x * invScale,
+    y: d.y * invScale,
+    width: d.width * invScale,
+    height: d.height * invScale,
+    score: d.score,
+  }));
+}
+
 /**
  * Computes a soft foreground matte for a layer using the first model that
  * actually finds a subject. Returns null when nothing usable was detected so
@@ -160,17 +215,10 @@ export async function computeSubjectMatte(
   onProgress?.(12, 'Preparing image for AI segmentation…');
   await yieldToPaint();
 
+  const prepared = prepareModelCanvas(layer);
+  if (!prepared) return null;
+  const source = prepared.canvas;
   const edge = Math.max(width, height);
-  const scale = Math.min(1, SEG_MAX_EDGE / edge);
-  const segWidth = Math.max(32, Math.round(width * scale));
-  const segHeight = Math.max(32, Math.round(height * scale));
-
-  let source: HTMLCanvasElement;
-  try {
-    source = drawScaled(layer.canvas, segWidth, segHeight);
-  } catch {
-    return null;
-  }
 
   const engines = preferredEngines();
   const attempts: RawAlphaMask[] = [];
@@ -257,6 +305,9 @@ export function matteToDocumentMask(
 ): { mask: Uint8Array; hasPixels: boolean } {
   const mask = new Uint8Array(docWidth * docHeight);
   let hasPixels = false;
+  // A moved layer can sit at a fractional position; array indexes must be whole.
+  layerX = Math.round(layerX);
+  layerY = Math.round(layerY);
 
   for (let y = 0; y < matte.height; y++) {
     const docY = y + layerY;
