@@ -1,3 +1,4 @@
+import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LOOK_PRESETS, LookId, LookPreset, applyLook } from '../../core/filters/looks';
@@ -139,7 +140,7 @@ export const LooksModal: React.FC = () => {
 
     const renderLook = () => {
       const result = applyLook(orig, selectedLookId, intensity);
-      activeLayer.ctx.putImageData(result, 0, 0);
+      putWithinSelection(activeLayer, origDataRef.current!, result);
       useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
     };
 
@@ -180,7 +181,7 @@ export const LooksModal: React.FC = () => {
     }
     if (selectedPreset && origDataRef.current) {
       const result = applyLook(origDataRef.current, selectedPreset.id, intensity);
-      activeLayer.ctx.putImageData(result, 0, 0);
+      putWithinSelection(activeLayer, origDataRef.current!, result);
       useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
       pushHistory(`Look: ${selectedPreset.name}`);
     }

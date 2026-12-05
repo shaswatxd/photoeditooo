@@ -1,3 +1,4 @@
+import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -158,10 +159,10 @@ export const AdjustmentsModal: React.FC = () => {
 
     const commit = (pixels: Uint8ClampedArray) => {
       if (seq !== renderSeqRef.current) return;
-      activeLayer.ctx.putImageData(
-        new ImageData(new Uint8ClampedArray(pixels), orig.width, orig.height),
-        0,
-        0
+      putWithinSelection(
+        activeLayer,
+        orig,
+        new ImageData(new Uint8ClampedArray(pixels), orig.width, orig.height)
       );
       activeLayer.invalidateRenderCache();
       useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
