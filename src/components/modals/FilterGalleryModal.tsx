@@ -336,12 +336,12 @@ export const FilterGalleryModal: React.FC = () => {
         {/* Modal Body: Left Preview, Right Filters & Parameters */}
         <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
           {/* Left: Interactive Preview Canvas */}
-          <div className="h-52 md:h-auto md:flex-1 shrink-0 bg-pea-darkest flex flex-col items-center justify-center relative p-3 border-b md:border-b-0 md:border-r border-pea-border">
+          <div className="h-52 md:h-auto md:flex-1 md:shrink md:min-w-0 shrink-0 bg-pea-darkest flex flex-col items-center justify-center relative p-3 border-b md:border-b-0 md:border-r border-pea-border">
             <div className="overflow-auto max-w-full max-h-full flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}
                 style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
-                className="shadow-lg border border-pea-border bg-pea-darker transition-transform duration-100"
+                className="max-w-full shadow-lg border border-pea-border bg-pea-darker transition-transform duration-100"
               />
             </div>
 
