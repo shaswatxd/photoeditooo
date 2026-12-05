@@ -12,6 +12,14 @@ import { MODEL_BYTES } from './modelSizes';
 
 export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab';
 
+export interface DetectedFace {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  score: number;
+}
+
 export interface RawAlphaMask {
   /** Foreground confidence per pixel (0..1), row-major. */
   alpha: Float32Array;
@@ -44,11 +52,21 @@ interface SegmenterLike {
   segment(image: HTMLCanvasElement): SegResultLike;
 }
 
+interface FaceDetectorLike {
+  detect(image: HTMLCanvasElement): {
+    detections: Array<{
+      boundingBox?: { originX: number; originY: number; width: number; height: number };
+      categories?: Array<{ score?: number }>;
+    }>;
+  };
+}
+
 type VisionModule = typeof import('@mediapipe/tasks-vision');
 
 let visionModule: Promise<VisionModule> | null = null;
 let filesetPromise: Promise<unknown> | null = null;
 const segmenterCache = new Map<SegmentEngine, Promise<SegmenterLike>>();
+let faceDetectorPromise: Promise<FaceDetectorLike> | null = null;
 
 /**
  * Absolute URL of the deployed app root. The bundle lives in /assets, so the
@@ -274,4 +292,75 @@ export function segmentSubject(
 /** Pre-loads the WASM runtime in the background (best effort). */
 export function warmUpSegmentation(engine: SegmentEngine): void {
   void getSegmenter(engine).catch(() => undefined);
+}
+
+const FACE_MODEL_FILE = 'blaze_face_short_range.tflite';
+
+async function createFaceDetector(): Promise<FaceDetectorLike> {
+  const vision = await loadVision();
+  const fileset = await getFileset();
+  const modelAssetPath = `${appBase()}/models/${FACE_MODEL_FILE}`;
+  const download = createDownloadReporter();
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
+    download.done
+  );
+
+  const build = (delegate: 'GPU' | 'CPU') =>
+    vision.FaceDetector.createFromOptions(fileset as never, {
+      baseOptions: { modelAssetBuffer: modelAssetBuffer.slice(), delegate },
+      runningMode: 'IMAGE',
+      minDetectionConfidence: 0.35,
+    });
+
+  try {
+    return (await build('GPU')) as unknown as FaceDetectorLike;
+  } catch {
+    return (await build('CPU')) as unknown as FaceDetectorLike;
+  }
+}
+
+function getFaceDetector(): Promise<FaceDetectorLike> {
+  if (!faceDetectorPromise) {
+    faceDetectorPromise = createFaceDetector();
+    faceDetectorPromise.catch(() => {
+      faceDetectorPromise = null;
+    });
+  }
+  return faceDetectorPromise;
+}
+
+async function runFaceDetection(
+  canvas: HTMLCanvasElement,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<DetectedFace[]> {
+  onStage?.('loading-model');
+  const detector = await getFaceDetector();
+  onStage?.('running-inference');
+  const result = detector.detect(canvas);
+  const faces: DetectedFace[] = [];
+  for (const det of result.detections ?? []) {
+    const box = det.boundingBox;
+    if (!box || box.width <= 0 || box.height <= 0) continue;
+    faces.push({
+      x: box.originX,
+      y: box.originY,
+      width: box.width,
+      height: box.height,
+      score: det.categories?.[0]?.score ?? 1,
+    });
+  }
+  return faces;
+}
+
+/** Runs MediaPipe BlazeFace detection, serialized on the shared MediaPipe queue. */
+export function detectFaces(
+  canvas: HTMLCanvasElement,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<DetectedFace[]> {
+  const task = queue.then(
+    () => runFaceDetection(canvas, onStage),
+    () => runFaceDetection(canvas, onStage)
+  );
+  queue = task.catch(() => undefined);
+  return task;
 }
