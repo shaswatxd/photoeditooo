@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { normalizeUrlInput } from '../../src/core/io/urlInput';
 import { useEditorStore } from '../../src/store/useEditorStore';
-import { CURATED_STOCK_PHOTOS, getPhotoAttribution } from '../../src/components/modals/StockPhotosModal';
+import { CURATED_STOCK_PHOTOS, getPhotoAttribution, toAbsoluteUrl } from '../../src/components/modals/StockPhotosModal';
 
 describe('Stock Photo Catalog & Search Engine', () => {
   beforeEach(() => {
@@ -98,5 +99,11 @@ describe('Stock Photo Catalog & Search Engine', () => {
         fullUrl: 'https://images.pexels.com/photos/1/a.jpg',
       })
     ).toEqual({ source: 'Pexels', license: 'Pexels License' });
+  });
+
+  it('turns built-in photo paths into URLs the image loader accepts', () => {
+    for (const photo of CURATED_STOCK_PHOTOS) {
+      expect(normalizeUrlInput(toAbsoluteUrl(photo.fullUrl, 'https://example.com/'))).not.toBeNull();
+    }
   });
 });

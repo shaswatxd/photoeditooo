@@ -64,6 +64,11 @@ export function getPhotoAttribution(photo: Pick<StockPhoto, 'thumbUrl' | 'fullUr
   return { source: photo.source ?? 'Openverse', license: photo.license ?? 'Creative Commons' };
 }
 
+/** Built-in photos use site paths, which the image loader only accepts as full URLs. */
+export function toAbsoluteUrl(url: string, base: string = window.location.href): string {
+  return new URL(url, base).href;
+}
+
 export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Nature & Landscapes
   {
@@ -499,10 +504,10 @@ export const StockPhotosModal: React.FC = () => {
         async ({ report }) => {
           let layer;
           try {
-            layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.fullUrl), photo.title);
           } catch {
             report(55, 'Retrying with standard resolution…');
-            layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.thumbUrl), photo.title);
           }
           report(92, 'Opening project…');
           openDocumentSafe({
@@ -540,10 +545,10 @@ export const StockPhotosModal: React.FC = () => {
         async ({ report }) => {
           let layer;
           try {
-            layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.fullUrl), photo.title);
           } catch {
             report(55, 'Retrying with standard resolution…');
-            layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.thumbUrl), photo.title);
           }
           report(92, 'Adding layer to canvas…');
           const { document: target } = useEditorStore.getState();
