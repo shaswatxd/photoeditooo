@@ -1,3 +1,4 @@
+import type { FilterId, FilterParams } from '../core/workers/filterJob';
 import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
@@ -173,6 +174,9 @@ export interface EditorStore {
   setLayerStyles: (id: string, styles: LayerStyles) => void;
 
   // Dialogs & Modals
+  /** Filter and values the gallery should open on, set by the Filter menu. */
+  filterGalleryPreset: { filter: FilterId; params: FilterParams } | null;
+  openFilterGallery: (filter: FilterId, params: FilterParams) => void;
   modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'elements' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | null;
   stockPhotosInitialQuery: string | null;
   setStockPhotosInitialQuery: (query: string | null) => void;
@@ -938,6 +942,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     },
 
     modalOpen: null,
+
+    filterGalleryPreset: null,
     stockPhotosInitialQuery: null,
     setStockPhotosInitialQuery: (query) => set({ stockPhotosInitialQuery: query }),
     smartFilterEdit: null,
@@ -3562,9 +3568,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     // Opening any dialog closes the mobile panel drawer first: the drawer sits at
     // z-150 and would otherwise cover the dialog it just launched.
+    openFilterGallery: (filter, params) =>
+      set({ modalOpen: 'filter-gallery', filterGalleryPreset: { filter, params }, smartFilterEdit: null, isSidebarOpen: false }),
+
     openModal: (modal) =>
       set((state) => ({
         modalOpen: modal,
+        filterGalleryPreset: null,
         // Leaving the gallery drops any pending "edit this filter" target.
         smartFilterEdit: modal === 'filter-gallery' ? state.smartFilterEdit : null,
         isSidebarOpen: modal ? false : state.isSidebarOpen,

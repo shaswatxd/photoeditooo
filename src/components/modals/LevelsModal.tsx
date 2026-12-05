@@ -1,3 +1,4 @@
+import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -122,7 +123,7 @@ export const LevelsModal: React.FC = () => {
 
     Adjustments.applyLevels(working, inBlack, inGamma, inWhite, outBlack, outWhite);
 
-    activeLayer.ctx.putImageData(working, 0, 0);
+    putWithinSelection(activeLayer, origDataRef.current!, working);
     useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
   }, [inBlack, inGamma, inWhite, outBlack, outWhite, preview, activeLayer, modalOpen]);
 

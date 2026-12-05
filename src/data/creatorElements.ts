@@ -25,6 +25,8 @@ export interface CreatorElement {
   svgUrl?: string;
   /** Marks elements loaded dynamically from the online vector catalog. */
   isOnline?: boolean;
+  /** Single-colour artwork that should take the foreground colour on insert. */
+  isMono?: boolean;
 }
 
 export const ELEMENT_CATEGORIES: ElementCategory[] = [

@@ -1,3 +1,4 @@
+import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -164,7 +165,7 @@ export const CurvesModal: React.FC = () => {
 
     Adjustments.applyCurves(working, masterLut, rLut, gLut, bLut);
 
-    activeLayer.ctx.putImageData(working, 0, 0);
+    putWithinSelection(activeLayer, origDataRef.current!, working);
     useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
   }, [points, preview, activeLayer, modalOpen]);
 

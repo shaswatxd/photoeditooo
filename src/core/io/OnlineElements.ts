@@ -1,4 +1,5 @@
 import { CreatorElement, ElementCategory } from '../../data/creatorElements';
+import { MONO_PREVIEW_COLOR } from './svgPrepare';
 
 /**
  * Online unlimited vector sticker & icon loader backed by the public,
@@ -201,7 +202,6 @@ interface IconifyBatchJsonResponse {
   aliases?: Record<string, { parent: string; width?: number; height?: number; left?: number; top?: number }>;
 }
 
-const DEFAULT_MONO_PREVIEW_COLOR = '#e2e8f0';
 const batchCache = new Map<string, CreatorElement[]>();
 
 /**
@@ -247,7 +247,7 @@ async function hydrateIconifySvgs(
           const h = alias?.height ?? entry.height ?? defaultH;
           const left = alias?.left ?? entry.left ?? 0;
           const top = alias?.top ?? entry.top ?? 0;
-          const body = entry.body.replace(/currentColor/g, DEFAULT_MONO_PREVIEW_COLOR);
+          const body = entry.body.replace(/currentColor/g, MONO_PREVIEW_COLOR);
 
           result.set(
             `${prefix}:${name}`,
@@ -277,7 +277,7 @@ function formatIconTitle(iconId: string): string {
  */
 export function buildIconifySvgUrl(
   iconId: string,
-  color: string = DEFAULT_MONO_PREVIEW_COLOR
+  color: string = MONO_PREVIEW_COLOR
 ): string {
   const [prefix, name] = iconId.split(':');
   if (!prefix || !name) return '';
@@ -288,6 +288,15 @@ export function buildIconifySvgUrl(
 export function getSeedForCategory(category: ElementCategory, step: number): string {
   const seeds = CATEGORY_ICON_SEEDS[category] || CATEGORY_ICON_SEEDS.All;
   return seeds[Math.abs(step) % seeds.length];
+}
+
+/** Keeps the artwork's own aspect ratio, with the longer side at 200. */
+export function iconSize(svg: string): { width: number; height: number } {
+  const box = svg.match(/viewBox="\s*[-\d.]+\s+[-\d.]+\s+([\d.]+)\s+([\d.]+)/);
+  const w = Number(box?.[1]) || 1;
+  const h = Number(box?.[2]) || 1;
+  const scale = 200 / Math.max(w, h);
+  return { width: Math.round(w * scale), height: Math.round(h * scale) };
 }
 
 export async function fetchOnlineElements(
@@ -305,8 +314,7 @@ export async function fetchOnlineElements(
 
   const limit = Math.max(8, Math.min(64, options.limit ?? 32));
   const start = Math.max(0, options.start ?? 0);
-  const category: ElementCategory =
-    options.category && options.category !== 'All' ? options.category : 'VFX & Emojis';
+  const category: ElementCategory = options.category ?? 'All';
 
   const cacheKey = `${trimmed.toLowerCase()}|${category}|${start}|${limit}|${options.preferColor !== false}`;
   const cached = batchCache.get(cacheKey);
@@ -366,11 +374,11 @@ export async function fetchOnlineElements(
         title: formatIconTitle(iconId),
         category,
         tags: [trimmed.toLowerCase(), prefix.toLowerCase(), ...rawName.split(/[-_]+/)],
-        width: 200,
-        height: 200,
+        ...iconSize(inlineSvg),
         svg: inlineSvg,
         svgUrl,
         isOnline: true,
+        isMono: inlineSvg.includes(MONO_PREVIEW_COLOR),
       };
     })
     .filter((item): item is CreatorElement => item !== null);

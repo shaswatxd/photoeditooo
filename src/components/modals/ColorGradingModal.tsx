@@ -1,3 +1,4 @@
+import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
@@ -164,7 +165,7 @@ export const ColorGradingModal: React.FC = () => {
       applyCurrentTabEffect(working);
     }
 
-    activeLayer.ctx.putImageData(working, 0, 0);
+    putWithinSelection(activeLayer, origDataRef.current!, working);
     activeLayer.invalidateRenderCache();
     useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
   }, [modalOpen, activeLayer, preview, applyCurrentTabEffect]);

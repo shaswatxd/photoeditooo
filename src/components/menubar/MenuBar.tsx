@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
+import { limitToSelection } from '../../core/filters/limitToSelection';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { flipLayerPixels, rotateLayerPixelsCW, rotatedLayerOrigin } from '../../core/layerGeometry';
@@ -73,7 +74,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       async ({ report, reportAndYield }) => {
         const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
         await reportAndYield(52, `Processing ${name}…`);
+        const { selectionMask, document: doc } = useEditorStore.getState();
+        const before = selectionMask.hasSelection() ? imgData.data.slice() : null;
         filterFn(imgData);
+        if (before) {
+          const mask = selectionMask.getMaskData(doc.width, doc.height);
+          limitToSelection(before, imgData.data, activeLayer, mask, doc.width, doc.height);
+        }
         report(88, 'Updating canvas…');
         activeLayer.ctx.putImageData(imgData, 0, 0);
         useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
@@ -643,14 +650,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => applyActiveLayerFilter('Auto Contrast', (d) => Adjustments.applyAutoContrast(d)),
     },
     {
-      label: 'Threshold (128)...',
+      label: 'Threshold (128)',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Threshold', (d) => Adjustments.applyThreshold(d, 128)),
     },
     {
       label: 'Posterize (4 levels)...',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Posterize', (d) => Adjustments.applyPosterize(d, 4)),
+      onClick: () => store.openFilterGallery('posterize', { posterizeLevels: 4 }),
     },
     { divider: true },
     {
@@ -1068,27 +1075,27 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'Box Blur (3px)...',
-          onClick: () => applyActiveLayerFilter('Box Blur', (d) => Convolution.applyBoxBlur(d, 3)),
+          onClick: () => store.openFilterGallery('box-blur', { blurRadius: 3 }),
         },
         {
           label: 'Surface Blur (5px)...',
-          onClick: () => applyActiveLayerFilter('Surface Blur', (d) => Convolution.applySurfaceBlur(d, 5, 25)),
+          onClick: () => store.openFilterGallery('surface-blur', { blurRadius: 5, surfaceThreshold: 25 }),
         },
         {
           label: 'Lens Blur (6px)...',
-          onClick: () => applyActiveLayerFilter('Lens Blur', (d) => Convolution.applyLensBlur(d, 6, 0)),
+          onClick: () => store.openFilterGallery('lens-blur', { blurRadius: 6 }),
         },
         {
           label: 'Radial Blur (Spin)...',
-          onClick: () => applyActiveLayerFilter('Radial Blur', (d) => Convolution.applyRadialBlur(d, 'spin', 10)),
+          onClick: () => store.openFilterGallery('radial-blur', { radialMode: 'spin', radialAmount: 10 }),
         },
         {
           label: 'Motion Blur Horizontal...',
-          onClick: () => applyActiveLayerFilter('Motion Blur', (d) => Convolution.applyMotionBlur(d, 0, 12)),
+          onClick: () => store.openFilterGallery('motion-blur', { motionAngle: 0, motionDistance: 12 }),
         },
         {
           label: 'Motion Blur Vertical...',
-          onClick: () => applyActiveLayerFilter('Motion Blur', (d) => Convolution.applyMotionBlur(d, 90, 12)),
+          onClick: () => store.openFilterGallery('motion-blur', { motionAngle: 90, motionDistance: 12 }),
         },
       ],
     },
@@ -1102,10 +1109,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'Unsharp Mask (2px, 100%)...',
-          onClick: () => applyActiveLayerFilter('Unsharp Mask', (d) => Convolution.applyUnsharpMask(d, 2, 100, 0)),
+          onClick: () => store.openFilterGallery('unsharp-mask', { blurRadius: 2, unsharpAmount: 100 }),
         },
         {
-          label: 'High Pass...',
+          label: 'High Pass',
           onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
         },
       ],
@@ -1116,18 +1123,18 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: 'Lens Distortion (20)...',
-          onClick: () => applyActiveLayerFilter('Lens Distortion', (d) => Convolution.applyLensDistortion(d, 20)),
+          onClick: () => store.openFilterGallery('lens-distortion', { distortionAmount: 20 }),
         },
         {
           label: 'Chromatic Aberration (4px)...',
-          onClick: () => applyActiveLayerFilter('Chromatic Aberration', (d) => Convolution.applyChromaticAberration(d, 4, 0)),
+          onClick: () => store.openFilterGallery('chromatic-aberration', { aberrationShiftX: 4 }),
         },
         {
-          label: 'Ripple...',
+          label: 'Ripple',
           onClick: () => applyActiveLayerFilter('Ripple', (d) => Convolution.applyRipple(d, 8, 30)),
         },
         {
-          label: 'Twirl...',
+          label: 'Twirl',
           onClick: () => applyActiveLayerFilter('Twirl', (d) => Convolution.applyTwirl(d, 60)),
         },
       ],
@@ -1138,10 +1145,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: 'Mosaic (12px)...',
-          onClick: () => applyActiveLayerFilter('Mosaic', (d) => Convolution.applyMosaic(d, 12)),
+          onClick: () => store.openFilterGallery('mosaic', { mosaicSize: 12 }),
         },
         {
-          label: 'Color Halftone...',
+          label: 'Color Halftone',
           onClick: () => applyActiveLayerFilter('Halftone', (d) => Convolution.applyHalftone(d, 6)),
         },
       ],
@@ -1162,7 +1169,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: 'Glow / Bloom...',
-          onClick: () => applyActiveLayerFilter('Glow', (d) => Convolution.applyGlow(d, 8, 0.5, 160)),
+          onClick: () => store.openFilterGallery('glow', { blurRadius: 8, glowIntensity: 0.5, glowThreshold: 160 }),
         },
         {
           label: 'Find Edges',
@@ -1184,23 +1191,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: 'Median (2px)...',
-          onClick: () => applyActiveLayerFilter('Median', (d) => Convolution.applyMedian(d, 2)),
+          onClick: () => store.openFilterGallery('median', { blurRadius: 2 }),
         },
         {
           label: 'Reduce Noise (5)...',
-          onClick: () => applyActiveLayerFilter('Reduce Noise', (d) => Convolution.applyReduceNoise(d, 5)),
+          onClick: () => store.openFilterGallery('reduce-noise', { noiseAmount: 5 }),
         },
         {
           label: 'Dust & Scratches...',
-          onClick: () => applyActiveLayerFilter('Dust & Scratches', (d) => Convolution.applyDustAndScratches(d, 2, 15)),
+          onClick: () => store.openFilterGallery('dust-scratches', { blurRadius: 2, dustThreshold: 15 }),
         },
         {
           label: 'Add Noise (25)...',
-          onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+          onClick: () => store.openFilterGallery('noise', { noiseAmount: 25 }),
         },
         {
           label: 'Film Grain (20)...',
-          onClick: () => applyActiveLayerFilter('Film Grain', (d) => Convolution.applyFilmGrain(d, 20)),
+          onClick: () => store.openFilterGallery('film-grain', { filmGrainAmount: 20 }),
         },
       ],
     },
