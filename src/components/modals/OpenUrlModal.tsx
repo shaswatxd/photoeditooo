@@ -188,7 +188,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
             <span id="open-url-title" className="text-pea-bright font-semibold">
               Open Image from URL
             </span>
-            <span className="inline-flex items-center space-x-1 text-ui-xs px-2 py-0.5 rounded-xs bg-pea-darkest text-pea-text/80 border border-pea-border font-normal">
+            <span className="hidden sm:inline-flex items-center space-x-1 text-ui-xs px-2 py-0.5 rounded-xs bg-pea-darkest text-pea-text/80 border border-pea-border font-normal">
               <ShieldCheck size={11} className="text-sky-400" />
               <span>Same-Origin Smart Proxy</span>
             </span>
@@ -208,7 +208,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <label htmlFor="url-input" className="text-xs text-pea-text font-medium">
-                Direct Image URL, CDN Link, or Webpage Address:
+                Image or page address:
               </label>
               <button
                 type="button"
@@ -232,7 +232,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   setErrorMessage(null);
                 }}
                 disabled={loading}
-                placeholder="Paste an image or page link (https://...)"
+                placeholder="https://..."
                 className="w-full pl-3 pr-8 py-2 bg-pea-darkest border border-pea-border focus:border-sky-500 rounded-xs text-xs text-pea-bright placeholder:text-pea-text/40 outline-hidden font-mono transition-colors"
               />
               {inputUrl && (

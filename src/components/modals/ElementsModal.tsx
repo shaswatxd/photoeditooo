@@ -159,6 +159,7 @@ export const ElementsModal: React.FC = () => {
   const [tintEnabled, setTintEnabled] = useState(false);
   const [tintColor, setTintColor] = useState('#38bdf8');
   const [addDropShadow, setAddDropShadow] = useState(false);
+  const [showPlacement, setShowPlacement] = useState(false);
 
   // Custom SVG paste tab
   const [customSvgTitle, setCustomSvgTitle] = useState('Custom Vector Graphic');
@@ -492,7 +493,7 @@ export const ElementsModal: React.FC = () => {
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
+        <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2.5">
             <div className="p-1.5 rounded-xs bg-pea-darkest border border-pea-border text-sky-400">
               <Shapes size={16} />
@@ -501,13 +502,13 @@ export const ElementsModal: React.FC = () => {
               <h2 className="text-sm font-semibold text-pea-bright">
                 Elements &amp; Stickers
               </h2>
-              <p className="text-ui-xs text-pea-muted">
+              <p className="hidden sm:block text-ui-xs text-pea-muted">
                 Search and insert SVG stickers, icons, and badges
               </p>
             </div>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center justify-between space-x-2 w-full sm:w-auto whitespace-nowrap">
             {/* Library vs Custom SVG Tabs */}
             <div className="flex items-center bg-pea-darkest border border-pea-border rounded-xs p-0.5 text-xs">
               <button
@@ -547,12 +548,24 @@ export const ElementsModal: React.FC = () => {
 
         {/* Placement Customization Toolbar */}
         <div className="px-4 py-2 bg-pea-darkest/90 border-b border-pea-border flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center space-x-1.5 text-pea-bright font-medium">
+          <div className="hidden sm:flex items-center space-x-1.5 text-pea-bright font-medium">
             <Sliders size={12} className="text-sky-400" />
             <span className="text-ui-xs">Placement Options:</span>
           </div>
+          <button
+            type="button"
+            aria-expanded={showPlacement}
+            onClick={() => setShowPlacement((open) => !open)}
+            className="flex sm:hidden w-full items-center justify-between py-1 text-pea-bright font-medium cursor-pointer"
+          >
+            <span className="flex items-center space-x-1.5">
+              <Sliders size={12} className="text-sky-400" />
+              <span className="text-ui-xs">Placement Options</span>
+            </span>
+            <span className="text-ui-xs text-pea-muted">{showPlacement ? 'Hide' : 'Show'}</span>
+          </button>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className={`${showPlacement ? 'flex' : 'hidden'} sm:flex flex-wrap items-center gap-4`}>
             <label className="flex items-center space-x-1.5 text-ui-xs">
               <span className="text-pea-text/70">Scale:</span>
               <input
