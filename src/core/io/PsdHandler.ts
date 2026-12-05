@@ -99,9 +99,10 @@ function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name:
   const mask = child.mask;
   if (mask?.canvas && !mask.fromVectorData) {
     try {
-      layer.addMask(false);
+      // Preserve Photoshop's defaultColor (0 = reveal-none / black, 255 = reveal-all / white)
+      // outside the mask sub-rectangle so sub-region white-default masks don't clip the layer.
+      layer.addMask(mask.defaultColor === 255);
       if (layer.maskCtx) {
-        layer.maskCtx.clearRect(0, 0, layer.width, layer.height);
         const maskOffsetX = (mask.left ?? child.left ?? 0) - (child.left ?? 0);
         const maskOffsetY = (mask.top ?? child.top ?? 0) - (child.top ?? 0);
         layer.maskCtx.drawImage(
@@ -113,6 +114,7 @@ function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name:
         );
         layer.maskEnabled = !mask.disabled;
         layer.editingTarget = 'layer';
+        layer.invalidateRenderCache();
       }
     } catch {
       warnings.push(`Layer mask on "${name}" could not be decoded and was skipped.`);
@@ -190,6 +192,7 @@ function extractLayersRecursive(
         blendMode: psdToCanvasBlendMode(child.blendMode),
         expanded: child.opened ?? true,
       });
+      applyPsdMask(group, child, warnings, name);
       result.push(group);
 
       if (group.opacity < 1 || group.blendMode !== 'source-over') {
@@ -451,7 +454,7 @@ export class PsdHandler {
             clipping: layer.clippingMask || undefined,
           };
 
-      if (!layer.isGroup && layer.maskCanvas) {
+      if (layer.maskCanvas) {
         node.mask = {
           top: layer.y,
           left: layer.x,

@@ -1104,12 +1104,14 @@ export class Layer {
   public clone(newName?: string, id?: string): Layer {
     const clone = new Layer(this.optionsForCopy(id, newName || `${this.name} copy`));
 
+    clone.ctx.clearRect(0, 0, clone.width, clone.height);
     clone.ctx.drawImage(this.canvas, 0, 0);
     clone.contentVersion = this.contentVersion;
 
     if (this.maskCanvas && this.maskCtx) {
       clone.addMask(true);
       if (clone.maskCtx) {
+        clone.maskCtx.clearRect(0, 0, clone.width, clone.height);
         clone.maskCtx.drawImage(this.maskCanvas, 0, 0);
         clone.maskEnabled = this.maskEnabled;
         clone.editingTarget = this.editingTarget;

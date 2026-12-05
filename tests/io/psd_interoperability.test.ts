@@ -254,4 +254,42 @@ describe('Phase 5: PSD Import/Export Interoperability', () => {
     expect(warnings[0]).toContain('adjustment layer');
     expect(warnings[1]).toContain('layer styles');
   });
+
+  it('fills outside a sub-region PSD mask using defaultColor (255 vs 0)', async () => {
+    const subMask = {
+      width: 10,
+      height: 10,
+      getContext: () => ({
+        getImageData: () => ({ data: new Uint8ClampedArray(10 * 10 * 4).fill(0), width: 10, height: 10 }),
+      }),
+    } as any;
+    const psd: Psd = {
+      width: 40,
+      height: 40,
+      children: [
+        {
+          name: 'WhiteDefault',
+          left: 0,
+          top: 0,
+          right: 40,
+          bottom: 40,
+          mask: {
+            left: 10,
+            top: 10,
+            right: 20,
+            bottom: 20,
+            defaultColor: 255,
+            canvas: subMask,
+          },
+        },
+      ],
+    };
+
+    const buf = writePsd(psd);
+    const parsed = await PsdHandler.parsePsd(buf);
+    const maskCtx = parsed.layers[0].maskCtx!;
+    const corner = maskCtx.getImageData(0, 0, 1, 1).data;
+    expect(corner[0]).toBe(255);
+    expect(corner[3]).toBe(255);
+  });
 });
