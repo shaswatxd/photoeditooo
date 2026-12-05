@@ -83,4 +83,32 @@ describe('Liquify fixes', () => {
     expect(changedOutside).toBe(0);
     expect(changedInside).toBeGreaterThan(0);
   });
+
+  it('scales a preview-resolution mesh accurately across strip-rendered full-resolution output', () => {
+    // 40x40 preview mesh driving an 80x80 full-res layer in 32-row strips
+    const mesh = new LiquifyMesh(40, 40, 8);
+    mesh.applyBrush('forward-warp', 20, 20, 8, 0, { size: 20, density: 80, pressure: 100 });
+
+    const fw = 80;
+    const fh = 80;
+    const src = stripes(fw, fh);
+    const fullDst = blank(fw, fh);
+    mesh.renderScaledStrip(src, fullDst, 0, fh);
+
+    const stripH = 32;
+    const strip1 = blank(fw, stripH);
+    const strip2 = blank(fw, stripH);
+    const strip3 = blank(fw, 16);
+    mesh.renderScaledStrip(src, strip1, 0, 32);
+    mesh.renderScaledStrip(src, strip2, 32, 64);
+    mesh.renderScaledStrip(src, strip3, 64, 80);
+
+    // Strip outputs must match the single-buffer full warp byte-for-byte
+    expect(strip1.data).toEqual(fullDst.data.subarray(0, fw * 32 * 4));
+    expect(strip2.data).toEqual(fullDst.data.subarray(fw * 32 * 4, fw * 64 * 4));
+    expect(strip3.data).toEqual(fullDst.data.subarray(fw * 64 * 4, fw * 80 * 4));
+    // Warp actually moved pixels near center (40, 40)
+    const c = (40 * fw + 40) * 4;
+    expect(fullDst.data[c]).not.toBe(src.data[c]);
+  });
 });

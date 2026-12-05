@@ -42,6 +42,41 @@ const TOOL_KEYS: Record<string, LiquifyToolType> = {
   t: 'thaw',
 };
 
+const PREVIEW_MAX_EDGE = 1024;
+const APPLY_STRIP_ROWS = 256;
+
+const buildSelectionKeepMask = (
+  selectionMask: ReturnType<typeof useEditorStore.getState>['selectionMask'],
+  docW: number,
+  docH: number,
+  layerX: number,
+  layerY: number,
+  layerW: number,
+  layerH: number,
+  targetW: number,
+  targetH: number
+): Uint8Array | null => {
+  if (!selectionMask.hasSelection()) return null;
+  const mask = selectionMask.getMaskData(docW, docH);
+  const keep = new Uint8Array(targetW * targetH);
+  const ox = Math.round(layerX);
+  const oy = Math.round(layerY);
+  const scaleX = layerW / Math.max(1, targetW);
+  const scaleY = layerH / Math.max(1, targetH);
+
+  for (let y = 0; y < targetH; y++) {
+    const docY = Math.round(y * scaleY) + oy;
+    if (docY < 0 || docY >= docH) continue;
+    const docRow = docY * docW;
+    const keepRow = y * targetW;
+    for (let x = 0; x < targetW; x++) {
+      const docX = Math.round(x * scaleX) + ox;
+      if (docX >= 0 && docX < docW) keep[keepRow + x] = mask[docRow + docX];
+    }
+  }
+  return keep;
+};
+
 const unionRect = (a: LiquifyRect | null, b: LiquifyRect): LiquifyRect =>
   a
     ? {
@@ -244,62 +279,57 @@ export const LiquifyModal: React.FC = () => {
 
     const w = activeLayer.width;
     const h = activeLayer.height;
+    const scale = Math.min(1, PREVIEW_MAX_EDGE / Math.max(w, h));
+    const pw = Math.max(1, Math.round(w * scale));
+    const ph = Math.max(1, Math.round(h * scale));
 
-    // Use cell spacing of 8px for responsive and high-fidelity mesh deformation
-    const mesh = new LiquifyMesh(w, h, 8);
+    // Use cell spacing of 8px in preview space (~128px grid) to keep memory minimal on large images.
+    const mesh = new LiquifyMesh(pw, ph, 8);
     meshRef.current = mesh;
     undoStackRef.current = [mesh.clone()];
     redoStackRef.current = [];
 
-    // Brush sizes are in layer pixels: give big photos a brush that can cover them.
-    const longSide = Math.max(w, h);
-    const maxSize = Math.min(1500, Math.max(250, Math.round(longSide / 3)));
+    // Brush sizes live in preview pixels so big photos get smooth, proportional coverage.
+    const longSide = Math.max(pw, ph);
+    const maxSize = Math.min(600, Math.max(200, Math.round(longSide / 2)));
     setMaxBrushSize(maxSize);
     setBrush((b) => ({
       ...b,
       size: Math.min(maxSize, Math.max(20, Math.round(longSide / 12))),
     }));
 
-    // Capture source pixels
-    const lctx = activeLayer.canvas.getContext('2d');
-    if (lctx) {
-      const src = lctx.getImageData(0, 0, w, h);
-      sourceImageRef.current = src;
-      const dst = lctx.createImageData(w, h);
-      dst.data.set(src.data);
-      destImageRef.current = dst;
-    }
-
-    // With a selection, only the selected pixels may change.
     const { selectionMask, document: doc } = useEditorStore.getState();
-    if (selectionMask.hasSelection()) {
-      const mask = selectionMask.getMaskData(doc.width, doc.height);
-      const keep = new Uint8Array(w * h);
-      const ox = Math.round(activeLayer.x);
-      const oy = Math.round(activeLayer.y);
-      for (let y = 0; y < h; y++) {
-        const docY = y + oy;
-        if (docY < 0 || docY >= doc.height) continue;
-        for (let x = 0; x < w; x++) {
-          const docX = x + ox;
-          if (docX >= 0 && docX < doc.width) keep[y * w + x] = mask[docY * doc.width + docX];
-        }
-      }
-      keepMaskRef.current = keep;
-    } else {
-      keepMaskRef.current = null;
-    }
+    keepMaskRef.current = buildSelectionKeepMask(
+      selectionMask,
+      doc.width,
+      doc.height,
+      activeLayer.x,
+      activeLayer.y,
+      w,
+      h,
+      pw,
+      ph
+    );
 
-    // Set preview canvas dimensions
-    if (previewCanvasRef.current && overlayCanvasRef.current) {
-      previewCanvasRef.current.width = w;
-      previewCanvasRef.current.height = h;
-      overlayCanvasRef.current.width = w;
-      overlayCanvasRef.current.height = h;
+    const previewCanvas = previewCanvasRef.current;
+    const overlayCanvas = overlayCanvasRef.current;
+    if (previewCanvas && overlayCanvas) {
+      previewCanvas.width = pw;
+      previewCanvas.height = ph;
+      overlayCanvas.width = pw;
+      overlayCanvas.height = ph;
 
-      const pctx = previewCanvasRef.current.getContext('2d');
-      if (pctx && destImageRef.current) {
-        pctx.putImageData(destImageRef.current, 0, 0);
+      const pctx = previewCanvas.getContext('2d');
+      if (pctx) {
+        pctx.clearRect(0, 0, pw, ph);
+        pctx.imageSmoothingEnabled = true;
+        pctx.imageSmoothingQuality = 'high';
+        pctx.drawImage(activeLayer.canvas, 0, 0, w, h, 0, 0, pw, ph);
+        const src = pctx.getImageData(0, 0, pw, ph);
+        sourceImageRef.current = src;
+        const dst = pctx.createImageData(pw, ph);
+        dst.data.set(src.data);
+        destImageRef.current = dst;
       }
     }
     bumpHistory();
@@ -307,6 +337,22 @@ export const LiquifyModal: React.FC = () => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
+      sourceImageRef.current = null;
+      destImageRef.current = null;
+      keepMaskRef.current = null;
+      meshRef.current = null;
+      undoStackRef.current = [];
+      redoStackRef.current = [];
+      try {
+        if (previewCanvas) {
+          previewCanvas.width = 0;
+          previewCanvas.height = 0;
+        }
+        if (overlayCanvas) {
+          overlayCanvas.width = 0;
+          overlayCanvas.height = 0;
+        }
+      } catch {}
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modalOpen, activeLayer]);
@@ -478,11 +524,42 @@ export const LiquifyModal: React.FC = () => {
     setIsApplying(true);
 
     try {
-      // Render the whole layer once, so no pending frame is lost.
-      mesh.renderWarp(src, dst, undefined, keepMaskRef.current ?? undefined);
+      const w = activeLayer.width;
+      const h = activeLayer.height;
       const lctx = activeLayer.canvas.getContext('2d');
       if (lctx) {
-        lctx.putImageData(dst, 0, 0);
+        if (w === mesh.width && h === mesh.height) {
+          // Small layer (<= 1024px): preview is already 1:1 with layer resolution.
+          mesh.renderWarp(src, dst, undefined, keepMaskRef.current ?? undefined);
+          lctx.putImageData(dst, 0, 0);
+        } else {
+          // Large layer: drop preview buffers first, then warp directly in 256px strips
+          // from one full-res source snapshot so memory peaks around ~1x instead of 4x+.
+          sourceImageRef.current = null;
+          destImageRef.current = null;
+          keepMaskRef.current = null;
+
+          const { selectionMask, document: doc } = useEditorStore.getState();
+          const keepFull = buildSelectionKeepMask(
+            selectionMask,
+            doc.width,
+            doc.height,
+            activeLayer.x,
+            activeLayer.y,
+            w,
+            h,
+            w,
+            h
+          );
+          const fullSrc = lctx.getImageData(0, 0, w, h);
+          const stripRows = Math.min(APPLY_STRIP_ROWS, h);
+          const stripDst = lctx.createImageData(w, stripRows);
+          for (let y0 = 0; y0 < h; y0 += APPLY_STRIP_ROWS) {
+            const y1 = Math.min(h, y0 + APPLY_STRIP_ROWS);
+            mesh.renderScaledStrip(fullSrc, stripDst, y0, y1, keepFull ?? undefined);
+            lctx.putImageData(stripDst, 0, y0, 0, 0, w, y1 - y0);
+          }
+        }
         activeLayer.invalidateRenderCache();
         useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
         pushHistory('Liquify & Warp');

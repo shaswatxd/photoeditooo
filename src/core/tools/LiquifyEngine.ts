@@ -226,26 +226,63 @@ export class LiquifyMesh {
   ): void {
     const sw = source.width;
     const sh = source.height;
-    const src = source.data;
-    const dst = destination.data;
-    const sp = this.spacing;
     const xStart = region ? Math.max(0, Math.floor(region.x0)) : 0;
     const xEnd = region ? Math.min(sw, Math.ceil(region.x1)) : sw;
     const yStart = region ? Math.max(0, Math.floor(region.y0)) : 0;
     const yEnd = region ? Math.min(sh, Math.ceil(region.y1)) : sh;
+    this.warpRows(source, destination, xStart, xEnd, yStart, yEnd, 0, keep);
+  }
+
+  /**
+   * Renders one horizontal strip `[yStart..yEnd)` of a full-resolution `source`
+   * image from a preview-sized mesh, scaling coordinates automatically so large
+   * photos do not need a second full-resolution destination buffer in memory.
+   */
+  public renderScaledStrip(
+    source: ImageData,
+    stripDestination: ImageData,
+    yStart: number,
+    yEnd: number,
+    keep?: Uint8Array
+  ): void {
+    const sw = source.width;
+    const clampedStart = Math.max(0, Math.floor(yStart));
+    const clampedEnd = Math.min(source.height, Math.ceil(yEnd));
+    if (clampedEnd <= clampedStart) return;
+    this.warpRows(source, stripDestination, 0, sw, clampedStart, clampedEnd, clampedStart, keep);
+  }
+
+  private warpRows(
+    source: ImageData,
+    destination: ImageData,
+    xStart: number,
+    xEnd: number,
+    yStart: number,
+    yEnd: number,
+    dstOffsetY: number,
+    keep?: Uint8Array
+  ): void {
+    const sw = source.width;
+    const sh = source.height;
+    const src = source.data;
+    const dst = destination.data;
+    const sp = this.spacing;
+    const scaleX = sw / Math.max(1, this.width);
+    const scaleY = sh / Math.max(1, this.height);
 
     for (let y = yStart; y < yEnd; y++) {
-      const gy = y / sp;
+      const gy = Math.min(this.rows - 1, Math.max(0, y / scaleY / sp));
       const r0 = Math.floor(gy);
       const r1 = Math.min(this.rows - 1, r0 + 1);
       const ty = gy - r0;
 
       const rowOffset0 = r0 * this.cols;
       const rowOffset1 = r1 * this.cols;
-      const yOffset = y * sw;
+      const srcRowOffset = y * sw;
+      const dstRowOffset = (y - dstOffsetY) * sw;
 
       for (let x = xStart; x < xEnd; x++) {
-        const gx = x / sp;
+        const gx = Math.min(this.cols - 1, Math.max(0, x / scaleX / sp));
         const c0 = Math.floor(gx);
         const c1 = Math.min(this.cols - 1, c0 + 1);
         const tx = gx - c0;
@@ -258,17 +295,17 @@ export class LiquifyMesh {
 
         const dx0 = this.dx[idx00] * (1 - tx) + this.dx[idx10] * tx;
         const dx1 = this.dx[idx01] * (1 - tx) + this.dx[idx11] * tx;
-        const interpDx = dx0 * (1 - ty) + dx1 * ty;
+        const interpDx = (dx0 * (1 - ty) + dx1 * ty) * scaleX;
 
         const dy0 = this.dy[idx00] * (1 - tx) + this.dy[idx10] * tx;
         const dy1 = this.dy[idx01] * (1 - tx) + this.dy[idx11] * tx;
-        const interpDy = dy0 * (1 - ty) + dy1 * ty;
+        const interpDy = (dy0 * (1 - ty) + dy1 * ty) * scaleY;
 
         // Inverse sample coordinate
         const sx = x - interpDx;
         const sy = y - interpDy;
 
-        const dstIdx = (yOffset + x) * 4;
+        const dstIdx = (dstRowOffset + x) * 4;
 
         if (sx < 0 || sx >= sw - 1 || sy < 0 || sy >= sh - 1) {
           // Nearest/clamp fallback at boundary
@@ -303,12 +340,12 @@ export class LiquifyMesh {
         }
 
         if (keep) {
-          const k = keep[yOffset + x];
+          const k = keep[srcRowOffset + x];
           if (k < 255) {
-            const o = (yOffset + x) * 4;
+            const o = (srcRowOffset + x) * 4;
             const t = k / 255;
             for (let c = 0; c < 4; c++) {
-              dst[o + c] = Math.round(src[o + c] + (dst[o + c] - src[o + c]) * t);
+              dst[dstIdx + c] = Math.round(src[o + c] + (dst[dstIdx + c] - src[o + c]) * t);
             }
           }
         }

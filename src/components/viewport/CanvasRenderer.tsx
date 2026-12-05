@@ -44,6 +44,14 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number | null>(null);
+  /**
+   * Cached full-document composite keyed on layer versions & transform/channel state.
+   * Panning, zooming, and grid toggles draw from this cache instead of re-running
+   * adjustment layers and layer filters across every pixel on every animation frame.
+   */
+  const compositeCacheRef = useRef<HTMLCanvasElement | null>(null);
+  const compositeCacheKeyRef = useRef<string>('');
+  const tempSplitCacheRef = useRef<HTMLCanvasElement | null>(null);
 
   // These selectors only decide *when* to repaint. The paint itself reads the
   // latest store snapshot, so several mutations inside one frame collapse into
@@ -146,149 +154,171 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
       ctx.fillRect(0, 0, doc.width, doc.height);
     }
 
-    // 4. Composite all active layers (supporting live Free Transform preview and Channel isolation)
+    // 4. Composite all active layers (reusing cached document composite when only pan/zoom changed)
     const isChannelSolo = activeChannel && activeChannel !== 'rgb';
-    let targetLayerCtx: CanvasRenderingContext2D = ctx;
-    let channelBufferCanvas: HTMLCanvasElement | null = null;
-
-    if (isChannelSolo) {
-      channelBufferCanvas = createCanvas(doc.width, doc.height);
-      const bCtx = channelBufferCanvas.getContext('2d');
-      if (bCtx) {
-        targetLayerCtx = bCtx;
-      }
-    }
-
     const isTransforming = transformState.active;
-    if (isTransforming) {
-      if (transformState.target === 'selection-content') {
-        const activeLayer = layers.find((l) => l.id === transformState.layerId);
-        // Draw layers: for transforming layer, draw originalLayerRest (layer with cut-out hole)
-        for (const l of layers) {
-          if (!l.visible) continue;
-          targetLayerCtx.save();
-          targetLayerCtx.globalAlpha = l.opacity;
-          targetLayerCtx.globalCompositeOperation = l.blendMode;
-          if (l.id === transformState.layerId && transformState.originalLayerRest) {
-            targetLayerCtx.drawImage(transformState.originalLayerRest, l.x, l.y);
-          } else {
-            targetLayerCtx.drawImage(l.canvas, l.x, l.y);
-          }
-          targetLayerCtx.restore();
-        }
 
-        // Draw floating transformed selection content
-        if (transformState.originalSnapshot && activeLayer) {
-          targetLayerCtx.save();
-          targetLayerCtx.globalAlpha = activeLayer.opacity;
-          targetLayerCtx.globalCompositeOperation = activeLayer.blendMode;
-          const tw = transformState.width * transformState.scaleX;
-          const th = transformState.height * transformState.scaleY;
-          const cx = transformState.x + tw / 2;
-          const cy = transformState.y + th / 2;
-
-          targetLayerCtx.translate(cx, cy);
-          if (transformState.rotation) {
-            targetLayerCtx.rotate(transformState.rotation);
-          }
-          targetLayerCtx.drawImage(
-            transformState.originalSnapshot,
-            -Math.abs(tw) / 2,
-            -Math.abs(th) / 2,
-            Math.abs(tw),
-            Math.abs(th)
-          );
-          targetLayerCtx.restore();
-        }
-      } else if (transformState.target === 'selection-bounds') {
-        // Selection bounds transform only touches the outline, draw normal composite
-        Compositor.compositeLayers(layers, targetLayerCtx, doc.width, doc.height, false);
-      } else {
-        // Whole layer transform
-        const layersToDraw = layers.map((l) =>
-          l.id === transformState.layerId ? { ...l, visible: false } : l
-        );
-        Compositor.compositeLayers(layersToDraw as unknown as Layer[], targetLayerCtx, doc.width, doc.height, false);
-
-        const activeLayer = layers.find((l) => l.id === transformState.layerId);
-        const opacity = activeLayer ? activeLayer.opacity : 1;
-        const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
-
-        targetLayerCtx.save();
-        targetLayerCtx.globalAlpha = opacity;
-        targetLayerCtx.globalCompositeOperation = blendMode;
-
-        const tw = transformState.width * transformState.scaleX;
-        const th = transformState.height * transformState.scaleY;
-        const cx = transformState.x + tw / 2;
-        const cy = transformState.y + th / 2;
-
-        targetLayerCtx.translate(cx, cy);
-        if (transformState.rotation) {
-          targetLayerCtx.rotate(transformState.rotation);
-        }
-        if (transformState.originalSnapshot) {
-          targetLayerCtx.drawImage(
-            transformState.originalSnapshot,
-            -Math.abs(tw) / 2,
-            -Math.abs(th) / 2,
-            Math.abs(tw),
-            Math.abs(th)
-          );
-        }
-        targetLayerCtx.restore();
-      }
-    } else {
-      if (beforeAfterMode === 'split' && beforeSnapshot) {
-        const splitDocX = Math.round(doc.width * beforeAfterSplit);
-        // 1. Draw before snapshot on the left side
-        targetLayerCtx.save();
-        targetLayerCtx.beginPath();
-        targetLayerCtx.rect(0, 0, splitDocX, doc.height);
-        targetLayerCtx.clip();
-        targetLayerCtx.drawImage(beforeSnapshot, 0, 0);
-        targetLayerCtx.restore();
-
-        // 2. Draw current composite on the right side
-        const tempCanvas = createCanvas(doc.width, doc.height);
-        const tCtx = tempCanvas.getContext('2d');
-        if (tCtx) {
-          Compositor.compositeLayers(layers, tCtx, doc.width, doc.height, false);
-          targetLayerCtx.save();
-          targetLayerCtx.beginPath();
-          targetLayerCtx.rect(splitDocX, 0, doc.width - splitDocX, doc.height);
-          targetLayerCtx.clip();
-          targetLayerCtx.drawImage(tempCanvas, 0, 0);
-          targetLayerCtx.restore();
-        }
-      } else {
-        Compositor.compositeLayers(layers, targetLayerCtx, doc.width, doc.height, false);
-      }
+    for (const l of layers) {
+      l.settlePixelWrites?.();
     }
 
-    // 4b. If an isolated channel (Red, Green, Blue) is soloed, render as an 8-bit luminance grayscale map
-    if (isChannelSolo && channelBufferCanvas) {
-      const bCtx = channelBufferCanvas.getContext('2d');
-      if (bCtx) {
+    const layerStamp = layers
+      .map(
+        (l) =>
+          `${l.id}:${l.contentVersion}:${l.visible ? 1 : 0}:${l.opacity}:${l.fillOpacity}:${l.blendMode}:${l.x}:${l.y}:${l.width}x${l.height}:${l.maskEnabled ? 1 : 0}:${l.clippingMask ? 1 : 0}:${l.groupId ?? ''}:${l.type}:${l.filters.length ? l.filters.map((f) => `${f.filter}${f.enabled ? 1 : 0}${JSON.stringify(f.params)}`).join(',') : ''}:${l.adjustment ? JSON.stringify(l.adjustment) : ''}`
+      )
+      .join('|');
+    const transformStamp = isTransforming
+      ? `${transformState.target}:${transformState.layerId}:${transformState.x}:${transformState.y}:${transformState.scaleX}:${transformState.scaleY}:${transformState.rotation}:${Boolean(transformState.originalSnapshot)}:${Boolean(transformState.originalLayerRest)}`
+      : 'none';
+    const splitStamp =
+      beforeAfterMode === 'split' && beforeSnapshot
+        ? `split:${beforeAfterSplit}:${beforeSnapshot.width}x${beforeSnapshot.height}`
+        : 'normal';
+    const compositeKey = `${doc.id}:${doc.width}x${doc.height}|${activeChannel}|${transformStamp}|${splitStamp}|${layerStamp}`;
+
+    let compositeCanvas = compositeCacheRef.current;
+    if (!compositeCanvas || compositeCanvas.width !== doc.width || compositeCanvas.height !== doc.height) {
+      if (compositeCanvas) {
         try {
-          const imgData = bCtx.getImageData(0, 0, doc.width, doc.height);
-          const d = imgData.data;
-          const chIdx = activeChannel === 'red' ? 0 : activeChannel === 'green' ? 1 : 2;
-          for (let i = 0; i < d.length; i += 4) {
-            const val = d[i + chIdx];
-            d[i] = val;
-            d[i + 1] = val;
-            d[i + 2] = val;
-            // d[i + 3] (alpha) remains untouched
+          compositeCanvas.width = 0;
+          compositeCanvas.height = 0;
+        } catch {}
+      }
+      compositeCanvas = createCanvas(doc.width, doc.height);
+      compositeCacheRef.current = compositeCanvas;
+      compositeCacheKeyRef.current = '';
+    }
+
+    if (compositeCacheKeyRef.current !== compositeKey) {
+      const compCtx = compositeCanvas.getContext('2d');
+      if (compCtx) {
+        compCtx.clearRect(0, 0, doc.width, doc.height);
+
+        if (isTransforming) {
+          if (transformState.target === 'selection-content') {
+            const activeLayer = layers.find((l) => l.id === transformState.layerId);
+            for (const l of layers) {
+              if (!l.visible) continue;
+              compCtx.save();
+              compCtx.globalAlpha = l.opacity;
+              compCtx.globalCompositeOperation = l.blendMode;
+              if (l.id === transformState.layerId && transformState.originalLayerRest) {
+                compCtx.drawImage(transformState.originalLayerRest, l.x, l.y);
+              } else {
+                compCtx.drawImage(l.canvas, l.x, l.y);
+              }
+              compCtx.restore();
+            }
+
+            if (transformState.originalSnapshot && activeLayer) {
+              compCtx.save();
+              compCtx.globalAlpha = activeLayer.opacity;
+              compCtx.globalCompositeOperation = activeLayer.blendMode;
+              const tw = transformState.width * transformState.scaleX;
+              const th = transformState.height * transformState.scaleY;
+              const cx = transformState.x + tw / 2;
+              const cy = transformState.y + th / 2;
+
+              compCtx.translate(cx, cy);
+              if (transformState.rotation) {
+                compCtx.rotate(transformState.rotation);
+              }
+              compCtx.drawImage(
+                transformState.originalSnapshot,
+                -Math.abs(tw) / 2,
+                -Math.abs(th) / 2,
+                Math.abs(tw),
+                Math.abs(th)
+              );
+              compCtx.restore();
+            }
+          } else if (transformState.target === 'selection-bounds') {
+            Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, false);
+          } else {
+            const layersToDraw = layers.map((l) =>
+              l.id === transformState.layerId ? { ...l, visible: false } : l
+            );
+            Compositor.compositeLayers(layersToDraw as unknown as Layer[], compCtx, doc.width, doc.height, false);
+
+            const activeLayer = layers.find((l) => l.id === transformState.layerId);
+            const opacity = activeLayer ? activeLayer.opacity : 1;
+            const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
+
+            compCtx.save();
+            compCtx.globalAlpha = opacity;
+            compCtx.globalCompositeOperation = blendMode;
+
+            const tw = transformState.width * transformState.scaleX;
+            const th = transformState.height * transformState.scaleY;
+            const cx = transformState.x + tw / 2;
+            const cy = transformState.y + th / 2;
+
+            compCtx.translate(cx, cy);
+            if (transformState.rotation) {
+              compCtx.rotate(transformState.rotation);
+            }
+            if (transformState.originalSnapshot) {
+              compCtx.drawImage(
+                transformState.originalSnapshot,
+                -Math.abs(tw) / 2,
+                -Math.abs(th) / 2,
+                Math.abs(tw),
+                Math.abs(th)
+              );
+            }
+            compCtx.restore();
           }
-          bCtx.putImageData(imgData, 0, 0);
-          ctx.drawImage(channelBufferCanvas, 0, 0);
-        } catch {
-          // Fallback if canvas is tainted
-          ctx.drawImage(channelBufferCanvas, 0, 0);
+        } else if (beforeAfterMode === 'split' && beforeSnapshot) {
+          const splitDocX = Math.round(doc.width * beforeAfterSplit);
+          compCtx.save();
+          compCtx.beginPath();
+          compCtx.rect(0, 0, splitDocX, doc.height);
+          compCtx.clip();
+          compCtx.drawImage(beforeSnapshot, 0, 0);
+          compCtx.restore();
+
+          let splitCanvas = tempSplitCacheRef.current;
+          if (!splitCanvas || splitCanvas.width !== doc.width || splitCanvas.height !== doc.height) {
+            splitCanvas = createCanvas(doc.width, doc.height);
+            tempSplitCacheRef.current = splitCanvas;
+          }
+          const tCtx = splitCanvas.getContext('2d');
+          if (tCtx) {
+            tCtx.clearRect(0, 0, doc.width, doc.height);
+            Compositor.compositeLayers(layers, tCtx, doc.width, doc.height, false);
+            compCtx.save();
+            compCtx.beginPath();
+            compCtx.rect(splitDocX, 0, doc.width - splitDocX, doc.height);
+            compCtx.clip();
+            compCtx.drawImage(splitCanvas, 0, 0);
+            compCtx.restore();
+          }
+        } else {
+          Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, false);
+        }
+
+        if (isChannelSolo) {
+          try {
+            const imgData = compCtx.getImageData(0, 0, doc.width, doc.height);
+            const d = imgData.data;
+            const chIdx = activeChannel === 'red' ? 0 : activeChannel === 'green' ? 1 : 2;
+            for (let i = 0; i < d.length; i += 4) {
+              const val = d[i + chIdx];
+              d[i] = val;
+              d[i + 1] = val;
+              d[i + 2] = val;
+            }
+            compCtx.putImageData(imgData, 0, 0);
+          } catch {
+            // Fallback if canvas is tainted
+          }
         }
       }
+      compositeCacheKeyRef.current = compositeKey;
     }
+
+    ctx.drawImage(compositeCanvas, 0, 0);
 
     // 5. Optional Grid Overlay
     if (gridVisible) {
@@ -342,6 +372,20 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
       if (frameRef.current !== null) {
         window.cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
+      }
+      if (compositeCacheRef.current) {
+        try {
+          compositeCacheRef.current.width = 0;
+          compositeCacheRef.current.height = 0;
+        } catch {}
+        compositeCacheRef.current = null;
+      }
+      if (tempSplitCacheRef.current) {
+        try {
+          tempSplitCacheRef.current.width = 0;
+          tempSplitCacheRef.current.height = 0;
+        } catch {}
+        tempSplitCacheRef.current = null;
       }
     },
     []
