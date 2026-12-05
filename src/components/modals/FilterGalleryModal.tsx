@@ -5,6 +5,7 @@ import {
   FilterId,
   FilterParams,
 } from '../../core/workers/filterJob';
+import { limitToSelection } from '../../core/filters/limitToSelection';
 import { filterRunner } from '../../core/workers/FilterRunner';
 import { runWithProgress } from '../../store/useProgressStore';
 import { notify } from '../common/ToastContainer';
@@ -74,8 +75,10 @@ export const FilterGalleryModal: React.FC = () => {
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
-  const [selectedFilter, setSelectedFilter] = useState<FilterId>('gaussian-blur');
-  const [params, setParams] = useState<FilterParams>({
+  const [selectedFilter, setSelectedFilter] = useState<FilterId>(
+    () => useEditorStore.getState().filterGalleryPreset?.filter ?? 'gaussian-blur'
+  );
+  const [params, setParams] = useState<FilterParams>(() => ({
     blurRadius: 4,
     motionAngle: 0,
     motionDistance: 12,
@@ -97,7 +100,8 @@ export const FilterGalleryModal: React.FC = () => {
     aberrationShiftX: 4,
     aberrationShiftY: 0,
     distortionAmount: 20,
-  });
+    ...useEditorStore.getState().filterGalleryPreset?.params,
+  }));
 
   const [zoom, setZoom] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.5 : 1
@@ -258,6 +262,13 @@ export const FilterGalleryModal: React.FC = () => {
 
           report(90, 'Updating layer pixels…');
           const output = new ImageData(new Uint8ClampedArray(runResult.pixels), width, height);
+          const { selectionMask, document: doc } = useEditorStore.getState();
+          if (selectionMask.hasSelection()) {
+            // Read again: the buffer handed to the worker is no longer usable.
+            const before = activeLayer.ctx.getImageData(0, 0, width, height).data;
+            const mask = selectionMask.getMaskData(doc.width, doc.height);
+            limitToSelection(before, output.data, activeLayer, mask, doc.width, doc.height);
+          }
           activeLayer.ctx.putImageData(output, 0, 0);
           activeLayer.invalidateRenderCache();
 
