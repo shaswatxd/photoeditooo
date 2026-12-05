@@ -29,7 +29,7 @@ import { Compositor } from '../../core/Compositor';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { sanitizeSvg } from '../../utils/sanitizeSvg';
-import { applySvgTint, contrastColor, ensureSvgNamespace, recolorMono } from '../../core/io/svgPrepare';
+import { applySvgTint, contrastColor, ensureSvgNamespace, isDarkArtwork, recolorMono } from '../../core/io/svgPrepare';
 import { getErrorMessage } from '../../utils/logger';
 
 import { EscapeToCancel } from '../common/EscapeToCancel';
@@ -765,7 +765,11 @@ export const ElementsModal: React.FC = () => {
                       <div
                         onClick={() => handleInsertAsLayer(element)}
                         title={`Click to insert "${element.title}"`}
-                        className="w-full h-28 flex items-center justify-center p-2.5 rounded-xs bg-pea-darkest border border-pea-border/40 cursor-pointer overflow-hidden relative group-hover:bg-pea-darker transition-colors"
+                        className={`w-full h-28 flex items-center justify-center p-2.5 rounded-xs border border-pea-border/40 cursor-pointer overflow-hidden relative transition-colors ${
+                          element.svg && isDarkArtwork(applySvgTint(element.svg, tintEnabled, tintColor))
+                            ? 'bg-slate-300'
+                            : 'bg-pea-darkest group-hover:bg-pea-darker'
+                        }`}
                       >
                         {element.svg ? (
                           <div

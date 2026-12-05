@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { fitWithin } from '../../src/core/io/placeLayer';
-import { applySvgTint, contrastColor, ensureSvgNamespace, MONO_PREVIEW_COLOR } from '../../src/core/io/svgPrepare';
+import { applySvgTint, contrastColor, isDarkArtwork, ensureSvgNamespace, MONO_PREVIEW_COLOR } from '../../src/core/io/svgPrepare';
 import { parseWikimediaPages } from '../../src/core/io/stockSearch';
 import { layerNameFromUrl } from '../../src/core/io/urlInput';
 
@@ -37,6 +37,18 @@ describe('library modal fixes', () => {
     expect(contrastColor(new Uint8ClampedArray([255, 255, 255, 255]))).toBe('#1f2937');
     expect(contrastColor(new Uint8ClampedArray([0, 0, 0, 255]))).toBe('#f8fafc');
     expect(contrastColor(new Uint8ClampedArray([0, 0, 0, 0]))).toBe('#1f2937');
+  });
+
+  it('flags only all-dark artwork for a light thumbnail', () => {
+    expect(isDarkArtwork('<svg><path fill="#3f3f3f" stroke="#000"/></svg>')).toBe(true);
+    expect(isDarkArtwork('<svg><path d="M0 0"/></svg>')).toBe(true);
+    expect(isDarkArtwork('<svg><path fill="#000"/><path fill="#ffcc00"/></svg>')).toBe(false);
+    expect(isDarkArtwork('<svg><path fill="url(#g)"/></svg>')).toBe(false);
+  });
+
+  it('tints every part of all-dark artwork, including implicit black', () => {
+    const out = applySvgTint('<svg><path fill="#3f3f3f" stroke="#000"/><path d="M0 0"/></svg>', true, '#ff00ff');
+    expect(out).toBe('<svg fill="#ff00ff"><path fill="#ff00ff" stroke="#ff00ff"/><path d="M0 0"/></svg>');
   });
 
   it('reads the real author and licence from Wikimedia metadata', () => {

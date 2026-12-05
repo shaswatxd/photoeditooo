@@ -20,6 +20,12 @@ export function recolorMono(svg: string, color: string): string {
 export function applySvgTint(svg: string, enabled: boolean, color: string): string {
   if (!enabled) return svg;
   if (svg.includes(MONO_PREVIEW_COLOR)) return recolorMono(svg, color);
+  // All-dark art has no contrast to preserve, so the whole of it takes the tint.
+  if (isDarkArtwork(svg)) {
+    return svg
+      .replace(/((?:fill|stroke|stop-color)\s*[=:]\s*["']?\s*)(#[0-9a-fA-F]{3,6}\b|black\b|currentColor\b)/g, `$1${color}`)
+      .replace(/<svg\b(?![^>]*\sfill=)/, `<svg fill="${color}"`);
+  }
 
   const tinted = svg.replace(/(stroke|stop-color)="#[0-9a-fA-F]{3,8}"/g, `$1="${color}"`);
   if (tinted !== svg) return tinted;
@@ -40,4 +46,22 @@ export function contrastColor(rgba: Uint8ClampedArray): string {
     total += luma * alpha + 255 * (1 - alpha);
   }
   return rgba.length && total / (rgba.length / 4) < 128 ? '#f8fafc' : '#1f2937';
+}
+
+/**
+ * True when every colour in the artwork is dark, so it needs a light backing to
+ * be seen on the dark panel. Artwork naming no colour at all renders black.
+ */
+export function isDarkArtwork(svg: string): boolean {
+  const colors = [...svg.matchAll(/(?:fill|stroke|stop-color)\s*[=:]\s*["']?\s*([^"';\s>]+)/g)]
+    .map((match) => match[1].toLowerCase())
+    .filter((value) => value !== 'none');
+  return colors.every((value) => {
+    if (value === 'black' || value === 'currentcolor') return true;
+    const hex = value.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/)?.[1];
+    if (!hex) return false;
+    const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 100;
+  });
 }
