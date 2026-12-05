@@ -257,6 +257,9 @@ export function matteToDocumentMask(
 ): { mask: Uint8Array; hasPixels: boolean } {
   const mask = new Uint8Array(docWidth * docHeight);
   let hasPixels = false;
+  // A moved layer can sit at a fractional position; array indexes must be whole.
+  layerX = Math.round(layerX);
+  layerY = Math.round(layerY);
 
   for (let y = 0; y < matte.height; y++) {
     const docY = y + layerY;
