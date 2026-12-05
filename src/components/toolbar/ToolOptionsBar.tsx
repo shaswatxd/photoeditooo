@@ -33,6 +33,7 @@ import { BlendMode, SelectionMode, ToolOptions, ToolType } from '../../types/edi
 import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
 import { PercentInput } from './PercentInput';
 import { BrushPresetMenu } from './BrushPresetMenu';
@@ -76,6 +77,189 @@ const SelectionModePicker: React.FC<{
   </div>
 );
 
+interface AiQuickActionsProps {
+  canSelectSubject: boolean;
+  canRemoveBg: boolean;
+  aiBusy: boolean;
+  selectSubject: () => Promise<boolean>;
+  removeBackground: () => Promise<boolean>;
+  className?: string;
+}
+
+const AiQuickActions: React.FC<AiQuickActionsProps> = ({
+  canSelectSubject,
+  canRemoveBg,
+  aiBusy,
+  selectSubject,
+  removeBackground,
+  className = '',
+}) => (
+  <div className={className}>
+    <button
+      type="button"
+      disabled={!canSelectSubject || aiBusy}
+      onClick={async () => {
+        if (aiBusy || !canSelectSubject) return;
+        const ok = await selectSubject();
+        if (ok) notify('Subject selected', 'success');
+        else notify('Could not clearly isolate subject', 'warn');
+      }}
+      className={`px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-40 ${
+        aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+      }`}
+      title={
+        aiBusy
+          ? 'AI processing in progress…'
+          : canSelectSubject
+          ? 'Isolate the primary subject with on-device segmentation'
+          : 'Select Subject is unavailable on group or adjustment layers'
+      }
+    >
+      {aiBusy ? (
+        <Loader2 size={11} className="text-sky-400 animate-spin" />
+      ) : (
+        <Scan size={11} className="text-sky-400" />
+      )}
+      <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
+    </button>
+    <button
+      type="button"
+      disabled={!canRemoveBg || aiBusy}
+      onClick={async () => {
+        if (aiBusy || !canRemoveBg) return;
+        const ok = await removeBackground();
+        if (ok) notify('Background removed', 'success');
+        else notify('Could not remove background on active layer', 'warn');
+      }}
+      className={`px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-40 ${
+        aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+      }`}
+      title={
+        aiBusy
+          ? 'AI processing in progress…'
+          : canRemoveBg
+          ? 'Remove background on active layer (runs 100% offline in-browser)'
+          : 'Remove Background requires an unlocked raster layer'
+      }
+    >
+      {aiBusy ? (
+        <Loader2 size={11} className="text-sky-400 animate-spin" />
+      ) : (
+        <Scissors size={11} className="text-pea-text" />
+      )}
+      <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
+    </button>
+  </div>
+);
+
+interface ZoomCompareControlsProps {
+  zoom: number;
+  setZoom: (zoom: number) => void;
+  setPan: (pan: { x: number; y: number }) => void;
+  hasDocument?: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undo?: () => void;
+  redo?: () => void;
+  beforeAfterMode?: string;
+  toggleBeforeAfter?: () => void;
+  showCompareAndHistory?: boolean;
+}
+
+const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
+  zoom,
+  setZoom,
+  setPan,
+  hasDocument = false,
+  canUndo = false,
+  canRedo = false,
+  undo,
+  redo,
+  beforeAfterMode,
+  toggleBeforeAfter,
+  showCompareAndHistory = false,
+}) => (
+  <div className="order-2 sm:order-3 ml-auto flex items-center space-x-1 sm:space-x-1.5 sm:pl-3 sm:border-l sm:border-pea-border/60 shrink-0">
+    {showCompareAndHistory && hasDocument && (
+      // Below md, MobileBottomToolbar pins Undo/Redo instead.
+      <div className="hidden md:flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
+        <button
+          type="button"
+          onClick={() => undo?.()}
+          disabled={!canUndo}
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
+        >
+          <Undo2 size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => redo?.()}
+          disabled={!canRedo}
+          title="Redo (Ctrl+Shift+Z)"
+          aria-label="Redo"
+          className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
+        >
+          <Redo2 size={14} />
+        </button>
+      </div>
+    )}
+    {showCompareAndHistory && hasDocument && (
+      <button
+        type="button"
+        onClick={() => toggleBeforeAfter?.()}
+        title="Toggle Before / After Split Comparison"
+        aria-pressed={beforeAfterMode === 'split'}
+        className={`px-2 py-0.5 rounded-xs border text-ui-xs flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
+          beforeAfterMode === 'split'
+            ? 'bg-pea-accent text-white border-pea-accent font-medium'
+            : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
+        }`}
+      >
+        <Columns2 size={12} />
+        <span className="hidden lg:inline">Compare</span>
+      </button>
+    )}
+    <button
+      type="button"
+      onClick={() => setZoom(zoom / 1.2)}
+      title="Zoom Out (Ctrl -)"
+      aria-label="Zoom Out"
+      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+    >
+      <ZoomOut size={13} />
+    </button>
+
+    <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
+      {Math.round(zoom * 100)}%
+    </span>
+
+    <button
+      type="button"
+      onClick={() => setZoom(zoom * 1.2)}
+      title="Zoom In (Ctrl +)"
+      aria-label="Zoom In"
+      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+    >
+      <ZoomIn size={13} />
+    </button>
+
+    <button
+      type="button"
+      onClick={() => {
+        setZoom(1.0);
+        setPan({ x: 40, y: 30 });
+      }}
+      title="Reset View 100% (Ctrl 0)"
+      aria-label="Reset View 100%"
+      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
+    >
+      <Maximize2 size={13} />
+    </button>
+  </div>
+);
+
 export const ToolOptionsBar: React.FC = () => {
   const {
     activeTool,
@@ -102,20 +286,25 @@ export const ToolOptionsBar: React.FC = () => {
     beforeAfterMode,
     toggleBeforeAfter,
     hasDocument,
+    layers,
+    activeLayerId,
     history,
     undo,
     redo,
   } = useEditorStore();
 
+  const activeLayer = layers.find((l) => l.id === activeLayerId);
+  const canSelectSubject = hasDocument && canInspectLayerForAi(activeLayer);
+  const canRemoveBg = hasDocument && canMutateRasterLayerForAi(activeLayer);
+
   if (transformState.active) {
     return (
-      <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
-        <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap">
-          <span className="font-semibold text-amber-400 uppercase tracking-wider text-ui-xs pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
-            <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
-          </span>
+      <div className="tool-options-bar min-h-9 sm:min-h-8 h-auto py-1 sm:py-0.5 bg-pea-darker border-b border-pea-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3 text-xs text-pea-text select-none">
+        <span className="order-1 font-semibold text-amber-400 uppercase tracking-wider text-ui-xs sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none flex items-center space-x-1.5">
+          <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
+        </span>
 
-          <div className="flex items-center space-x-3 text-xs">
+        <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
             {/* Position X & Y */}
             <label className="flex items-center space-x-1">
               <span className="text-pea-text/70">X:</span>
@@ -140,7 +329,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             {/* Width & Height % */}
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
               <span className="text-pea-text/70">W:</span>
               <input
                 type="number"
@@ -163,7 +352,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             {/* Angle */}
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
               <span className="text-pea-text/70">∠:</span>
               <input
                 type="number"
@@ -175,7 +364,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             {/* Skew H & V */}
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
+            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
               <span className="text-pea-text/70">Skew H:</span>
               <input
                 type="number"
@@ -198,7 +387,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             {/* Commit and Cancel Buttons */}
-            <div className="flex items-center space-x-1.5 border-l border-pea-border pl-3">
+            <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
               <button
                 onClick={() => commitTransform()}
                 className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
@@ -216,55 +405,26 @@ export const ToolOptionsBar: React.FC = () => {
                 <span>Cancel</span>
               </button>
             </div>
-          </div>
         </div>
 
-        {/* Right zoom controls */}
-        <div className="flex items-center space-x-1 sm:space-x-1.5 pl-2 sm:pl-3 border-l border-pea-border/60 shrink-0">
-          <button
-            onClick={() => setZoom(zoom / 1.2)}
-            title="Zoom Out (Ctrl -)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-          >
-            <ZoomOut size={13} />
-          </button>
-          <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            onClick={() => setZoom(zoom * 1.2)}
-            title="Zoom In (Ctrl +)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-          >
-            <ZoomIn size={13} />
-          </button>
-          <button
-            onClick={() => {
-              setZoom(1.0);
-              setPan({ x: 40, y: 30 });
-            }}
-            title="Reset View 100% (Ctrl 0)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
-          >
-            <Maximize2 size={13} />
-          </button>
-        </div>
+        <ZoomCompareControls zoom={zoom} setZoom={setZoom} setPan={setPan} />
       </div>
     );
   }
 
   return (
-    <div className="tool-options-bar h-10 sm:h-8 md:h-auto md:min-h-8 md:py-0.5 bg-pea-darker border-b border-pea-border flex items-center justify-between gap-2 px-2 sm:px-3 text-xs text-pea-text select-none overflow-hidden">
-      {/* Left tool options */}
-      <div className="flex-1 min-w-0 flex items-center space-x-3 sm:space-x-4 overflow-x-auto no-scrollbar whitespace-nowrap md:flex-wrap md:gap-y-1">
-        <span className="font-semibold text-pea-bright uppercase tracking-wider text-ui-xs pr-2.5 border-r border-pea-border shrink-0 select-none">
-          {activeTool.replace('-', ' ')}
-        </span>
+    <div className="tool-options-bar min-h-9 sm:min-h-8 h-auto py-1 sm:py-0.5 bg-pea-darker border-b border-pea-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3 text-xs text-pea-text select-none">
+      <span className="order-1 font-semibold text-pea-bright uppercase tracking-wider text-ui-xs sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none">
+        {activeTool.replace('-', ' ')}
+      </span>
+
+      {/* Left tool options (wraps full-width below the header row on narrow mobile screens so no control clips) */}
+      <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 sm:gap-y-1 empty:hidden">
 
         {/* Move Tool Controls */}
         {activeTool === 'move' && (
-          <div className="flex items-center space-x-3">
-            <label className="flex items-center space-x-1.5 cursor-pointer">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
+            <label className="flex items-center space-x-1.5 cursor-pointer shrink-0">
               <input
                 type="checkbox"
                 checked={toolOptions.autoSelect ?? true}
@@ -273,7 +433,7 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span>Auto-Select</span>
             </label>
-            <label className="flex items-center space-x-1.5 cursor-pointer border-l border-pea-border pl-2.5">
+            <label className="flex items-center space-x-1.5 cursor-pointer sm:border-l sm:border-pea-border sm:pl-2.5 shrink-0">
               <input
                 type="checkbox"
                 checked={!!toolOptions.transformControls}
@@ -293,7 +453,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             {/* Alignment Buttons */}
-            <div className="flex items-center space-x-0.5 border-l border-pea-border pl-2.5">
+            <div className="flex items-center space-x-0.5 sm:border-l sm:border-pea-border sm:pl-2.5 shrink-0">
               <button
                 onClick={() => alignLayer('top')}
                 title="Align Top Edges"
@@ -339,46 +499,14 @@ export const ToolOptionsBar: React.FC = () => {
             </div>
 
             {/* 1-Click Subject & Background Actions in the Move toolbar */}
-            <div className="hidden md:flex items-center space-x-1.5 border-l border-pea-border pl-2.5">
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={async () => {
-                  if (aiBusy) return;
-                  const ok = await selectSubject();
-                  if (ok) notify('Subject selected', 'success');
-                  else notify('Could not clearly isolate subject', 'warn');
-                }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                title="Isolate the primary subject (Select Subject)"
-              >
-                {aiBusy ? (
-                  <Loader2 size={11} className="text-sky-400 animate-spin" />
-                ) : (
-                  <Scan size={11} className="text-sky-400" />
-                )}
-                <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={async () => {
-                  if (aiBusy) return;
-                  const ok = await removeBackground();
-                  if (ok) notify('Background removed', 'success');
-                  else notify('Could not remove background on active layer', 'warn');
-                }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                title="Remove Background on active layer"
-              >
-                {aiBusy ? (
-                  <Loader2 size={11} className="text-sky-400 animate-spin" />
-                ) : (
-                  <Scissors size={11} className="text-pea-text" />
-                )}
-                <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
-              </button>
-            </div>
+            <AiQuickActions
+              canSelectSubject={canSelectSubject}
+              canRemoveBg={canRemoveBg}
+              aiBusy={aiBusy}
+              selectSubject={selectSubject}
+              removeBackground={removeBackground}
+              className="hidden md:flex items-center space-x-1.5 border-l border-pea-border pl-2.5"
+            />
           </div>
         )}
 
@@ -387,14 +515,14 @@ export const ToolOptionsBar: React.FC = () => {
           activeTool === 'lasso' ||
           activeTool === 'magic-wand' ||
           activeTool === 'quick-selection') && (
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-y-1">
             <span>Mode:</span>
             <SelectionModePicker
               value={toolOptions.selectionMode ?? 'new'}
               onChange={(selectionMode) => setToolOptions({ selectionMode })}
             />
             {activeTool === 'lasso' && (
-              <label className="flex items-center space-x-1.5 ml-2">
+              <label className="flex items-center space-x-1.5 sm:ml-1">
                 <span>Type:</span>
                 <select
                   value={toolOptions.lassoMode ?? 'freehand'}
@@ -408,7 +536,7 @@ export const ToolOptionsBar: React.FC = () => {
               </label>
             )}
             {activeTool === 'quick-selection' && (
-              <div className="flex items-center space-x-1.5 ml-2">
+              <div className="flex items-center space-x-1.5 sm:ml-1">
                 <span>Size:</span>
                 <input
                   type="range"
@@ -421,54 +549,20 @@ export const ToolOptionsBar: React.FC = () => {
                 <span className="w-7 text-ui-xs text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
               </div>
             )}
-            {/* On a phone the options row scrolls sideways, so the AI actions are
-                pulled to the front to stay visible without horizontal scrolling. */}
-            <div className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-none sm:ml-2 sm:pl-2 sm:border-l sm:border-pea-border">
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={async () => {
-                  if (aiBusy) return;
-                  const ok = await selectSubject();
-                  if (ok) notify('Subject selected', 'success');
-                  else notify('Could not clearly isolate subject', 'warn');
-                }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                title="Isolate the primary subject with on-device segmentation"
-              >
-                {aiBusy ? (
-                  <Loader2 size={11} className="text-sky-400 animate-spin" />
-                ) : (
-                  <Scan size={11} className="text-sky-400" />
-                )}
-                <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={async () => {
-                  if (aiBusy) return;
-                  const ok = await removeBackground();
-                  if (ok) notify('Background removed', 'success');
-                  else notify('Could not remove background on active layer', 'warn');
-                }}
-                className="px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-wait"
-                title="Remove background on active layer (runs 100% offline in-browser)"
-              >
-                {aiBusy ? (
-                  <Loader2 size={11} className="text-sky-400 animate-spin" />
-                ) : (
-                  <Scissors size={11} className="text-pea-text" />
-                )}
-                <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
-              </button>
-            </div>
+            <AiQuickActions
+              canSelectSubject={canSelectSubject}
+              canRemoveBg={canRemoveBg}
+              aiBusy={aiBusy}
+              selectSubject={selectSubject}
+              removeBackground={removeBackground}
+              className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-none sm:ml-1 sm:pl-2 sm:border-l sm:border-pea-border"
+            />
           </div>
         )}
 
         {/* Marquee Options */}
         {(activeTool === 'marquee-rect' || activeTool === 'marquee-ellipse') && (
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span>Shape:</span>
             <select
               value={activeTool}
@@ -483,9 +577,9 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Brush & Clone Stamp Controls */}
         {(activeTool === 'brush' || activeTool === 'clone-stamp') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             {activeTool === 'brush' && <BrushPresetMenu />}
-            <label className="flex items-center space-x-1.5">
+            <label className="flex items-center space-x-1.5 shrink-0">
               <span>Size:</span>
               <input
                 type="range"
@@ -493,12 +587,12 @@ export const ToolOptionsBar: React.FC = () => {
                 max="150"
                 value={toolOptions.brushSize}
                 onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
-                className="w-20 accent-pea-accent cursor-pointer"
+                className="w-14 sm:w-20 accent-pea-accent cursor-pointer"
               />
               <span className="font-mono w-7 text-right">{toolOptions.brushSize}px</span>
             </label>
 
-            <label className="flex items-center space-x-1.5">
+            <label className="flex items-center space-x-1.5 shrink-0">
               <span>Opacity:</span>
               <input
                 type="range"
@@ -507,14 +601,14 @@ export const ToolOptionsBar: React.FC = () => {
                 step="0.05"
                 value={toolOptions.brushOpacity}
                 onChange={(e) => setToolOptions({ brushOpacity: Number(e.target.value) })}
-                className="w-16 accent-pea-accent cursor-pointer"
+                className="w-12 sm:w-16 accent-pea-accent cursor-pointer"
               />
               <span className="font-mono w-8 text-right">
                 {Math.round(toolOptions.brushOpacity * 100)}%
               </span>
             </label>
 
-            <label className="flex items-center space-x-1.5">
+            <label className="flex items-center space-x-1.5 shrink-0">
               <span>Hardness:</span>
               <input
                 type="range"
@@ -523,7 +617,7 @@ export const ToolOptionsBar: React.FC = () => {
                 step="0.05"
                 value={toolOptions.brushHardness}
                 onChange={(e) => setToolOptions({ brushHardness: Number(e.target.value) })}
-                className="w-16 accent-pea-accent cursor-pointer"
+                className="w-12 sm:w-16 accent-pea-accent cursor-pointer"
               />
               <span className="font-mono w-7 text-right">
                 {Math.round(toolOptions.brushHardness * 100)}%
@@ -698,7 +792,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Dodge, Burn & Sponge Controls */}
         {(activeTool === 'dodge' || activeTool === 'burn' || activeTool === 'sponge') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <label className="flex items-center space-x-1.5">
               <span>Tool:</span>
               <select
@@ -792,7 +886,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Blur, Sharpen & Smudge Controls */}
         {(activeTool === 'blur' || activeTool === 'sharpen' || activeTool === 'smudge') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <label className="flex items-center space-x-1.5">
               <span>Tool:</span>
               <select
@@ -887,7 +981,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Shape Controls */}
         {activeTool.startsWith('shape-') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <label className="flex items-center space-x-1.5">
               <span>Type:</span>
               <select
@@ -985,7 +1079,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Gradient Controls */}
         {activeTool === 'gradient' && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             {/* Gradient Swatch Preview */}
             <div
               className="w-16 h-5 border border-pea-border rounded-xs shadow-inner cursor-pointer"
@@ -1087,7 +1181,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Pen Tool Controls */}
         {activeTool === 'pen' && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <div className="flex items-center space-x-1.5">
               <span>Mode:</span>
               <select
@@ -1137,7 +1231,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Text Controls */}
         {activeTool === 'text' && (
-          <div className="flex items-center space-x-2.5">
+          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-2.5 gap-y-1.5 sm:gap-y-1">
             {/* Font Family */}
             <FontPickerDropdown
               compact
@@ -1346,7 +1440,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Crop Controls */}
         {activeTool === 'crop' && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <span>Aspect Ratio:</span>
             <select
               value={toolOptions.cropAspect}
@@ -1382,80 +1476,19 @@ export const ToolOptionsBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right history, zoom & Before/After comparison controls */}
-      <div className="flex items-center space-x-1 sm:space-x-1.5 pl-2 sm:pl-3 border-l border-pea-border/60 shrink-0">
-        {hasDocument && (
-          // Below md, MobileBottomToolbar pins Undo/Redo instead.
-          <div className="hidden md:flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
-            <button
-              type="button"
-              onClick={() => undo()}
-              disabled={!history.canUndo()}
-              title="Undo (Ctrl+Z)"
-              aria-label="Undo"
-              className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
-            >
-              <Undo2 size={14} />
-            </button>
-            <button
-              type="button"
-              onClick={() => redo()}
-              disabled={!history.canRedo()}
-              title="Redo (Ctrl+Shift+Z)"
-              aria-label="Redo"
-              className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
-            >
-              <Redo2 size={14} />
-            </button>
-          </div>
-        )}
-        {hasDocument && (
-          <button
-            type="button"
-            onClick={() => toggleBeforeAfter()}
-            title="Toggle Before / After Split Comparison"
-            aria-pressed={beforeAfterMode === 'split'}
-            className={`px-2 py-0.5 rounded-xs border text-ui-xs flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
-              beforeAfterMode === 'split'
-                ? 'bg-pea-accent text-white border-pea-accent font-medium'
-                : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
-            }`}
-          >
-            <Columns2 size={12} />
-            <span className="hidden lg:inline">Compare</span>
-          </button>
-        )}
-        <button
-          onClick={() => setZoom(zoom / 1.2)}
-          title="Zoom Out (Ctrl -)"
-          className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-        >
-          <ZoomOut size={13} />
-        </button>
-
-        <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
-          {Math.round(zoom * 100)}%
-        </span>
-
-        <button
-          onClick={() => setZoom(zoom * 1.2)}
-          title="Zoom In (Ctrl +)"
-          className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-        >
-          <ZoomIn size={13} />
-        </button>
-
-        <button
-          onClick={() => {
-            setZoom(1.0);
-            setPan({ x: 40, y: 30 });
-          }}
-          title="Reset View 100% (Ctrl 0)"
-          className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
-        >
-          <Maximize2 size={13} />
-        </button>
-      </div>
+      <ZoomCompareControls
+        zoom={zoom}
+        setZoom={setZoom}
+        setPan={setPan}
+        hasDocument={hasDocument}
+        canUndo={history.canUndo()}
+        canRedo={history.canRedo()}
+        undo={undo}
+        redo={redo}
+        beforeAfterMode={beforeAfterMode}
+        toggleBeforeAfter={toggleBeforeAfter}
+        showCompareAndHistory
+      />
     </div>
   );
 };

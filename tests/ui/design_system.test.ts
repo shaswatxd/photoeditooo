@@ -54,4 +54,18 @@ describe('design system and accessibility invariants', () => {
     }
     expect(offenders).toEqual([]);
   });
+
+  it('AI quick buttons use shared layer guards and ToolOptionsBar wraps cleanly on mobile', () => {
+    const toolOptions = readFileSync(join(root, 'src/components/toolbar/ToolOptionsBar.tsx'), 'utf8');
+    const mobileToolbar = readFileSync(join(root, 'src/components/tooldock/MobileBottomToolbar.tsx'), 'utf8');
+
+    expect(toolOptions).toContain('canInspectLayerForAi');
+    expect(toolOptions).toContain('canMutateRasterLayerForAi');
+    expect(mobileToolbar).toContain('canInspectLayerForAi');
+    expect(mobileToolbar).toContain('canMutateRasterLayerForAi');
+
+    // ToolOptionsBar must wrap below sm rather than clipping options into overflow-hidden.
+    expect(toolOptions).not.toMatch(/className="tool-options-bar[^"]*overflow-hidden/);
+    expect(toolOptions).toContain('flex-wrap sm:flex-nowrap');
+  });
 });

@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ShapeData } from '../../types/editor';
 import { Compositor } from '../../core/Compositor';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { notify } from '../common/ToastContainer';
 import {
   Shapes,
@@ -572,30 +573,40 @@ export const PropertiesPanel: React.FC = () => {
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
-                  disabled={aiBusy || activeLayer.type === 'group' || activeLayer.type === 'adjustment'}
+                  disabled={aiBusy || !canInspectLayerForAi(activeLayer)}
+                  title={
+                    canInspectLayerForAi(activeLayer)
+                      ? 'Isolate the primary subject (Select Subject)'
+                      : 'Select Subject is unavailable on group or adjustment layers'
+                  }
                   onClick={async () => {
-                    if (aiBusy) return;
+                    if (aiBusy || !canInspectLayerForAi(activeLayer)) return;
                     notify('Isolating subject…', 'info', 2000);
                     const ok = await selectSubject();
                     if (ok) notify('Subject selected', 'success');
                     else notify('Could not isolate subject', 'warn');
                   }}
-                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-50"
+                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Scan size={10} className="text-sky-400" />
                   <span>Select Subject</span>
                 </button>
                 <button
                   type="button"
-                  disabled={aiBusy || activeLayer.locked || activeLayer.lockPixels || activeLayer.type !== 'raster'}
+                  disabled={aiBusy || !canMutateRasterLayerForAi(activeLayer)}
+                  title={
+                    canMutateRasterLayerForAi(activeLayer)
+                      ? 'Remove background on active layer'
+                      : 'Remove Background requires an unlocked raster layer'
+                  }
                   onClick={async () => {
-                    if (aiBusy) return;
+                    if (aiBusy || !canMutateRasterLayerForAi(activeLayer)) return;
                     notify('Removing background…', 'info', 2000);
                     const ok = await removeBackground();
                     if (ok) notify('Background removed', 'success');
                     else notify('Could not remove background', 'warn');
                   }}
-                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-50"
+                  className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Scissors size={10} className="text-pea-text" />
                   <span>Remove BG</span>

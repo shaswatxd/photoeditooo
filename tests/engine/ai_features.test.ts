@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Layer } from '../../src/core/Layer';
 import { SmartSegmentation } from '../../src/core/ai/SmartSegmentation';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../src/core/ai/layerGuards';
 
 describe('AI Studio Features Tests (Local On-Device Models)', () => {
   function makePortraitLayer(w = 40, h = 40): Layer {
@@ -123,5 +124,32 @@ describe('AI Studio Features Tests (Local On-Device Models)', () => {
     expect(SmartSegmentation.removeBackground(locked, 40, 40)).toBe(false);
     expect(SmartSegmentation.blurFaceRegions(text, [{ x: 10, y: 10, width: 20, height: 20 }], 6)).toBe(false);
     expect(SmartSegmentation.blurFaces(group, 6)).toBe(false);
+  });
+
+  it('distinguishes inspectable layers from pixel-mutable raster layers for AI UI guards', () => {
+    const raster = new Layer({ name: 'Photo', width: 20, height: 20, type: 'raster' });
+    const text = new Layer({ name: 'Title', width: 20, height: 20, type: 'text' });
+    const shape = new Layer({ name: 'Box', width: 20, height: 20, type: 'shape' });
+    const group = new Layer({ name: 'Folder', width: 20, height: 20, type: 'group', isGroup: true });
+    const adj = new Layer({ name: 'Levels', width: 20, height: 20, type: 'adjustment' });
+    const lockedRaster = new Layer({ name: 'Locked', width: 20, height: 20, type: 'raster' });
+    lockedRaster.locked = true;
+    const lockPixelsRaster = new Layer({ name: 'AlphaLocked', width: 20, height: 20, type: 'raster' });
+    lockPixelsRaster.lockPixels = true;
+
+    expect(canInspectLayerForAi(raster)).toBe(true);
+    expect(canInspectLayerForAi(text)).toBe(true);
+    expect(canInspectLayerForAi(shape)).toBe(true);
+    expect(canInspectLayerForAi(group)).toBe(false);
+    expect(canInspectLayerForAi(adj)).toBe(false);
+    expect(canInspectLayerForAi(null)).toBe(false);
+
+    expect(canMutateRasterLayerForAi(raster)).toBe(true);
+    expect(canMutateRasterLayerForAi(text)).toBe(false);
+    expect(canMutateRasterLayerForAi(shape)).toBe(false);
+    expect(canMutateRasterLayerForAi(group)).toBe(false);
+    expect(canMutateRasterLayerForAi(adj)).toBe(false);
+    expect(canMutateRasterLayerForAi(lockedRaster)).toBe(false);
+    expect(canMutateRasterLayerForAi(lockPixelsRaster)).toBe(false);
   });
 });

@@ -13,6 +13,7 @@ import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelp
 import { flipLayerPixels, rotateLayerPixelsCW } from '../core/layerGeometry';
 import { loadGoogleFont } from '../utils/fontLoader';
 import { SmartSegmentation } from '../core/ai/SmartSegmentation';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../core/ai/layerGuards';
 import {
   computeSubjectMatte,
   applySubjectMatte,
@@ -3586,8 +3587,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (
         !activeLayer ||
-        activeLayer.type === 'group' ||
-        activeLayer.type === 'adjustment' ||
+        !canInspectLayerForAi(activeLayer) ||
         activeLayer.width <= 0 ||
         activeLayer.height <= 0 ||
         !state.document
@@ -3663,13 +3663,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     removeBackground: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (
-        !activeLayer ||
-        activeLayer.locked ||
-        activeLayer.lockPixels ||
-        activeLayer.type !== 'raster' ||
-        !state.document
-      ) {
+      if (!activeLayer || !canMutateRasterLayerForAi(activeLayer) || !state.document) {
         return false;
       }
 
@@ -3723,9 +3717,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (
         !activeLayer ||
-        activeLayer.locked ||
-        activeLayer.lockPixels ||
-        activeLayer.type !== 'raster' ||
+        !canMutateRasterLayerForAi(activeLayer) ||
         !state.document ||
         !state.selectionMask.hasSelection()
       ) {
@@ -3752,13 +3744,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     blurBackground: (radius = 8) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (
-        !activeLayer ||
-        activeLayer.locked ||
-        activeLayer.lockPixels ||
-        activeLayer.type !== 'raster' ||
-        !state.document
-      ) {
+      if (!activeLayer || !canMutateRasterLayerForAi(activeLayer) || !state.document) {
         return false;
       }
       const success = SmartSegmentation.blurBackground(
@@ -3777,13 +3763,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     replaceBackground: (r = 240, g = 240, b = 240) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (
-        !activeLayer ||
-        activeLayer.locked ||
-        activeLayer.lockPixels ||
-        activeLayer.type !== 'raster' ||
-        !state.document
-      ) {
+      if (!activeLayer || !canMutateRasterLayerForAi(activeLayer) || !state.document) {
         return false;
       }
       const success = SmartSegmentation.replaceBackground(
@@ -3804,13 +3784,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     blurFaces: async (radius = 12) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (
-        !activeLayer ||
-        activeLayer.locked ||
-        activeLayer.lockPixels ||
-        activeLayer.type !== 'raster' ||
-        !state.document
-      ) {
+      if (!activeLayer || !canMutateRasterLayerForAi(activeLayer) || !state.document) {
         return false;
       }
 
@@ -3862,8 +3836,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (
         !activeLayer ||
         activeLayer.locked ||
-        activeLayer.type === 'group' ||
-        activeLayer.type === 'adjustment' ||
+        !canInspectLayerForAi(activeLayer) ||
         !state.document
       ) {
         return false;

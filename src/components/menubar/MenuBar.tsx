@@ -10,6 +10,7 @@ import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { Layers, Settings, Search } from 'lucide-react';
 
 interface MenuBarProps {
@@ -318,12 +319,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   ];
 
   const isLayerLocked = !activeLayer || activeLayer.locked;
-  const isPixelEditable = Boolean(
-    activeLayer && !activeLayer.locked && !activeLayer.lockPixels && activeLayer.type === 'raster'
-  );
-  const isLayerInspectable = Boolean(
-    activeLayer && activeLayer.type !== 'group' && activeLayer.type !== 'adjustment'
-  );
+  const isPixelEditable = canMutateRasterLayerForAi(activeLayer);
+  const isLayerInspectable = canInspectLayerForAi(activeLayer);
 
   // Shared AI entry points. Kept in one place because the same commands are
   // offered by the Edit menu, the Select menu and the phone menus, so each of

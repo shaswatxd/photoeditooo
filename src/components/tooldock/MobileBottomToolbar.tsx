@@ -4,6 +4,7 @@ import { ToolType } from '../../types/editor';
 import { notify } from '../common/ToastContainer';
 import { ColorSwatches } from './ColorSwatches';
 import { EscapeToCancel } from '../common/EscapeToCancel';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import {
   useToolItems,
   isToolItemActive,
@@ -58,7 +59,13 @@ export const MobileBottomToolbar: React.FC = () => {
     selectSubject,
     removeBackground,
     aiBusy,
+    layers,
+    activeLayerId,
   } = useEditorStore();
+
+  const activeLayer = layers.find((l) => l.id === activeLayerId);
+  const canSelectSubject = hasDocument && canInspectLayerForAi(activeLayer);
+  const canRemoveBg = hasDocument && canMutateRasterLayerForAi(activeLayer);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const allTools = useToolItems(18);
@@ -183,18 +190,28 @@ export const MobileBottomToolbar: React.FC = () => {
             <div className="px-3 pt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
-                disabled={!hasDocument || aiBusy}
+                disabled={!canSelectSubject || aiBusy}
+                title={
+                  canSelectSubject
+                    ? 'Isolate the primary subject (Select Subject)'
+                    : 'Select Subject is unavailable on group or adjustment layers'
+                }
                 onClick={() =>
                   runAiAction(selectSubject, 'Subject selected', 'Could not clearly isolate subject')
                 }
-                className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-30 cursor-pointer touch-manipulation"
+                className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
               >
                 <Scan size={16} className="text-sky-400" />
                 <span>Select Subject</span>
               </button>
               <button
                 type="button"
-                disabled={!hasDocument || aiBusy}
+                disabled={!canRemoveBg || aiBusy}
+                title={
+                  canRemoveBg
+                    ? 'Remove background on active layer'
+                    : 'Remove Background requires an unlocked raster layer'
+                }
                 onClick={() =>
                   runAiAction(
                     removeBackground,
@@ -202,7 +219,7 @@ export const MobileBottomToolbar: React.FC = () => {
                     'Could not remove background on active layer'
                   )
                 }
-                className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-30 cursor-pointer touch-manipulation"
+                className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
               >
                 <Scissors size={16} />
                 <span>Remove BG</span>
