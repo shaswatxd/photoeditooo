@@ -130,13 +130,10 @@ const AboutModal = lazy(() =>
 );
 const loadStockPhotosModal = () =>
   import('./components/modals/StockPhotosModal').then((m) => ({ default: m.StockPhotosModal }));
-const loadElementsModal = () =>
-  import('./components/modals/ElementsModal').then((m) => ({ default: m.ElementsModal }));
 const loadOpenUrlModal = () =>
   import('./components/modals/OpenUrlModal').then((m) => ({ default: m.OpenUrlModal }));
 
 const StockPhotosModal = lazy(loadStockPhotosModal);
-const ElementsModal = lazy(loadElementsModal);
 const SocialResizerModal = lazy(() =>
   import('./components/modals/SocialResizerModal').then((m) => ({ default: m.SocialResizerModal }))
 );
@@ -175,7 +172,6 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const preload = () => {
-      void loadElementsModal();
       void loadStockPhotosModal();
       void loadOpenUrlModal();
     };
@@ -800,7 +796,6 @@ export const App: React.FC = () => {
         {store.promptModal?.isOpen && <PromptModal />}
         {store.modalOpen === 'about' && <AboutModal />}
         {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
-        {store.modalOpen === 'elements' && <ElementsModal />}
         {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
         {store.modalOpen === 'open-url' && (
           <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={triggerOpenFile} />

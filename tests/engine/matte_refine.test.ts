@@ -1,0 +1,119 @@
+import { describe, it, expect } from 'vitest';
+import {
+  cleanConfidence,
+  edgeBand,
+  refineMatte,
+} from '../../src/core/ai/MatteRefine';
+
+/** 64x64 scene: dark disc subject (r=16) on a light background. */
+function scene(size = 64) {
+  const n = size * size;
+  const conf = new Float32Array(n);
+  const guide = new Float32Array(n);
+  const rgba = new Uint8ClampedArray(n * 4);
+  const c = size / 2;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const inside = Math.hypot(x + 0.5 - c, y + 0.5 - c) <= 16;
+      conf[i] = inside ? 0.95 : 0.05;
+      guide[i] = inside ? 0.15 : 0.9;
+      const v = Math.round(guide[i] * 255);
+      rgba[i * 4] = rgba[i * 4 + 1] = rgba[i * 4 + 2] = v;
+      rgba[i * 4 + 3] = 255;
+    }
+  }
+  return { conf, guide, rgba, size };
+}
+
+describe('MatteRefine', () => {
+  it('drops a hazy island with no confident core', () => {
+    const { conf, size } = scene();
+    // Haze patch in a corner: above the cut but never confident.
+    for (let y = 2; y < 10; y++) for (let x = 2; x < 10; x++) conf[y * size + x] = 0.6;
+    const hard = cleanConfidence(conf, size, size)!;
+    expect(hard[5 * size + 5]).toBe(0);
+    expect(hard[32 * size + 32]).toBe(1);
+  });
+
+  it('drops tiny confident specks but keeps the subject', () => {
+    const { conf, size } = scene();
+    conf[3 * size + 60] = 0.99;
+    const hard = cleanConfidence(conf, size, size)!;
+    expect(hard[3 * size + 60]).toBe(0);
+    expect(hard[32 * size + 32]).toBe(1);
+  });
+
+  it('fills a pin-hole inside the subject', () => {
+    const { conf, size } = scene();
+    conf[32 * size + 32] = 0.1;
+    const hard = cleanConfidence(conf, size, size)!;
+    expect(hard[32 * size + 32]).toBe(1);
+  });
+
+  it('drops broad mid-confidence haze even when it touches the subject', () => {
+    const { conf, size } = scene();
+    // A 0.65 band glued to the disc's right side and reaching the frame edge.
+    for (let y = 28; y < 36; y++) for (let x = 40; x < size; x++) {
+      if (conf[y * size + x] < 0.9) conf[y * size + x] = 0.65;
+    }
+    const hard = cleanConfidence(conf, size, size)!;
+    expect(hard[32 * size + 60]).toBe(0); // far end of the haze
+    expect(hard[32 * size + 32]).toBe(1);
+  });
+
+  it('keeps a real low-confidence gap open but fills a large unsure hole', () => {
+    const size = 64;
+    const conf = new Float32Array(size * size).fill(0.02);
+    // Ring subject from 8..56 with a 16px interior.
+    for (let y = 8; y < 56; y++) for (let x = 8; x < 56; x++) conf[y * size + x] = 0.95;
+    for (let y = 24; y < 40; y++) for (let x = 24; x < 40; x++) conf[y * size + x] = 0.03;
+    const gap = cleanConfidence(conf, size, size)!;
+    expect(gap[32 * size + 32]).toBe(0);
+
+    for (let y = 24; y < 40; y++) for (let x = 24; x < 40; x++) conf[y * size + x] = 0.45;
+    const unsure = cleanConfidence(conf, size, size)!;
+    expect(unsure[32 * size + 32]).toBe(1);
+  });
+
+  it('returns null when nothing is confidently subject-sized', () => {
+    const conf = new Float32Array(32 * 32).fill(0.1);
+    expect(cleanConfidence(conf, 32, 32)).toBeNull();
+  });
+
+  it('marks only pixels near the outline as edge band', () => {
+    const { conf, size } = scene();
+    const hard = cleanConfidence(conf, size, size)!;
+    const band = edgeBand(hard, size, size, 3);
+    expect(band[32 * size + 32]).toBe(0); // centre
+    expect(band[0]).toBe(0); // far background
+    expect(band[32 * size + 16]).toBe(1); // on the rim
+  });
+
+  it('produces a matte with solid interior, clear background and a tight edge at 4x scale', () => {
+    const { conf, guide, size } = scene();
+    const big = size * 4;
+    const rgba = new Uint8ClampedArray(big * big * 4);
+    const c = big / 2;
+    for (let y = 0; y < big; y++) {
+      for (let x = 0; x < big; x++) {
+        const inside = Math.hypot(x + 0.5 - c, y + 0.5 - c) <= 64;
+        const v = inside ? 38 : 230;
+        const o = (y * big + x) * 4;
+        rgba[o] = rgba[o + 1] = rgba[o + 2] = v;
+        rgba[o + 3] = 255;
+      }
+    }
+    const alpha = refineMatte(conf, guide, size, size, rgba, big, big)!;
+    expect(alpha[c * big + c]).toBe(255);
+    expect(alpha[2 * big + 2]).toBe(0);
+
+    // Along a horizontal ray, the soft transition must be at most a few pixels wide.
+    let soft = 0;
+    for (let x = 0; x < big; x++) {
+      const v = alpha[c * big + x];
+      if (v > 0 && v < 255) soft++;
+    }
+    expect(soft).toBeLessThanOrEqual(8);
+  });
+});

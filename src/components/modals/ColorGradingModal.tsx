@@ -243,7 +243,7 @@ export const ColorGradingModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Palette size={14} className="text-pea-accent" />
             <span className="font-semibold text-pea-bright text-xs tracking-wide">
-              Advanced Color Grading Studio
+              Color Grading
             </span>
           </div>
           <button
@@ -679,7 +679,7 @@ export const ColorGradingModal: React.FC = () => {
               <div className="p-3 bg-pea-darkest border border-pea-border rounded space-y-2">
                 <span className="text-ui-xs font-semibold text-pea-bright block">Import .cube Color Lookup</span>
                 <p className="text-ui-xs text-pea-text/70">
-                  Load industry-standard Adobe / DaVinci Resolve .cube 3D lookup tables for authentic cinematic film stock grading.
+                  Load a .cube 3D lookup table (Adobe or DaVinci Resolve format) and apply it as a color grade.
                 </p>
                 <div className="flex items-center space-x-2 pt-1">
                   <input
@@ -692,7 +692,7 @@ export const ColorGradingModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white rounded text-ui-xs flex items-center space-x-1.5 font-medium cursor-pointer"
+                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-white rounded text-ui-xs flex items-center space-x-1.5 font-medium cursor-pointer"
                   >
                     <Upload size={12} />
                     <span>Load .cube File...</span>
@@ -745,7 +745,7 @@ export const ColorGradingModal: React.FC = () => {
             </button>
             <button
               onClick={handleApply}
-              className="px-3.5 py-1 bg-pea-accent hover:bg-pea-accent-hover text-white font-medium rounded text-xs transition-colors flex items-center space-x-1 cursor-pointer"
+              className="px-3.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded text-xs transition-colors flex items-center space-x-1 cursor-pointer"
             >
               <Check size={12} />
               <span>Apply Grade</span>

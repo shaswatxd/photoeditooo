@@ -42,6 +42,11 @@ const TOOL_KEYS: Record<string, LiquifyToolType> = {
   t: 'thaw',
 };
 
+const toolTitle = (id: LiquifyToolType, label: string): string => {
+  const key = Object.keys(TOOL_KEYS).find((k) => TOOL_KEYS[k] === id);
+  return key ? `${label} (${key.toUpperCase()})` : label;
+};
+
 const PREVIEW_MAX_EDGE = 1024;
 const APPLY_STRIP_ROWS = 256;
 
@@ -574,16 +579,16 @@ export const LiquifyModal: React.FC = () => {
   };
 
   const tools: { id: LiquifyToolType; label: string; icon: React.ReactNode }[] = [
-    { id: 'forward-warp', label: 'Forward Warp (W)', icon: <Move size={13} /> },
-    { id: 'reconstruct', label: 'Reconstruct (R)', icon: <RotateCcw size={13} /> },
-    { id: 'smooth', label: 'Smooth (S)', icon: <Sparkles size={13} /> },
-    { id: 'twirl-cw', label: 'Twirl Clockwise (C)', icon: <RotateCw size={13} /> },
-    { id: 'twirl-ccw', label: 'Twirl Counter-CW', icon: <RotateCcw size={13} /> },
-    { id: 'pucker', label: 'Pucker / Pinch (P)', icon: <Shrink size={13} /> },
-    { id: 'bloat', label: 'Bloat / Expand (B)', icon: <Expand size={13} /> },
-    { id: 'push-left', label: 'Push Left (O)', icon: <ArrowLeftRight size={13} /> },
-    { id: 'freeze', label: 'Freeze Mask (F)', icon: <Shield size={13} /> },
-    { id: 'thaw', label: 'Thaw Mask (T)', icon: <Shield size={13} className="text-red-400" /> },
+    { id: 'forward-warp', label: 'Forward Warp', icon: <Move size={13} /> },
+    { id: 'reconstruct', label: 'Reconstruct', icon: <RotateCcw size={13} /> },
+    { id: 'smooth', label: 'Smooth', icon: <Sparkles size={13} /> },
+    { id: 'twirl-cw', label: 'Twirl Right', icon: <RotateCw size={13} /> },
+    { id: 'twirl-ccw', label: 'Twirl Left', icon: <RotateCcw size={13} /> },
+    { id: 'pucker', label: 'Pucker', icon: <Shrink size={13} /> },
+    { id: 'bloat', label: 'Bloat', icon: <Expand size={13} /> },
+    { id: 'push-left', label: 'Push Left', icon: <ArrowLeftRight size={13} /> },
+    { id: 'freeze', label: 'Freeze Mask', icon: <Shield size={13} /> },
+    { id: 'thaw', label: 'Thaw Mask', icon: <Shield size={13} className="text-red-400" /> },
   ];
 
   return (
@@ -595,7 +600,7 @@ export const LiquifyModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Move size={14} className="text-pea-accent" />
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
-              Liquify & Mesh Warp Workspace
+              Liquify
             </span>
           </div>
           <div className="flex items-center space-x-2">
@@ -656,6 +661,7 @@ export const LiquifyModal: React.FC = () => {
                     return (
                       <button
                         key={t.id}
+                        title={toolTitle(t.id, t.label)}
                         onClick={() => setSelectedTool(t.id)}
                         className={`px-2 py-1.5 text-xs text-left rounded-xs transition-colors truncate border flex items-center space-x-1.5 ${
                           isSel

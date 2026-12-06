@@ -449,7 +449,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.r}
                     onChange={(e) => handleRgbChange('r', e.target.value)}
-                    className="w-full bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
@@ -460,7 +460,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.g}
                     onChange={(e) => handleRgbChange('g', e.target.value)}
-                    className="w-full bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
@@ -471,7 +471,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.b}
                     onChange={(e) => handleRgbChange('b', e.target.value)}
-                    className="w-full bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
               </div>

@@ -28,15 +28,15 @@ interface OpenUrlModalProps {
 
 const SAMPLE_URLS = [
   {
-    label: 'Unsplash 4K Direct',
+    label: 'Direct image',
     url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=85',
   },
   {
-    label: 'Wikimedia Commons',
+    label: 'Wikimedia page',
     url: 'https://commons.wikimedia.org/wiki/File:Mount_Hood_reflected_in_Mirror_Lake,_Oregon.jpg',
   },
   {
-    label: 'Pexels Page Link',
+    label: 'Web page',
     url: 'https://www.pexels.com/photo/scenic-view-of-mountain-lake-414612/',
   },
 ];
@@ -183,14 +183,14 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-pea-darker border-b border-pea-border">
-          <div className="flex items-center space-x-2 text-sky-400 font-medium text-xs sm:text-sm">
+          <div className="flex items-center space-x-2 text-pea-accent font-medium text-xs sm:text-sm">
             <Globe size={15} />
             <span id="open-url-title" className="text-pea-bright font-semibold">
               Open Image from URL
             </span>
             <span className="hidden sm:inline-flex items-center space-x-1 text-ui-xs px-2 py-0.5 rounded-xs bg-pea-darkest text-pea-text/80 border border-pea-border font-normal">
-              <ShieldCheck size={11} className="text-sky-400" />
-              <span>Same-Origin Smart Proxy</span>
+              <ShieldCheck size={11} className="text-pea-accent" />
+              <span>Loaded through site relay</span>
             </span>
           </div>
           <button
@@ -213,7 +213,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
               <button
                 type="button"
                 onClick={handlePasteClipboard}
-                className="text-ui-xs text-sky-400 hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition-colors"
+                className="text-ui-xs text-pea-accent hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition-colors"
                 title="Paste from clipboard"
               >
                 <Clipboard size={12} />
@@ -252,7 +252,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
             {/* Quick Sample URLs */}
             <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-              <span className="text-ui-xs text-pea-text/50">Try sample:</span>
+              <span className="text-ui-xs text-pea-text/50">Examples:</span>
               {SAMPLE_URLS.map((sample) => (
                 <button
                   key={sample.label}
@@ -279,7 +279,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                         : 'bg-sky-950/50 border-sky-500/40 text-sky-300'
                     }`}
                   >
-                    <CheckCircle2 size={11} className={detected.isDirectImage ? 'text-emerald-400' : 'text-sky-400'} />
+                    <CheckCircle2 size={11} className={detected.isDirectImage ? 'text-emerald-400' : 'text-pea-accent'} />
                     <span>{detected.label}</span>
                   </span>
                   {detected.tip && (
@@ -343,7 +343,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
               <div className="pt-1 border-t border-red-500/20 text-ui-xs space-y-1.5 text-pea-text/90">
                 <div className="font-medium text-pea-bright text-ui-xs">Alternative Ways to Open This Image:</div>
                 <div className="flex items-start space-x-1.5">
-                  <span className="font-bold text-sky-400">1.</span>
+                  <span className="font-bold text-pea-accent">1.</span>
                   <span>
                     <strong className="text-pea-bright">Copy &amp; Paste:</strong> Right-click the image in your browser, choose{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image</code>, and press{' '}
@@ -351,7 +351,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   </span>
                 </div>
                 <div className="flex items-start space-x-1.5">
-                  <span className="font-bold text-sky-400">2.</span>
+                  <span className="font-bold text-pea-accent">2.</span>
                   <span>
                     <strong className="text-pea-bright">Direct Image Address:</strong> Right-click the photo and choose{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image address</code> instead of the page URL.
@@ -398,15 +398,15 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
           {!errorMessage && (
             <div className="bg-pea-darker border border-pea-border rounded-xs p-2.5 flex items-center justify-between space-x-3">
               <div className="flex items-center space-x-2.5 min-w-0">
-                <div className="p-1.5 rounded-xs bg-pea-darkest border border-pea-border text-sky-400 shrink-0">
+                <div className="p-1.5 rounded-xs bg-pea-darkest border border-pea-border text-pea-accent shrink-0">
                   <ImageIcon size={14} />
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-pea-bright">
-                    Built-in Royalty-Free Stock Library
+                    Stock Photos
                   </div>
                   <div className="text-ui-xs text-pea-text/60">
-                    Search high-resolution photography &amp; studio textures with 1-click import
+                    Search royalty-free photos and open them directly
                   </div>
                 </div>
               </div>
@@ -423,9 +423,9 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
           {/* Technical Note Footer */}
           <div className="flex items-start space-x-2 text-ui-xs text-pea-text/60 leading-normal bg-pea-darkest/50 p-2.5 rounded-xs border border-pea-border/40">
-            <Info size={13} className="text-sky-400 shrink-0 mt-0.5" />
+            <Info size={13} className="text-pea-accent shrink-0 mt-0.5" />
             <span>
-              Supports direct image links, hotlink-protected CDNs (Pinterest, Pexels, Pixabay, Imgur, Wikimedia, GitHub, Drive, Dropbox), and automatic OpenGraph image extraction from web pages. You can also paste any copied image directly with <code className="text-sky-300">Ctrl+V</code>.
+              Accepts direct image links and web pages that include a preview image. You can also paste a copied image with <code className="text-pea-bright">Ctrl+V</code>.
             </span>
           </div>
 

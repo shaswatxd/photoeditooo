@@ -238,12 +238,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Stickers & Creator Badges...',
-      onClick: () => {
-        store.openModal('elements');
-      },
-    },
-    {
       label: 'Open sample image',
       onClick: () => {
         store.loadSampleProject();
@@ -358,12 +352,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     // Select menu is folded away, so Edit is the only menu that is always on
     // screen and reachable by touch.
     {
-      label: 'Remove Background (AI)',
+      label: 'Remove Background',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
     },
     {
-      label: 'Blur Background (Portrait Bokeh AI)...',
+      label: 'Blur Background...',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
         void runWithProgress(
@@ -403,7 +397,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Privacy Face Blur (AI)...',
+      label: 'Blur Faces...',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
         void store.blurFaces(14).then((ok) => {
@@ -413,7 +407,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Select Subject (AI)',
+      label: 'Select Subject',
       disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
       onClick: handleSelectSubject,
     },
@@ -693,10 +687,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openTextEditor(),
     },
     {
-      label: 'New Sticker or Creator Badge...',
-      onClick: () => store.openModal('elements'),
-    },
-    {
       label: 'New Group / Folder',
       shortcut: 'Ctrl+G',
       onClick: () => store.createLayerGroup(),
@@ -894,13 +884,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Select Subject (AI)',
+      label: 'Select Subject',
       shortcut: 'Alt+Shift+S',
       disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
       onClick: handleSelectSubject,
     },
     {
-      label: 'Create Layer Mask from Subject (AI)',
+      label: 'Create Layer Mask from Subject',
       disabled: !store.hasDocument || isLayerLocked || !isLayerInspectable,
       onClick: () => {
         void runWithProgress(
@@ -913,14 +903,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           async ({ reportAndYield }) => {
             await reportAndYield(68, 'Generating layer mask…');
             const ok = store.createMaskFromSubject();
-            if (ok) notify('Created Layer Mask from AI Subject', 'success');
+            if (ok) notify('Layer mask created from subject', 'success');
             else notify('Could not clearly isolate subject', 'warn');
           }
         );
       },
     },
     {
-      label: 'Remove Background (AI)',
+      label: 'Remove Background',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
     },

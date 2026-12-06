@@ -376,7 +376,7 @@ export const PropertiesPanel: React.FC = () => {
               onClick={() => openTextEditor(activeLayer.id)}
               className="w-full px-2 py-1 rounded-xs bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright text-ui-xs transition-colors cursor-pointer"
             >
-              Open Full Text Studio...
+              Open text editor...
             </button>
           </div>
         </div>

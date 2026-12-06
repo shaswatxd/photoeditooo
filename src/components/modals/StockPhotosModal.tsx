@@ -74,7 +74,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'nature-1',
     title: 'Alpine Mountain Horizon',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Nature',
     thumbUrl: '/stock/alpine-horizon.jpg',
     fullUrl: '/stock/alpine-horizon.jpg',
@@ -86,7 +86,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'nature-2',
     title: 'Misty Pine Ridge',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Nature',
     thumbUrl: '/stock/misty-pine-ridge.jpg',
     fullUrl: '/stock/misty-pine-ridge.jpg',
@@ -98,7 +98,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'nature-3',
     title: 'Coastal Sunset Seascape',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Nature',
     thumbUrl: '/stock/coastal-sunset.jpg',
     fullUrl: '/stock/coastal-sunset.jpg',
@@ -112,7 +112,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'urban-1',
     title: 'Neon Skyline Twilight',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Urban',
     thumbUrl: '/stock/neon-skyline.jpg',
     fullUrl: '/stock/neon-skyline.jpg',
@@ -124,7 +124,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'urban-2',
     title: 'Brutalist Concrete Arch',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Urban',
     thumbUrl: '/stock/brutalist-arch.jpg',
     fullUrl: '/stock/brutalist-arch.jpg',
@@ -138,7 +138,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'portrait-1',
     title: 'Studio Portrait Silhouette Backdrop',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Portraits',
     thumbUrl: '/stock/studio-portrait-backdrop.jpg',
     fullUrl: '/stock/studio-portrait-backdrop.jpg',
@@ -150,7 +150,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'portrait-2',
     title: 'Editorial Warm Studio Lighting',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Portraits',
     thumbUrl: '/stock/editorial-warm-studio.jpg',
     fullUrl: '/stock/editorial-warm-studio.jpg',
@@ -164,7 +164,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'texture-1',
     title: 'Matte Granite Stone Texture',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Textures',
     thumbUrl: '/stock/matte-stone-texture.jpg',
     fullUrl: '/stock/matte-stone-texture.jpg',
@@ -178,7 +178,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'tech-1',
     title: 'Circuit Grid Microchip Tech',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Tech',
     thumbUrl: '/stock/circuit-grid-tech.jpg',
     fullUrl: '/stock/circuit-grid-tech.jpg',
@@ -192,7 +192,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'studio-1',
     title: 'Minimal Product Plinth',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Studio',
     thumbUrl: '/stock/minimal-product-plinth.jpg',
     fullUrl: '/stock/minimal-product-plinth.jpg',
@@ -206,7 +206,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'space-1',
     title: 'Deep Space Cosmic Nebula',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Space',
     thumbUrl: '/stock/deep-space-nebula.jpg',
     fullUrl: '/stock/deep-space-nebula.jpg',
@@ -220,7 +220,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   {
     id: 'abstract-1',
     title: 'Fluid Gradient Holographic Mesh',
-    author: 'PhotoEditooo Studio',
+    author: 'PhotoEditooo',
     category: 'Abstract',
     thumbUrl: '/stock/fluid-gradient-mesh.jpg',
     fullUrl: '/stock/fluid-gradient-mesh.jpg',
@@ -574,20 +574,20 @@ export const StockPhotosModal: React.FC = () => {
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-pea-darker border border-pea-border rounded-lg shadow-2xl flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="bg-pea-darker border border-pea-border rounded-[14px] shadow-modal flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-pea-border bg-pea-darker shrink-0">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-pea-border bg-pea-darker shrink-0">
           <div className="flex items-center space-x-2.5">
-            <div className="w-7 h-7 rounded-xs bg-pea-darkest text-sky-400 flex items-center justify-center border border-pea-border">
+            <div className="w-9 h-9 rounded-[10px] bg-[#243455] text-[#7aa7ff] flex items-center justify-center">
               <ImageIcon size={15} />
             </div>
             <div>
-              <h2 className="text-sm font-semibold text-pea-bright">
+              <h2 className="text-ui-lg font-semibold text-pea-bright">
                 Stock Photos
               </h2>
               <p className="text-ui-xs text-pea-text/70">
-                Browse royalty-free photos to open or insert as a layer
+                Search royalty-free photos. Open one as a project or add it as a layer.
               </p>
             </div>
           </div>
@@ -595,7 +595,7 @@ export const StockPhotosModal: React.FC = () => {
             onClick={() => openModal(null)}
             title="Close (Esc)"
             aria-label="Close"
-            className="w-8 h-8 rounded-xs flex items-center justify-center text-pea-text hover:text-white hover:bg-pea-hover cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-md flex items-center justify-center text-pea-muted hover:text-pea-bright hover:bg-pea-hover cursor-pointer transition-colors"
           >
             <X size={16} />
           </button>
@@ -611,10 +611,10 @@ export const StockPhotosModal: React.FC = () => {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search photos..."
-              className="w-full pl-9 pr-14 py-1.5 bg-pea-darkest border border-pea-border rounded-xs text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-pea-accent transition-colors"
+              className="w-full pl-9 pr-14 py-2 bg-pea-darkest border border-pea-border rounded-lg text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-pea-accent transition-colors"
             />
             {isSearchingOnline && (
-              <Loader2 size={14} className="animate-spin text-sky-400 absolute right-8 top-1/2 -translate-y-1/2" />
+              <Loader2 size={14} className="animate-spin text-pea-accent absolute right-8 top-1/2 -translate-y-1/2" />
             )}
             {searchQuery && (
               <button
@@ -665,8 +665,8 @@ export const StockPhotosModal: React.FC = () => {
 
         {/* Status banner if loading or updating */}
         {statusMessage && (
-          <div className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-ui-xs text-sky-300 flex items-center space-x-2">
-            <CheckCircle2 size={12} className="text-sky-400" />
+          <div className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-ui-xs text-pea-text flex items-center space-x-2">
+            <CheckCircle2 size={12} className="text-pea-accent" />
             <span>{statusMessage}</span>
           </div>
         )}
@@ -681,14 +681,14 @@ export const StockPhotosModal: React.FC = () => {
                   ? 'Searching online…'
                   : searchQuery
                   ? `No photos found matching "${searchQuery}"`
-                  : 'No photos available. Check your internet connection and press Refresh.'}
+                  : 'No photos available. Check your connection, then select Refresh.'}
               </p>
               <button
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
                 }}
-                className="text-xs text-sky-400 hover:underline cursor-pointer"
+                className="text-xs text-pea-accent hover:underline cursor-pointer"
               >
                 Reset search filters
               </button>
@@ -700,13 +700,13 @@ export const StockPhotosModal: React.FC = () => {
                 return (
                   <div
                     key={photo.id}
-                    className="group relative bg-pea-dark border border-pea-border/70 rounded-md overflow-hidden flex flex-col shadow-xs hover:border-sky-500/60 transition-all"
+                    className="group relative bg-pea-dark border border-pea-border/70 rounded-xl overflow-hidden flex flex-col hover:border-pea-accent/60 hover:-translate-y-0.5 hover:shadow-popover transition-all duration-200"
                   >
                     {/* Thumbnail Image Container */}
-                    <div className="relative aspect-4/3 w-full bg-gradient-to-br from-slate-900 via-pea-darkest to-slate-950 overflow-hidden flex items-center justify-center">
+                    <div className="relative aspect-4/3 w-full bg-pea-darkest overflow-hidden flex items-center justify-center animate-pulse">
                       {failedImages[photo.id] ? (
                         <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-pea-darkest text-pea-text/80 select-none gap-1">
-                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center text-sky-400">
+                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center text-pea-accent">
                             <ImageIcon size={15} />
                           </div>
                           <span className="text-ui-xs text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
@@ -738,14 +738,24 @@ export const StockPhotosModal: React.FC = () => {
                               setFailedImages((prev) => ({ ...prev, [photo.id]: true }));
                             }
                           }}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          ref={(el) => {
+                            if (el?.complete && el.naturalWidth > 0) {
+                              el.classList.remove('opacity-0');
+                              el.parentElement?.classList.remove('animate-pulse');
+                            }
+                          }}
+                          onLoad={(e) => {
+                            e.currentTarget.classList.remove('opacity-0');
+                            e.currentTarget.parentElement?.classList.remove('animate-pulse');
+                          }}
+                          className="w-full h-full object-cover opacity-0 transition-[opacity,transform] duration-300 group-hover:scale-105"
                         />
                       )}
 
                       {/* Loading Spinner Overlay */}
                       {isLoading && (
                         <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white space-y-1.5 z-10">
-                          <Loader2 size={24} className="animate-spin text-sky-400" />
+                          <Loader2 size={24} className="animate-spin text-pea-accent" />
                           <span className="text-ui-xs font-medium">Downloading...</span>
                         </div>
                       )}
@@ -755,7 +765,7 @@ export const StockPhotosModal: React.FC = () => {
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="w-full py-1.5 px-2 bg-blue-600 hover:bg-blue-500 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
                           <span>Open as Project</span>

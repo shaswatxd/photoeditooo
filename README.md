@@ -66,7 +66,6 @@ src/
   components/      UI shell, menus, panels, modals, tool dock, viewport
   config/          App metadata (version sourced from package.json)
   core/            Layer, Compositor, HistoryManager, SelectionMask, AI, filters, IO, tools, workers
-  data/            Built-in creator elements library
   hooks/           Keyboard shortcuts and pointer hooks
   store/           Zustand editor, settings, and progress stores
   types/           Shared TypeScript types

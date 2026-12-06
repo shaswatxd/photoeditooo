@@ -426,15 +426,15 @@ export const TextEditorModal: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-text/80">
               <Sparkles size={12} className="text-amber-400" />
-              <span>1-Click Style Presets</span>
+              <span>Style presets</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'clean', label: 'Clean Standard' },
-                { id: 'youtube', label: 'Bold Poster' },
-                { id: 'neon', label: 'Cyber Neon' },
-                { id: 'retro', label: 'Retro Pop' },
-                { id: 'luxury', label: 'Luxury Serif' },
+                { id: 'clean', label: 'Plain' },
+                { id: 'youtube', label: 'Bold' },
+                { id: 'neon', label: 'Neon' },
+                { id: 'retro', label: 'Retro' },
+                { id: 'luxury', label: 'Serif' },
               ].map((p) => (
                 <button
                   key={p.id}
@@ -816,7 +816,7 @@ export const TextEditorModal: React.FC = () => {
 
           {/* Live Preview Canvas */}
           <div className="space-y-1">
-            <label className="text-ui-xs font-semibold text-pea-text/80 block">Live Typography Preview</label>
+            <label className="text-ui-xs font-semibold text-pea-text/80 block">Preview</label>
             <div className="border border-pea-border rounded bg-pea-darkest p-1 overflow-hidden flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}
@@ -854,7 +854,7 @@ export const TextEditorModal: React.FC = () => {
             <button
               type="button"
               onClick={handleApply}
-              className="flex items-center space-x-1.5 px-4 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white text-xs font-semibold rounded shadow-sm transition-colors cursor-pointer"
+              className="flex items-center space-x-1.5 px-4 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-white text-xs font-semibold rounded shadow-sm transition-colors cursor-pointer"
             >
               <Check size={14} />
               <span>Apply Changes</span>

@@ -6,6 +6,7 @@ import {
   RawAlphaMask,
   DetectedFace,
 } from './MediaPipeSegmenter';
+import { flattenedLuma, refineMatte } from './MatteRefine';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -27,6 +28,10 @@ const SEG_MAX_EDGE = 1024;
 const MIN_USABLE_COVERAGE = 0.02;
 /** Below this there is essentially nothing to cut out. */
 const GIVE_UP_COVERAGE = 0.004;
+/** A pixel this faint or fainter reads as gone. */
+const MIN_VISIBLE_ALPHA = 20;
+/** A cut-out that keeps less than this share of the layer visible is rejected. */
+const MIN_VISIBLE_SHARE = 0.001;
 
 function preferredEngines(): SegmentEngine[] {
   // Default to the compact models (selfie ~250 KB, deeplab ~1.2 MB).
@@ -142,6 +147,20 @@ function refineAlpha(alpha: Uint8ClampedArray, width: number, height: number, ed
   }
 }
 
+/** Grey guide image (0..1) at the mask's resolution, from the canvas the model saw. */
+function guideLuma(source: HTMLCanvasElement, width: number, height: number): Float32Array {
+  let canvas = source;
+  if (source.width !== width || source.height !== height) {
+    canvas = drawScaled(source, width, height);
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2d context unavailable');
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const guide = new Float32Array(width * height);
+  for (let i = 0; i < guide.length; i++) guide[i] = flattenedLuma(data, i * 4);
+  return guide;
+}
+
 function pickBest(candidates: RawAlphaMask[]): RawAlphaMask | null {
   let best: RawAlphaMask | null = null;
   for (const candidate of candidates) {
@@ -248,8 +267,21 @@ export async function computeSubjectMatte(
   onProgress?.(76, 'Refining edges & hair detail…');
   await yieldToPaint();
 
-  const alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
-  refineAlpha(alpha, width, height, edge);
+  let alpha: Uint8ClampedArray | null = null;
+  try {
+    const guide = guideLuma(source, best.width, best.height);
+    const rgba = layer.ctx.getImageData(0, 0, width, height).data;
+    alpha = refineMatte(best.alpha, guide, best.width, best.height, rgba, width, height);
+    // Cleanup found only haze: treat as "no subject" so the caller falls back.
+    if (!alpha) return null;
+  } catch {
+    alpha = null;
+  }
+  if (!alpha) {
+    // Guided refinement unavailable (e.g. tainted canvas) — use the plain soft edge.
+    alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
+    refineAlpha(alpha, width, height, edge);
+  }
 
   onProgress?.(90, 'Finalizing subject matte…');
 
@@ -275,10 +307,14 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
 
   const data = imageData.data;
   let removed = 0;
+  let visible = 0;
 
   for (let i = 0, offset = 3; i < matte.alpha.length; i++, offset += 4) {
     const a = matte.alpha[i];
-    if (a >= 255) continue;
+    if (a >= 255) {
+      if (data[offset] >= MIN_VISIBLE_ALPHA) visible++;
+      continue;
+    }
     if (a === 0) {
       if (data[offset] !== 0) {
         data[offset] = 0;
@@ -287,8 +323,12 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
       continue;
     }
     data[offset] = Math.round((data[offset] * a) / 255);
+    if (data[offset] >= MIN_VISIBLE_ALPHA) visible++;
   }
 
+  // A matte that would erase (or all but erase) the layer is a failed
+  // detection, not a result: faint 1-19 alpha leftovers look empty too.
+  if (visible < Math.max(1, matte.alpha.length * MIN_VISIBLE_SHARE)) return false;
   if (removed === 0 && matte.coverage >= 0.999) return false;
 
   layer.ctx.putImageData(imageData, 0, 0);

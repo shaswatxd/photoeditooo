@@ -179,7 +179,7 @@ export interface EditorStore {
   /** Filter and values the gallery should open on, set by the Filter menu. */
   filterGalleryPreset: { filter: FilterId; params: FilterParams } | null;
   openFilterGallery: (filter: FilterId, params: FilterParams) => void;
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'elements' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | null;
   stockPhotosInitialQuery: string | null;
   setStockPhotosInitialQuery: (query: string | null) => void;
   editingTextLayerId: string | null;
@@ -3626,7 +3626,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
                     current.document.height
                   );
                   set({ selectionMask: current.selectionMask, isDirty: true });
-                  get().pushHistory('Select Subject (AI)');
+                  get().pushHistory('Select Subject');
                   return true;
                 }
               }
@@ -3685,7 +3685,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
                 await reportAndYield(94, 'Removing background pixels…');
                 if (applySubjectMatte(activeLayer, matte)) {
                   set({ layers: [...get().layers], isDirty: true });
-                  get().pushHistory('Remove Background (AI)');
+                  get().pushHistory('Remove Background');
                   return true;
                 }
               }

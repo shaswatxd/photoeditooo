@@ -109,7 +109,7 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
       }`}
       title={
         aiBusy
-          ? 'AI processing in progress…'
+          ? 'Processing…'
           : canSelectSubject
           ? 'Isolate the primary subject with on-device segmentation'
           : 'Select Subject is unavailable on group or adjustment layers'
@@ -136,7 +136,7 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
       }`}
       title={
         aiBusy
-          ? 'AI processing in progress…'
+          ? 'Processing…'
           : canRemoveBg
           ? 'Remove background on active layer (runs 100% offline in-browser)'
           : 'Remove Background requires an unlocked raster layer'

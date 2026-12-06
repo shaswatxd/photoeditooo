@@ -320,9 +320,6 @@ export const FilterGalleryModal: React.FC = () => {
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
               Filter Gallery
             </span>
-            {filterRunner.isUsingWorker() && (
-              <span className="text-ui-xs text-pea-text/40 font-mono">worker</span>
-            )}
           </div>
           <button
             onClick={() => openModal(null)}
@@ -948,7 +945,7 @@ export const FilterGalleryModal: React.FC = () => {
                   selectedFilter === 'edge-detect' ||
                   selectedFilter === 'emboss') && (
                   <p className="text-ui-xs text-pea-text/50 italic">
-                    Preset convolution matrix optimized for crisp studio output.
+                    Preset convolution matrix.
                   </p>
                 )}
 
@@ -986,7 +983,7 @@ export const FilterGalleryModal: React.FC = () => {
                 <button
                   onClick={() => void handleApply()}
                   disabled={isApplying || !activeLayer || activeLayer.locked}
-                  className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5"
+                  className="px-4 py-1.5 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5 whitespace-nowrap shrink-0"
                 >
                   {isApplying && <Loader2 size={12} className="animate-spin" />}
                   <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update Smart Filter' : 'Add Smart Filter') : 'Apply Filter'}</span>

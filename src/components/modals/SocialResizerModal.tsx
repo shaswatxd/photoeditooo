@@ -198,7 +198,7 @@ export const SocialResizerModal: React.FC = () => {
             <div>
               <h2 className="text-sm font-semibold text-pea-bright">Social Media Smart Resizer &amp; Formats</h2>
               <p className="text-ui-xs text-pea-text/60">
-                1-click adapt your artwork for Instagram, YouTube, Twitter/X, TikTok &amp; LinkedIn
+                Resize your artwork for Instagram, YouTube, X, TikTok and LinkedIn
               </p>
             </div>
           </div>
@@ -323,7 +323,7 @@ export const SocialResizerModal: React.FC = () => {
             <div className="space-y-2 pt-2 border-t border-pea-border/50">
               <button
                 onClick={handleResizeDocument}
-                className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-xs text-xs font-medium transition-colors cursor-pointer shadow-sm"
+                className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-accent text-white rounded-xs text-xs font-medium transition-colors cursor-pointer shadow-sm"
               >
                 <Maximize2 size={13} />
                 <span>Resize Current Project Canvas</span>

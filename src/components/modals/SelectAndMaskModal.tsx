@@ -268,7 +268,7 @@ export const SelectAndMaskModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Wand2 size={14} className="text-pea-accent" />
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
-              Select and Mask Workspace (Refine Edge)
+              Select and Mask
             </span>
           </div>
           <button
