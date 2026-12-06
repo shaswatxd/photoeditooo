@@ -197,7 +197,7 @@ export const MobileBottomToolbar: React.FC = () => {
                     : 'Select Subject is unavailable on group or adjustment layers'
                 }
                 onClick={() =>
-                  runAiAction(selectSubject, 'Subject selected', 'Could not clearly isolate subject')
+                  runAiAction(selectSubject, 'Subject selected', 'No clear subject found to select')
                 }
                 className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
               >
@@ -216,7 +216,7 @@ export const MobileBottomToolbar: React.FC = () => {
                   runAiAction(
                     removeBackground,
                     'Background removed',
-                    'Could not remove background on active layer'
+                    'No clear subject found to cut out'
                   )
                 }
                 className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"

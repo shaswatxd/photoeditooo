@@ -113,7 +113,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
         if (store.hasDocument && !store.aiBusy) {
           void store.selectSubject().then((ok) => {
             if (ok) notify('Subject selected', 'success');
-            else notify('Could not clearly isolate subject', 'warn');
+            else notify('No clear subject found to select', 'warn');
           });
         }
         return;

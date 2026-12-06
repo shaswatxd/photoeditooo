@@ -584,7 +584,7 @@ export const PropertiesPanel: React.FC = () => {
                     notify('Isolating subject…', 'info', 2000);
                     const ok = await selectSubject();
                     if (ok) notify('Subject selected', 'success');
-                    else notify('Could not isolate subject', 'warn');
+                    else notify('No clear subject found to select', 'warn');
                   }}
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
@@ -604,7 +604,7 @@ export const PropertiesPanel: React.FC = () => {
                     notify('Removing background…', 'info', 2000);
                     const ok = await removeBackground();
                     if (ok) notify('Background removed', 'success');
-                    else notify('Could not remove background', 'warn');
+                    else notify('No clear subject found to cut out', 'warn');
                   }}
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >

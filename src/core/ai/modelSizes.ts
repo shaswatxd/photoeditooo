@@ -8,4 +8,5 @@ export const MODEL_BYTES: Record<string, number> = {
   'selfie_multiclass_256x256.tflite': 16371837,
   'selfie_segmenter.tflite': 249537,
   'deeplab_v3.tflite': 2780176,
+  'magic_touch.tflite': 6227884,
 };

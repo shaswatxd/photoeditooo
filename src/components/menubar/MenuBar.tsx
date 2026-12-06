@@ -322,14 +322,14 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const handleRemoveBackground = () => {
     void store.removeBackground().then((ok) => {
       if (ok) notify('Background removed', 'success');
-      else notify('Could not remove background on active layer', 'warn');
+      else notify('No clear subject found to cut out', 'warn');
     });
   };
 
   const handleSelectSubject = () => {
     void store.selectSubject().then((ok) => {
       if (ok) notify('Subject selected', 'success');
-      else notify('Could not clearly isolate subject', 'warn');
+      else notify('No clear subject found to select', 'warn');
     });
   };
 
@@ -904,7 +904,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             await reportAndYield(68, 'Generating layer mask…');
             const ok = store.createMaskFromSubject();
             if (ok) notify('Layer mask created from subject', 'success');
-            else notify('Could not clearly isolate subject', 'warn');
+            else notify('No clear subject found to select', 'warn');
           }
         );
       },
