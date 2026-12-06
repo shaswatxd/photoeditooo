@@ -59,7 +59,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'edit-remove-bg', title: 'Remove Background', category: 'Edit', action: () => {
       void store.removeBackground().then((ok) => {
         if (ok) notify('Background removed', 'success');
-        else notify('Could not remove background on active layer', 'warn');
+        else notify('No clear subject found to cut out', 'warn');
       });
     } },
     { id: 'edit-undo', title: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: () => store.undo() },
@@ -79,7 +79,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'sel-subject-ai', title: 'Select Subject', category: 'Select', action: () => {
       void store.selectSubject().then((ok) => {
         if (ok) notify('Subject selected', 'success');
-        else notify('Could not clearly isolate subject', 'warn');
+        else notify('No clear subject found to select', 'warn');
       });
     } },
 

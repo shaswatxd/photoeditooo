@@ -231,10 +231,15 @@ export class SmartSegmentation {
     }
     if (kept === 0) return false;
 
+    let removed = 0;
     for (let y = 0; y < lh; y++) {
       const dy = y + layer.y;
       if (dy < 0 || dy >= docHeight) {
-        for (let x = 0; x < lw; x++) d[(y * lw + x) * 4 + 3] = 0;
+        for (let x = 0; x < lw; x++) {
+          const a = (y * lw + x) * 4 + 3;
+          if (d[a] !== 0) removed++;
+          d[a] = 0;
+        }
         continue;
       }
       const yOffset = dy * docWidth;
@@ -242,10 +247,14 @@ export class SmartSegmentation {
         const dx = x + layer.x;
         const idx = (y * lw + x) * 4;
         if (dx < 0 || dx >= docWidth || mask[yOffset + dx] === 0) {
+          if (d[idx + 3] !== 0) removed++;
           d[idx + 3] = 0; // Transparent background
         }
       }
     }
+
+    // "Select everything" means no subject was found: report it, don't claim success.
+    if (removed === 0) return false;
 
     layer.ctx.putImageData(imgData, 0, 0);
     return true;

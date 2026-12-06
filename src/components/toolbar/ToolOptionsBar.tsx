@@ -102,7 +102,7 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
         if (aiBusy || !canSelectSubject) return;
         const ok = await selectSubject();
         if (ok) notify('Subject selected', 'success');
-        else notify('Could not clearly isolate subject', 'warn');
+        else notify('No clear subject found to select', 'warn');
       }}
       className={`px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-40 ${
         aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
@@ -129,7 +129,7 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
         if (aiBusy || !canRemoveBg) return;
         const ok = await removeBackground();
         if (ok) notify('Background removed', 'success');
-        else notify('Could not remove background on active layer', 'warn');
+        else notify('No clear subject found to cut out', 'warn');
       }}
       className={`px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-40 ${
         aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'

@@ -1,12 +1,21 @@
 import { Layer } from '../Layer';
 import {
+  segmentAtPoints,
   segmentSubject,
   detectFaces,
   SegmentEngine,
   RawAlphaMask,
   DetectedFace,
 } from './MediaPipeSegmenter';
-import { flattenedLuma, refineMatte } from './MatteRefine';
+import {
+  corePoint,
+  flattenedLuma,
+  mergeConfidence,
+  OBJECT_PROBES,
+  objectScore,
+  plausibleObjectMask,
+  refineMatte,
+} from './MatteRefine';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -32,6 +41,10 @@ const GIVE_UP_COVERAGE = 0.004;
 const MIN_VISIBLE_ALPHA = 20;
 /** A cut-out that keeps less than this share of the layer visible is rejected. */
 const MIN_VISIBLE_SHARE = 0.001;
+/** A matte keeping at least this share of the frame found no subject. */
+const MAX_SUBJECT_SHARE = 0.98;
+/** Probes scoring at least this share of the best probe join the cut-out. */
+const PROBE_MERGE_SHARE = 0.5;
 
 function preferredEngines(): SegmentEngine[] {
   // Default to the compact models (selfie ~250 KB, deeplab ~1.2 MB).
@@ -219,9 +232,10 @@ export async function detectSubjectFaces(
 }
 
 /**
- * Computes a soft foreground matte for a layer using the first model that
- * actually finds a subject. Returns null when nothing usable was detected so
- * callers can fall back to the classical saliency pass.
+ * Computes a soft foreground matte for a layer from the person and
+ * general-object models. Returns null when the models ran but found no clear
+ * subject, and throws when no model could run, so callers use the classic
+ * saliency pass only when the models are unavailable.
  */
 export async function computeSubjectMatte(
   layer: Layer,
@@ -239,7 +253,9 @@ export async function computeSubjectMatte(
   const source = prepared.canvas;
   const edge = Math.max(width, height);
 
-  const engines = preferredEngines();
+  // deeplab is a broad-class model: with the general-object model on hand it
+  // only matters as a last resort, so it is not loaded up front.
+  const engines = preferredEngines().filter((engine) => engine !== 'deeplab');
   const attempts: RawAlphaMask[] = [];
   for (let i = 0; i < engines.length; i++) {
     const engine = engines[i];
@@ -261,7 +277,94 @@ export async function computeSubjectMatte(
     if (mask.coverage >= MIN_USABLE_COVERAGE) break;
   }
 
-  const best = pickBest(attempts);
+  const person = pickBest(attempts);
+  const hasPerson = !!person && person.coverage >= MIN_USABLE_COVERAGE;
+
+  // The general-object model fills in what person models miss (aprons,
+  // headwraps) and handles photos with no person at all (products, pets).
+  let object: RawAlphaMask | null = null;
+  let objectModelRan = false;
+  const onObjectStage = (stage: 'loading-model' | 'running-inference') =>
+    onProgress?.(stage === 'loading-model' ? 58 : 68, 'Finding the whole subject…');
+  try {
+    if (hasPerson) {
+      const point = corePoint(person.alpha, person.width, person.height);
+      if (point) object = await segmentAtPoints(source, [point], onObjectStage);
+      if (object) objectModelRan = true;
+    } else {
+      // No person: probe a few central points and keep the most object-like cut.
+      let bestScore = -1;
+      let probeRgba: Uint8ClampedArray | undefined;
+      try {
+        probeRgba = source.getContext('2d')?.getImageData(0, 0, source.width, source.height).data;
+      } catch {
+        probeRgba = undefined;
+      }
+      const scored: Array<{ mask: RawAlphaMask; score: number }> = [];
+      for (const probe of OBJECT_PROBES) {
+        const candidate = await segmentAtPoints(source, [probe], onObjectStage);
+        if (!candidate) continue;
+        objectModelRan = true;
+        const sameSize = candidate.width === source.width && candidate.height === source.height;
+        const score = objectScore(
+          candidate.alpha,
+          candidate.width,
+          candidate.height,
+          sameSize ? probeRgba : undefined
+        );
+        if (score > 0) scored.push({ mask: candidate, score });
+        if (score > bestScore) bestScore = score;
+      }
+      // Parts of one subject can come out as separate probes (a head and a
+      // body): merge every probe that scores close to the best one.
+      const chosen = scored
+        .filter(({ score }) => score >= bestScore * PROBE_MERGE_SHARE)
+        .map(({ mask }) => mask);
+      const base = chosen[0];
+      if (base) {
+        let alpha = base.alpha;
+        for (const mask of chosen.slice(1)) {
+          if (mask.width === base.width && mask.height === base.height) {
+            alpha = mergeConfidence(alpha, mask.alpha);
+          }
+        }
+        let sum = 0;
+        for (let i = 0; i < alpha.length; i++) sum += alpha[i];
+        object = { ...base, alpha, coverage: sum / alpha.length };
+      }
+      if (bestScore < 0) object = null;
+    }
+  } catch {
+    object = null;
+  }
+  if (object && !plausibleObjectMask(object.coverage)) object = null;
+
+  if (!hasPerson && !object && preferredEngines().includes('deeplab')) {
+    try {
+      const fallback = await segmentSubject(source, 'deeplab', (stage) => {
+        onProgress?.(stage === 'loading-model' ? 70 : 74, 'Detecting subject…');
+      });
+      if (fallback) attempts.push(fallback);
+    } catch {
+      // Unavailable offline — the caller's classic pass still runs.
+    }
+  }
+  const fallbackPerson = hasPerson ? person : pickBest(attempts);
+
+  let best: RawAlphaMask | null = hasPerson ? person : null;
+  if (best && object && object.width === best.width && object.height === best.height) {
+    const alpha = mergeConfidence(best.alpha, object.alpha);
+    let sum = 0;
+    for (let i = 0; i < alpha.length; i++) sum += alpha[i];
+    best = { ...best, alpha, coverage: sum / alpha.length };
+  } else if (!best) {
+    best = object ?? fallbackPerson;
+  }
+  if (attempts.length === 0 && !objectModelRan) {
+    // No model could run at all (offline, old browser): let the caller use
+    // its classic fallback. A null result below means "ran, found no subject".
+    throw new Error('On-device segmentation models are unavailable');
+  }
   if (!best || best.coverage < GIVE_UP_COVERAGE) return null;
 
   onProgress?.(76, 'Refining edges & hair detail…');
@@ -282,6 +385,11 @@ export async function computeSubjectMatte(
     alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
     refineAlpha(alpha, width, height, edge);
   }
+
+  // A "subject" covering (almost) the whole frame separates nothing.
+  let solid = 0;
+  for (let i = 0; i < alpha.length; i++) if (alpha[i] >= 128) solid++;
+  if (solid >= alpha.length * MAX_SUBJECT_SHARE) return null;
 
   onProgress?.(90, 'Finalizing subject matte…');
 
@@ -322,14 +430,18 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
       }
       continue;
     }
-    data[offset] = Math.round((data[offset] * a) / 255);
+    const before = data[offset];
+    data[offset] = Math.round((before * a) / 255);
+    if (before - data[offset] >= MIN_VISIBLE_ALPHA) removed++;
     if (data[offset] >= MIN_VISIBLE_ALPHA) visible++;
   }
 
   // A matte that would erase (or all but erase) the layer is a failed
   // detection, not a result: faint 1-19 alpha leftovers look empty too.
   if (visible < Math.max(1, matte.alpha.length * MIN_VISIBLE_SHARE)) return false;
-  if (removed === 0 && matte.coverage >= 0.999) return false;
+  // A matte that changes (almost) nothing found no background: say so
+  // instead of reporting a removal that did not happen.
+  if (removed < Math.max(1, matte.alpha.length * MIN_VISIBLE_SHARE)) return false;
 
   layer.ctx.putImageData(imageData, 0, 0);
   return true;

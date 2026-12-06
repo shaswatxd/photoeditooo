@@ -1,7 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
   cleanConfidence,
+  corePoint,
   edgeBand,
+  mergeConfidence,
+  objectScore,
+  plausibleObjectMask,
   refineMatte,
 } from '../../src/core/ai/MatteRefine';
 
@@ -115,5 +119,39 @@ describe('MatteRefine', () => {
       if (v > 0 && v < 255) soft++;
     }
     expect(soft).toBeLessThanOrEqual(8);
+  });
+
+  it('corePoint lands inside the confident core, even for a bent shape', () => {
+    const size = 40;
+    const conf = new Float32Array(size * size);
+    // L-shape: centroid falls in the empty corner.
+    for (let y = 0; y < size; y++) for (let x = 0; x < 6; x++) conf[y * size + x] = 1;
+    for (let y = 34; y < size; y++) for (let x = 0; x < size; x++) conf[y * size + x] = 1;
+    const p = corePoint(conf, size, size)!;
+    const px = Math.floor(p.x * size);
+    const py = Math.floor(p.y * size);
+    expect(conf[py * size + px]).toBe(1);
+    expect(corePoint(new Float32Array(16), 4, 4)).toBeNull();
+  });
+
+  it('mergeConfidence keeps the stronger vote per pixel', () => {
+    const merged = mergeConfidence(new Float32Array([0.9, 0.1, 0.4]), new Float32Array([0.2, 0.8, 0.4]));
+    expect(Array.from(merged).map((v) => +v.toFixed(2))).toEqual([0.9, 0.8, 0.4]);
+  });
+
+  it('objectScore prefers a centred object over a mask hugging the frame', () => {
+    const size = 50;
+    const object = new Float32Array(size * size);
+    for (let y = 15; y < 35; y++) for (let x = 15; x < 35; x++) object[y * size + x] = 1;
+    const backdrop = new Float32Array(size * size).fill(1);
+    for (let y = 15; y < 35; y++) for (let x = 15; x < 35; x++) backdrop[y * size + x] = 0;
+    expect(objectScore(object, size, size)).toBeGreaterThan(0);
+    expect(objectScore(backdrop, size, size)).toBe(-1);
+    expect(objectScore(new Float32Array(size * size), size, size)).toBe(-1);
+    expect(plausibleObjectMask(0.95)).toBe(false);
+
+    // Same shape, but the model was only half-sure everywhere: a guess, not an object.
+    const hazy = object.map((v) => (v ? 0.6 : 0.3));
+    expect(objectScore(hazy, size, size)).toBe(-1);
   });
 });

@@ -380,3 +380,163 @@ export function refineMatte(
   const band = edgeBand(hard, sw, sh, radius * 2);
   return composeMatte(coeffs, hard, band, sw, sh, rgba, dw, dh);
 }
+
+/**
+ * A point inside the confident core, as close to its centre of mass as
+ * possible (the centroid of a bent pose can fall outside the body).
+ * Returns 0..1 coordinates, or null when nothing is confident.
+ */
+export function corePoint(
+  conf: Float32Array,
+  width: number,
+  height: number,
+  threshold = 0.9
+): { x: number; y: number } | null {
+  let sx = 0;
+  let sy = 0;
+  let count = 0;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (conf[y * width + x] >= threshold) {
+        sx += x;
+        sy += y;
+        count++;
+      }
+    }
+  }
+  if (count === 0) return null;
+  const cx = sx / count;
+  const cy = sy / count;
+
+  let best = -1;
+  let bestDist = Infinity;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      if (conf[i] < threshold) continue;
+      const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+      if (d < bestDist) {
+        bestDist = d;
+        best = i;
+      }
+    }
+  }
+  const bx = best % width;
+  const by = (best - bx) / width;
+  return { x: (bx + 0.5) / width, y: (by + 0.5) / height };
+}
+
+/** Object masks covering more than this share of the frame grabbed the background. */
+const MAX_OBJECT_COVERAGE = 0.9;
+/** Object masks below this share found nothing worth keeping. */
+const MIN_OBJECT_COVERAGE = 0.004;
+
+/** True when a general-object mask looks like a real object rather than a miss. */
+export function plausibleObjectMask(coverage: number): boolean {
+  return coverage >= MIN_OBJECT_COVERAGE && coverage <= MAX_OBJECT_COVERAGE;
+}
+
+/**
+ * Merges the person model with the general-object model. The person model is
+ * best at faces and hair; the object model catches what people wear or hold
+ * (aprons, headwraps, bags) that person models often leave out.
+ */
+export function mergeConfidence(person: Float32Array, object: Float32Array): Float32Array {
+  const out = new Float32Array(person.length);
+  for (let i = 0; i < person.length; i++) {
+    out[i] = person[i] > object[i] ? person[i] : object[i];
+  }
+  return out;
+}
+
+/** Real objects come out at 0.8-0.99 crispness; guesses on abstract images near 0.5. */
+const MIN_OBJECT_CRISPNESS = 0.7;
+
+/** Where to probe for the main object when no person is in the photo. */
+export const OBJECT_PROBES: ReadonlyArray<{ x: number; y: number }> = [
+  { x: 0.5, y: 0.5 },
+  { x: 0.5, y: 0.62 },
+  { x: 0.5, y: 0.38 },
+  { x: 0.38, y: 0.5 },
+  { x: 0.62, y: 0.5 },
+  { x: 0.5, y: 0.75 },
+  { x: 0.5, y: 0.28 },
+];
+
+/**
+ * How much a mask looks like one object rather than the backdrop: it should
+ * be a reasonable size and stay off the frame edges, which backgrounds hug.
+ * Returns -1 for masks that are not an object at all.
+ */
+export function objectScore(
+  conf: Float32Array,
+  width: number,
+  height: number,
+  rgba?: Uint8ClampedArray
+): number {
+  let area = 0;
+  let unsure = 0;
+  for (let i = 0; i < conf.length; i++) {
+    if (conf[i] >= 0.5) area++;
+    if (conf[i] > 0.2 && conf[i] < 0.8) unsure++;
+  }
+  const share = area / (conf.length || 1);
+  if (!plausibleObjectMask(share)) return -1;
+  // Real objects come out crisp; a grab of backdrop comes out hazy.
+  const crisp = 1 - unsure / (area + unsure || 1);
+  // Below this the model is guessing (abstract art, plain gradients): no object.
+  if (crisp < MIN_OBJECT_CRISPNESS) return -1;
+
+  // Subjects often stand on or run off the bottom edge, so it counts less.
+  let border = 0;
+  let borderOn = 0;
+  for (let x = 0; x < width; x++) {
+    border += 1.25;
+    if (conf[x] >= 0.5) borderOn += 1;
+    if (conf[(height - 1) * width + x] >= 0.5) borderOn += 0.25;
+  }
+  for (let y = 1; y < height - 1; y++) {
+    border += 2;
+    if (conf[y * width] >= 0.5) borderOn++;
+    if (conf[y * width + width - 1] >= 0.5) borderOn++;
+  }
+  const touch = borderOn / (border || 1);
+  if (touch > 0.35) return -1;
+  let score = share * (1 - touch) * (1 - touch) * crisp * crisp;
+
+  if (rgba && rgba.length === conf.length * 4) {
+    // Objects differ in colour from the backdrop; a cut that just grabbed a
+    // patch of backdrop matches the frame edge colour.
+    const inside = [0, 0, 0];
+    const edge = [0, 0, 0];
+    let nIn = 0;
+    let nEdge = 0;
+    const margin = Math.max(1, Math.round(Math.min(width, height) * 0.03));
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        const o = i * 4;
+        if (conf[i] >= 0.5) {
+          inside[0] += rgba[o];
+          inside[1] += rgba[o + 1];
+          inside[2] += rgba[o + 2];
+          nIn++;
+        } else if (x < margin || y < margin || x >= width - margin || y >= height - margin) {
+          edge[0] += rgba[o];
+          edge[1] += rgba[o + 1];
+          edge[2] += rgba[o + 2];
+          nEdge++;
+        }
+      }
+    }
+    if (nIn > 0 && nEdge > 0) {
+      const d = Math.hypot(
+        inside[0] / nIn - edge[0] / nEdge,
+        inside[1] / nIn - edge[1] / nEdge,
+        inside[2] / nIn - edge[2] / nEdge
+      );
+      score *= 0.15 + d / 441.7;
+    }
+  }
+  return score;
+}

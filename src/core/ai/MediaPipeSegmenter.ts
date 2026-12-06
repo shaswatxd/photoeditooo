@@ -10,7 +10,7 @@
 import { createDownloadReporter } from './modelDownloadProgress';
 import { MODEL_BYTES } from './modelSizes';
 
-export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab';
+export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab' | 'magic-touch';
 
 export interface DetectedFace {
   x: number;
@@ -34,6 +34,7 @@ const MODELS: Record<SegmentEngine, string> = {
   'selfie-multiclass': 'selfie_multiclass_256x256.tflite',
   selfie: 'selfie_segmenter.tflite',
   deeplab: 'deeplab_v3.tflite',
+  'magic-touch': 'magic_touch.tflite',
 };
 
 interface SegMaskLike {
@@ -360,6 +361,105 @@ export function detectFaces(
   const task = queue.then(
     () => runFaceDetection(canvas, onStage),
     () => runFaceDetection(canvas, onStage)
+  );
+  queue = task.catch(() => undefined);
+  return task;
+}
+
+/** A point in 0..1 image coordinates. */
+export interface NormalizedPoint {
+  x: number;
+  y: number;
+}
+
+interface InteractiveSegmenterLike {
+  segment(
+    image: HTMLCanvasElement,
+    roi: { keypoint?: NormalizedPoint; scribble?: NormalizedPoint[] }
+  ): SegResultLike;
+}
+
+let interactivePromise: Promise<InteractiveSegmenterLike> | null = null;
+
+async function createInteractiveSegmenter(): Promise<InteractiveSegmenterLike> {
+  const vision = await loadVision();
+  const fileset = await getFileset();
+  const modelAssetPath = `${appBase()}/models/${MODELS['magic-touch']}`;
+  const download = createDownloadReporter();
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
+    download.done
+  );
+
+  const build = (delegate: 'GPU' | 'CPU') =>
+    vision.InteractiveSegmenterLegacy.createFromOptions(fileset as never, {
+      baseOptions: { modelAssetBuffer: modelAssetBuffer.slice(), delegate },
+      outputCategoryMask: false,
+      outputConfidenceMasks: true,
+    });
+
+  try {
+    return (await build('GPU')) as unknown as InteractiveSegmenterLike;
+  } catch {
+    return (await build('CPU')) as unknown as InteractiveSegmenterLike;
+  }
+}
+
+function getInteractiveSegmenter(): Promise<InteractiveSegmenterLike> {
+  if (!interactivePromise) {
+    interactivePromise = createInteractiveSegmenter();
+    interactivePromise.catch(() => {
+      interactivePromise = null;
+    });
+  }
+  return interactivePromise;
+}
+
+async function runInteractive(
+  canvas: HTMLCanvasElement,
+  points: NormalizedPoint[],
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<RawAlphaMask | null> {
+  if (points.length === 0) return null;
+  onStage?.('loading-model');
+  const segmenter = await getInteractiveSegmenter();
+  onStage?.('running-inference');
+  const roi = points.length === 1 ? { keypoint: points[0] } : { scribble: points };
+  const result = segmenter.segment(canvas, roi);
+  try {
+    const mask = result.confidenceMasks?.[0];
+    if (!mask) return null;
+    const raw = mask.getAsFloat32Array();
+    const alpha = new Float32Array(raw.length);
+    let sum = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const v = raw[i] < 0 ? 0 : raw[i] > 1 ? 1 : raw[i];
+      alpha[i] = v;
+      sum += v;
+    }
+    return {
+      alpha,
+      width: mask.width,
+      height: mask.height,
+      engine: 'magic-touch',
+      coverage: raw.length > 0 ? sum / raw.length : 0,
+    };
+  } finally {
+    result.close?.();
+  }
+}
+
+/**
+ * Segments whatever object lies under the given points (any kind of object,
+ * not only people), serialised on the shared MediaPipe queue.
+ */
+export function segmentAtPoints(
+  canvas: HTMLCanvasElement,
+  points: NormalizedPoint[],
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<RawAlphaMask | null> {
+  const task = queue.then(
+    () => runInteractive(canvas, points, onStage),
+    () => runInteractive(canvas, points, onStage)
   );
   queue = task.catch(() => undefined);
   return task;

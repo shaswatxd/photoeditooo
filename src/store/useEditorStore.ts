@@ -3630,6 +3630,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
                   return true;
                 }
               }
+              // The models ran and found no clear subject: the classic pass
+              // would only guess, so report it instead.
+              return false;
             } catch {
               // Model unavailable (offline / old browser) — use the saliency pass.
             }
@@ -3689,6 +3692,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
                   return true;
                 }
               }
+              // The models ran and found no clear subject: the classic pass
+              // would only guess, so report it instead.
+              return false;
             } catch {
               // Model unavailable (offline / old browser) — use the saliency pass.
             }
