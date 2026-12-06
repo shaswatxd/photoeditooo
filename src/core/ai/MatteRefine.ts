@@ -12,14 +12,16 @@
  * linear coefficients can be upsampled cheaply to full resolution.
  */
 
-/** Pixels at or above this confidence count as subject. */
+/** Pixels at or above this confidence count as subject near the core. */
 const FG_CUT = 0.5;
-/** A subject component needs at least one pixel this sure, or it is haze. */
-const STRONG_CORE = 0.8;
+/** Pixels this sure form the subject core; models put real subjects here. */
+const STRONG_CORE = 0.85;
 /** Components smaller than this share of the largest one are dropped. */
 const MIN_ISLAND_SHARE = 0.02;
 /** Enclosed background holes smaller than this share of the subject are filled. */
 const MAX_HOLE_SHARE = 0.0015;
+/** Enclosed holes whose mean confidence reaches this are filled at any size. */
+const UNSURE_HOLE_CONF = 0.3;
 
 /** Labels 4-connected regions where `inside[i] === value`. Returns label per pixel (-1 elsewhere). */
 function labelComponents(
@@ -83,8 +85,25 @@ export function cleanConfidence(
   height: number
 ): Uint8Array | null {
   const n = width * height;
+  const core = new Uint8Array(n);
+  for (let i = 0; i < n; i++) core[i] = conf[i] >= STRONG_CORE ? 1 : 0;
+
+  // Mid confidence only counts right next to the core (real edges, hair);
+  // broad mid-confidence haze (furniture, plants, shadows) is dropped.
+  const reach = Math.max(3, Math.round(Math.max(width, height) / 128));
+  const dist = chessDistance(core, width, height, reach);
   const hard = new Uint8Array(n);
-  for (let i = 0; i < n; i++) hard[i] = conf[i] >= FG_CUT ? 1 : 0;
+  let any = false;
+  for (let i = 0; i < n; i++) {
+    if (conf[i] >= FG_CUT && dist[i] <= reach) {
+      hard[i] = 1;
+      any = true;
+    }
+  }
+  if (!any) {
+    // No confident core: fall back to the plain cut rather than erase everything.
+    for (let i = 0; i < n; i++) hard[i] = conf[i] >= FG_CUT ? 1 : 0;
+  }
 
   const fg = labelComponents(hard, 1, width, height);
   if (fg.sizes.length === 0) return null;
@@ -101,7 +120,7 @@ export function cleanConfidence(
   }
   // No confident core anywhere: fall back to size alone rather than erase everything.
   const requireCore = largest > 0;
-  if (!requireCore) largest = Math.max(...fg.sizes);
+  if (!requireCore) for (const size of fg.sizes) largest = Math.max(largest, size);
 
   const keep = fg.sizes.map(
     (size, id) => (!requireCore || hasCore[id]) && size >= largest * MIN_ISLAND_SHARE
@@ -117,9 +136,20 @@ export function cleanConfidence(
 
   const bg = labelComponents(hard, 0, width, height);
   const maxHole = subjectArea * MAX_HOLE_SHARE;
+  // Real gaps (between arm and body) score near zero; holes the model was
+  // half-sure about are uncertainty inside the subject, not background.
+  const confSum = new Float64Array(bg.sizes.length);
   for (let i = 0; i < n; i++) {
     const id = bg.labels[i];
-    if (id >= 0 && !bg.touchesBorder[id] && bg.sizes[id] <= maxHole) hard[i] = 1;
+    if (id >= 0) confSum[id] += conf[i];
+  }
+  const fill = bg.sizes.map(
+    (size, id) =>
+      !bg.touchesBorder[id] && (size <= maxHole || confSum[id] / size >= UNSURE_HOLE_CONF)
+  );
+  for (let i = 0; i < n; i++) {
+    const id = bg.labels[i];
+    if (id >= 0 && fill[id]) hard[i] = 1;
   }
 
   return hard;
@@ -198,33 +228,16 @@ export function guidedCoefficients(
   return { a: meanA, b: corrIp };
 }
 
-/**
- * Marks pixels within `band` px (chessboard distance) of the subject edge.
- * Outside this band the matte is forced fully in or out, so no haze survives
- * away from the outline.
- */
-export function edgeBand(hard: Uint8Array, width: number, height: number, band: number): Uint8Array {
+/** Chessboard distance (capped at limit + 1) from every pixel to the nearest seed pixel. */
+export function chessDistance(seed: Uint8Array, width: number, height: number, limit: number): Int32Array {
   const n = width * height;
-  const dist = new Int32Array(n).fill(band + 1);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const i = y * width + x;
-      const v = hard[i];
-      if (
-        (x > 0 && hard[i - 1] !== v) ||
-        (x < width - 1 && hard[i + 1] !== v) ||
-        (y > 0 && hard[i - width] !== v) ||
-        (y < height - 1 && hard[i + width] !== v)
-      ) {
-        dist[i] = 0;
-      }
-    }
-  }
-  // Two-pass chessboard distance transform.
+  const dist = new Int32Array(n).fill(limit + 1);
+  for (let i = 0; i < n; i++) if (seed[i]) dist[i] = 0;
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const i = y * width + x;
       let d = dist[i];
+      if (d === 0) continue;
       if (x > 0) d = Math.min(d, dist[i - 1] + 1);
       if (y > 0) {
         d = Math.min(d, dist[i - width] + 1);
@@ -238,15 +251,42 @@ export function edgeBand(hard: Uint8Array, width: number, height: number, band: 
     for (let x = width - 1; x >= 0; x--) {
       const i = y * width + x;
       let d = dist[i];
+      if (d === 0) continue;
       if (x < width - 1) d = Math.min(d, dist[i + 1] + 1);
       if (y < height - 1) {
         d = Math.min(d, dist[i + width] + 1);
         if (x < width - 1) d = Math.min(d, dist[i + width + 1] + 1);
         if (x > 0) d = Math.min(d, dist[i + width - 1] + 1);
       }
-      dist[i] = d;
+      dist[i] = Math.min(d, limit + 1);
     }
   }
+  return dist;
+}
+
+/**
+ * Marks pixels within `band` px (chessboard distance) of the subject edge.
+ * Outside this band the matte is forced fully in or out, so no haze survives
+ * away from the outline.
+ */
+export function edgeBand(hard: Uint8Array, width: number, height: number, band: number): Uint8Array {
+  const n = width * height;
+  const edge = new Uint8Array(n);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const i = y * width + x;
+      const v = hard[i];
+      if (
+        (x > 0 && hard[i - 1] !== v) ||
+        (x < width - 1 && hard[i + 1] !== v) ||
+        (y > 0 && hard[i - width] !== v) ||
+        (y < height - 1 && hard[i + width] !== v)
+      ) {
+        edge[i] = 1;
+      }
+    }
+  }
+  const dist = chessDistance(edge, width, height, band);
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) out[i] = dist[i] <= band ? 1 : 0;
   return out;
@@ -311,8 +351,8 @@ export function composeMatte(
       const bi = b[i00] * w00 + b[i01] * w01 + b[i10] * w10 + b[i11] * w11;
 
       const q = ai * flattenedLuma(rgba, i * 4) + bi;
-      // Gentle contrast so residual 5-10% haze at the rim drops out.
-      const v = (q - 0.06) / 0.88;
+      // Contrast stretch so residual haze at the rim drops out and the edge stays tight.
+      const v = (q - 0.15) / 0.7;
       const alpha = v <= 0 ? 0 : v >= 1 ? 255 : Math.round(v * 255);
       out[i] = alpha < 10 ? 0 : alpha > 245 ? 255 : alpha;
     }
@@ -336,7 +376,7 @@ export function refineMatte(
   const radius = Math.max(2, Math.round(Math.max(sw, sh) / 160));
   const p = new Float32Array(sw * sh);
   for (let i = 0; i < p.length; i++) p[i] = hard[i];
-  const coeffs = guidedCoefficients(guide, p, sw, sh, radius, 2e-3);
+  const coeffs = guidedCoefficients(guide, p, sw, sh, radius, 5e-4);
   const band = edgeBand(hard, sw, sh, radius * 2);
   return composeMatte(coeffs, hard, band, sw, sh, rgba, dw, dh);
 }

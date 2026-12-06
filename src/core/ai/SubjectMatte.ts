@@ -28,6 +28,10 @@ const SEG_MAX_EDGE = 1024;
 const MIN_USABLE_COVERAGE = 0.02;
 /** Below this there is essentially nothing to cut out. */
 const GIVE_UP_COVERAGE = 0.004;
+/** A pixel this faint or fainter reads as gone. */
+const MIN_VISIBLE_ALPHA = 20;
+/** A cut-out that keeps less than this share of the layer visible is rejected. */
+const MIN_VISIBLE_SHARE = 0.001;
 
 function preferredEngines(): SegmentEngine[] {
   // Default to the compact models (selfie ~250 KB, deeplab ~1.2 MB).
@@ -308,7 +312,7 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
   for (let i = 0, offset = 3; i < matte.alpha.length; i++, offset += 4) {
     const a = matte.alpha[i];
     if (a >= 255) {
-      if (data[offset] !== 0) visible++;
+      if (data[offset] >= MIN_VISIBLE_ALPHA) visible++;
       continue;
     }
     if (a === 0) {
@@ -319,11 +323,12 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
       continue;
     }
     data[offset] = Math.round((data[offset] * a) / 255);
-    if (data[offset] !== 0) visible++;
+    if (data[offset] >= MIN_VISIBLE_ALPHA) visible++;
   }
 
-  // A matte that would erase every pixel is a failed detection, not a result.
-  if (visible === 0) return false;
+  // A matte that would erase (or all but erase) the layer is a failed
+  // detection, not a result: faint 1-19 alpha leftovers look empty too.
+  if (visible < Math.max(1, matte.alpha.length * MIN_VISIBLE_SHARE)) return false;
   if (removed === 0 && matte.coverage >= 0.999) return false;
 
   layer.ctx.putImageData(imageData, 0, 0);

@@ -51,6 +51,31 @@ describe('MatteRefine', () => {
     expect(hard[32 * size + 32]).toBe(1);
   });
 
+  it('drops broad mid-confidence haze even when it touches the subject', () => {
+    const { conf, size } = scene();
+    // A 0.65 band glued to the disc's right side and reaching the frame edge.
+    for (let y = 28; y < 36; y++) for (let x = 40; x < size; x++) {
+      if (conf[y * size + x] < 0.9) conf[y * size + x] = 0.65;
+    }
+    const hard = cleanConfidence(conf, size, size)!;
+    expect(hard[32 * size + 60]).toBe(0); // far end of the haze
+    expect(hard[32 * size + 32]).toBe(1);
+  });
+
+  it('keeps a real low-confidence gap open but fills a large unsure hole', () => {
+    const size = 64;
+    const conf = new Float32Array(size * size).fill(0.02);
+    // Ring subject from 8..56 with a 16px interior.
+    for (let y = 8; y < 56; y++) for (let x = 8; x < 56; x++) conf[y * size + x] = 0.95;
+    for (let y = 24; y < 40; y++) for (let x = 24; x < 40; x++) conf[y * size + x] = 0.03;
+    const gap = cleanConfidence(conf, size, size)!;
+    expect(gap[32 * size + 32]).toBe(0);
+
+    for (let y = 24; y < 40; y++) for (let x = 24; x < 40; x++) conf[y * size + x] = 0.45;
+    const unsure = cleanConfidence(conf, size, size)!;
+    expect(unsure[32 * size + 32]).toBe(1);
+  });
+
   it('returns null when nothing is confidently subject-sized', () => {
     const conf = new Float32Array(32 * 32).fill(0.1);
     expect(cleanConfidence(conf, 32, 32)).toBeNull();
