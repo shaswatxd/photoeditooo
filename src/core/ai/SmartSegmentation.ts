@@ -216,6 +216,21 @@ export class SmartSegmentation {
     const d = imgData.data;
     const mask = res.maskData;
 
+    // Never wipe the whole layer: bail out when the mask keeps no pixel of it.
+    let kept = 0;
+    for (let y = 0; y < lh && kept === 0; y++) {
+      const dy = y + layer.y;
+      if (dy < 0 || dy >= docHeight) continue;
+      for (let x = 0; x < lw; x++) {
+        const dx = x + layer.x;
+        if (dx >= 0 && dx < docWidth && mask[dy * docWidth + dx] !== 0) {
+          kept++;
+          break;
+        }
+      }
+    }
+    if (kept === 0) return false;
+
     for (let y = 0; y < lh; y++) {
       const dy = y + layer.y;
       if (dy < 0 || dy >= docHeight) {

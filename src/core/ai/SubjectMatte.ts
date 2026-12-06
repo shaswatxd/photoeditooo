@@ -275,10 +275,14 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
 
   const data = imageData.data;
   let removed = 0;
+  let visible = 0;
 
   for (let i = 0, offset = 3; i < matte.alpha.length; i++, offset += 4) {
     const a = matte.alpha[i];
-    if (a >= 255) continue;
+    if (a >= 255) {
+      if (data[offset] !== 0) visible++;
+      continue;
+    }
     if (a === 0) {
       if (data[offset] !== 0) {
         data[offset] = 0;
@@ -287,8 +291,11 @@ export function applySubjectMatte(layer: Layer, matte: SubjectMatte): boolean {
       continue;
     }
     data[offset] = Math.round((data[offset] * a) / 255);
+    if (data[offset] !== 0) visible++;
   }
 
+  // A matte that would erase every pixel is a failed detection, not a result.
+  if (visible === 0) return false;
   if (removed === 0 && matte.coverage >= 0.999) return false;
 
   layer.ctx.putImageData(imageData, 0, 0);
