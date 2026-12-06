@@ -6,6 +6,7 @@ import {
   RawAlphaMask,
   DetectedFace,
 } from './MediaPipeSegmenter';
+import { flattenedLuma, refineMatte } from './MatteRefine';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -142,6 +143,20 @@ function refineAlpha(alpha: Uint8ClampedArray, width: number, height: number, ed
   }
 }
 
+/** Grey guide image (0..1) at the mask's resolution, from the canvas the model saw. */
+function guideLuma(source: HTMLCanvasElement, width: number, height: number): Float32Array {
+  let canvas = source;
+  if (source.width !== width || source.height !== height) {
+    canvas = drawScaled(source, width, height);
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('2d context unavailable');
+  const data = ctx.getImageData(0, 0, width, height).data;
+  const guide = new Float32Array(width * height);
+  for (let i = 0; i < guide.length; i++) guide[i] = flattenedLuma(data, i * 4);
+  return guide;
+}
+
 function pickBest(candidates: RawAlphaMask[]): RawAlphaMask | null {
   let best: RawAlphaMask | null = null;
   for (const candidate of candidates) {
@@ -248,8 +263,21 @@ export async function computeSubjectMatte(
   onProgress?.(76, 'Refining edges & hair detail…');
   await yieldToPaint();
 
-  const alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
-  refineAlpha(alpha, width, height, edge);
+  let alpha: Uint8ClampedArray | null = null;
+  try {
+    const guide = guideLuma(source, best.width, best.height);
+    const rgba = layer.ctx.getImageData(0, 0, width, height).data;
+    alpha = refineMatte(best.alpha, guide, best.width, best.height, rgba, width, height);
+    // Cleanup found only haze: treat as "no subject" so the caller falls back.
+    if (!alpha) return null;
+  } catch {
+    alpha = null;
+  }
+  if (!alpha) {
+    // Guided refinement unavailable (e.g. tainted canvas) — use the plain soft edge.
+    alpha = upsampleAlpha(best.alpha, best.width, best.height, width, height);
+    refineAlpha(alpha, width, height, edge);
+  }
 
   onProgress?.(90, 'Finalizing subject matte…');
 
