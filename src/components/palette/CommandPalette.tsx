@@ -52,12 +52,11 @@ export const CommandPalette: React.FC = () => {
     { id: 'file-new', title: 'New Project...', category: 'File', shortcut: 'Ctrl+N', action: () => store.openModal('new-doc') },
     { id: 'file-open-url', title: 'Open Image from URL...', category: 'File', action: () => store.openModal('open-url') },
     { id: 'file-stock-photos', title: 'Search Free Stock Photos...', category: 'File', action: () => store.openModal('stock-photos') },
-    { id: 'file-elements', title: 'Stickers, Badges & Creator Graphics...', category: 'File', action: () => store.openModal('elements') },
     { id: 'file-canvas-size', title: 'Canvas Size...', category: 'File', action: () => store.openModal('canvas-size') },
     { id: 'file-social-resizer', title: 'Social Media Smart Resizer (Instagram, YouTube, X, TikTok, LinkedIn)...', category: 'File', action: () => store.openModal('social-resizer') },
 
     // Edit
-    { id: 'edit-remove-bg', title: 'Remove Background (AI)', category: 'Edit', action: () => {
+    { id: 'edit-remove-bg', title: 'Remove Background', category: 'Edit', action: () => {
       void store.removeBackground().then((ok) => {
         if (ok) notify('Background removed', 'success');
         else notify('Could not remove background on active layer', 'warn');
@@ -77,7 +76,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => store.deselect() },
     { id: 'sel-inv', title: 'Inverse Selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
     { id: 'sel-workpath', title: 'Make Work Path from Selection', category: 'Select', action: () => store.makeWorkPathFromSelection() },
-    { id: 'sel-subject-ai', title: 'Select Subject (AI)', category: 'Select', action: () => {
+    { id: 'sel-subject-ai', title: 'Select Subject', category: 'Select', action: () => {
       void store.selectSubject().then((ok) => {
         if (ok) notify('Subject selected', 'success');
         else notify('Could not clearly isolate subject', 'warn');
@@ -160,7 +159,6 @@ export const CommandPalette: React.FC = () => {
     { id: 'select-quick-mask', title: 'Toggle Quick Mask Mode', category: 'Select', shortcut: 'Q', action: () => store.toggleQuickMask() },
     { id: 'layer-new', title: 'New Layer', category: 'Layers', shortcut: 'Shift+Ctrl+N', action: () => store.addLayer() },
     { id: 'layer-new-text', title: 'New Text / Typography Layer', category: 'Layers', action: () => store.openTextEditor() },
-    { id: 'layer-new-element', title: 'New Sticker or Creator Badge Layer...', category: 'Layers', action: () => store.openModal('elements') },
     { id: 'layer-rasterize-type', title: 'Rasterize Type Layer', category: 'Layers', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.rasterizeLayer(aid);
@@ -363,7 +361,7 @@ export const CommandPalette: React.FC = () => {
           </div>
           <div className="flex items-center space-x-1">
             <Command size={10} />
-            <span>PhotoEditooo Studio</span>
+            <span>PhotoEditooo</span>
           </div>
         </div>
       </div>

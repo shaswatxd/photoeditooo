@@ -6,7 +6,6 @@ import {
   PlusCircle,
   FolderOpen,
   LayoutTemplate,
-  Shapes,
   Globe,
   UploadCloud,
   Monitor,
@@ -129,7 +128,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
           </p>
         </div>
 
-        {/* 2. Main Action Buttons (Pro Studio Workstation Style) */}
+        {/* 2. Main actions */}
         <div className="flex flex-wrap items-center justify-center gap-2.5 lg:grid lg:grid-cols-3 lg:max-w-4xl lg:w-full lg:mx-auto [&>*]:justify-center [&>*]:whitespace-nowrap">
           <button
             type="button"
@@ -205,16 +204,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
           >
             <ImageIcon size={14} className="text-sky-400" />
             <span>Stock Photos</span>
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={() => void import('../modals/ElementsModal')}
-            onClick={() => openModal('elements')}
-            className="min-h-[44px] flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border hover:border-pea-text/30 text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer touch-manipulation"
-          >
-            <Shapes size={14} className="text-sky-400" />
-            <span>Stickers &amp; Badges</span>
           </button>
         </div>
 

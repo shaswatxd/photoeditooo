@@ -213,12 +213,12 @@ export function createSampleProject(): Layer[] {
   // Subtitle Pill
   tCtx.font = '700 14px system-ui, -apple-system, sans-serif';
   tCtx.fillStyle = '#38bdf8';
-  tCtx.fillText('STUDIO GRADE • HIGH-PERFORMANCE WEB WORKSTATION', 600, 670);
+  tCtx.fillText('BROWSER-BASED PHOTO EDITOR', 600, 670);
 
   // Pro Stamp Badge
   tCtx.font = '600 11px monospace';
   tCtx.fillStyle = '#94a3b8';
-  tCtx.fillText('LAYERS • MASKS • PSD • AI SELECT • SVG EXPORT', 600, 700);
+  tCtx.fillText('LAYERS • MASKS • PSD • SVG EXPORT', 600, 700);
 
   return [bgLayer, sunLayer, mountainLayer, hudLayer, typographyLayer];
 }

@@ -545,7 +545,7 @@ export const AdjustmentsModal: React.FC = () => {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-ui-xs text-pea-text/60 uppercase font-semibold">
-                  1-Click Cinematic Looks
+                  Preset looks
                 </span>
                 <button
                   type="button"

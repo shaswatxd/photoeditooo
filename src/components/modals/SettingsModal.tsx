@@ -70,13 +70,13 @@ const Toggle: React.FC<{
     aria-label={label}
     disabled={disabled}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-150 ${
-      checked ? 'bg-pea-accent' : 'bg-pea-active'
+    className={`relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-200 ${
+      checked ? 'bg-pea-accent shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)]' : 'bg-[#3b3e4a]'
     } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
   >
     <span
-      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform duration-150 ${
-        checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
+      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+        checked ? 'translate-x-[21px]' : 'translate-x-[3px]'
       }`}
     />
   </button>
@@ -380,7 +380,7 @@ export const SettingsModal: React.FC = () => {
                   onClick={() => updateSetting({ autosaveIntervalMs: ms })}
                   className={`px-2 py-1 rounded-xs font-mono text-ui-xs transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     selected
-                      ? 'bg-pea-accent text-white font-medium shadow-xs'
+                      ? 'bg-pea-active text-pea-bright font-medium shadow-sm'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/60'
                   }`}
                 >
@@ -508,9 +508,9 @@ export const SettingsModal: React.FC = () => {
                     setActiveSection(section.id);
                   }}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-sm text-ui-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
+                  className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     active
-                      ? 'bg-pea-accent/15 text-pea-bright font-medium border border-pea-accent/40 shadow-xs'
+                      ? 'bg-[#243455] text-[#cfe0ff] font-medium border border-[#35538c]'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/70 border border-transparent'
                   }`}
                 >
@@ -595,7 +595,7 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Performance & Memory"
-                      subtitle="Control background worker execution, AI model weight, and undo memory limits."
+                      subtitle="Background worker, segmentation model quality, and undo memory limit."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
                       {searchableItems[3].render}

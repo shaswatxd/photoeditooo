@@ -4,8 +4,6 @@ import { applySvgTint, contrastColor, isDarkArtwork, ensureSvgNamespace, MONO_PR
 import { parseWikimediaPages } from '../../src/core/io/stockSearch';
 import { layerNameFromUrl } from '../../src/core/io/urlInput';
 
-import { iconSize } from '../../src/core/io/OnlineElements';
-
 describe('library modal fixes', () => {
   it('fits an oversized image inside the canvas and centres it', () => {
     expect(fitWithin(1920, 1280, 1080, 1080)).toEqual({ width: 1080, height: 720, x: 0, y: 180 });
@@ -67,11 +65,6 @@ describe('library modal fixes', () => {
     });
     expect(photo.author).toBe('Jane Roe');
     expect(photo.license).toBe('CC BY-SA 4.0');
-  });
-
-  it('keeps the aspect ratio of wide online icons', () => {
-    expect(iconSize('<svg viewBox="0 0 48 24"></svg>')).toEqual({ width: 200, height: 100 });
-    expect(iconSize('')).toEqual({ width: 200, height: 200 });
   });
 
   it('names a layer after the file in the URL', () => {

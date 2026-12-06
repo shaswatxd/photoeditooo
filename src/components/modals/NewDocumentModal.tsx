@@ -166,16 +166,16 @@ export const NewDocumentModal: React.FC = () => {
                       setWidth(p.width);
                       setHeight(p.height);
                     }}
-                    className={`text-left p-2 rounded-xs border transition-all cursor-pointer flex flex-col justify-between h-18 ${
+                    className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer flex flex-col justify-between gap-1 min-h-[72px] ${
                       isSelected
                         ? 'border-pea-accent bg-pea-accent/15 text-pea-bright shadow-xs ring-1 ring-pea-accent'
                         : 'border-pea-border/70 bg-pea-darker/60 hover:bg-pea-hover hover:border-pea-border text-pea-text'
                     }`}
                   >
                     <div className="font-medium text-ui-xs leading-tight line-clamp-2">{p.name}</div>
-                    <div className="text-ui-xs text-pea-text/70 font-mono mt-1 flex items-center justify-between">
+                    <div className="text-ui-xs text-pea-text/70 font-mono flex flex-col gap-0.5">
                       <span>{p.width}×{p.height}</span>
-                      {p.desc && <span className="text-ui-xs text-pea-text/50">{p.desc}</span>}
+                      {p.desc && <span className="text-ui-xs text-pea-muted truncate font-sans">{p.desc}</span>}
                     </div>
                   </button>
                 );

@@ -61,7 +61,7 @@ export const RightSidebar: React.FC = () => {
       <div className="flex items-center justify-between px-3 py-2 bg-pea-darkest border-b border-pea-border md:hidden">
         <div className="flex items-center space-x-2">
           <PhotoeditoooIcon size={14} />
-          <span className="font-semibold text-pea-bright text-xs">Workstation Panels</span>
+          <span className="font-semibold text-pea-bright text-xs">Panels</span>
         </div>
         <button
           onClick={() => setSidebarOpen(false)}

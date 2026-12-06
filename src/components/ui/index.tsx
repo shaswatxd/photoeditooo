@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -9,22 +9,23 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'secondary', size = 'md', className = '', type = 'button', ...rest }, ref) => {
     const variantClasses = {
-      primary: 'bg-pea-accent hover:bg-pea-accentHover text-white border border-transparent',
-      secondary: 'bg-pea-hover hover:bg-pea-active text-pea-bright border border-pea-border',
-      ghost: 'bg-transparent hover:bg-pea-hover text-pea-text hover:text-pea-bright border border-transparent',
-      danger: 'bg-pea-danger/90 hover:bg-pea-danger text-white border border-transparent',
+      primary:
+        'bg-gradient-to-b from-[#4a8dff] to-[#3a78f0] hover:from-[#5a98ff] hover:to-[#4585f5] text-white border border-[#2f66d6] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(0,0,0,0.4)]',
+      secondary: 'bg-[#2a2c35] hover:bg-[#343742] text-pea-bright border border-[#3b3e4a] hover:border-[#4a4e5c]',
+      ghost: 'bg-transparent hover:bg-[#2a2c35] text-pea-text hover:text-pea-bright border border-transparent',
+      danger: 'bg-[#3a1d22] hover:bg-pea-danger text-[#ff9a9a] hover:text-white border border-[#5c2a31] hover:border-[#c93232]',
     }[variant];
 
     const sizeClasses = {
-      sm: 'px-2.5 py-1 text-ui-xs',
-      md: 'px-3 py-1.5 text-ui-sm',
+      sm: 'px-3 py-1 text-ui-xs',
+      md: 'px-4 py-2 text-ui-base',
     }[size];
 
     return (
       <button
         ref={ref}
         type={type}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-xs font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${variantClasses} ${sizeClasses} ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 rounded-[9px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${variantClasses} ${sizeClasses} ${className}`}
         {...rest}
       />
     );
@@ -44,10 +45,10 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       type={type}
       aria-label={label}
       title={title ?? label}
-      className={`inline-flex items-center justify-center p-1.5 rounded-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+      className={`inline-flex items-center justify-center p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         active
-          ? 'bg-pea-accent text-white'
-          : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
+          ? 'bg-[#243455] text-[#cfe0ff] ring-1 ring-[#35538c]'
+          : 'text-pea-muted hover:text-pea-bright hover:bg-pea-hover'
       } ${className}`}
       {...rest}
     />
@@ -79,6 +80,19 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  // Keep the dialog mounted briefly after `open` flips to false so it can animate out.
+  const [mounted, setMounted] = useState(open);
+  if (open && !mounted) setMounted(true);
+
+  useEffect(() => {
+    if (open) return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setMounted(false);
+      return;
+    }
+    const id = window.setTimeout(() => setMounted(false), 140);
+    return () => window.clearTimeout(id);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -119,11 +133,14 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open && !mounted) return null;
+  const exiting = !open;
 
   return (
     <div
-      className="fixed inset-0 bg-black/75 backdrop-blur-xs flex items-center justify-center z-modal p-4 select-none"
+      className={`fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-modal p-4 select-none ${
+        exiting ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
+      }`}
       onClick={onClose}
       role="presentation"
     >
@@ -132,11 +149,13 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`bg-pea-panel border border-pea-border rounded-sm shadow-modal w-full ${maxWidthClass} max-h-[90dvh] flex flex-col overflow-hidden text-pea-bright`}
+        className={`bg-pea-panel border border-pea-border rounded-[14px] shadow-modal w-full ${maxWidthClass} max-h-[90dvh] flex flex-col overflow-hidden text-pea-bright ${
+          exiting ? 'animate-modal-exit' : 'animate-modal-enter'
+        }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-pea-border bg-pea-darker shrink-0">
-          <div id={titleId} className="text-ui-md font-semibold text-pea-bright flex items-center gap-2">
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0">
+          <div id={titleId} className="text-ui-lg font-semibold text-pea-bright flex items-center gap-2">
             {title}
           </div>
           <IconButton label="Close dialog" onClick={onClose}>
@@ -144,10 +163,10 @@ export const Modal: React.FC<ModalProps> = ({
           </IconButton>
         </div>
 
-        <div className="p-4 overflow-y-auto flex-1 min-h-0">{children}</div>
+        <div className="px-5 py-4 overflow-y-auto flex-1 min-h-0">{children}</div>
 
         {footer && (
-          <div className="px-4 py-3 border-t border-pea-border bg-pea-darker flex items-center justify-end gap-2 shrink-0">
+          <div className="px-5 py-3.5 border-t border-pea-border bg-pea-darker flex items-center justify-end gap-2.5 shrink-0">
             {footer}
           </div>
         )}

@@ -430,7 +430,7 @@ export const ExportModal: React.FC = () => {
               <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
                 Format
               </label>
-              <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded border border-pea-border">
+              <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded-lg border border-pea-border">
                 {(['png', 'jpeg', 'webp', 'tiff', 'pdf', 'svg'] as ExportFormatType[]).map((fmt) => (
                   <button
                     key={fmt}
@@ -439,9 +439,9 @@ export const ExportModal: React.FC = () => {
                       setFormat(fmt);
                       if (fmt === 'jpeg') setUseMatte(true);
                     }}
-                    className={`py-1.5 rounded text-ui-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
+                    className={`py-1.5 rounded-md text-ui-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
                       format === fmt
-                        ? 'bg-pea-accent text-white shadow-xs'
+                        ? 'bg-pea-active text-pea-bright shadow-sm'
                         : 'text-pea-text hover:text-pea-bright hover:bg-pea-panel'
                     }`}
                   >
@@ -690,7 +690,7 @@ export const ExportModal: React.FC = () => {
               type="button"
               onClick={handleExport}
               disabled={isExporting}
-              className="flex items-center space-x-1.5 px-4 py-1.5 rounded bg-pea-accent hover:bg-pea-accent-hover text-white font-medium text-xs shadow-md cursor-pointer transition-colors disabled:opacity-50"
+              className="flex items-center space-x-1.5 px-4 py-1.5 rounded bg-pea-accent hover:bg-pea-accentHover text-white font-medium text-xs shadow-md cursor-pointer transition-colors disabled:opacity-50"
             >
               <Download size={13} />
               <span>{isExporting ? 'Exporting...' : 'Export'}</span>
