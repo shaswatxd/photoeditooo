@@ -3,6 +3,8 @@ import {
   cleanConfidence,
   corePoint,
   edgeBand,
+  looksLikePerson,
+  maskCrispness,
   mergeConfidence,
   objectScore,
   plausibleObjectMask,
@@ -153,5 +155,37 @@ describe('MatteRefine', () => {
     // Same shape, but the model was only half-sure everywhere: a guess, not an object.
     const hazy = object.map((v) => (v ? 0.6 : 0.3));
     expect(objectScore(hazy, size, size)).toBe(-1);
+  });
+
+  it('objectScore rejects a mask that runs along the bottom and a side (table, floor)', () => {
+    const size = 50;
+    const table = new Float32Array(size * size);
+    for (let y = 35; y < size; y++) for (let x = 0; x < size; x++) table[y * size + x] = 1;
+    expect(objectScore(table, size, size)).toBe(-1);
+
+    // A figure standing on the bottom edge but clear of the sides is fine.
+    const figure = new Float32Array(size * size);
+    for (let y = 20; y < size; y++) for (let x = 18; x < 32; x++) figure[y * size + x] = 1;
+    expect(objectScore(figure, size, size)).toBeGreaterThan(0);
+  });
+
+  it('maskCrispness separates clear-cut masks from hazy ones', () => {
+    const crisp = new Float32Array(100).fill(0);
+    crisp.fill(1, 0, 40);
+    const hazy = new Float32Array(100).fill(0);
+    hazy.fill(0.6, 0, 40);
+    expect(maskCrispness(crisp)).toBe(1);
+    expect(maskCrispness(hazy)).toBeLessThanOrEqual(0.5); // well under MERGE_CRISPNESS
+  });
+
+  it('looksLikePerson needs a face or a very sure, crisp mask', () => {
+    const vague = new Float32Array(100).fill(0);
+    vague.fill(0.7, 0, 50); // person model misfiring on a fruit
+    expect(looksLikePerson(vague, 0)).toBe(false);
+    expect(looksLikePerson(vague, 1)).toBe(true);
+
+    const sure = new Float32Array(100).fill(0);
+    sure.fill(0.98, 0, 50); // someone photographed from behind
+    expect(looksLikePerson(sure, 0)).toBe(true);
   });
 });

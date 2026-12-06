@@ -10,6 +10,9 @@ import {
 import {
   corePoint,
   flattenedLuma,
+  looksLikePerson,
+  maskCrispness,
+  MERGE_CRISPNESS,
   mergeConfidence,
   OBJECT_PROBES,
   objectScore,
@@ -278,7 +281,17 @@ export async function computeSubjectMatte(
   }
 
   const person = pickBest(attempts);
-  const hasPerson = !!person && person.coverage >= MIN_USABLE_COVERAGE;
+  let hasPerson = !!person && person.coverage >= MIN_USABLE_COVERAGE;
+  if (person && hasPerson) {
+    // Person models misfire on objects; a face (or a very sure mask) confirms.
+    let faces = 0;
+    try {
+      faces = (await detectFaces(source)).length;
+    } catch {
+      faces = 0;
+    }
+    hasPerson = looksLikePerson(person.alpha, faces);
+  }
 
   // The general-object model fills in what person models miss (aprons,
   // headwraps) and handles photos with no person at all (products, pets).
@@ -287,7 +300,7 @@ export async function computeSubjectMatte(
   const onObjectStage = (stage: 'loading-model' | 'running-inference') =>
     onProgress?.(stage === 'loading-model' ? 58 : 68, 'Finding the whole subject…');
   try {
-    if (hasPerson) {
+    if (hasPerson && person) {
       const point = corePoint(person.alpha, person.width, person.height);
       if (point) object = await segmentAtPoints(source, [point], onObjectStage);
       if (object) objectModelRan = true;
@@ -300,7 +313,7 @@ export async function computeSubjectMatte(
       } catch {
         probeRgba = undefined;
       }
-      const scored: Array<{ mask: RawAlphaMask; score: number }> = [];
+      const scored: Array<{ mask: RawAlphaMask; score: number; crisp: number }> = [];
       for (const probe of OBJECT_PROBES) {
         const candidate = await segmentAtPoints(source, [probe], onObjectStage);
         if (!candidate) continue;
@@ -312,14 +325,17 @@ export async function computeSubjectMatte(
           candidate.height,
           sameSize ? probeRgba : undefined
         );
-        if (score > 0) scored.push({ mask: candidate, score });
+        if (score > 0) scored.push({ mask: candidate, score, crisp: maskCrispness(candidate.alpha) });
         if (score > bestScore) bestScore = score;
       }
       // Parts of one subject can come out as separate probes (a head and a
       // body): merge every probe that scores close to the best one.
-      const chosen = scored
-        .filter(({ score }) => score >= bestScore * PROBE_MERGE_SHARE)
-        .map(({ mask }) => mask);
+      // Merge only clear-cut probes: hazy ones drag floor patches and shadows
+      // in between objects. Keep the best probe when none is clear-cut.
+      scored.sort((a, b) => b.score - a.score);
+      const good = scored.filter(({ score }) => score >= bestScore * PROBE_MERGE_SHARE);
+      const crisp = good.filter(({ crisp: c }) => c >= MERGE_CRISPNESS);
+      const chosen = (crisp.length > 0 ? crisp : good.slice(0, 1)).map(({ mask }) => mask);
       const base = chosen[0];
       if (base) {
         let alpha = base.alpha;
