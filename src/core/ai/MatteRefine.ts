@@ -452,6 +452,23 @@ export function mergeConfidence(person: Float32Array, object: Float32Array): Flo
 /** Real objects come out at 0.8-0.99 crispness; guesses on abstract images near 0.5. */
 const MIN_OBJECT_CRISPNESS = 0.7;
 
+/**
+ * Share of a mask's pixels the model was sure about (1 = all clear-cut).
+ * Hazy masks bring floor patches and shadows along with the object.
+ */
+export function maskCrispness(conf: Float32Array): number {
+  let area = 0;
+  let unsure = 0;
+  for (let i = 0; i < conf.length; i++) {
+    if (conf[i] >= 0.5) area++;
+    if (conf[i] > 0.2 && conf[i] < 0.8) unsure++;
+  }
+  return 1 - unsure / (area + unsure || 1);
+}
+
+/** Only probes at least this crisp are merged when several qualify. */
+export const MERGE_CRISPNESS = 0.9;
+
 /** Where to probe for the main object when no person is in the photo. */
 export const OBJECT_PROBES: ReadonlyArray<{ x: number; y: number }> = [
   { x: 0.5, y: 0.5 },
@@ -475,15 +492,11 @@ export function objectScore(
   rgba?: Uint8ClampedArray
 ): number {
   let area = 0;
-  let unsure = 0;
-  for (let i = 0; i < conf.length; i++) {
-    if (conf[i] >= 0.5) area++;
-    if (conf[i] > 0.2 && conf[i] < 0.8) unsure++;
-  }
+  for (let i = 0; i < conf.length; i++) if (conf[i] >= 0.5) area++;
   const share = area / (conf.length || 1);
   if (!plausibleObjectMask(share)) return -1;
   // Real objects come out crisp; a grab of backdrop comes out hazy.
-  const crisp = 1 - unsure / (area + unsure || 1);
+  const crisp = maskCrispness(conf);
   // Below this the model is guessing (abstract art, plain gradients): no object.
   if (crisp < MIN_OBJECT_CRISPNESS) return -1;
 
@@ -502,6 +515,16 @@ export function objectScore(
   }
   const touch = borderOn / (border || 1);
   if (touch > 0.35) return -1;
+  // Touching the bottom and a side is a table, floor or ground, not an object.
+  const sideShare = (fromX: number, step: number, length: number): number => {
+    let on = 0;
+    for (let k = 0; k < length; k++) if (conf[fromX + k * step] >= 0.5) on++;
+    return on / (length || 1);
+  };
+  const bottom = sideShare((height - 1) * width, 1, width);
+  const left = sideShare(0, width, height);
+  const right = sideShare(width - 1, width, height);
+  if (bottom >= 0.3 && (left >= 0.1 || right >= 0.1)) return -1;
   let score = share * (1 - touch) * (1 - touch) * crisp * crisp;
 
   if (rgba && rgba.length === conf.length * 4) {
@@ -540,3 +563,30 @@ export function objectScore(
   }
   return score;
 }
+
+/** A person mask this sure of itself is trusted even without a visible face. */
+const SURE_PERSON_CORE = 0.85;
+const SURE_PERSON_CRISP = 0.85;
+
+/**
+ * Person models also fire on fruit, shoes and mugs, with a vague mask that
+ * drags in leaves and shadows. A real person shows a face, or (seen from
+ * behind) a mask that is confident and crisp.
+ */
+export function looksLikePerson(conf: Float32Array, faceCount: number): boolean {
+  if (faceCount > 0) return true;
+  let solid = 0;
+  let core = 0;
+  let unsure = 0;
+  for (let i = 0; i < conf.length; i++) {
+    const v = conf[i];
+    if (v >= 0.5) solid++;
+    if (v >= 0.9) core++;
+    if (v > 0.2 && v < 0.8) unsure++;
+  }
+  if (solid === 0) return false;
+  const coreShare = core / solid;
+  const crisp = 1 - unsure / (solid + unsure);
+  return coreShare >= SURE_PERSON_CORE && crisp >= SURE_PERSON_CRISP;
+}
+
