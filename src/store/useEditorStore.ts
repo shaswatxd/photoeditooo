@@ -777,7 +777,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       const sampleLayers = createSampleProject();
       const docHistory = new HistoryManager(25);
-      docHistory.pushState('Initial Document', sampleLayers, sampleLayers[1].id, 1200, 800);
+      docHistory.pushState('Initial document', sampleLayers, sampleLayers[1].id, 1200, 800);
       history = docHistory;
 
       const newId = createDocumentId('doc_sample');
@@ -930,7 +930,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!target) return;
       target.styles = JSON.parse(JSON.stringify(styles));
       const recorded = history.pushState(
-        `Layer Styles (${target.name})`,
+        `Layer styles (${target.name})`,
         state.layers,
         state.activeLayerId,
         undefined,
@@ -962,14 +962,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     activePathId: null,
     addPath: (path) => {
       set((s) => ({ paths: [path, ...s.paths], activePathId: path.id }));
-      get().pushHistory(`Add Path (${path.name})`);
+      get().pushHistory(`Add path (${path.name})`);
     },
     deletePath: (id) => {
       set((s) => ({
         paths: s.paths.filter((p) => p.id !== id),
         activePathId: s.activePathId === id ? null : s.activePathId,
       }));
-      get().pushHistory('Delete Path');
+      get().pushHistory('Delete path');
     },
     setActivePath: (id) => set({ activePathId: id }),
     updateActivePathAnchors: (anchors, closed = false) => {
@@ -1003,7 +1003,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       );
       if (mask) {
         set({ selectionMask: mask });
-        get().pushHistory('Path to Selection');
+        get().pushHistory('Path to selection');
       }
     },
     makeWorkPathFromSelection: () => {
@@ -1076,7 +1076,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activePathId: 'path_work',
         rightSidebarTab: 'paths',
       });
-      get().pushHistory('Make Work Path');
+      get().pushHistory('Make work path');
     },
     fillPath: (pathId, color) => {
       const { paths, activePathId, layers, activeLayerId, foregroundColor } = get();
@@ -1087,7 +1087,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       PenTool.fillPath(targetPath.anchors, targetPath.closed, layer, color || foregroundColor);
       set({ layers: [...layers] });
-      get().pushHistory('Fill Path');
+      get().pushHistory('Fill path');
     },
     strokePath: (pathId, color, lineWidth = 2) => {
       const { paths, activePathId, layers, activeLayerId, foregroundColor } = get();
@@ -1098,7 +1098,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       PenTool.strokePath(targetPath.anchors, targetPath.closed, layer, color || foregroundColor, lineWidth);
       set({ layers: [...layers] });
-      get().pushHistory('Stroke Path');
+      get().pushHistory('Stroke path');
     },
     contextMenu: null,
 
@@ -1290,7 +1290,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           transformState: defaultTransformState,
           selectionMask: state.selectionMask,
         });
-        state.pushHistory('Transform Selection');
+        state.pushHistory('Transform selection');
         return;
       }
 
@@ -1340,7 +1340,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           layers: [...state.layers],
           selectionMask: state.selectionMask,
         });
-        state.pushHistory(`Transform Selection (${layer.name})`);
+        state.pushHistory(`Transform selection (${layer.name})`);
         return;
       }
 
@@ -1436,7 +1436,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!selectionMask.hasSelection()) {
         layer.clear();
         set({ layers: [...state.layers] });
-        state.pushHistory('Clear Layer');
+        state.pushHistory('Clear layer');
         return;
       }
 
@@ -1483,7 +1483,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }
 
       set({ layers: [...state.layers] });
-      state.pushHistory('Clear Selection');
+      state.pushHistory('Clear selection');
     },
 
     // Fill Selection or Layer Content (Alt+Backspace / Ctrl+Backspace)
@@ -1593,7 +1593,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       const layers = [bgLayer];
       const docHistory = new HistoryManager(25);
-      docHistory.pushState('New Document', layers, bgLayer.id, width, height);
+      docHistory.pushState('New document', layers, bgLayer.id, width, height);
       history = docHistory;
 
       const newId = createDocumentId('doc');
@@ -1685,7 +1685,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         newLayers.push(layer);
       }
 
-      history.pushState(`New Layer: ${layer.name}`, newLayers, layer.id);
+      history.pushState(`New layer: ${layer.name}`, newLayers, layer.id);
 
       set({
         layers: newLayers,
@@ -1741,7 +1741,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       const cloneIds = clones.map((c) => c.id);
       const nextActiveId = cloneIds[cloneIds.length - 1];
-      history.pushState(`Duplicate ${clones.length} Layers`, newLayers, nextActiveId);
+      history.pushState(`Duplicate ${clones.length} layers`, newLayers, nextActiveId);
 
       set({
         layers: newLayers,
@@ -1767,7 +1767,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             newLayers[Math.max(0, newLayers.length - 1)].id;
       const nextSelected = normalizeSelectedLayerIds(newLayers, fallbackActive, remainingSelected);
 
-      history.pushState('Delete Layer', newLayers, fallbackActive);
+      history.pushState('Delete layer', newLayers, fallbackActive);
 
       set({
         layers: newLayers,
@@ -1796,7 +1796,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (deletedCount === 0) return;
 
       const newActive = newLayers[Math.max(0, newLayers.length - 1)].id;
-      history.pushState(`Delete ${deletedCount} Layers`, newLayers, newActive);
+      history.pushState(`Delete ${deletedCount} layers`, newLayers, newActive);
 
       set({
         layers: newLayers,
@@ -1866,7 +1866,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.setVisible(visible);
         const newLayers = [...state.layers];
         history.pushState(
-          `${visible ? 'Show' : 'Hide'} Layer (${layer.name})`,
+          `${visible ? 'Show' : 'Hide'} layer (${layer.name})`,
           newLayers,
           state.activeLayerId
         );
@@ -1966,7 +1966,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.setBlendMode(blendMode);
         const newLayers = [...state.layers];
         history.pushState(
-          `Blend Mode: ${blendMode} (${layer.name})`,
+          `Blend mode: ${blendMode} (${layer.name})`,
           newLayers,
           state.activeLayerId
         );
@@ -1985,7 +1985,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.setLocked(locked);
         const newLayers = [...state.layers];
         history.pushState(
-          `${locked ? 'Lock' : 'Unlock'} Layer (${layer.name})`,
+          `${locked ? 'Lock' : 'Unlock'} layer (${layer.name})`,
           newLayers,
           state.activeLayerId
         );
@@ -2034,7 +2034,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       layer.setPosition(nextX, nextY);
       set({ layers: [...state.layers], isDirty: true });
       if (commitHistory) {
-        get().pushHistory(`Position Layer (${layer.name})`);
+        get().pushHistory(`Position layer (${layer.name})`);
       }
     },
 
@@ -2047,7 +2047,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       flipLayerPixels(layer, direction);
 
       set({ layers: [...state.layers], isDirty: true });
-      get().pushHistory(`Flip ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'} (${layer.name})`);
+      get().pushHistory(`Flip ${direction === 'horizontal' ? 'horizontal' : 'vertical'} (${layer.name})`);
     },
 
     rotateLayer90: (clockwise = true, id) => {
@@ -2060,7 +2060,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       for (let i = 0; i < (clockwise ? 1 : 3); i++) rotateLayerPixelsCW(layer);
 
       set({ layers: [...state.layers], isDirty: true });
-      get().pushHistory(`Rotate 90° ${clockwise ? 'CW' : 'CCW'} (${layer.name})`);
+      get().pushHistory(`Rotate 90° ${clockwise ? 'clockwise' : 'counterclockwise'} (${layer.name})`);
     },
 
     alignLayer: (type) => {
@@ -2080,7 +2080,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       layer.setPosition(newX, newY);
       set({ layers: [...layers], isDirty: true });
-      get().pushHistory(`Align Layer (${type})`);
+      get().pushHistory(`Align layer (${type})`);
     },
 
     distributeLayers: (axis) => {
@@ -2158,7 +2158,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       state.selectionMask.syncFromMaskData(new Uint8Array(entry.mask), width, height);
       set({ selectionMask: state.selectionMask, isDirty: true });
-      get().pushHistory(`Load Selection (${entry.name})`);
+      get().pushHistory(`Load selection (${entry.name})`);
       return true;
     },
 
@@ -2183,7 +2183,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       layer.addFilter(entry);
 
       set({ layers: [...state.layers], isDirty: true });
-      state.pushHistory(`Smart Filter (${entry.name})`);
+      state.pushHistory(`Smart filter (${entry.name})`);
       return true;
     },
 
@@ -2194,7 +2194,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       layer.setFilterEnabled(filterId, enabled);
       set({ layers: [...state.layers], isDirty: true });
-      state.pushHistory(`${enabled ? 'Enable' : 'Disable'} Smart Filter`);
+      state.pushHistory(`${enabled ? 'Enable' : 'Disable'} smart filter`);
     },
 
     editSmartFilter: (layerId, filterId) => {
@@ -2220,7 +2220,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       layer.updateFilterParams(filterId, params);
       set({ layers: [...state.layers], isDirty: true });
-      state.pushHistory(`Edit Smart Filter (${existing.name ?? existing.filter})`);
+      state.pushHistory(`Edit smart filter (${existing.name ?? existing.filter})`);
     },
 
     removeSmartFilters: (layerId) => {
@@ -2230,7 +2230,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       layer.clearFilters();
       set({ layers: [...state.layers], isDirty: true });
-      state.pushHistory('Remove Smart Filters');
+      state.pushHistory('Remove smart filters');
     },
 
     createGradientFillLayer: () => {
@@ -2253,7 +2253,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         ]
       );
       set({ layers: [...get().layers], isDirty: true });
-      get().pushHistory('New Gradient Fill Layer');
+      get().pushHistory('New gradient fill layer');
     },
 
     addLayerMask: (layerId, fillWhite = true) => {
@@ -2263,7 +2263,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!target || target.maskCanvas) return;
 
       target.addMask(fillWhite);
-      history.pushState(`Add Layer Mask (${target.name})`, state.layers, target.id);
+      history.pushState(`Add layer mask (${target.name})`, state.layers, target.id);
       set({
         layers: [...state.layers],
         historyEntries: history.getEntries(),
@@ -2278,7 +2278,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!target || !target.maskCanvas) return;
 
       target.removeMask();
-      history.pushState(`Delete Layer Mask (${target.name})`, state.layers, target.id);
+      history.pushState(`Delete layer mask (${target.name})`, state.layers, target.id);
       set({
         layers: [...state.layers],
         historyEntries: history.getEntries(),
@@ -2294,7 +2294,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       target.setMaskEnabled(!target.maskEnabled);
       history.pushState(
-        `${target.maskEnabled ? 'Enable' : 'Disable'} Layer Mask (${target.name})`,
+        `${target.maskEnabled ? 'Enable' : 'Disable'} layer mask (${target.name})`,
         state.layers,
         target.id
       );
@@ -2322,7 +2322,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       target.setClippingMask(!target.clippingMask);
       history.pushState(
-        `${target.clippingMask ? 'Create' : 'Release'} Clipping Mask (${target.name})`,
+        `${target.clippingMask ? 'Create' : 'Release'} clipping mask (${target.name})`,
         state.layers,
         target.id
       );
@@ -2352,7 +2352,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         newLayers.push(groupLayer);
       }
 
-      history.pushState(`New Group (${groupLayer.name})`, newLayers, groupLayer.id);
+      history.pushState(`New group (${groupLayer.name})`, newLayers, groupLayer.id);
       set({
         layers: newLayers,
         activeLayerId: groupLayer.id,
@@ -2394,7 +2394,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const newLayers = [...state.layers];
       newLayers.splice(topIndex + 1, 0, groupLayer);
 
-      history.pushState(`Group Layers (${groupLayer.name})`, newLayers, groupLayer.id);
+      history.pushState(`Group layers (${groupLayer.name})`, newLayers, groupLayer.id);
       set({
         layers: newLayers,
         activeLayerId: groupLayer.id,
@@ -2451,7 +2451,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         newLayers.push(adjLayer);
       }
 
-      history.pushState(`New Adjustment Layer (${adjLayer.name})`, newLayers, adjLayer.id);
+      history.pushState(`New adjustment layer (${adjLayer.name})`, newLayers, adjLayer.id);
       set({
         layers: newLayers,
         activeLayerId: adjLayer.id,
@@ -2477,7 +2477,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const [removed] = newLayers.splice(startIndex, 1);
       newLayers.splice(endIndex, 0, removed);
 
-      history.pushState('Reorder Layers', newLayers, state.activeLayerId);
+      history.pushState('Reorder layers', newLayers, state.activeLayerId);
 
       set({
         layers: newLayers,
@@ -2550,7 +2550,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         }
       }
 
-      history.pushState('Merge Visible', newLayers, mergedLayer.id);
+      history.pushState('Merge visible', newLayers, mergedLayer.id);
       set({
         layers: newLayers,
         activeLayerId: mergedLayer.id,
@@ -2600,7 +2600,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         }
       }
 
-      history.pushState(`Merge ${selectedLayers.length} Layers`, newLayers, mergedLayer.id);
+      history.pushState(`Merge ${selectedLayers.length} layers`, newLayers, mergedLayer.id);
       set({
         layers: newLayers,
         activeLayerId: mergedLayer.id,
@@ -2633,7 +2633,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       Compositor.compositeLayers(state.layers, flatLayer.ctx, docW, docH, false);
 
       const newLayers = [flatLayer];
-      history.pushState('Flatten Image', newLayers, flatLayer.id);
+      history.pushState('Flatten image', newLayers, flatLayer.id);
       set({
         layers: newLayers,
         activeLayerId: flatLayer.id,
@@ -2659,7 +2659,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!layer || layer.locked) return;
       layer.styles = JSON.parse(JSON.stringify(state.copiedLayerStyles));
       Compositor.clearStrokeCache(layer);
-      history.pushState(`Paste Layer Style (${layer.name})`, [...state.layers], layer.id);
+      history.pushState(`Paste layer style (${layer.name})`, [...state.layers], layer.id);
       set({
         layers: [...state.layers],
         historyEntries: history.getEntries(),
@@ -2674,7 +2674,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!layer || layer.locked || !layer.styles) return;
       layer.styles = {};
       Compositor.clearStrokeCache(layer);
-      history.pushState(`Clear Layer Style (${layer.name})`, [...state.layers], layer.id);
+      history.pushState(`Clear layer style (${layer.name})`, [...state.layers], layer.id);
       set({
         layers: [...state.layers],
         historyEntries: history.getEntries(),
@@ -2764,7 +2764,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       newLayers.splice(activeIdx + 1, 0, newLayer);
 
       history.pushState(
-        `Layer Via Copy (${newLayer.name})`,
+        `Layer via copy (${newLayer.name})`,
         newLayers,
         newLayer.id
       );
@@ -2844,7 +2844,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       newLayers.splice(activeIdx + 1, 0, newLayer);
 
       history.pushState(
-        `Layer Via Cut (${newLayer.name})`,
+        `Layer via cut (${newLayer.name})`,
         newLayers,
         newLayer.id
       );
@@ -2874,7 +2874,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       activeLayer.ctx.restore();
 
       const newLayers = [...state.layers];
-      history.pushState(`Fill Selection (${fillColor})`, newLayers, state.activeLayerId);
+      history.pushState(`Fill selection (${fillColor})`, newLayers, state.activeLayerId);
       set({
         layers: newLayers,
         historyEntries: history.getEntries(),
@@ -2920,7 +2920,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       ctx.restore();
 
       const newLayers = [...state.layers];
-      history.pushState(`Stroke Selection (${strokeWidth}px)`, newLayers, state.activeLayerId);
+      history.pushState(`Stroke selection (${strokeWidth}px)`, newLayers, state.activeLayerId);
       set({
         layers: newLayers,
         historyEntries: history.getEntries(),
@@ -2993,7 +2993,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         isDirty: true,
       });
 
-      state.pushHistory(`Image Size: ${nw}×${nh}`);
+      state.pushHistory(`Image size: ${nw}×${nh}`);
       state.fitToScreen();
     },
 
@@ -3097,7 +3097,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         isDirty: true,
       });
 
-      state.pushHistory(`Trim Canvas: ${nw}×${nh}`);
+      state.pushHistory(`Trim canvas: ${nw}×${nh}`);
       state.fitToScreen();
       return 'trimmed';
     },
@@ -3165,7 +3165,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const state = get();
       const newLayer = clipLayer.clone('Layer Paste');
       const newLayers = [...state.layers, newLayer];
-      history.pushState(`Paste in Place (${newLayer.name})`, newLayers, newLayer.id);
+      history.pushState(`Paste in place (${newLayer.name})`, newLayers, newLayer.id);
       set({
         layers: newLayers,
         activeLayerId: newLayer.id,
@@ -3241,7 +3241,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const insertIndex = activeIndex !== -1 ? activeIndex + 1 : newLayers.length;
       newLayers.splice(insertIndex, 0, textLayer);
 
-      history.pushState(`New Text Layer: ${textLayer.name}`, newLayers, textLayer.id);
+      history.pushState(`New text layer: ${textLayer.name}`, newLayers, textLayer.id);
 
       set({
         layers: newLayers,
@@ -3272,7 +3272,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         });
       }
 
-      history.pushState(`Edit Text: ${layer.name}`, state.layers, layer.id);
+      history.pushState(`Edit text: ${layer.name}`, state.layers, layer.id);
 
       set({
         layers: [...state.layers],
@@ -3312,7 +3312,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const newLayers = [...state.layers];
       newLayers.splice(activeIndex !== -1 ? activeIndex + 1 : newLayers.length, 0, layer);
 
-      history.pushState(`New Shape: ${layer.name}`, newLayers, layer.id);
+      history.pushState(`New shape: ${layer.name}`, newLayers, layer.id);
 
       set({
         layers: newLayers,
@@ -3626,7 +3626,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
                     current.document.height
                   );
                   set({ selectionMask: current.selectionMask, isDirty: true });
-                  get().pushHistory('Select Subject');
+                  get().pushHistory('Select subject');
                   return true;
                 }
               }
@@ -3654,7 +3654,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
               state.document.height
             );
             set({ selectionMask: state.selectionMask, isDirty: true });
-            get().pushHistory('Select Subject');
+            get().pushHistory('Select subject');
             return true;
           }
         );
@@ -3688,7 +3688,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
                 await reportAndYield(94, 'Removing background pixels…');
                 if (applySubjectMatte(activeLayer, matte)) {
                   set({ layers: [...get().layers], isDirty: true });
-                  get().pushHistory('Remove Background');
+                  get().pushHistory('Remove background');
                   return true;
                 }
               }
@@ -3708,7 +3708,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             if (success) {
               report(96, 'Updating layer…');
               set({ layers: [...state.layers], isDirty: true });
-              get().pushHistory('Remove Background');
+              get().pushHistory('Remove background');
             }
             return success;
           }
@@ -3742,7 +3742,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       );
       if (success) {
         set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Content-Aware Fill');
+        get().pushHistory('Content-aware fill');
       }
       return success;
     },
@@ -3761,7 +3761,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       );
       if (success) {
         set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Blur Background (AI)');
+        get().pushHistory('Blur background (AI)');
       }
       return success;
     },
@@ -3782,7 +3782,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       );
       if (success) {
         set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Replace Background (AI)');
+        get().pushHistory('Replace background (AI)');
       }
       return success;
     },
@@ -3798,7 +3798,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       try {
         return await runWithProgress(
           {
-            label: 'Privacy Face Blur',
+            label: 'Blurring faces',
             detail: 'Starting on-device face detection…',
             percent: 10,
             completeDetail: 'Faces blurred',
@@ -3814,7 +3814,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
               await reportAndYield(88, `Blurring ${faces.length} detected face${faces.length > 1 ? 's' : ''}…`);
               if (SmartSegmentation.blurFaceRegions(activeLayer, faces, radius)) {
                 set({ layers: [...get().layers], isDirty: true });
-                get().pushHistory('Privacy Face Blur (AI)');
+                get().pushHistory('Privacy face blur (AI)');
                 return true;
               }
               return false;
@@ -3826,7 +3826,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             const success = SmartSegmentation.blurFaces(activeLayer, radius);
             if (success) {
               set({ layers: [...get().layers], isDirty: true });
-              get().pushHistory('Privacy Face Blur');
+              get().pushHistory('Privacy face blur');
             }
             return success;
           }
@@ -3854,7 +3854,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       );
       if (success) {
         set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Subject to Layer Mask');
+        get().pushHistory('Subject to layer mask');
       }
       return success;
     },

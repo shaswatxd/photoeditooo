@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ToolType } from '../../types/editor';
+import { TOOL_INFO } from '../../config/toolInfo';
 import { notify } from '../common/ToastContainer';
 import { ColorSwatches } from './ColorSwatches';
 import { EscapeToCancel } from '../common/EscapeToCancel';
@@ -32,12 +33,12 @@ interface QuickBarTool {
 }
 
 const PRIMARY_TOOLS: QuickBarTool[] = [
-  { id: 'move', label: 'Move Tool', icon: <Move size={18} /> },
-  { id: 'brush', label: 'Brush Tool', icon: <Paintbrush size={18} /> },
-  { id: 'eraser', label: 'Eraser Tool', icon: <Eraser size={18} /> },
-  { id: 'marquee-rect', label: 'Marquee Selection', icon: <SquareDashed size={18} /> },
-  { id: 'crop', label: 'Crop Tool', icon: <Crop size={18} /> },
-  { id: 'text', label: 'Type Tool', icon: <Type size={18} /> },
+  { id: 'move', label: TOOL_INFO.move.name, icon: <Move size={18} /> },
+  { id: 'brush', label: TOOL_INFO.brush.name, icon: <Paintbrush size={18} /> },
+  { id: 'eraser', label: TOOL_INFO.eraser.name, icon: <Eraser size={18} /> },
+  { id: 'marquee-rect', label: TOOL_INFO['marquee-rect'].name, icon: <SquareDashed size={18} /> },
+  { id: 'crop', label: TOOL_INFO.crop.name, icon: <Crop size={18} /> },
+  { id: 'text', label: TOOL_INFO.text.name, icon: <Type size={18} /> },
 ];
 
 /**
@@ -174,8 +175,8 @@ export const MobileBottomToolbar: React.FC = () => {
             className="relative z-10 bg-pea-panel border-t border-pea-border rounded-t-xl shadow-modal max-h-[78vh] flex flex-col pb-[env(safe-area-inset-bottom)] animate-sheet-enter"
           >
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-pea-border bg-pea-darker rounded-t-xl">
-              <span className="text-xs font-semibold text-pea-bright uppercase tracking-wider">
-                All Tools
+              <span className="text-xs font-semibold text-pea-bright">
+                All tools
               </span>
               <button
                 type="button"
@@ -193,8 +194,8 @@ export const MobileBottomToolbar: React.FC = () => {
                 disabled={!canSelectSubject || aiBusy}
                 title={
                   canSelectSubject
-                    ? 'Isolate the primary subject (Select Subject)'
-                    : 'Select Subject is unavailable on group or adjustment layers'
+                    ? 'Select the main subject of the image automatically'
+                    : 'Pick an image layer first. This does not work on groups or adjustment layers'
                 }
                 onClick={() =>
                   runAiAction(selectSubject, 'Subject selected', 'No clear subject found to select')
@@ -202,15 +203,15 @@ export const MobileBottomToolbar: React.FC = () => {
                 className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
               >
                 <Scan size={16} className="text-sky-400" />
-                <span>Select Subject</span>
+                <span>Select subject</span>
               </button>
               <button
                 type="button"
                 disabled={!canRemoveBg || aiBusy}
                 title={
                   canRemoveBg
-                    ? 'Remove background on active layer'
-                    : 'Remove Background requires an unlocked raster layer'
+                    ? 'Cut out the subject and remove the background of this layer'
+                    : 'Pick an unlocked image layer first'
                 }
                 onClick={() =>
                   runAiAction(
@@ -222,7 +223,7 @@ export const MobileBottomToolbar: React.FC = () => {
                 className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
               >
                 <Scissors size={16} />
-                <span>Remove BG</span>
+                <span>Remove background</span>
               </button>
             </div>
 
@@ -260,7 +261,7 @@ export const MobileBottomToolbar: React.FC = () => {
                   toggleQuickMask();
                   setMoreOpen(false);
                 }}
-                aria-label={quickMaskMode ? 'Exit Quick Mask Mode' : 'Enter Quick Mask Mode'}
+                aria-label={quickMaskMode ? 'Exit quick mask mode' : 'Enter quick mask mode'}
                 aria-pressed={quickMaskMode}
                 className={`min-h-[44px] px-3 py-2 rounded-md border flex items-center gap-2 text-xs transition-colors cursor-pointer touch-manipulation ${
                   quickMaskMode
@@ -272,7 +273,7 @@ export const MobileBottomToolbar: React.FC = () => {
                   <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" />
                   <circle cx="12" cy="12" r="5" fill={quickMaskMode ? 'currentColor' : 'none'} />
                 </svg>
-                <span>Quick Mask</span>
+                <span>Quick mask</span>
               </button>
             </div>
           </div>

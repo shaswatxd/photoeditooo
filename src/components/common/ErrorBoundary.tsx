@@ -88,7 +88,7 @@ export class ErrorBoundary extends Component<Props, State> {
           <div className="max-w-md w-full bg-pea-panel border border-red-500/40 rounded-lg p-6 shadow-2xl space-y-4">
             <div className="flex items-center space-x-3 text-red-400">
               <AlertTriangle size={24} />
-              <h2 className="text-base font-semibold text-pea-bright">Unexpected Render Error</h2>
+              <h2 className="text-base font-semibold text-pea-bright">Unexpected render error</h2>
             </div>
             <p className="text-xs text-pea-text/80 leading-relaxed">
               An unexpected graphics or state error occurred. Your document may still be preserved in memory.
@@ -103,14 +103,14 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
                 className="px-3 py-1.5 text-xs bg-pea-darker hover:bg-pea-hover text-pea-text rounded cursor-pointer transition-colors"
               >
-                Try Recovering
+                Try recovering
               </button>
               <button
                 onClick={this.handleReload}
                 className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded cursor-pointer transition-colors"
               >
                 <RotateCcw size={12} />
-                <span>Reload Application</span>
+                <span>Reload application</span>
               </button>
             </div>
           </div>

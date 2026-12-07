@@ -137,7 +137,7 @@ export const LevelsModal: React.FC = () => {
 
   const handleApply = useCallback(() => {
     if (!activeLayer) return;
-    pushHistory('Apply Levels');
+    pushHistory('Apply levels');
     origDataRef.current = null;
     openModal(null);
   }, [activeLayer, pushHistory, openModal]);
@@ -228,7 +228,7 @@ export const LevelsModal: React.FC = () => {
                   onClick={handleAutoLevels}
                   className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-ui-xs cursor-pointer"
                 >
-                  Auto Levels
+                  Auto levels
                 </button>
                 <button
                   type="button"
@@ -254,7 +254,7 @@ export const LevelsModal: React.FC = () => {
           {/* Input Levels (Black, Gamma, White) */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-ui-xs font-medium text-pea-bright">
-              <span>Input Levels</span>
+              <span>Input levels</span>
               <div className="flex space-x-2 font-mono text-ui-xs">
                 <input
                   type="number"
@@ -317,7 +317,7 @@ export const LevelsModal: React.FC = () => {
           {/* Output Levels (Black, White) */}
           <div className="space-y-2 pt-2 border-t border-pea-border/50">
             <div className="flex items-center justify-between text-ui-xs font-medium text-pea-bright">
-              <span>Output Levels</span>
+              <span>Output levels</span>
               <div className="flex space-x-2 font-mono text-ui-xs">
                 <input
                   type="number"

@@ -12,6 +12,34 @@ import { Layers, X, Eye, Spline, ChevronUp, ChevronDown } from 'lucide-react';
 
 type SecondaryTab = 'history' | 'color' | 'properties' | 'histogram';
 
+const SECONDARY_TABS: [SecondaryTab, string][] = [
+  ['history', 'History'],
+  ['color', 'Color'],
+  ['properties', 'Info'],
+  ['histogram', 'Histogram'],
+];
+
+/** A panel tab: the selected one gets a blue underline that fades in. */
+const PanelTab: React.FC<{ selected: boolean; onSelect: () => void; children: React.ReactNode }> = ({
+  selected,
+  onSelect,
+  children,
+}) => (
+  <button
+    type="button"
+    role="tab"
+    aria-selected={selected}
+    onClick={onSelect}
+    className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-200 ${
+      selected
+        ? 'bg-pea-panel text-pea-bright shadow-[inset_0_-2px_0_rgb(var(--color-accent))]'
+        : 'text-pea-text shadow-[inset_0_-2px_0_transparent] hover:text-pea-bright hover:bg-pea-hover'
+    }`}
+  >
+    {children}
+  </button>
+);
+
 const COLLAPSE_KEY = 'photoeditooo:secondary-panels-collapsed';
 
 function readCollapsed(): boolean {
@@ -76,47 +104,16 @@ export const RightSidebar: React.FC = () => {
         className={`flex flex-col min-h-0 border-b border-pea-border shrink-0 ${secondaryCollapsed ? '' : 'h-56'}`}
       >
         {/* Tabs header */}
-        <div className="flex min-w-0 overflow-hidden bg-pea-darker border-b border-pea-border text-ui-xs">
-          <button
-            onClick={() => setSecondaryTab('history')}
-            className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
-              !secondaryCollapsed && secondaryTab === 'history'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <span>History</span>
-          </button>
-          <button
-            onClick={() => setSecondaryTab('color')}
-            className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
-              !secondaryCollapsed && secondaryTab === 'color'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <span>Color</span>
-          </button>
-          <button
-            onClick={() => setSecondaryTab('properties')}
-            className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center border-r border-pea-border font-medium whitespace-nowrap transition-colors ${
-              !secondaryCollapsed && secondaryTab === 'properties'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <span>Info</span>
-          </button>
-          <button
-            onClick={() => setSecondaryTab('histogram')}
-            className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center font-medium whitespace-nowrap transition-colors ${
-              !secondaryCollapsed && secondaryTab === 'histogram'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <span>Histogram</span>
-          </button>
+        <div role="tablist" aria-label="Info panels" className="flex min-w-0 overflow-hidden bg-pea-darker border-b border-pea-border text-ui-sm">
+          {SECONDARY_TABS.map(([id, label]) => (
+            <PanelTab
+              key={id}
+              selected={!secondaryCollapsed && secondaryTab === id}
+              onSelect={() => setSecondaryTab(id)}
+            >
+              {label}
+            </PanelTab>
+          ))}
           <button
             type="button"
             onClick={() => setSecondaryCollapsed(!secondaryCollapsed)}
@@ -131,7 +128,12 @@ export const RightSidebar: React.FC = () => {
         </div>
 
         {/* Tab content */}
-        <div id="secondary-panel-content" className={`flex-1 overflow-hidden ${secondaryCollapsed ? 'hidden' : ''}`}>
+        <div
+          key={secondaryTab}
+          id="secondary-panel-content"
+          role="tabpanel"
+          className={`flex-1 overflow-hidden animate-panel-in ${secondaryCollapsed ? 'hidden' : ''}`}
+        >
           {secondaryTab === 'history' ? (
             <HistoryPanel />
           ) : secondaryTab === 'color' ? (
@@ -147,47 +149,23 @@ export const RightSidebar: React.FC = () => {
       {/* Bottom Half: Layers | Channels | Paths */}
       <div className="flex-1 flex flex-col min-h-0">
         {/* Tabs header */}
-        <div role="tablist" aria-label="Primary workspace panels" className="flex bg-pea-darker border-b border-pea-border text-xs">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={rightSidebarTab === 'layers'}
-            onClick={() => setRightSidebarTab('layers')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
-              rightSidebarTab === 'layers'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <Layers size={13} />
+        <div role="tablist" aria-label="Layers, channels and paths" className="flex bg-pea-darker border-b border-pea-border text-ui-sm">
+          <PanelTab selected={rightSidebarTab === 'layers'} onSelect={() => setRightSidebarTab('layers')}>
+            <Layers size={13} aria-hidden="true" />
             <span>Layers</span>
-          </button>
-          <button
-            onClick={() => setRightSidebarTab('channels')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 border-r border-pea-border font-medium transition-colors ${
-              rightSidebarTab === 'channels'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <Eye size={13} />
+          </PanelTab>
+          <PanelTab selected={rightSidebarTab === 'channels'} onSelect={() => setRightSidebarTab('channels')}>
+            <Eye size={13} aria-hidden="true" />
             <span>Channels</span>
-          </button>
-          <button
-            onClick={() => setRightSidebarTab('paths')}
-            className={`flex-1 py-2.5 sm:py-1.5 flex items-center justify-center space-x-1.5 font-medium transition-colors ${
-              rightSidebarTab === 'paths'
-                ? 'bg-pea-panel text-pea-bright border-b-2 border-b-pea-accent'
-                : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
-            }`}
-          >
-            <Spline size={13} />
+          </PanelTab>
+          <PanelTab selected={rightSidebarTab === 'paths'} onSelect={() => setRightSidebarTab('paths')}>
+            <Spline size={13} aria-hidden="true" />
             <span>Paths</span>
-          </button>
+          </PanelTab>
         </div>
 
         {/* Tab content */}
-        <div className="flex-1 overflow-hidden">
+        <div key={rightSidebarTab} role="tabpanel" className="flex-1 overflow-hidden animate-panel-in">
           {rightSidebarTab === 'layers' ? (
             <LayersPanel />
           ) : rightSidebarTab === 'channels' ? (

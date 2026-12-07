@@ -248,7 +248,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                         </span>
                         {font.popular && (
                           <span
-                            title="Popular Font"
+                            title="Popular font"
                             className="inline-flex items-center text-ui-xs px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-sans"
                           >
                             <Sparkles size={8} className="mr-0.5" />

@@ -199,12 +199,12 @@ export const LooksModal: React.FC = () => {
         <div className="flex items-center justify-between px-3 py-2 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
             <Sparkles size={14} className="text-pea-accent" />
-            <span className="font-semibold text-pea-bright">Looks Presets</span>
+            <span className="font-semibold text-pea-bright">Looks presets</span>
           </div>
           <button
             type="button"
             onClick={handleCancel}
-            aria-label="Close Looks dialog"
+            aria-label="Close looks dialog"
             className="text-pea-text hover:text-pea-bright p-1 rounded cursor-pointer"
           >
             <X size={14} />
@@ -254,7 +254,7 @@ export const LooksModal: React.FC = () => {
                 onChange={(e) => setPreview(e.target.checked)}
                 className="rounded border-pea-border bg-pea-darkest text-pea-accent focus:ring-0"
               />
-              <span className="text-pea-bright font-medium">Live Preview</span>
+              <span className="text-pea-bright font-medium">Live preview</span>
             </label>
 
             <button

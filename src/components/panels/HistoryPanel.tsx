@@ -11,7 +11,7 @@ export const HistoryPanel: React.FC = () => {
       <div className="p-2 border-b border-pea-border bg-pea-darker/50 flex items-center justify-between text-ui-xs font-medium text-pea-bright">
         <span className="flex items-center space-x-1.5">
           <History size={13} />
-          <span>History States</span>
+          <span>History states</span>
         </span>
         <span className="text-ui-xs text-pea-text/60 font-mono">
           {currentIndex + 1} / {historyEntries.length}

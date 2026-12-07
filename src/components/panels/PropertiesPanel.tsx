@@ -142,7 +142,7 @@ const NavigatorMiniMap: React.FC = () => {
             type="button"
             onClick={() => setZoom(Math.max(0.1, zoom / 1.25))}
             className="px-1 py-0.2 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs text-ui-xs font-mono cursor-pointer"
-            title="Zoom Out"
+            title="Zoom out"
           >
             -
           </button>
@@ -153,7 +153,7 @@ const NavigatorMiniMap: React.FC = () => {
             type="button"
             onClick={() => setZoom(Math.min(15, zoom * 1.25))}
             className="px-1 py-0.2 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs text-ui-xs font-mono cursor-pointer"
-            title="Zoom In"
+            title="Zoom in"
           >
             +
           </button>
@@ -246,7 +246,7 @@ export const PropertiesPanel: React.FC = () => {
         <div>
           <span className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
             <Shapes size={11} className="text-sky-400" />
-            <span>Shape Properties</span>
+            <span>Shape properties</span>
           </span>
 
           <div className="flex justify-between text-ui-xs mb-2">
@@ -336,7 +336,7 @@ export const PropertiesPanel: React.FC = () => {
         <div>
           <span className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
             <Type size={11} className="text-amber-400" />
-            <span>Typography Properties</span>
+            <span>Typography properties</span>
           </span>
           <div className="space-y-2 text-ui-xs">
             <input
@@ -385,7 +385,7 @@ export const PropertiesPanel: React.FC = () => {
       {/* 3. Selected Layer Interactive Transform & Alignment */}
       <div>
         <span className="block text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
-          Selected Layer
+          Selected layer
         </span>
         {activeLayer ? (
           <div className="space-y-2.5 text-ui-xs">
@@ -460,13 +460,13 @@ export const PropertiesPanel: React.FC = () => {
 
             {/* Quick Transform & Flip Bar */}
             <div className="pt-1">
-              <span className="text-ui-xs text-pea-text/60 block mb-1">Quick Transform & Align</span>
+              <span className="text-ui-xs text-pea-text/60 block mb-1">Quick transform & align</span>
               <div className="grid grid-cols-5 gap-1">
                 <button
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => flipLayer('horizontal', activeLayer.id)}
-                  title="Flip Layer Horizontal"
+                  title="Flip layer horizontal"
                   className="p-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <FlipHorizontal2 size={12} />
@@ -475,7 +475,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => flipLayer('vertical', activeLayer.id)}
-                  title="Flip Layer Vertical"
+                  title="Flip layer vertical"
                   className="p-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <FlipVertical2 size={12} />
@@ -484,7 +484,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => rotateLayer90(false, activeLayer.id)}
-                  title="Rotate 90° Counter-Clockwise"
+                  title="Rotate 90° counterclockwise"
                   className="p-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <RotateCcw size={12} />
@@ -493,7 +493,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => rotateLayer90(true, activeLayer.id)}
-                  title="Rotate 90° Clockwise"
+                  title="Rotate 90° clockwise"
                   className="p-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <RotateCw size={12} />
@@ -502,7 +502,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => startTransform()}
-                  title="Free Transform (Ctrl+Alt+T)"
+                  title="Free transform (Ctrl+Alt+T)"
                   className="p-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <Move size={12} />
@@ -514,7 +514,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => alignLayer('left')}
-                  title="Align Left"
+                  title="Align left"
                   className="p-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <AlignStartHorizontal size={11} />
@@ -523,7 +523,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => alignLayer('center-h')}
-                  title="Align Center Horizontally"
+                  title="Align center horizontally"
                   className="p-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <AlignCenterHorizontal size={11} />
@@ -532,7 +532,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => alignLayer('right')}
-                  title="Align Right"
+                  title="Align right"
                   className="p-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <AlignEndHorizontal size={11} />
@@ -541,7 +541,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => alignLayer('top')}
-                  title="Align Top"
+                  title="Align top"
                   className="p-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <AlignStartVertical size={11} />
@@ -550,7 +550,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => alignLayer('center-v')}
-                  title="Align Center Vertically"
+                  title="Align center vertically"
                   className="p-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <AlignCenterVertical size={11} />
@@ -559,7 +559,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => alignLayer('bottom')}
-                  title="Align Bottom"
+                  title="Align bottom"
                   className="p-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <AlignEndVertical size={11} />
@@ -569,19 +569,19 @@ export const PropertiesPanel: React.FC = () => {
 
             {/* 1-Click Subject & Mask Actions */}
             <div className="pt-1">
-              <span className="text-ui-xs text-pea-text/60 block mb-1">Subject &amp; Masking</span>
+              <span className="text-ui-xs text-pea-text/60 block mb-1">Subject &amp; masking</span>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   disabled={aiBusy || !canInspectLayerForAi(activeLayer)}
                   title={
                     canInspectLayerForAi(activeLayer)
-                      ? 'Isolate the primary subject (Select Subject)'
-                      : 'Select Subject is unavailable on group or adjustment layers'
+                      ? 'Select the main subject of the image automatically'
+                      : 'Pick an image layer first. This does not work on groups or adjustment layers'
                   }
                   onClick={async () => {
                     if (aiBusy || !canInspectLayerForAi(activeLayer)) return;
-                    notify('Isolating subject…', 'info', 2000);
+                    notify('Finding the subject…', 'info', 2000);
                     const ok = await selectSubject();
                     if (ok) notify('Subject selected', 'success');
                     else notify('No clear subject found to select', 'warn');
@@ -589,15 +589,15 @@ export const PropertiesPanel: React.FC = () => {
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Scan size={10} className="text-sky-400" />
-                  <span>Select Subject</span>
+                  <span>Select subject</span>
                 </button>
                 <button
                   type="button"
                   disabled={aiBusy || !canMutateRasterLayerForAi(activeLayer)}
                   title={
                     canMutateRasterLayerForAi(activeLayer)
-                      ? 'Remove background on active layer'
-                      : 'Remove Background requires an unlocked raster layer'
+                      ? 'Cut out the subject and remove the background of this layer'
+                      : 'Pick an unlocked image layer first'
                   }
                   onClick={async () => {
                     if (aiBusy || !canMutateRasterLayerForAi(activeLayer)) return;
@@ -609,7 +609,7 @@ export const PropertiesPanel: React.FC = () => {
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Scissors size={10} className="text-pea-text" />
-                  <span>Remove BG</span>
+                  <span>Remove background</span>
                 </button>
               </div>
             </div>
@@ -632,7 +632,7 @@ export const PropertiesPanel: React.FC = () => {
       {/* 5. Document Properties */}
       <div>
         <span className="block text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
-          Document Details
+          Document details
         </span>
         <div className="space-y-1.5 text-ui-xs">
           <div className="flex justify-between">
@@ -644,7 +644,7 @@ export const PropertiesPanel: React.FC = () => {
             <span className="font-mono">{doc.width} × {doc.height} px</span>
           </div>
           <div className="flex justify-between">
-            <span className="text-pea-text/70">Current Zoom:</span>
+            <span className="text-pea-text/70">Current zoom:</span>
             <span className="font-mono text-pea-bright">{Math.round(zoom * 100)}%</span>
           </div>
         </div>

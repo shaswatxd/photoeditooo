@@ -22,40 +22,40 @@ const CATEGORIES: FilterCategory[] = [
     name: 'Blur',
     filters: [
       { id: 'gaussian-blur', label: 'Gaussian Blur' },
-      { id: 'box-blur', label: 'Box Blur' },
-      { id: 'motion-blur', label: 'Motion Blur' },
-      { id: 'surface-blur', label: 'Surface Blur' },
-      { id: 'lens-blur', label: 'Lens Blur' },
-      { id: 'radial-blur', label: 'Radial Blur' },
+      { id: 'box-blur', label: 'Box blur' },
+      { id: 'motion-blur', label: 'Motion blur' },
+      { id: 'surface-blur', label: 'Surface blur' },
+      { id: 'lens-blur', label: 'Lens blur' },
+      { id: 'radial-blur', label: 'Radial blur' },
     ],
   },
   {
     name: 'Sharpen',
     filters: [
       { id: 'sharpen', label: 'Sharpen' },
-      { id: 'unsharp-mask', label: 'Unsharp Mask' },
-      { id: 'high-pass', label: 'High Pass' },
+      { id: 'unsharp-mask', label: 'Unsharp mask' },
+      { id: 'high-pass', label: 'High pass' },
     ],
   },
   {
     name: 'Noise & Restoration',
     filters: [
       { id: 'median', label: 'Median' },
-      { id: 'reduce-noise', label: 'Reduce Noise' },
-      { id: 'dust-scratches', label: 'Dust & Scratches' },
-      { id: 'noise', label: 'Add Noise' },
-      { id: 'film-grain', label: 'Film Grain' },
-      { id: 'mosaic', label: 'Pixelate / Mosaic' },
+      { id: 'reduce-noise', label: 'Reduce noise' },
+      { id: 'dust-scratches', label: 'Dust & scratches' },
+      { id: 'noise', label: 'Add noise' },
+      { id: 'film-grain', label: 'Film grain' },
+      { id: 'mosaic', label: 'Pixelate / mosaic' },
       { id: 'posterize', label: 'Posterize' },
     ],
   },
   {
     name: 'Stylize & Optics',
     filters: [
-      { id: 'glow', label: 'Glow / Bloom' },
-      { id: 'chromatic-aberration', label: 'Chromatic Aberration' },
-      { id: 'lens-distortion', label: 'Lens Distortion' },
-      { id: 'edge-detect', label: 'Find Edges' },
+      { id: 'glow', label: 'Glow / bloom' },
+      { id: 'chromatic-aberration', label: 'Chromatic aberration' },
+      { id: 'lens-distortion', label: 'Lens distortion' },
+      { id: 'edge-detect', label: 'Find edges' },
       { id: 'emboss', label: 'Emboss' },
       { id: 'solarize', label: 'Solarize' },
       { id: 'vignette', label: 'Vignette' },
@@ -273,7 +273,7 @@ export const FilterGalleryModal: React.FC = () => {
           activeLayer.invalidateRenderCache();
 
           useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-          pushHistory(`Filter Gallery (${selectedFilter})`);
+          pushHistory(`Filter gallery (${selectedFilter})`);
           return runResult;
         }
       );
@@ -318,7 +318,7 @@ export const FilterGalleryModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Sliders size={14} className="text-pea-accent" />
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
-              Filter Gallery
+              Filter gallery
             </span>
           </div>
           <button
@@ -347,7 +347,7 @@ export const FilterGalleryModal: React.FC = () => {
               <button
                 onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                 className="hover:text-pea-bright p-0.5"
-                title="Zoom Out"
+                title="Zoom out"
               >
                 <ZoomOut size={12} />
               </button>
@@ -355,14 +355,14 @@ export const FilterGalleryModal: React.FC = () => {
               <button
                 onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))}
                 className="hover:text-pea-bright p-0.5"
-                title="Zoom In"
+                title="Zoom in"
               >
                 <ZoomIn size={12} />
               </button>
               <button
                 onClick={() => setZoom(1)}
                 className="hover:text-pea-bright p-0.5 ml-1 border-l border-pea-border/50 pl-1.5"
-                title="Actual Pixels (100%)"
+                title="Actual pixels (100%)"
               >
                 <Maximize2 size={11} />
               </button>
@@ -375,7 +375,7 @@ export const FilterGalleryModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {CATEGORIES.map((cat) => (
                 <div key={cat.name} className="space-y-1">
-                  <div className="text-ui-xs font-bold text-pea-bright/80 uppercase tracking-wider pb-0.5 border-b border-pea-border/40">
+                  <div className="text-ui-xs font-bold text-pea-bright/80 pb-0.5 border-b border-pea-border/40">
                     {cat.name}
                   </div>
                   <div className="grid grid-cols-2 gap-1 pt-1">
@@ -402,7 +402,7 @@ export const FilterGalleryModal: React.FC = () => {
 
               {/* Dynamic Parameter Sliders */}
               <div className="pt-2 border-t border-pea-border/60 space-y-2.5">
-                <div className="text-ui-xs font-bold text-pea-bright/80 uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright/80">
                   Parameters
                 </div>
 
@@ -521,7 +521,7 @@ export const FilterGalleryModal: React.FC = () => {
                     </label>
                     <label className="flex flex-col space-y-1 text-xs">
                       <div className="flex justify-between">
-                        <span>Highlight Boost:</span>
+                        <span>Highlight boost:</span>
                         <span className="font-mono text-pea-bright">{params.lensBrightness}</span>
                       </div>
                       <input
@@ -753,7 +753,7 @@ export const FilterGalleryModal: React.FC = () => {
                 {selectedFilter === 'mosaic' && (
                   <label className="flex flex-col space-y-1 text-xs">
                     <div className="flex justify-between">
-                      <span>Cell Size:</span>
+                      <span>Cell size:</span>
                       <span className="font-mono text-pea-bright">{params.mosaicSize} px</span>
                     </div>
                     <input
@@ -923,7 +923,7 @@ export const FilterGalleryModal: React.FC = () => {
                 {selectedFilter === 'lens-distortion' && (
                   <label className="flex flex-col space-y-1 text-xs">
                     <div className="flex justify-between">
-                      <span>Distortion Amount:</span>
+                      <span>Distortion amount:</span>
                       <span className="font-mono text-pea-bright">{params.distortionAmount}</span>
                     </div>
                     <input
@@ -986,7 +986,7 @@ export const FilterGalleryModal: React.FC = () => {
                   className="px-4 py-1.5 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5 whitespace-nowrap shrink-0"
                 >
                   {isApplying && <Loader2 size={12} className="animate-spin" />}
-                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update Smart Filter' : 'Add Smart Filter') : 'Apply Filter'}</span>
+                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update smart filter' : 'Add as smart filter') : 'Apply filter'}</span>
                 </button>
               </div>
             </div>

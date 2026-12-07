@@ -204,7 +204,7 @@ export const SelectAndMaskModal: React.FC = () => {
       if (outputMode === 'selection') {
         selectionMask.syncFromMaskData(finalMask, dw, dh);
         useEditorStore.setState({ selectionMask });
-        pushHistory('Select and Mask (Selection)');
+        pushHistory('Select and mask (selection)');
         notify('Refined selection updated', 'success');
       } else if (outputMode === 'layer-mask' && activeLayer) {
         if (!activeLayer.maskCanvas) {
@@ -222,7 +222,7 @@ export const SelectAndMaskModal: React.FC = () => {
           activeLayer.maskCtx.putImageData(mImg, 0, 0);
           activeLayer.invalidateRenderCache();
           useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-          pushHistory('Select and Mask (Layer Mask)');
+          pushHistory('Select and mask (layer mask)');
           notify('Layer mask updated with refined edge', 'success');
         }
       } else if (outputMode === 'new-layer' && activeLayer) {
@@ -246,7 +246,7 @@ export const SelectAndMaskModal: React.FC = () => {
             layers: [newLayer, ...currentLayers],
             activeLayerId: newLayer.id,
           });
-          pushHistory('Select and Mask (New Layer with Mask)');
+          pushHistory('Select and mask (new layer with mask)');
           notify('Created new layer with refined mask', 'success');
         }
       }
@@ -268,7 +268,7 @@ export const SelectAndMaskModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Wand2 size={14} className="text-pea-accent" />
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
-              Select and Mask
+              Select and mask
             </span>
           </div>
           <button
@@ -317,7 +317,7 @@ export const SelectAndMaskModal: React.FC = () => {
                 <button
                   onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                   className="hover:text-pea-bright p-0.5"
-                  title="Zoom Out"
+                  title="Zoom out"
                 >
                   <ZoomOut size={12} />
                 </button>
@@ -327,14 +327,14 @@ export const SelectAndMaskModal: React.FC = () => {
                 <button
                   onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))}
                   className="hover:text-pea-bright p-0.5"
-                  title="Zoom In"
+                  title="Zoom in"
                 >
                   <ZoomIn size={12} />
                 </button>
                 <button
                   onClick={() => setZoom(1)}
                   className="hover:text-pea-bright p-0.5 ml-1 border-l border-pea-border/50 pl-1"
-                  title="Actual Pixels"
+                  title="Actual pixels"
                 >
                   <Maximize2 size={11} />
                 </button>
@@ -347,8 +347,8 @@ export const SelectAndMaskModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
               {/* Edge Refinement Section */}
               <div className="space-y-3">
-                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider pb-1 border-b border-pea-border/50">
-                  Edge Refinement
+                <div className="text-ui-xs font-bold text-pea-bright pb-1 border-b border-pea-border/50">
+                  Edge refinement
                 </div>
 
                 {/* Smooth */}
@@ -429,8 +429,8 @@ export const SelectAndMaskModal: React.FC = () => {
 
               {/* Color Decontamination Section */}
               <div className="space-y-2.5 pt-2 border-t border-pea-border/50">
-                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
-                  Color Decontamination
+                <div className="text-ui-xs font-bold text-pea-bright">
+                  Color decontamination
                 </div>
 
                 <label className="flex items-center space-x-2 text-xs cursor-pointer">
@@ -442,7 +442,7 @@ export const SelectAndMaskModal: React.FC = () => {
                     }
                     className="accent-pea-accent cursor-pointer"
                   />
-                  <span>Decontaminate Colors (Fringe Removal)</span>
+                  <span>Decontaminate colors (fringe removal)</span>
                 </label>
 
                 {params.decontaminate && (
@@ -472,20 +472,20 @@ export const SelectAndMaskModal: React.FC = () => {
 
               {/* Output Settings */}
               <div className="space-y-2 pt-2 border-t border-pea-border/50">
-                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
-                  Output Settings
+                <div className="text-ui-xs font-bold text-pea-bright">
+                  Output settings
                 </div>
 
                 <label className="flex flex-col space-y-1 text-xs">
-                  <span className="text-pea-text/80">Output To:</span>
+                  <span className="text-pea-text/80">Output to:</span>
                   <select
                     value={outputMode}
                     onChange={(e) => setOutputMode(e.target.value as OutputMode)}
                     className="bg-pea-darker border border-pea-border rounded px-2 py-1 text-xs text-pea-bright focus:outline-none focus:border-pea-accent"
                   >
                     <option value="selection">Selection</option>
-                    <option value="layer-mask">Layer Mask</option>
-                    <option value="new-layer">New Layer with Mask</option>
+                    <option value="layer-mask">Layer mask</option>
+                    <option value="new-layer">New layer with mask</option>
                   </select>
                 </label>
               </div>

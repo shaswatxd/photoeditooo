@@ -54,7 +54,7 @@ describe('Remote image loading privacy', () => {
     expect(error.message).toContain('blocked access');
     // Actionable next steps instead of a dead end.
     expect(error.message).toContain('Ctrl+V');
-    expect(error.message).toContain('Open from Computer');
+    expect(error.message).toContain('Open from computer');
 
     const requestedUrls = FakeImage.instances.map((img) => img.src);
     expect(requestedUrls).toContain('https://example.com/photo.jpg');

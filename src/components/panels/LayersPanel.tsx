@@ -44,10 +44,10 @@ const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Overlay', value: 'overlay' },
   { label: 'Darken', value: 'darken' },
   { label: 'Lighten', value: 'lighten' },
-  { label: 'Color Dodge', value: 'color-dodge' },
-  { label: 'Color Burn', value: 'color-burn' },
-  { label: 'Hard Light', value: 'hard-light' },
-  { label: 'Soft Light', value: 'soft-light' },
+  { label: 'Color dodge', value: 'color-dodge' },
+  { label: 'Color burn', value: 'color-burn' },
+  { label: 'Hard light', value: 'hard-light' },
+  { label: 'Soft light', value: 'soft-light' },
   { label: 'Difference', value: 'difference' },
   { label: 'Exclusion', value: 'exclusion' },
   { label: 'Hue', value: 'hue' },
@@ -92,7 +92,7 @@ const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
         className={`w-7 h-5 flex items-center justify-center font-serif font-black text-xs bg-white text-pea-darkest border rounded-2xs pointer-events-none transition-all shadow-inner ${
           layer.editingTarget === 'layer' ? 'ring-1 ring-pea-bright border-pea-bright' : 'border-pea-border'
         }`}
-        title="Type Layer"
+        title="Type layer"
       >
         T
       </div>
@@ -271,7 +271,7 @@ export const LayersPanel: React.FC = () => {
           },
           { divider: true },
           {
-            label: 'Select Active Layer Only',
+            label: 'Select active layer only',
             onClick: () => store.selectLayer(layer.id, 'single'),
           },
         ],
@@ -285,12 +285,12 @@ export const LayersPanel: React.FC = () => {
       title: `Layer: ${layer.name}`,
       items: [
         {
-          label: 'Duplicate Layer',
+          label: 'Duplicate layer',
           shortcut: 'Ctrl+J',
           onClick: () => store.duplicateLayer(layer.id),
         },
         {
-          label: 'Delete Layer',
+          label: 'Delete layer',
           shortcut: 'Del',
           disabled: store.layers.length <= 1,
           onClick: () => store.deleteLayer(layer.id),
@@ -299,24 +299,24 @@ export const LayersPanel: React.FC = () => {
           ? [
               { divider: true },
               {
-                label: 'Edit Text...',
+                label: 'Edit text…',
                 onClick: () => store.openTextEditor(layer.id),
               },
               {
-                label: 'Rasterize Type',
+                label: 'Convert text to pixels',
                 onClick: () => store.rasterizeLayer(layer.id),
               },
             ]
           : []),
         { divider: true },
         {
-          label: 'Merge Down',
+          label: 'Merge down',
           shortcut: 'Ctrl+E',
           disabled: store.layers.findIndex((l) => l.id === layer.id) <= 0,
           onClick: () => store.mergeDown(layer.id),
         },
         {
-          label: 'Layer Styles (Drop Shadow, Stroke)...',
+          label: 'Shadow and outline…',
           onClick: () => store.openModal('layer-styles'),
         },
         ...(layer.filters.length > 0
@@ -338,7 +338,7 @@ export const LayersPanel: React.FC = () => {
                   ]),
                   { divider: true },
                   {
-                    label: 'Remove All Smart Filters',
+                    label: 'Remove all smart filters',
                     onClick: () => store.removeSmartFilters(layer.id),
                   },
                 ],
@@ -347,7 +347,7 @@ export const LayersPanel: React.FC = () => {
           : []),
         { divider: true },
         {
-          label: layer.maskCanvas ? 'Delete Layer Mask' : 'Add Layer Mask',
+          label: layer.maskCanvas ? 'Delete layer mask' : 'Add layer mask',
           onClick: () => {
             if (layer.maskCanvas) {
               store.removeLayerMask(layer.id);
@@ -359,32 +359,32 @@ export const LayersPanel: React.FC = () => {
         ...(layer.maskCanvas
           ? [
               {
-                label: layer.maskEnabled ? 'Disable Layer Mask' : 'Enable Layer Mask',
+                label: layer.maskEnabled ? 'Disable layer mask' : 'Enable layer mask',
                 onClick: () => store.toggleLayerMaskEnabled(layer.id),
               },
               {
-                label: 'Invert Layer Mask',
+                label: 'Invert layer mask',
                 onClick: () => {
                   layer.invertMask();
                   useEditorStore.setState({ layers: [...store.layers] });
-                  store.pushHistory('Invert Mask');
+                  store.pushHistory('Invert mask');
                 },
               },
             ]
           : []),
         {
-          label: layer.clippingMask ? 'Release Clipping Mask' : 'Create Clipping Mask',
+          label: layer.clippingMask ? 'Release clipping mask' : 'Create clipping mask',
           shortcut: 'Ctrl+Alt+G',
           onClick: () => store.toggleClippingMask(layer.id),
         },
         {
-          label: 'Group Layers',
+          label: 'Group layers',
           shortcut: 'Ctrl+G',
           onClick: () => store.groupSelectedLayers(),
         },
         { divider: true },
         {
-          label: 'Color Label',
+          label: 'Color label',
           submenu: [
             { label: 'None', onClick: () => store.setLayerColorLabel(layer.id, 'none') },
             { label: 'Red', colorDot: '#ef4444', onClick: () => store.setLayerColorLabel(layer.id, 'red') },
@@ -398,16 +398,16 @@ export const LayersPanel: React.FC = () => {
         },
         { divider: true },
         {
-          label: layer.locked ? 'Unlock Layer' : 'Lock Layer',
+          label: layer.locked ? 'Unlock layer' : 'Lock layer',
           onClick: () => store.setLayerLocked(layer.id, !layer.locked),
         },
         {
-          label: layer.visible ? 'Hide Layer' : 'Show Layer',
+          label: layer.visible ? 'Hide layer' : 'Show layer',
           onClick: () => store.setLayerVisibility(layer.id, !layer.visible),
         },
         { divider: true },
         {
-          label: 'Invert Colors',
+          label: 'Invert colors',
           shortcut: 'Ctrl+I',
           disabled: layer.locked,
           onClick: () => {
@@ -420,11 +420,11 @@ export const LayersPanel: React.FC = () => {
             }
             layer.ctx.putImageData(imgData, 0, 0);
             useEditorStore.setState({ layers: [...store.layers] });
-            store.pushHistory('Invert Layer');
+            store.pushHistory('Invert layer');
           },
         },
         {
-          label: 'Desaturate (Grayscale)',
+          label: 'Black and white',
           disabled: layer.locked,
           onClick: () => {
             if (layer.locked) return;
@@ -437,23 +437,23 @@ export const LayersPanel: React.FC = () => {
             }
             layer.ctx.putImageData(imgData, 0, 0);
             useEditorStore.setState({ layers: [...store.layers] });
-            store.pushHistory('Desaturate Layer');
+            store.pushHistory('Desaturate layer');
           },
         },
         {
-          label: 'Clear Content',
+          label: 'Clear content',
           disabled: layer.locked,
           onClick: () => {
             if (!layer.locked) {
               layer.clear();
               useEditorStore.setState({ layers: [...store.layers] });
-              store.pushHistory('Clear Layer');
+              store.pushHistory('Clear layer');
             }
           },
         },
         { divider: true },
         {
-          label: 'Quick Export as PNG',
+          label: 'Quick export as PNG',
           onClick: () => {
             const dataUrl = layer.canvas.toDataURL('image/png');
             const link = document.createElement('a');
@@ -488,11 +488,12 @@ export const LayersPanel: React.FC = () => {
           </select>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-ui-xs text-pea-text">Opacity:</span>
+            <span className="text-ui-xs text-pea-text" title="How see-through the whole layer is, styles included">Opacity</span>
             <input
               type="number"
               min="0"
               max="100"
+              aria-label="Layer opacity in percent"
               disabled={!activeLayer}
               value={activeLayer ? Math.round(activeLayer.opacity * 100) : 100}
               onChange={(e) => activeLayer && setLayerOpacity(activeLayer.id, Number(e.target.value) / 100)}
@@ -510,7 +511,7 @@ export const LayersPanel: React.FC = () => {
 
         <div className="flex items-center justify-between text-xs pt-0.5">
           <div className="flex items-center space-x-1">
-            <span className="text-ui-xs text-pea-text/70 mr-0.5">Lock:</span>
+            <span className="text-ui-xs text-pea-text/70 mr-0.5">Lock</span>
             {/* Lock Transparent Pixels */}
             <button
               onClick={() => activeLayer && setLayerLockTransparent(activeLayer.id, !activeLayer.lockTransparent)}
@@ -548,7 +549,7 @@ export const LayersPanel: React.FC = () => {
             <button
               onClick={() => activeLayer && setLayerLocked(activeLayer.id, !activeLayer.locked)}
               disabled={!activeLayer}
-              title={activeLayer?.locked ? 'Unlock Layer' : 'Lock All'}
+              title={activeLayer?.locked ? 'Unlock layer' : 'Lock all'}
               className={`p-1.5 sm:p-0.5 rounded-2xs cursor-pointer touch-manipulation ${
                 activeLayer?.locked ? 'text-amber-400 bg-amber-400/20' : 'text-pea-text/60 hover:text-pea-bright'
               }`}
@@ -558,11 +559,12 @@ export const LayersPanel: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-ui-xs text-pea-text">Fill:</span>
+            <span className="text-ui-xs text-pea-text" title="How see-through the layer's pixels are. Shadow and outline styles stay as they are">Fill</span>
             <input
               type="number"
               min="0"
               max="100"
+              aria-label="Layer fill in percent"
               disabled={!activeLayer}
               value={activeLayer ? Math.round((activeLayer.fillOpacity ?? 1.0) * 100) : 100}
               onChange={(e) => activeLayer && setLayerFillOpacity(activeLayer.id, Number(e.target.value) / 100)}
@@ -656,12 +658,12 @@ export const LayersPanel: React.FC = () => {
               onPointerCancel={longPress.onPointerCancel}
               onClickCapture={longPress.onClickCapture}
               aria-selected={isSelected}
-              className={`flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors touch-manipulation ${
+              className={`flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors duration-150 touch-manipulation ${
                 isActive
-                  ? 'bg-pea-hover text-pea-bright font-medium border-l-2 border-l-pea-accent'
+                  ? 'bg-blue-900 text-white font-medium'
                   : isSelected
-                  ? 'bg-pea-accent/15 text-pea-bright border-l-2 border-l-pea-accent/60'
-                  : 'hover:bg-pea-darker/60 text-pea-text'
+                  ? 'bg-blue-900/45 text-pea-bright'
+                  : 'hover:bg-pea-hover/70 text-pea-text'
               } ${colorBorder} ${isChild ? 'pl-6' : ''} ${layer.clippingMask ? 'pl-7' : ''}`}
             >
               {/* Clipping mask arrow indicator */}
@@ -690,7 +692,9 @@ export const LayersPanel: React.FC = () => {
                   setLayerVisibility(layer.id, !layer.visible);
                 }}
                 className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright mr-1 touch-manipulation"
-                title={layer.visible ? 'Hide Layer' : 'Show Layer'}
+                title={layer.visible ? 'Hide layer' : 'Show layer'}
+                aria-label={`${layer.visible ? 'Hide' : 'Show'} ${layer.name}`}
+                aria-pressed={layer.visible}
               >
                 {layer.visible ? <Eye size={14} /> : <EyeOff size={14} className="opacity-40" />}
               </button>
@@ -702,7 +706,9 @@ export const LayersPanel: React.FC = () => {
                   setLayerLocked(layer.id, !layer.locked);
                 }}
                 className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright mr-1 touch-manipulation"
-                title={layer.locked ? 'Unlock Layer' : 'Lock Layer'}
+                title={layer.locked ? 'Unlock layer' : 'Lock layer so it cannot be changed'}
+                aria-label={`${layer.locked ? 'Unlock' : 'Lock'} ${layer.name}`}
+                aria-pressed={layer.locked}
               >
                 {layer.locked ? (
                   <Lock size={12} className="text-amber-400" />
@@ -725,7 +731,7 @@ export const LayersPanel: React.FC = () => {
                       selectLayer(layer.id);
                       setLayerEditingTarget(layer.id, 'layer');
                     }}
-                    title="Edit Layer Pixels"
+                    title="Edit the layer"
                     className="cursor-pointer"
                   >
                     <LayerThumbnail layer={layer} />
@@ -739,7 +745,7 @@ export const LayersPanel: React.FC = () => {
                         selectLayer(layer.id);
                         setLayerEditingTarget(layer.id, 'mask');
                       }}
-                      title="Edit Layer Mask (Black hides, White reveals)"
+                      title="Edit the mask. Black hides, white shows"
                       className="cursor-pointer flex items-center"
                     >
                       <Link2 size={10} className="text-pea-text/50 mr-0.5" />
@@ -750,8 +756,7 @@ export const LayersPanel: React.FC = () => {
               )}
 
               {/* Title & Stats */}
-              <span className="flex-1 truncate text-xs">
-                {layer.type === 'adjustment' && '[Adj] '}
+              <span className="flex-1 min-w-0 truncate text-xs" title={layer.type === 'adjustment' ? 'Adjustment layer' : undefined}>
                 {layer.name}
               </span>
               {(layer.styles?.dropShadow?.enabled ||
@@ -760,7 +765,7 @@ export const LayersPanel: React.FC = () => {
                 layer.styles?.outerGlow?.enabled) && (
                 <span
                   className="text-ui-xs font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1"
-                  title="Active Layer Styles"
+                  title="Active layer styles"
                 >
                   fx
                 </span>
@@ -787,7 +792,7 @@ export const LayersPanel: React.FC = () => {
           <button
             onClick={moveLayerUp}
             disabled={activeIndex >= layers.length - 1}
-            title="Move Layer Up"
+            title="Move layer up"
             className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
           >
             <ChevronUp size={14} />
@@ -795,7 +800,7 @@ export const LayersPanel: React.FC = () => {
           <button
             onClick={moveLayerDown}
             disabled={activeIndex <= 0}
-            title="Move Layer Down"
+            title="Move layer down"
             className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-25"
           >
             <ChevronDown size={14} />
@@ -807,7 +812,7 @@ export const LayersPanel: React.FC = () => {
           <button
             onClick={() => openModal('layer-styles')}
             disabled={!activeLayer}
-            title="Layer Styles / Blending Options (fx)"
+            title="Layer style: shadow, outline and more"
             className="px-1.5 py-0.5 text-pea-text hover:text-pea-accent hover:bg-pea-hover rounded-xs font-mono font-bold text-xs disabled:opacity-25"
           >
             fx
@@ -817,7 +822,7 @@ export const LayersPanel: React.FC = () => {
           <button
             onClick={() => activeLayer && addLayerMask(activeLayer.id)}
             disabled={!activeLayer || Boolean(activeLayer.maskCanvas) || activeLayer.isGroup}
-            title="Add Layer Mask"
+            title="Add layer mask"
             className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <CircleDot size={13} />
@@ -831,10 +836,10 @@ export const LayersPanel: React.FC = () => {
               store.openContextMenu({
                 x: rect.left,
                 y: Math.max(10, rect.top - 240),
-                title: 'New Adjustment Layer',
+                title: 'New adjustment layer',
                 items: [
                   {
-                    label: 'Brightness / Contrast',
+                    label: 'Brightness / contrast',
                     onClick: () => addAdjustmentLayer('brightness-contrast', { brightness: 15, contrast: 15 }),
                   },
                   {
@@ -853,7 +858,7 @@ export const LayersPanel: React.FC = () => {
                     onClick: () => addAdjustmentLayer('curves', {}),
                   },
                   {
-                    label: 'Hue / Saturation',
+                    label: 'Hue / saturation',
                     onClick: () => addAdjustmentLayer('hue-saturation', { hue: 0, saturation: 20 }),
                   },
                   {
@@ -861,7 +866,7 @@ export const LayersPanel: React.FC = () => {
                     onClick: () => addAdjustmentLayer('invert'),
                   },
                   {
-                    label: 'Black & White',
+                    label: 'Black & white',
                     onClick: () => addAdjustmentLayer('black-white'),
                   },
                   {
@@ -880,7 +885,7 @@ export const LayersPanel: React.FC = () => {
               });
             }}
             disabled={!activeLayer}
-            title="New Adjustment Layer"
+            title="New adjustment layer"
             className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <Contrast size={13} />
@@ -889,7 +894,7 @@ export const LayersPanel: React.FC = () => {
           {/* New Folder / Group */}
           <button
             onClick={() => createLayerGroup()}
-            title="New Folder / Group (Ctrl+G)"
+            title="New group (Ctrl+G)"
             className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
           >
             <FolderPlus size={13} />
@@ -897,7 +902,7 @@ export const LayersPanel: React.FC = () => {
 
           <button
             onClick={() => addLayer()}
-            title="Create New Layer"
+            title="Create new layer"
             className="p-1.5 sm:p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs"
           >
             <Plus size={14} />
@@ -912,7 +917,7 @@ export const LayersPanel: React.FC = () => {
               }
             }}
             disabled={layers.length <= 1}
-            title={selectedLayerIds.length > 1 ? `Delete ${selectedLayerIds.length} Selected Layers` : 'Delete Layer'}
+            title={selectedLayerIds.length > 1 ? `Delete ${selectedLayerIds.length} selected layers` : 'Delete layer'}
             className="p-1.5 sm:p-1 text-pea-text hover:text-red-400 hover:bg-pea-hover rounded-xs disabled:opacity-30"
           >
             <Trash2 size={13} />

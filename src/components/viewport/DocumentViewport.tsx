@@ -217,7 +217,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               state.document.width,
               state.document.height
             );
-            state.commitSelection('Polygonal Lasso');
+            state.commitSelection('Polygonal lasso');
           }
           return [];
         });
@@ -542,7 +542,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           store.document.width,
           store.document.height
         );
-        store.commitSelection('Magic Wand');
+        store.commitSelection('Magic wand');
         showToast(`Selected ${selBox.width}×${selBox.height}px region (Press Del to clear)`);
       } else {
         showToast('No matching color region found');
@@ -632,7 +632,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.bucket.setSelectionMask(store.selectionMask);
       toolsRef.current.bucket.fill(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Paint Bucket');
+      store.pushHistory('Paint bucket');
       return;
     }
 
@@ -806,7 +806,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               store.document.width,
               store.document.height
             );
-            store.commitSelection('Polygonal Lasso');
+            store.commitSelection('Polygonal lasso');
             setLassoPoints([]);
             setIsToolActive(false);
             return;
@@ -1232,13 +1232,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
-      pushPaintHistory('Brush Tool');
+      pushPaintHistory('Brush tool');
     } else if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.onPointerUp(activeLayer);
-      pushPaintHistory('Eraser Tool');
+      pushPaintHistory('Eraser tool');
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerUp(activeLayer);
-      pushPaintHistory('Spot Healing Brush');
+      pushPaintHistory('Spot healing brush');
     } else if (store.activeTool === 'quick-selection') {
       toolsRef.current.quickSelection.quickSelectUp(
         docPos,
@@ -1247,7 +1247,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.selectionMask
       );
       useEditorStore.setState({ selectionMask: store.selectionMask });
-      store.pushHistory('Quick Selection');
+      store.pushHistory('Quick selection');
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
       const label =
@@ -1268,12 +1268,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       pushPaintHistory(label);
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
-      pushPaintHistory('Clone Stamp');
+      pushPaintHistory('Clone stamp');
     } else if (store.activeTool === 'patch') {
       const committed = toolsRef.current.patch.commitPatch(activeLayer, store.selectionMask, store.document.width, store.document.height);
       if (committed) {
         useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Patch Tool');
+        store.pushHistory('Patch tool');
       }
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
@@ -1288,7 +1288,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.gradient.reset();
       setGradientLine(null);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Gradient Tool');
+      store.pushHistory('Gradient tool');
     } else if (store.activeTool === 'pen') {
       toolsRef.current.pen.onPointerUp(activeLayer);
       store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
@@ -1306,7 +1306,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      store.commitSelection('Rectangular Marquee');
+      store.commitSelection('Rectangular marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
       const draft = new SelectionMask();
@@ -1322,7 +1322,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      store.commitSelection('Elliptical Marquee');
+      store.commitSelection('Elliptical marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
       const draft = new SelectionMask();
@@ -1481,7 +1481,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         y: e.clientY,
         items: [
           {
-            label: 'Apply Transform',
+            label: 'Apply transform',
             shortcut: 'Enter',
             onClick: () => {
               state.commitTransform();
@@ -1489,7 +1489,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Cancel Transform',
+            label: 'Cancel transform',
             shortcut: 'Esc',
             onClick: () => {
               state.cancelTransform();
@@ -1506,7 +1506,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Rotate 90° Clockwise',
+            label: 'Rotate 90° clockwise',
             onClick: () => {
               state.updateTransform({
                 rotation: (state.transformState.rotation || 0) + Math.PI / 2,
@@ -1514,7 +1514,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Rotate 90° Counter-Clockwise',
+            label: 'Rotate 90° counterclockwise',
             onClick: () => {
               state.updateTransform({
                 rotation: (state.transformState.rotation || 0) - Math.PI / 2,
@@ -1523,7 +1523,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Flip Horizontal',
+            label: 'Flip horizontal',
             onClick: () => {
               state.updateTransform({
                 scaleX: -(state.transformState.scaleX || 1),
@@ -1531,7 +1531,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Flip Vertical',
+            label: 'Flip vertical',
             onClick: () => {
               state.updateTransform({
                 scaleY: -(state.transformState.scaleY || 1),
@@ -1568,7 +1568,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             onClick: () => {
               state.selectionMask.invert(state.document.width, state.document.height);
               useEditorStore.setState({ selectionMask: state.selectionMask, isDirty: true });
-              state.pushHistory('Inverse Selection');
+              state.pushHistory('Inverse selection');
             },
           },
           {
@@ -1577,7 +1577,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !hasSel,
             onClick: () => {
               state.openPromptModal({
-                title: 'Feather Selection',
+                title: 'Feather selection',
                 label: 'Feather radius in pixels (1 - 50):',
                 defaultValue: '5',
                 confirmText: 'Feather',
@@ -1586,17 +1586,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   const cur = useEditorStore.getState();
                   cur.selectionMask.feather(px, cur.document.width, cur.document.height);
                   useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                  cur.pushHistory(`Feather Selection (${px}px)`);
+                  cur.pushHistory(`Feather selection (${px}px)`);
                 },
               });
             },
           },
           {
-            label: 'Expand / Contract...',
+            label: 'Expand or contract…',
             disabled: !hasSel,
             onClick: () => {
               state.openPromptModal({
-                title: 'Expand or Contract Selection',
+                title: 'Expand or contract selection',
                 label: 'Enter pixels (e.g. 5 to Expand, -5 to Contract):',
                 defaultValue: '5',
                 confirmText: 'Apply',
@@ -1607,11 +1607,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   if (px > 0) {
                     const clamped = Math.min(100, px);
                     cur.selectionMask.expand(clamped, cur.document.width, cur.document.height);
-                    cur.pushHistory(`Expand Selection (${clamped}px)`);
+                    cur.pushHistory(`Expand selection (${clamped}px)`);
                   } else {
                     const clamped = Math.min(100, Math.abs(px));
                     cur.selectionMask.contract(clamped, cur.document.width, cur.document.height);
-                    cur.pushHistory(`Contract Selection (${clamped}px)`);
+                    cur.pushHistory(`Contract selection (${clamped}px)`);
                   }
                   useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                 },
@@ -1626,7 +1626,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Border...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Border Selection',
+                    title: 'Border selection',
                     label: 'Border width in pixels (1 - 50):',
                     defaultValue: '4',
                     confirmText: 'Apply',
@@ -1635,7 +1635,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.border(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Border Selection (${px}px)`);
+                      cur.pushHistory(`Border selection (${px}px)`);
                     },
                   });
                 },
@@ -1644,7 +1644,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Smooth...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Smooth Selection',
+                    title: 'Smooth selection',
                     label: 'Sample radius in pixels (1 - 5):',
                     defaultValue: '2',
                     confirmText: 'Smooth',
@@ -1653,7 +1653,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.smooth(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Smooth Selection (${px}px)`);
+                      cur.pushHistory(`Smooth selection (${px}px)`);
                     },
                   });
                 },
@@ -1662,7 +1662,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Expand...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Expand Selection',
+                    title: 'Expand selection',
                     label: 'Expand by (pixels):',
                     defaultValue: '5',
                     confirmText: 'Expand',
@@ -1671,7 +1671,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.expand(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Expand Selection (${px}px)`);
+                      cur.pushHistory(`Expand selection (${px}px)`);
                     },
                   });
                 },
@@ -1680,7 +1680,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Contract...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Contract Selection',
+                    title: 'Contract selection',
                     label: 'Contract by (pixels):',
                     defaultValue: '5',
                     confirmText: 'Contract',
@@ -1689,7 +1689,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.contract(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Contract Selection (${px}px)`);
+                      cur.pushHistory(`Contract selection (${px}px)`);
                     },
                   });
                 },
@@ -1699,7 +1699,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 shortcut: 'Shift+F6',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Feather Selection',
+                    title: 'Feather selection',
                     label: 'Feather radius in pixels (1 - 50):',
                     defaultValue: '5',
                     confirmText: 'Feather',
@@ -1708,7 +1708,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.feather(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Feather Selection (${px}px)`);
+                      cur.pushHistory(`Feather selection (${px}px)`);
                     },
                   });
                 },
@@ -1716,7 +1716,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ],
           },
           {
-            label: 'Refine Edge...',
+            label: 'Refine edges…',
             disabled: !hasSel,
             onClick: () => {
               // Real refine pass instead of a placeholder: smooth the outline,
@@ -1724,13 +1724,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               state.selectionMask.smooth(2, state.document.width, state.document.height);
               state.selectionMask.feather(2, state.document.width, state.document.height);
               useEditorStore.setState({ selectionMask: state.selectionMask });
-              state.pushHistory('Refine Edge (smooth 2px + feather 2px)');
+              state.pushHistory('Refine edge (smooth 2px + feather 2px)');
               showToast('Refined selection edges (smooth 2px, feather 2px)');
             },
           },
           { divider: true },
           {
-            label: 'Save Selection',
+            label: 'Save selection',
             disabled: !hasSel,
             onClick: () => {
               const saved = state.saveSelection();
@@ -1756,7 +1756,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           ...(state.savedSelections.length > 0
             ? [
                 {
-                  label: 'Delete Saved Selection',
+                  label: 'Delete saved selection',
                   submenu: state.savedSelections.map((selection) => ({
                     label: selection.name,
                     onClick: () => {
@@ -1768,7 +1768,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               ]
             : []),
           {
-            label: 'Make Work Path',
+            label: 'Turn selection into a path',
             disabled: !hasSel,
             onClick: () => {
               state.makeWorkPathFromSelection();
@@ -1777,7 +1777,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Layer Via Copy',
+            label: 'New layer from copied selection',
             shortcut: 'Ctrl+J',
             disabled: !activeLayer,
             onClick: () => {
@@ -1786,7 +1786,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Layer Via Cut',
+            label: 'New layer from cut selection',
             shortcut: 'Ctrl+Shift+J',
             disabled: !activeLayer || activeLayer.locked || !hasSel,
             onClick: () => {
@@ -1795,7 +1795,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'New Layer',
+            label: 'New layer',
             onClick: () => {
               const layer = state.addLayer();
               showToast(`New Layer added: ${layer.name}`);
@@ -1803,13 +1803,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Free Transform',
+            label: 'Free transform',
             shortcut: 'Ctrl+Alt+T',
             disabled: !activeLayer,
             onClick: () => activeLayer && state.startTransform(),
           },
           {
-            label: 'Transform Selection',
+            label: 'Transform selection',
             disabled: !hasSel,
             onClick: () => {
               state.startTransformSelection();
@@ -1821,7 +1821,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !activeLayer || activeLayer.locked,
             onClick: () => {
               state.openPromptModal({
-                title: 'Fill Selection',
+                title: 'Fill selection',
                 label: 'Enter Hex color (#rrggbb) or "white" / "black":',
                 defaultValue: state.foregroundColor,
                 confirmText: 'Fill',
@@ -1836,7 +1836,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !activeLayer || activeLayer.locked || !hasSel,
             onClick: () => {
               state.openPromptModal({
-                title: 'Stroke Selection',
+                title: 'Stroke selection',
                 label: 'Stroke width in pixels (1 - 50):',
                 defaultValue: '3',
                 confirmText: 'Stroke',
@@ -1883,7 +1883,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const menuItems: ContextMenuItem[] = [];
 
       if (hitLayers.length > 0) {
-        menuItems.push({ header: true, label: 'Select Layer' });
+        menuItems.push({ header: true, label: 'Select layer' });
         hitLayers.forEach((l) => {
           menuItems.push({
             label: l.name,
@@ -1899,7 +1899,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         {
           label: isMultiSelected
             ? `Duplicate ${state.selectedLayerIds.length} Layers`
-            : 'Duplicate Layer',
+            : 'Duplicate layer',
           shortcut: 'Ctrl+J',
           disabled: !activeLayer,
           onClick: () => {
@@ -1910,7 +1910,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         {
           label: isMultiSelected
             ? `Delete ${state.selectedLayerIds.length} Layers`
-            : 'Delete Layer',
+            : 'Delete layer',
           shortcut: 'Del',
           disabled: state.layers.length <= 1,
           onClick: () => {
@@ -1922,7 +1922,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         {
           label: isMultiSelected
             ? `Merge Selected (${state.selectedLayerIds.length})`
-            : 'Merge Down',
+            : 'Merge down',
           shortcut: 'Ctrl+E',
           disabled: isMultiSelected
             ? state.selectedLayerIds.length < 2
@@ -1933,19 +1933,19 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
         },
         {
-          label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+          label: activeLayer?.locked ? 'Unlock layer' : 'Lock layer',
           disabled: !activeLayer,
           onClick: () => activeLayer && state.setLayerLocked(activeLayer.id, !activeLayer.locked),
         },
         { divider: true },
         {
-          label: 'Clear Layer Content',
+          label: 'Clear layer content',
           disabled: !activeLayer || activeLayer.locked,
           onClick: () => {
             if (activeLayer && !activeLayer.locked) {
               activeLayer.clear();
               useEditorStore.setState({ layers: [...state.layers] });
-              state.pushHistory('Clear Layer');
+              state.pushHistory('Clear layer');
             }
           },
         }
@@ -1965,7 +1965,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       state.openContextMenu({
         x: e.clientX,
         y: e.clientY,
-        title: 'View Navigation',
+        title: 'View navigation',
         items: [
           {
             label: 'Fit to 100%',
@@ -1976,7 +1976,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Fit to Window',
+            label: 'Fit to window',
             shortcut: 'Ctrl+0',
             onClick: () => {
               state.setZoom(0.85);
@@ -1985,12 +1985,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Zoom In',
+            label: 'Zoom in',
             shortcut: 'Ctrl++',
             onClick: () => state.setZoom(state.zoom * 1.25),
           },
           {
-            label: 'Zoom Out',
+            label: 'Zoom out',
             shortcut: 'Ctrl+-',
             onClick: () => state.setZoom(state.zoom / 1.25),
           },
@@ -2006,38 +2006,38 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       title: activeLayer ? `Layer: ${activeLayer.name}` : 'Canvas',
       items: [
         {
-          label: 'Duplicate Layer',
+          label: 'Duplicate layer',
           shortcut: 'Ctrl+J',
           disabled: !activeLayer,
           onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
         },
         {
-          label: 'Delete Layer',
+          label: 'Delete layer',
           shortcut: 'Del',
           disabled: state.layers.length <= 1,
           onClick: () => activeLayer && state.deleteLayer(activeLayer.id),
         },
         { divider: true },
         {
-          label: 'Merge Down',
+          label: 'Merge down',
           shortcut: 'Ctrl+E',
           disabled: state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
           onClick: () => activeLayer && state.mergeDown(activeLayer.id),
         },
         {
-          label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+          label: activeLayer?.locked ? 'Unlock layer' : 'Lock layer',
           disabled: !activeLayer,
           onClick: () => activeLayer && state.setLayerLocked(activeLayer.id, !activeLayer.locked),
         },
         { divider: true },
         {
-          label: 'Clear Layer Content',
+          label: 'Clear layer content',
           disabled: !activeLayer || activeLayer.locked,
           onClick: () => {
             if (activeLayer && !activeLayer.locked) {
               activeLayer.clear();
               useEditorStore.setState({ layers: [...state.layers] });
-              state.pushHistory('Clear Layer');
+              state.pushHistory('Clear layer');
             }
           },
         },

@@ -154,7 +154,7 @@ export const ColorPanel: React.FC = () => {
             <button
               type="button"
               onClick={swapColors}
-              title="Swap Colors (X)"
+              title="Swap colors (X)"
               className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-ui-xs text-pea-bright rounded-2xs cursor-pointer"
             >
               ⇄
@@ -173,13 +173,13 @@ export const ColorPanel: React.FC = () => {
             onClick={() => openColorPicker(activeTarget)}
             className="text-ui-xs text-pea-accent hover:underline text-left cursor-pointer font-medium"
           >
-            Color Picker...
+            Color picker...
           </button>
         </div>
 
         {/* Active Target Indicator & Hex */}
         <div className="w-24">
-          <span className="block text-ui-xs text-pea-text/60 uppercase font-semibold">
+          <span className="block text-ui-xs text-pea-text/60 font-semibold">
             {activeTarget === 'foreground' ? 'Foreground' : 'Background'}
           </span>
           <input
@@ -193,8 +193,8 @@ export const ColorPanel: React.FC = () => {
 
       {/* Real-time RGB Sliders */}
       <div className="space-y-2">
-        <span className="block text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider">
-          RGB Sliders
+        <span className="block text-ui-xs text-pea-text/70 font-semibold">
+          RGB sliders
         </span>
 
         {/* Red Slider */}
@@ -273,16 +273,16 @@ export const ColorPanel: React.FC = () => {
       {/* Smart Document Palette Extractor */}
       <div className="space-y-2 pt-2 border-t border-pea-border/50">
         <div className="flex items-center justify-between">
-          <span className="text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider flex items-center space-x-1">
+          <span className="text-ui-xs text-pea-text/70 font-semibold flex items-center space-x-1">
             <Pipette size={11} className="text-sky-400" />
-            <span>Document Palette</span>
+            <span>Document palette</span>
           </span>
           <button
             type="button"
             onClick={handleExtractPalette}
             className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-sky-400 border border-pea-border hover:border-sky-400/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
           >
-            Extract Palette
+            Extract palette
           </button>
         </div>
 
@@ -321,7 +321,7 @@ export const ColorPanel: React.FC = () => {
           </div>
         ) : (
           <div className="text-ui-xs text-pea-text/60 italic bg-pea-darkest/30 p-2 rounded-2xs text-center border border-dashed border-pea-border/60">
-            Click "Extract Palette" to grab dominant colors from artwork
+            Click "Extract palette" to grab dominant colors from artwork
           </div>
         )}
       </div>
@@ -329,8 +329,8 @@ export const ColorPanel: React.FC = () => {
       {/* Preset & Custom Swatches Palette */}
       <div className="space-y-2 pt-2 border-t border-pea-border/50">
         <div className="flex items-center justify-between">
-          <span className="text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider">
-            Preset Swatches
+          <span className="text-ui-xs text-pea-text/70 font-semibold">
+            Preset swatches
           </span>
           <button
             type="button"
@@ -339,7 +339,7 @@ export const ColorPanel: React.FC = () => {
             className="flex items-center space-x-0.5 text-ui-xs text-pea-accent hover:underline cursor-pointer"
           >
             <Plus size={10} />
-            <span>Add Swatch</span>
+            <span>Add swatch</span>
           </button>
         </div>
 

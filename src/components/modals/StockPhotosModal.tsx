@@ -73,7 +73,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Nature & Landscapes
   {
     id: 'nature-1',
-    title: 'Alpine Mountain Horizon',
+    title: 'Alpine mountain horizon',
     author: 'PhotoEditooo',
     category: 'Nature',
     thumbUrl: '/stock/alpine-horizon.jpg',
@@ -85,7 +85,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   },
   {
     id: 'nature-2',
-    title: 'Misty Pine Ridge',
+    title: 'Misty pine ridge',
     author: 'PhotoEditooo',
     category: 'Nature',
     thumbUrl: '/stock/misty-pine-ridge.jpg',
@@ -97,7 +97,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   },
   {
     id: 'nature-3',
-    title: 'Coastal Sunset Seascape',
+    title: 'Coastal sunset seascape',
     author: 'PhotoEditooo',
     category: 'Nature',
     thumbUrl: '/stock/coastal-sunset.jpg',
@@ -111,7 +111,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Urban & Architecture
   {
     id: 'urban-1',
-    title: 'Neon Skyline Twilight',
+    title: 'Neon skyline twilight',
     author: 'PhotoEditooo',
     category: 'Urban',
     thumbUrl: '/stock/neon-skyline.jpg',
@@ -123,7 +123,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   },
   {
     id: 'urban-2',
-    title: 'Brutalist Concrete Arch',
+    title: 'Brutalist concrete arch',
     author: 'PhotoEditooo',
     category: 'Urban',
     thumbUrl: '/stock/brutalist-arch.jpg',
@@ -137,7 +137,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Portraits & People
   {
     id: 'portrait-1',
-    title: 'Studio Portrait Silhouette Backdrop',
+    title: 'Studio portrait silhouette backdrop',
     author: 'PhotoEditooo',
     category: 'Portraits',
     thumbUrl: '/stock/studio-portrait-backdrop.jpg',
@@ -149,7 +149,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   },
   {
     id: 'portrait-2',
-    title: 'Editorial Warm Studio Lighting',
+    title: 'Editorial warm studio lighting',
     author: 'PhotoEditooo',
     category: 'Portraits',
     thumbUrl: '/stock/editorial-warm-studio.jpg',
@@ -163,7 +163,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Textures & Patterns
   {
     id: 'texture-1',
-    title: 'Matte Granite Stone Texture',
+    title: 'Matte granite stone texture',
     author: 'PhotoEditooo',
     category: 'Textures',
     thumbUrl: '/stock/matte-stone-texture.jpg',
@@ -177,7 +177,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Tech & Cyberpunk
   {
     id: 'tech-1',
-    title: 'Circuit Grid Microchip Tech',
+    title: 'Circuit grid microchip tech',
     author: 'PhotoEditooo',
     category: 'Tech',
     thumbUrl: '/stock/circuit-grid-tech.jpg',
@@ -191,7 +191,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Studio & Minimalist
   {
     id: 'studio-1',
-    title: 'Minimal Product Plinth',
+    title: 'Minimal product plinth',
     author: 'PhotoEditooo',
     category: 'Studio',
     thumbUrl: '/stock/minimal-product-plinth.jpg',
@@ -205,7 +205,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Space & Cosmos
   {
     id: 'space-1',
-    title: 'Deep Space Cosmic Nebula',
+    title: 'Deep Space cosmic nebula',
     author: 'PhotoEditooo',
     category: 'Space',
     thumbUrl: '/stock/deep-space-nebula.jpg',
@@ -219,7 +219,7 @@ export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Abstract & 3D Art
   {
     id: 'abstract-1',
-    title: 'Fluid Gradient Holographic Mesh',
+    title: 'Fluid gradient holographic mesh',
     author: 'PhotoEditooo',
     category: 'Abstract',
     thumbUrl: '/stock/fluid-gradient-mesh.jpg',
@@ -445,7 +445,7 @@ export const StockPhotosModal: React.FC = () => {
         setStatusMessage(`Loaded ${more.length} more HD photos`);
         setTimeout(() => setStatusMessage(null), 2200);
       } else {
-        setStatusMessage('No more photos for this query — try Refresh New');
+        setStatusMessage('No more photos for this search. Click Refresh to start over.');
         setTimeout(() => setStatusMessage(null), 2500);
       }
     } catch {
@@ -496,7 +496,7 @@ export const StockPhotosModal: React.FC = () => {
       setStatusMessage(`Loading ${photo.title}...`);
       await runWithProgress(
         {
-          label: 'Downloading Stock Photo',
+          label: 'Downloading stock photo',
           detail: `Fetching ${photo.title} (HD)…`,
           percent: 30,
           completeDetail: 'Photo ready',
@@ -537,7 +537,7 @@ export const StockPhotosModal: React.FC = () => {
       setStatusMessage(`Inserting ${photo.title} as layer...`);
       await runWithProgress(
         {
-          label: 'Inserting Stock Photo',
+          label: 'Inserting stock photo',
           detail: `Downloading ${photo.title}…`,
           percent: 30,
           completeDetail: 'Layer inserted',
@@ -567,7 +567,7 @@ export const StockPhotosModal: React.FC = () => {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Stock Photos Search"
+      aria-label="Stock photos search"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none touch-manipulation"
       onClick={() => openModal(null)}
     >
@@ -584,7 +584,7 @@ export const StockPhotosModal: React.FC = () => {
             </div>
             <div>
               <h2 className="text-ui-lg font-semibold text-pea-bright">
-                Stock Photos
+                Stock photos
               </h2>
               <p className="text-ui-xs text-pea-text/70">
                 Search royalty-free photos. Open one as a project or add it as a layer.
@@ -768,7 +768,7 @@ export const StockPhotosModal: React.FC = () => {
                           className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
-                          <span>Open as Project</span>
+                          <span>Open as project</span>
                         </button>
                         <button
                           disabled={isLoading}
@@ -776,7 +776,7 @@ export const StockPhotosModal: React.FC = () => {
                           className="w-full py-1.5 px-2 bg-pea-darker/90 hover:bg-pea-hover text-pea-bright border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <PlusSquare size={12} />
-                          <span>Insert as Layer</span>
+                          <span>Insert as layer</span>
                         </button>
                       </div>
                     </div>

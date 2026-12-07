@@ -1,6 +1,7 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ToolType } from '../../types/editor';
+import { TOOL_INFO } from '../../config/toolInfo';
 import {
   Move,
   SquareDashed,
@@ -32,7 +33,16 @@ export interface ToolItem {
   hotkey: string;
   icon: React.ReactNode;
   hasSubTools?: boolean;
+  /** 0 select, 1 retouch and paint, 2 draw, 3 navigate. The dock puts a divider between groups. */
+  group?: number;
 }
+
+const TOOL_GROUP: Partial<Record<ToolType, number>> = {
+  move: 0, 'marquee-rect': 0, lasso: 0, 'magic-wand': 0, 'quick-selection': 0, crop: 0,
+  eyedropper: 1, healing: 1, patch: 1, brush: 1, 'clone-stamp': 1, eraser: 1, dodge: 1, blur: 1, gradient: 1,
+  pen: 2, text: 2, 'shape-rect': 2,
+  hand: 3, zoom: 3,
+};
 
 const GradientIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -47,37 +57,41 @@ const GradientIcon: React.FC<{ size?: number }> = ({ size = 15 }) => (
 );
 
 export function getToolItems(activeTool: ToolType, iconSize = 15): ToolItem[] {
+  return buildToolItems(activeTool, iconSize).map((item) => {
+    // Show the sub-tool that is active (e.g. Burn inside the Dodge group) by its own name.
+    const shown = isToolItemActive(item.id, activeTool) ? activeTool : item.id;
+    return { ...item, label: TOOL_INFO[shown].name, group: TOOL_GROUP[item.id] ?? 0 };
+  });
+}
+
+/** Labels here are placeholders: getToolItems replaces them with TOOL_INFO names. */
+function buildToolItems(activeTool: ToolType, iconSize: number): ToolItem[] {
   return [
-    { id: 'move', label: 'Move Tool', hotkey: 'V', icon: <Move size={iconSize} /> },
-    { id: 'marquee-rect', label: 'Marquee Selection', hotkey: 'M', icon: <SquareDashed size={iconSize} />, hasSubTools: true },
-    { id: 'lasso', label: 'Lasso Selection', hotkey: 'L', icon: <Lasso size={iconSize} /> },
+    { id: 'move', label: '', hotkey: 'V', icon: <Move size={iconSize} /> },
+    { id: 'marquee-rect', label: '', hotkey: 'M', icon: <SquareDashed size={iconSize} />, hasSubTools: true },
+    { id: 'lasso', label: '', hotkey: 'L', icon: <Lasso size={iconSize} /> },
     {
       id: activeTool === 'quick-selection' ? 'quick-selection' : 'magic-wand',
-      label: activeTool === 'quick-selection' ? 'Quick Selection Tool' : 'Magic Wand Tool',
+      label: '',
       hotkey: 'W',
       icon: <Wand2 size={iconSize} />,
       hasSubTools: true,
     },
-    { id: 'crop', label: 'Crop Tool', hotkey: 'C', icon: <Crop size={iconSize} /> },
-    { id: 'eyedropper', label: 'Eyedropper', hotkey: 'I', icon: <Pipette size={iconSize} /> },
+    { id: 'crop', label: '', hotkey: 'C', icon: <Crop size={iconSize} /> },
+    { id: 'eyedropper', label: '', hotkey: 'I', icon: <Pipette size={iconSize} /> },
     {
       id: activeTool === 'patch' ? 'patch' : 'healing',
-      label: activeTool === 'patch' ? 'Patch Tool' : 'Spot Healing Brush',
+      label: '',
       hotkey: 'J',
       icon: <Bandage size={iconSize} />,
       hasSubTools: true,
     },
-    { id: 'brush', label: 'Brush Tool', hotkey: 'B', icon: <Paintbrush size={iconSize} />, hasSubTools: true },
-    { id: 'clone-stamp', label: 'Clone Stamp', hotkey: 'S', icon: <Stamp size={iconSize} /> },
-    { id: 'eraser', label: 'Eraser Tool', hotkey: 'E', icon: <Eraser size={iconSize} /> },
+    { id: 'brush', label: '', hotkey: 'B', icon: <Paintbrush size={iconSize} />, hasSubTools: true },
+    { id: 'clone-stamp', label: '', hotkey: 'S', icon: <Stamp size={iconSize} /> },
+    { id: 'eraser', label: '', hotkey: 'E', icon: <Eraser size={iconSize} /> },
     {
       id: 'dodge',
-      label:
-        activeTool === 'burn'
-          ? 'Burn Tool'
-          : activeTool === 'sponge'
-          ? 'Sponge Tool'
-          : 'Dodge Tool',
+      label: '',
       hotkey: 'O',
       icon:
         activeTool === 'burn' ? (
@@ -91,12 +105,7 @@ export function getToolItems(activeTool: ToolType, iconSize = 15): ToolItem[] {
     },
     {
       id: 'blur',
-      label:
-        activeTool === 'sharpen'
-          ? 'Sharpen Tool'
-          : activeTool === 'smudge'
-          ? 'Smudge Tool'
-          : 'Blur Tool',
+      label: '',
       hotkey: 'R',
       icon:
         activeTool === 'sharpen' ? (
@@ -110,29 +119,22 @@ export function getToolItems(activeTool: ToolType, iconSize = 15): ToolItem[] {
     },
     {
       id: 'gradient',
-      label: activeTool === 'paint-bucket' ? 'Paint Bucket Tool' : 'Gradient Tool',
+      label: '',
       hotkey: 'G',
       icon: activeTool === 'paint-bucket' ? <PaintBucket size={iconSize} /> : <GradientIcon size={iconSize} />,
       hasSubTools: true,
     },
-    { id: 'pen', label: 'Pen Tool', hotkey: 'P', icon: <PenIcon size={iconSize} /> },
-    { id: 'text', label: 'Type Tool', hotkey: 'T', icon: <Type size={iconSize} /> },
+    { id: 'pen', label: '', hotkey: 'P', icon: <PenIcon size={iconSize} /> },
+    { id: 'text', label: '', hotkey: 'T', icon: <Type size={iconSize} /> },
     {
       id: 'shape-rect',
-      label:
-        activeTool === 'shape-ellipse'
-          ? 'Ellipse Shape'
-          : activeTool === 'shape-line'
-          ? 'Line Shape'
-          : activeTool === 'shape-custom'
-          ? 'Custom Shape Tool'
-          : 'Shape Tool',
+      label: '',
       hotkey: 'U',
       icon: activeTool === 'shape-custom' ? <Heart size={iconSize} /> : <Square size={iconSize} />,
       hasSubTools: true,
     },
-    { id: 'hand', label: 'Hand Tool', hotkey: 'H', icon: <Hand size={iconSize} />, hasSubTools: true },
-    { id: 'zoom', label: 'Zoom Tool', hotkey: 'Z', icon: <ZoomIn size={iconSize} /> },
+    { id: 'hand', label: '', hotkey: 'H', icon: <Hand size={iconSize} />, hasSubTools: true },
+    { id: 'zoom', label: '', hotkey: 'Z', icon: <ZoomIn size={iconSize} /> },
   ];
 }
 
@@ -160,217 +162,43 @@ export function resolveToolSelection(itemId: ToolType, activeTool: ToolType): To
   return itemId;
 }
 
+/** Each tool group's menu: its title and the tools in it, with their shortcut keys. */
+const TOOL_MENUS: { title: string; tools: [ToolType, string][] }[] = [
+  {
+    title: 'Selection tools',
+    tools: [['marquee-rect', 'M'], ['marquee-ellipse', 'M'], ['lasso', 'L'], ['magic-wand', 'W'], ['quick-selection', 'W']],
+  },
+  { title: 'Healing tools', tools: [['healing', 'J'], ['patch', 'J']] },
+  { title: 'Painting tools', tools: [['brush', 'B'], ['clone-stamp', 'S'], ['eraser', 'E']] },
+  { title: 'Lighten and darken', tools: [['dodge', 'O'], ['burn', 'O'], ['sponge', 'O']] },
+  { title: 'Blur and sharpen', tools: [['blur', 'R'], ['sharpen', 'R'], ['smudge', 'R']] },
+  { title: 'Fill tools', tools: [['gradient', 'G'], ['paint-bucket', 'G']] },
+  {
+    title: 'Shape tools',
+    tools: [['shape-rect', 'U'], ['shape-ellipse', 'U'], ['shape-line', 'U'], ['shape-custom', 'U']],
+  },
+  { title: 'Navigation tools', tools: [['hand', 'H'], ['zoom', 'Z']] },
+];
+
 /** Opens the tool-group menu at a screen position (desktop right-click & touch long-press). */
 export function openToolMenuAt(x: number, y: number, toolId: ToolType): void {
   const store = useEditorStore.getState();
+  const menu = TOOL_MENUS.find((m) => m.tools.some(([id]) => id === toolId));
 
-  if (toolId === 'healing' || toolId === 'patch') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Healing & Retouching',
-      items: [
-        {
-          label: 'Spot Healing Brush',
-          shortcut: 'J',
-          onClick: () => store.setActiveTool('healing'),
-        },
-        {
-          label: 'Patch Tool',
-          shortcut: 'J',
-          onClick: () => store.setActiveTool('patch'),
-        },
-      ],
-    });
+  if (!menu) {
+    store.setActiveTool(toolId);
     return;
   }
 
-  if (toolId === 'marquee-rect' || toolId === 'marquee-ellipse' || toolId === 'lasso' || toolId === 'magic-wand' || toolId === 'quick-selection') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Selection Tools',
-      items: [
-        {
-          label: 'Rectangular Marquee',
-          shortcut: 'M',
-          onClick: () => store.setActiveTool('marquee-rect'),
-        },
-        {
-          label: 'Elliptical Marquee',
-          shortcut: 'M',
-          onClick: () => store.setActiveTool('marquee-ellipse'),
-        },
-        {
-          label: 'Lasso Selection',
-          shortcut: 'L',
-          onClick: () => store.setActiveTool('lasso'),
-        },
-        {
-          label: 'Magic Wand Tool',
-          shortcut: 'W',
-          onClick: () => store.setActiveTool('magic-wand'),
-        },
-        {
-          label: 'Quick Selection Tool',
-          shortcut: 'W',
-          onClick: () => store.setActiveTool('quick-selection'),
-        },
-      ],
-    });
-    return;
-  }
-
-  if (toolId === 'brush' || toolId === 'clone-stamp' || toolId === 'eraser') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Painting & Erasing',
-      items: [
-        {
-          label: 'Brush Tool',
-          shortcut: 'B',
-          onClick: () => store.setActiveTool('brush'),
-        },
-        {
-          label: 'Clone Stamp Tool',
-          shortcut: 'S',
-          onClick: () => store.setActiveTool('clone-stamp'),
-        },
-        {
-          label: 'Eraser Tool',
-          shortcut: 'E',
-          onClick: () => store.setActiveTool('eraser'),
-        },
-      ],
-    });
-    return;
-  }
-
-  if (toolId === 'dodge' || toolId === 'burn' || toolId === 'sponge') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Toning Tools',
-      items: [
-        {
-          label: 'Dodge Tool (Lighten)',
-          shortcut: 'O',
-          onClick: () => store.setActiveTool('dodge'),
-        },
-        {
-          label: 'Burn Tool (Darken)',
-          shortcut: 'O',
-          onClick: () => store.setActiveTool('burn'),
-        },
-        {
-          label: 'Sponge Tool (Saturate / Desaturate)',
-          shortcut: 'O',
-          onClick: () => store.setActiveTool('sponge'),
-        },
-      ],
-    });
-    return;
-  }
-
-  if (toolId === 'blur' || toolId === 'sharpen' || toolId === 'smudge') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Focus & Smudge Tools',
-      items: [
-        {
-          label: 'Blur Tool',
-          shortcut: 'R',
-          onClick: () => store.setActiveTool('blur'),
-        },
-        {
-          label: 'Sharpen Tool',
-          shortcut: 'R',
-          onClick: () => store.setActiveTool('sharpen'),
-        },
-        {
-          label: 'Smudge Tool',
-          shortcut: 'R',
-          onClick: () => store.setActiveTool('smudge'),
-        },
-      ],
-    });
-    return;
-  }
-
-  if (toolId === 'gradient' || toolId === 'paint-bucket') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Gradient & Fill Tools',
-      items: [
-        {
-          label: 'Gradient Tool',
-          shortcut: 'G',
-          onClick: () => store.setActiveTool('gradient'),
-        },
-        {
-          label: 'Paint Bucket Tool',
-          shortcut: 'G',
-          onClick: () => store.setActiveTool('paint-bucket'),
-        },
-      ],
-    });
-    return;
-  }
-
-  if (toolId === 'shape-rect' || toolId.startsWith('shape-')) {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Shape Tools',
-      items: [
-        {
-          label: 'Rectangle Shape',
-          shortcut: 'U',
-          onClick: () => store.setActiveTool('shape-rect'),
-        },
-        {
-          label: 'Ellipse Shape',
-          shortcut: 'U',
-          onClick: () => store.setActiveTool('shape-ellipse'),
-        },
-        {
-          label: 'Line Shape',
-          shortcut: 'U',
-          onClick: () => store.setActiveTool('shape-line'),
-        },
-        {
-          label: 'Custom Shape Tool',
-          shortcut: 'U',
-          onClick: () => store.setActiveTool('shape-custom'),
-        },
-      ],
-    });
-    return;
-  }
-
-  if (toolId === 'hand' || toolId === 'zoom') {
-    store.openContextMenu({
-      x,
-      y,
-      title: 'Navigation Tools',
-      items: [
-        {
-          label: 'Hand Tool',
-          shortcut: 'H',
-          onClick: () => store.setActiveTool('hand'),
-        },
-        {
-          label: 'Zoom Tool',
-          shortcut: 'Z',
-          onClick: () => store.setActiveTool('zoom'),
-        },
-      ],
-    });
-    return;
-  }
-
-  store.setActiveTool(toolId);
+  store.openContextMenu({
+    x,
+    y,
+    title: menu.title,
+    items: menu.tools.map(([id, key]) => ({
+      label: TOOL_INFO[id].name,
+      shortcut: key,
+      checked: store.activeTool === id ? true : undefined,
+      onClick: () => store.setActiveTool(id),
+    })),
+  });
 }

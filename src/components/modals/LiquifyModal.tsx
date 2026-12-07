@@ -567,7 +567,7 @@ export const LiquifyModal: React.FC = () => {
         }
         activeLayer.invalidateRenderCache();
         useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-        pushHistory('Liquify & Warp');
+        pushHistory('Liquify & warp');
         notify('Liquify adjustments applied successfully', 'success');
       }
       openModal(null);
@@ -579,16 +579,16 @@ export const LiquifyModal: React.FC = () => {
   };
 
   const tools: { id: LiquifyToolType; label: string; icon: React.ReactNode }[] = [
-    { id: 'forward-warp', label: 'Forward Warp', icon: <Move size={13} /> },
+    { id: 'forward-warp', label: 'Forward warp', icon: <Move size={13} /> },
     { id: 'reconstruct', label: 'Reconstruct', icon: <RotateCcw size={13} /> },
     { id: 'smooth', label: 'Smooth', icon: <Sparkles size={13} /> },
-    { id: 'twirl-cw', label: 'Twirl Right', icon: <RotateCw size={13} /> },
-    { id: 'twirl-ccw', label: 'Twirl Left', icon: <RotateCcw size={13} /> },
+    { id: 'twirl-cw', label: 'Twirl right', icon: <RotateCw size={13} /> },
+    { id: 'twirl-ccw', label: 'Twirl left', icon: <RotateCcw size={13} /> },
     { id: 'pucker', label: 'Pucker', icon: <Shrink size={13} /> },
     { id: 'bloat', label: 'Bloat', icon: <Expand size={13} /> },
-    { id: 'push-left', label: 'Push Left', icon: <ArrowLeftRight size={13} /> },
-    { id: 'freeze', label: 'Freeze Mask', icon: <Shield size={13} /> },
-    { id: 'thaw', label: 'Thaw Mask', icon: <Shield size={13} className="text-red-400" /> },
+    { id: 'push-left', label: 'Push left', icon: <ArrowLeftRight size={13} /> },
+    { id: 'freeze', label: 'Freeze mask', icon: <Shield size={13} /> },
+    { id: 'thaw', label: 'Thaw mask', icon: <Shield size={13} className="text-red-400" /> },
   ];
 
   return (
@@ -652,8 +652,8 @@ export const LiquifyModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
               {/* Tool Selection */}
               <div className="space-y-1.5">
-                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
-                  Warp Tools
+                <div className="text-ui-xs font-bold text-pea-bright">
+                  Warp tools
                 </div>
                 <div className="grid grid-cols-2 gap-1">
                   {tools.map((t) => {
@@ -679,8 +679,8 @@ export const LiquifyModal: React.FC = () => {
 
               {/* Brush Options */}
               <div className="space-y-2.5 pt-2 border-t border-pea-border/50">
-                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
-                  Brush Parameters
+                <div className="text-ui-xs font-bold text-pea-bright">
+                  Brush parameters
                 </div>
 
                 {/* Size */}
@@ -740,8 +740,8 @@ export const LiquifyModal: React.FC = () => {
 
               {/* View Overlay Options */}
               <div className="space-y-2 pt-2 border-t border-pea-border/50">
-                <div className="text-ui-xs font-bold text-pea-bright uppercase tracking-wider">
-                  View Options
+                <div className="text-ui-xs font-bold text-pea-bright">
+                  View options
                 </div>
 
                 <label className="flex items-center space-x-2 text-xs cursor-pointer">
@@ -752,7 +752,7 @@ export const LiquifyModal: React.FC = () => {
                     className="accent-pea-accent cursor-pointer"
                   />
                   <Grid size={13} className="text-pea-text/70" />
-                  <span>Show Mesh Overlay</span>
+                  <span>Show mesh overlay</span>
                 </label>
 
                 <label className="flex items-center space-x-2 text-xs cursor-pointer">
@@ -763,7 +763,7 @@ export const LiquifyModal: React.FC = () => {
                     className="accent-pea-accent cursor-pointer"
                   />
                   <Shield size={13} className="text-red-400" />
-                  <span>Show Freeze Mask</span>
+                  <span>Show freeze mask</span>
                 </label>
               </div>
 
@@ -774,14 +774,14 @@ export const LiquifyModal: React.FC = () => {
                   className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1"
                 >
                   <RotateCcw size={11} />
-                  <span>Reconstruct All (Reset)</span>
+                  <span>Reconstruct all (reset)</span>
                 </button>
                 <button
                   onClick={handleClearFreeze}
                   className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1"
                 >
                   <Shield size={11} className="text-red-400" />
-                  <span>Clear Freeze Mask</span>
+                  <span>Clear freeze mask</span>
                 </button>
               </div>
             </div>

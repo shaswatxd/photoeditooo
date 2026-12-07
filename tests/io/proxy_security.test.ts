@@ -314,7 +314,7 @@ describe('proxy handler security hardening', () => {
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(res.statusCode).toBe(403);
-    expect(res.json().error).toContain('Open from Computer');
+    expect(res.json().error).toContain('Open from computer');
   });
 
   it('returns 504 on upstream timeout (AbortError)', async () => {

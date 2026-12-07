@@ -240,7 +240,7 @@ export const CurvesModal: React.FC = () => {
 
   const handleApply = useCallback(() => {
     if (!activeLayer) return;
-    pushHistory('Apply Curves');
+    pushHistory('Apply curves');
     origDataRef.current = null;
     openModal(null);
   }, [activeLayer, pushHistory, openModal]);

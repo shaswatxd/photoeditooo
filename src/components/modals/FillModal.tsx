@@ -102,8 +102,8 @@ export const FillModal: React.FC = () => {
               onChange={(e) => setContents(e.target.value as 'fg' | 'bg' | 'white' | 'black' | 'gray' | 'custom')}
               className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
             >
-              <option value="fg">Foreground Color</option>
-              <option value="bg">Background Color</option>
+              <option value="fg">Foreground color</option>
+              <option value="bg">Background color</option>
               <option value="white">White</option>
               <option value="black">Black</option>
               <option value="gray">50% Gray</option>
@@ -140,10 +140,10 @@ export const FillModal: React.FC = () => {
                   <option value="overlay">Overlay</option>
                   <option value="darken">Darken</option>
                   <option value="lighten">Lighten</option>
-                  <option value="color-dodge">Color Dodge</option>
-                  <option value="color-burn">Color Burn</option>
-                  <option value="hard-light">Hard Light</option>
-                  <option value="soft-light">Soft Light</option>
+                  <option value="color-dodge">Color dodge</option>
+                  <option value="color-burn">Color burn</option>
+                  <option value="hard-light">Hard light</option>
+                  <option value="soft-light">Soft light</option>
                   <option value="difference">Difference</option>
                 </select>
               </div>
@@ -168,7 +168,7 @@ export const FillModal: React.FC = () => {
                 onChange={(e) => setPreserveTransparency(e.target.checked)}
                 className="rounded border-pea-border bg-pea-darkest text-pea-accent focus:ring-0 cursor-pointer"
               />
-              <span>Preserve Transparency</span>
+              <span>Preserve transparency</span>
             </label>
           </div>
         </div>

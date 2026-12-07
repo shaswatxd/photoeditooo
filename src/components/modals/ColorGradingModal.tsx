@@ -184,13 +184,13 @@ export const ColorGradingModal: React.FC = () => {
   const handleApply = () => {
     if (!activeLayer) return;
     const tabLabels: Record<string, string> = {
-      'color-balance': 'Color Balance',
-      'channel-mixer': 'Channel Mixer',
-      'selective-color': 'Selective Color',
-      'gradient-map': 'Gradient Map',
+      'color-balance': 'Color balance',
+      'channel-mixer': 'Channel mixer',
+      'selective-color': 'Selective color',
+      'gradient-map': 'Gradient map',
       lut: `3D LUT: ${lutName}`,
     };
-    pushHistory(`Color Grading: ${tabLabels[activeTab] || 'Grade'}`);
+    pushHistory(`Color grading: ${tabLabels[activeTab] || 'Grade'}`);
     origDataRef.current = null;
     openModal(null);
   };
@@ -243,7 +243,7 @@ export const ColorGradingModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Palette size={14} className="text-pea-accent" />
             <span className="font-semibold text-pea-bright text-xs tracking-wide">
-              Color Grading
+              Color grading
             </span>
           </div>
           <button
@@ -264,7 +264,7 @@ export const ColorGradingModal: React.FC = () => {
                 : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            Color Balance
+            Color balance
           </button>
           <button
             onClick={() => setActiveTab('channel-mixer')}
@@ -274,7 +274,7 @@ export const ColorGradingModal: React.FC = () => {
                 : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            Channel Mixer
+            Channel mixer
           </button>
           <button
             onClick={() => setActiveTab('selective-color')}
@@ -284,7 +284,7 @@ export const ColorGradingModal: React.FC = () => {
                 : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            Selective Color
+            Selective color
           </button>
           <button
             onClick={() => setActiveTab('gradient-map')}
@@ -294,7 +294,7 @@ export const ColorGradingModal: React.FC = () => {
                 : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
             }`}
           >
-            Gradient Map
+            Gradient map
           </button>
           <button
             onClick={() => setActiveTab('lut')}
@@ -336,7 +336,7 @@ export const ColorGradingModal: React.FC = () => {
                   className="text-ui-xs text-pea-accent hover:underline flex items-center space-x-1"
                 >
                   <RotateCcw size={10} />
-                  <span>Reset All</span>
+                  <span>Reset all</span>
                 </button>
               </div>
 
@@ -398,7 +398,7 @@ export const ColorGradingModal: React.FC = () => {
                   onChange={(e) => setCbPreserveLum(e.target.checked)}
                   className="accent-pea-accent"
                 />
-                <span>Preserve Luminosity</span>
+                <span>Preserve luminosity</span>
               </label>
             </div>
           )}
@@ -475,7 +475,7 @@ export const ColorGradingModal: React.FC = () => {
                   <div className="space-y-3">
                     <div className="space-y-1">
                       <div className="flex justify-between items-center text-ui-xs">
-                        <span className="text-red-400">Source Red</span>
+                        <span className="text-red-400">Source red</span>
                         <span className="font-mono text-pea-bright">{cur.r}%</span>
                       </div>
                       <input
@@ -489,7 +489,7 @@ export const ColorGradingModal: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between items-center text-ui-xs">
-                        <span className="text-emerald-400">Source Green</span>
+                        <span className="text-emerald-400">Source green</span>
                         <span className="font-mono text-pea-bright">{cur.g}%</span>
                       </div>
                       <input
@@ -503,7 +503,7 @@ export const ColorGradingModal: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between items-center text-ui-xs">
-                        <span className="text-blue-400">Source Blue</span>
+                        <span className="text-blue-400">Source blue</span>
                         <span className="font-mono text-pea-bright">{cur.b}%</span>
                       </div>
                       <input
@@ -517,7 +517,7 @@ export const ColorGradingModal: React.FC = () => {
                     </div>
                     <div className="space-y-1">
                       <div className="flex justify-between items-center text-ui-xs">
-                        <span>Constant Offset</span>
+                        <span>Constant offset</span>
                         <span className="font-mono text-pea-bright">{cur.constant ?? 0}%</span>
                       </div>
                       <input
@@ -543,7 +543,7 @@ export const ColorGradingModal: React.FC = () => {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
-                  <span className="text-ui-xs text-pea-text/70">Color Zone:</span>
+                  <span className="text-ui-xs text-pea-text/70">Color zone:</span>
                   <select
                     value={scColor}
                     onChange={(e) => setScColor(e.target.value as SelectiveColorKey)}
@@ -647,14 +647,14 @@ export const ColorGradingModal: React.FC = () => {
           {/* TAB 4: GRADIENT MAP */}
           {activeTab === 'gradient-map' && (
             <div className="space-y-3.5">
-              <span className="text-ui-xs text-pea-text/70 block">Select Gradient Ramp Preset:</span>
+              <span className="text-ui-xs text-pea-text/70 block">Select gradient ramp preset:</span>
               <div className="grid grid-cols-2 gap-2">
                 {([
-                  { id: 'sunset', label: 'Sunset Glow', colors: 'from-purple-900 via-rose-600 to-amber-300' },
-                  { id: 'cyberpunk', label: 'Cyberpunk Neon', colors: 'from-blue-950 via-teal-500 to-pink-500' },
-                  { id: 'sepia', label: 'Vintage Sepia', colors: 'from-amber-950 via-amber-700 to-amber-100' },
-                  { id: 'emerald', label: 'Emerald Forest', colors: 'from-green-950 via-emerald-600 to-green-100' },
-                  { id: 'bw', label: 'High Contrast B&W', colors: 'from-black to-white' },
+                  { id: 'sunset', label: 'Sunset glow', colors: 'from-purple-900 via-rose-600 to-amber-300' },
+                  { id: 'cyberpunk', label: 'Cyberpunk neon', colors: 'from-blue-950 via-teal-500 to-pink-500' },
+                  { id: 'sepia', label: 'Vintage sepia', colors: 'from-amber-950 via-amber-700 to-amber-100' },
+                  { id: 'emerald', label: 'Emerald forest', colors: 'from-green-950 via-emerald-600 to-green-100' },
+                  { id: 'bw', label: 'High contrast B&W', colors: 'from-black to-white' },
                 ] as const).map((item) => (
                   <button
                     key={item.id}
@@ -677,7 +677,7 @@ export const ColorGradingModal: React.FC = () => {
           {activeTab === 'lut' && (
             <div className="space-y-4">
               <div className="p-3 bg-pea-darkest border border-pea-border rounded space-y-2">
-                <span className="text-ui-xs font-semibold text-pea-bright block">Import .cube Color Lookup</span>
+                <span className="text-ui-xs font-semibold text-pea-bright block">Import .cube color lookup</span>
                 <p className="text-ui-xs text-pea-text/70">
                   Load a .cube 3D lookup table (Adobe or DaVinci Resolve format) and apply it as a color grade.
                 </p>
@@ -695,7 +695,7 @@ export const ColorGradingModal: React.FC = () => {
                     className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-white rounded text-ui-xs flex items-center space-x-1.5 font-medium cursor-pointer"
                   >
                     <Upload size={12} />
-                    <span>Load .cube File...</span>
+                    <span>Load .cube file...</span>
                   </button>
                   <span className="text-ui-xs text-pea-bright font-mono truncate max-w-[200px]">
                     {lutName}
@@ -733,7 +733,7 @@ export const ColorGradingModal: React.FC = () => {
               onChange={(e) => setPreview(e.target.checked)}
               className="accent-pea-accent"
             />
-            <span>Live Preview</span>
+            <span>Live preview</span>
           </label>
 
           <div className="flex items-center space-x-2">
@@ -748,7 +748,7 @@ export const ColorGradingModal: React.FC = () => {
               className="px-3.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded text-xs transition-colors flex items-center space-x-1 cursor-pointer"
             >
               <Check size={12} />
-              <span>Apply Grade</span>
+              <span>Apply grade</span>
             </button>
           </div>
         </div>

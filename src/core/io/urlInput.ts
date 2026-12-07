@@ -292,7 +292,7 @@ export function detectUrlPlatform(raw: string): DetectedPlatformInfo | null {
     if (isDirectImage) {
       return {
         platform: 'direct',
-        label: 'Direct Image File',
+        label: 'Direct image file',
         isDirectImage: true,
         unwrappedUrl: normalized,
       };

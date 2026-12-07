@@ -46,7 +46,7 @@ const REQUEST_HEADERS = {
 };
 
 const BOT_WALL_MESSAGE =
-  'This host requires a browser session (bot protection). Right-click the photo, choose "Copy image", and paste it with Ctrl+V, or save it and use "Open from Computer".';
+  'This host requires a browser session (bot protection). Right-click the photo, choose "Copy image", and paste it with Ctrl+V, or save it and use "Open from computer".';
 
 let activeRateLimiter = createDefaultRateLimiter();
 
@@ -165,7 +165,7 @@ async function fetchImage(url, signal, depth) {
     if (response.status === 401 || response.status === 403 || response.status === 451) {
       throw new RelayError(
         403,
-        `The image host refused automated access (HTTP ${response.status}). Save the image to your device and use "Open from Computer", or copy and paste it with Ctrl+V.`
+        `The image host refused automated access (HTTP ${response.status}). Save the image to your device and use "Open from computer", or copy and paste it with Ctrl+V.`
       );
     }
     throw new RelayError(502, `Image host responded with HTTP ${response.status}.`);
@@ -178,7 +178,7 @@ async function fetchImage(url, signal, depth) {
     await response.body?.cancel().catch(() => {});
     throw new RelayError(
       413,
-      `Image exceeds the ${getEffectiveLimitLabel()} URL relay limit. Save it to your device and use "Open from Computer", or paste it with Ctrl+V.`
+      `Image exceeds the ${getEffectiveLimitLabel()} URL relay limit. Save it to your device and use "Open from computer", or paste it with Ctrl+V.`
     );
   }
   if (!response.body) {
