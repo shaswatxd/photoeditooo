@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
 
 const MenuBar = lazy(() =>
@@ -753,11 +754,13 @@ export const App: React.FC = () => {
           <span className="text-pea-border">|</span>
           <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
         </div>
-        <div className="flex items-center space-x-3 text-ui-xs text-pea-text/50">
+        <div className="flex items-center space-x-3 text-ui-xs text-pea-text/75 min-w-0">
           <StatusBarProgress />
-          <span className="hidden sm:inline">Space + Drag to Pan</span>
-          <span className="hidden sm:inline">•</span>
-          <span className="hidden sm:inline">Scroll to Zoom</span>
+          <span key={store.activeTool} className="hidden sm:inline truncate animate-menu-pop">
+            {store.hasDocument
+              ? TOOL_INFO[store.activeTool].howTo
+              : 'Hold Space and drag to move around. Scroll to zoom.'}
+          </span>
         </div>
       </div>
 

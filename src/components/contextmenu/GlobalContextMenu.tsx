@@ -97,7 +97,7 @@ export const GlobalContextMenu: React.FC = () => {
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
         <div className="w-[min(20rem,88vw)] p-3 space-y-3 text-pea-text">
-          <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-ui-xs uppercase tracking-wider">
+          <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-ui-sm">
             <span>Quick Brush Settings</span>
             <span className="font-mono text-blue-400">{toolOptions.brushSize}px</span>
           </div>
@@ -205,7 +205,7 @@ export const GlobalContextMenu: React.FC = () => {
         /* 2. Standard Context Menu */
         <div role="menu" aria-label={contextMenu.title ?? 'Context menu'} className="w-56 py-1 min-w-[13rem]">
           {contextMenu.title && (
-            <div className="px-3 py-1 font-semibold text-ui-xs uppercase tracking-wider text-pea-text/60 border-b border-pea-border/50 mb-0.5">
+            <div className="px-3 py-1.5 font-semibold text-ui-sm text-pea-muted border-b border-pea-border/50 mb-0.5">
               {contextMenu.title}
             </div>
           )}
@@ -219,7 +219,7 @@ export const GlobalContextMenu: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="px-3 py-1 font-semibold text-ui-xs uppercase tracking-wider text-blue-400 bg-pea-darker/60"
+                  className="px-3 py-1 font-semibold text-ui-sm text-blue-300 bg-pea-darker/60"
                 >
                   {item.label}
                 </div>

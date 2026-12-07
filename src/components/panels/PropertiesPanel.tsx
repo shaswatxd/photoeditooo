@@ -576,12 +576,12 @@ export const PropertiesPanel: React.FC = () => {
                   disabled={aiBusy || !canInspectLayerForAi(activeLayer)}
                   title={
                     canInspectLayerForAi(activeLayer)
-                      ? 'Isolate the primary subject (Select Subject)'
-                      : 'Select Subject is unavailable on group or adjustment layers'
+                      ? 'Select the main subject of the image automatically'
+                      : 'Pick an image layer first. This does not work on groups or adjustment layers'
                   }
                   onClick={async () => {
                     if (aiBusy || !canInspectLayerForAi(activeLayer)) return;
-                    notify('Isolating subject…', 'info', 2000);
+                    notify('Finding the subject…', 'info', 2000);
                     const ok = await selectSubject();
                     if (ok) notify('Subject selected', 'success');
                     else notify('No clear subject found to select', 'warn');
@@ -589,15 +589,15 @@ export const PropertiesPanel: React.FC = () => {
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Scan size={10} className="text-sky-400" />
-                  <span>Select Subject</span>
+                  <span>Select subject</span>
                 </button>
                 <button
                   type="button"
                   disabled={aiBusy || !canMutateRasterLayerForAi(activeLayer)}
                   title={
                     canMutateRasterLayerForAi(activeLayer)
-                      ? 'Remove background on active layer'
-                      : 'Remove Background requires an unlocked raster layer'
+                      ? 'Cut out the subject and remove the background of this layer'
+                      : 'Pick an unlocked image layer first'
                   }
                   onClick={async () => {
                     if (aiBusy || !canMutateRasterLayerForAi(activeLayer)) return;
@@ -609,7 +609,7 @@ export const PropertiesPanel: React.FC = () => {
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <Scissors size={10} className="text-pea-text" />
-                  <span>Remove BG</span>
+                  <span>Remove background</span>
                 </button>
               </div>
             </div>
