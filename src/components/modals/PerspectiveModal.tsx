@@ -135,11 +135,11 @@ export const PerspectiveModal: React.FC = () => {
     >
       <div
         role="dialog"
-        aria-label="Perspective / Distort"
+        aria-label="Perspective / distort"
         className="bg-pea-panel border border-pea-border w-[94vw] max-w-[380px] max-h-[92vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs"
       >
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-medium text-pea-bright">Perspective / Distort</span>
+          <span className="font-medium text-pea-bright">Perspective / distort</span>
           <button aria-label="Close" onClick={() => openModal(null)} className="p-0.5 cursor-pointer">
             <X size={14} />
           </button>

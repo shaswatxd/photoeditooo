@@ -695,7 +695,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label:
         store.selectedLayerIds.length > 1
           ? `Duplicate ${store.selectedLayerIds.length} Layers`
-          : 'Duplicate Layer',
+          : 'Duplicate layer',
       shortcut: 'Ctrl+J',
       disabled: !activeLayer,
       onClick: () => {
@@ -710,7 +710,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label:
         store.selectedLayerIds.length > 1
           ? `Delete ${store.selectedLayerIds.length} Layers`
-          : 'Delete Layer',
+          : 'Delete layer',
       shortcut: 'Delete',
       disabled: store.layers.length <= 1,
       onClick: () => {
@@ -772,13 +772,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: activeLayer?.clippingMask ? 'Release Clipping Mask' : 'Create Clipping Mask',
+      label: activeLayer?.clippingMask ? 'Release clipping mask' : 'Create clipping mask',
       shortcut: 'Ctrl+Alt+G',
       disabled: !activeLayer,
       onClick: () => activeLayer && store.toggleClippingMask(activeLayer.id),
     },
     {
-      label: activeLayer?.maskCanvas ? 'Delete Layer Mask' : 'Add Layer Mask',
+      label: activeLayer?.maskCanvas ? 'Delete layer mask' : 'Add layer mask',
       disabled: !activeLayer || activeLayer.isGroup,
       onClick: () => {
         if (!activeLayer) return;
@@ -824,7 +824,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label:
         store.selectedLayerIds.length > 1
           ? `Merge Selected (${store.selectedLayerIds.length})`
-          : 'Merge Down',
+          : 'Merge down',
       shortcut: 'Ctrl+E',
       disabled:
         store.selectedLayerIds.length > 1
@@ -850,7 +850,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.flattenImage(),
     },
     {
-      label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+      label: activeLayer?.locked ? 'Unlock layer' : 'Lock layer',
       disabled: !activeLayer,
       onClick: () => activeLayer && store.setLayerLocked(activeLayer.id, !activeLayer.locked),
     },
@@ -1229,12 +1229,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers',
+      label: store.rulerVisible ? 'Hide rulers' : 'Show rulers',
       shortcut: 'Ctrl R',
       onClick: () => store.toggleRuler(),
     },
     {
-      label: store.gridVisible ? 'Hide Grid' : 'Show Grid',
+      label: store.gridVisible ? 'Hide grid' : 'Show grid',
       onClick: () => store.toggleGrid(),
     },
     { divider: true },
@@ -1368,8 +1368,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { label: 'Zoom out', shortcut: 'Ctrl -', onClick: () => store.setZoom(store.zoom / 1.25) },
     { label: 'Fit on screen', shortcut: 'Ctrl 0', onClick: () => store.fitToScreen() },
     { label: 'Actual size (100%)', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
-    { label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers', onClick: () => store.toggleRuler() },
-    { label: store.gridVisible ? 'Hide Grid' : 'Show Grid', onClick: () => store.toggleGrid() },
+    { label: store.rulerVisible ? 'Hide rulers' : 'Show rulers', onClick: () => store.toggleRuler() },
+    { label: store.gridVisible ? 'Hide grid' : 'Show grid', onClick: () => store.toggleGrid() },
     { label: 'Snap to guides', checked: store.snapToGuides, onClick: () => store.setSnapToGuides(!store.snapToGuides) },
     { label: 'Clear guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
     { divider: true },

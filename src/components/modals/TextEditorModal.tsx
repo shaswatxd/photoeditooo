@@ -394,7 +394,7 @@ export const TextEditorModal: React.FC = () => {
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Type size={16} className="text-pea-accent" />
-            <h2 className="text-sm font-semibold text-pea-bright">Typography &amp; Text Effects</h2>
+            <h2 className="text-sm font-semibold text-pea-bright">Typography &amp; text effects</h2>
           </div>
           <button
             onClick={() => openModal(null)}
@@ -409,7 +409,7 @@ export const TextEditorModal: React.FC = () => {
           {/* Textarea */}
           <div className="space-y-1">
             <label className="text-ui-xs font-semibold text-pea-text/80 flex items-center justify-between">
-              <span>Text Content (Supports Multi-line)</span>
+              <span>Text content (supports multi-line)</span>
               <span className="text-ui-xs text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
             </label>
             <textarea
@@ -452,14 +452,14 @@ export const TextEditorModal: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
             {/* Font Family (Visual Picker) */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
-              <label className="text-ui-xs text-pea-text/70 block">Font Family (Google Web Fonts)</label>
+              <label className="text-ui-xs text-pea-text/70 block">Font family (Google web fonts)</label>
               <FontPickerDropdown value={fontFamily} onChange={(val) => setFontFamily(val)} />
             </div>
 
             {/* Font Size */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
               <div className="flex justify-between items-center text-ui-xs text-pea-text/70">
-                <span>Font Size</span>
+                <span>Font size</span>
                 <span className="font-mono text-pea-bright">{fontSize}px</span>
               </div>
               <div className="flex items-center space-x-2">
@@ -492,7 +492,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Formatting: Bold, Italic & Alignment */}
             <div className="space-y-1">
-              <label className="text-ui-xs text-pea-text/70 block">Font Style &amp; Alignment</label>
+              <label className="text-ui-xs text-pea-text/70 block">Font style &amp; alignment</label>
               <div className="flex items-center space-x-1">
                 <button
                   type="button"
@@ -522,7 +522,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlign('left')}
-                  title="Align Left"
+                  title="Align left"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'left'
                       ? 'bg-pea-accent text-white border-pea-accent'
@@ -534,7 +534,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlign('center')}
-                  title="Align Center"
+                  title="Align center"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'center'
                       ? 'bg-pea-accent text-white border-pea-accent'
@@ -546,7 +546,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlign('right')}
-                  title="Align Right"
+                  title="Align right"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'right'
                       ? 'bg-pea-accent text-white border-pea-accent'
@@ -560,7 +560,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Text Color & Line Height */}
             <div className="space-y-1">
-              <label className="text-ui-xs text-pea-text/70 block">Text Fill Color &amp; Spacing</label>
+              <label className="text-ui-xs text-pea-text/70 block">Text fill color &amp; spacing</label>
               <div className="flex items-center space-x-2">
                 <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-2 py-0.5">
                   <input
@@ -588,8 +588,8 @@ export const TextEditorModal: React.FC = () => {
               {/* Text Warp & Curved Path Studio */}
               <div className="pt-2 border-t border-pea-border/50 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-ui-xs text-pea-text/70 uppercase font-semibold tracking-wider">
-                    Text Warp &amp; Deformation
+                  <span className="text-ui-xs text-pea-text/70 font-semibold">
+                    Text warp &amp; deformation
                   </span>
                   {warpStyle !== 'none' && (
                     <button
@@ -600,7 +600,7 @@ export const TextEditorModal: React.FC = () => {
                       }}
                       className="text-ui-xs text-pea-accent hover:underline cursor-pointer"
                     >
-                      Reset to Straight
+                      Reset to straight
                     </button>
                   )}
                 </div>
@@ -613,7 +613,7 @@ export const TextEditorModal: React.FC = () => {
                     { id: 'bulge', label: 'Bulge' },
                     { id: 'wave', label: 'Wave' },
                     { id: 'flag', label: 'Flag' },
-                    { id: 'circle', label: 'Circle (Badge)' },
+                    { id: 'circle', label: 'Circle (badge)' },
                     { id: 'fisheye', label: 'Fisheye' },
                   ].map((w) => (
                     <button
@@ -700,7 +700,7 @@ export const TextEditorModal: React.FC = () => {
                     onChange={(e) => setStrokeEnabled(e.target.checked)}
                     className="accent-pea-accent rounded"
                   />
-                  <span>Text Stroke (Outline)</span>
+                  <span>Text stroke (outline)</span>
                 </label>
                 {strokeEnabled && (
                   <span className="text-ui-xs font-mono text-sky-400">{strokeWidth}px</span>
@@ -710,7 +710,7 @@ export const TextEditorModal: React.FC = () => {
               {strokeEnabled && (
                 <div className="space-y-2 pt-1 border-t border-pea-border/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-ui-xs text-pea-text/70">Outline Color:</span>
+                    <span className="text-ui-xs text-pea-text/70">Outline color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
                       <input
                         type="color"
@@ -749,7 +749,7 @@ export const TextEditorModal: React.FC = () => {
                     onChange={(e) => setShadowEnabled(e.target.checked)}
                     className="accent-pea-accent rounded"
                   />
-                  <span>Drop Shadow / Glow</span>
+                  <span>Drop shadow / glow</span>
                 </label>
                 {shadowEnabled && (
                   <span className="text-ui-xs font-mono text-sky-400">{shadowBlur}px blur</span>
@@ -759,7 +759,7 @@ export const TextEditorModal: React.FC = () => {
               {shadowEnabled && (
                 <div className="space-y-2 pt-1 border-t border-pea-border/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-ui-xs text-pea-text/70">Shadow Color:</span>
+                    <span className="text-ui-xs text-pea-text/70">Shadow color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
                       <input
                         type="color"
@@ -841,7 +841,7 @@ export const TextEditorModal: React.FC = () => {
             title="Convert vector text layer to raster pixels"
             className="text-xs text-pea-text/70 hover:text-amber-400 transition-colors cursor-pointer"
           >
-            Rasterize Type
+            Rasterize type
           </button>
           <div className="flex items-center space-x-2">
             <button
@@ -857,7 +857,7 @@ export const TextEditorModal: React.FC = () => {
               className="flex items-center space-x-1.5 px-4 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-white text-xs font-semibold rounded shadow-sm transition-colors cursor-pointer"
             >
               <Check size={14} />
-              <span>Apply Changes</span>
+              <span>Apply changes</span>
             </button>
           </div>
         </div>

@@ -223,7 +223,7 @@ export const ColorRangeModal: React.FC = () => {
         <div className="h-8 bg-pea-darkest px-3 flex items-center justify-between border-b border-pea-border">
           <span className="font-semibold text-pea-bright flex items-center gap-1.5">
             <Pipette size={14} className="text-pea-accent" />
-            Color Range
+            Color range
           </span>
           <button
             onClick={() => openModal(null)}
@@ -243,7 +243,7 @@ export const ColorRangeModal: React.FC = () => {
               onChange={(e) => handlePresetChange(e.target.value)}
               className="flex-1 bg-pea-darkest border border-pea-border rounded px-2 py-1 text-pea-bright outline-none cursor-pointer text-xs"
             >
-              <option value="sampled">Sampled Colors</option>
+              <option value="sampled">Sampled colors</option>
               <option value="reds">Reds</option>
               <option value="yellows">Yellows</option>
               <option value="greens">Greens</option>
@@ -297,7 +297,7 @@ export const ColorRangeModal: React.FC = () => {
           <div className="space-y-1">
             <div className="flex items-center justify-between text-ui-xs text-pea-text/60">
               <span>Selection Preview (Click image to sample):</span>
-              <span className="text-pea-accent text-ui-xs">White = Selected</span>
+              <span className="text-pea-accent text-ui-xs">White = selected</span>
             </div>
             <div className="w-full h-44 bg-pea-darkest border border-pea-border flex items-center justify-center p-1 rounded overflow-hidden">
               <canvas

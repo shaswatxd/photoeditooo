@@ -313,7 +313,7 @@ export const ExportModal: React.FC = () => {
       const safeBase = sanitizeFilename(filename, 'export');
       await runWithProgress(
         {
-          label: 'Exporting 1x + 2x Retina Pack',
+          label: 'Exporting 1x + 2x retina pack',
           detail: 'Compositing source canvas…',
           percent: 15,
           completeDetail: 'Retina pack exported',
@@ -395,7 +395,7 @@ export const ExportModal: React.FC = () => {
         <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
             <ImageIcon size={15} className="text-pea-accent" />
-            <span className="font-semibold text-pea-bright text-xs">Export As</span>
+            <span className="font-semibold text-pea-bright text-xs">Export as</span>
           </div>
           <button
             onClick={() => openModal(null)}
@@ -427,7 +427,7 @@ export const ExportModal: React.FC = () => {
           <div className="w-[340px] flex flex-col bg-pea-panel overflow-y-auto p-4 space-y-4">
             {/* Format Selection */}
             <div>
-              <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
+              <label className="text-ui-xs font-semibold text-pea-bright block mb-1.5">
                 Format
               </label>
               <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded-lg border border-pea-border">
@@ -472,8 +472,8 @@ export const ExportModal: React.FC = () => {
             {/* Dimensions & Scale */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider">
-                  Image Size
+                <label className="text-ui-xs font-semibold text-pea-bright">
+                  Image size
                 </label>
                 <div className="flex space-x-1">
                   {[0.5, 1, 2, 3].map((preset) => (
@@ -536,7 +536,7 @@ export const ExportModal: React.FC = () => {
                   ) : (
                     <Unlock size={12} className="text-pea-text/50" />
                   )}
-                  <span>Constrain Proportions</span>
+                  <span>Constrain proportions</span>
                 </button>
                 <button
                   type="button"
@@ -551,16 +551,16 @@ export const ExportModal: React.FC = () => {
 
             {/* Scope Selection */}
             <div>
-              <label className="text-ui-xs font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
-                Export Scope
+              <label className="text-ui-xs font-semibold text-pea-bright block mb-1.5">
+                Export scope
               </label>
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value as ExportScope)}
                 className="w-full bg-pea-darker border border-pea-border rounded px-2.5 py-1.5 text-pea-bright text-xs outline-hidden cursor-pointer"
               >
-                <option value="entire-document">Entire Document</option>
-                <option value="active-layer">Active Layer Only</option>
+                <option value="entire-document">Entire document</option>
+                <option value="active-layer">Active layer only</option>
                 <option value="selection-area" disabled={!selectionMask?.hasSelection()}>
                   Selection Area {selectionMask?.hasSelection() ? '' : '(No Selection)'}
                 </option>
@@ -570,7 +570,7 @@ export const ExportModal: React.FC = () => {
             {/* Matte / Background Color */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-ui-xs font-medium text-pea-bright">Matte Background</label>
+                <label className="text-ui-xs font-medium text-pea-bright">Matte background</label>
                 {format !== 'jpeg' && (
                   <input
                     type="checkbox"
@@ -683,7 +683,7 @@ export const ExportModal: React.FC = () => {
                 className="flex items-center space-x-1 px-3 py-1.5 rounded bg-pea-panel hover:bg-pea-hover border border-pea-accent/50 text-pea-bright text-xs cursor-pointer transition-colors disabled:opacity-50"
               >
                 <Download size={12} className="text-pea-accent" />
-                <span>Export 1x + 2x Pack</span>
+                <span>Export 1x and 2x</span>
               </button>
             )}
             <button

@@ -86,7 +86,7 @@ export const PathsPanel: React.FC = () => {
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/40">
         {paths.length === 0 ? (
           <div className="p-4 text-center text-pea-text/50 italic text-ui-xs">
-            No vector paths in document. Use Pen tool (P) or "Make Work Path" from selection.
+            No vector paths in document. Use Pen tool (P) or "Turn selection into a path" in the Select menu.
           </div>
         ) : (
           paths.map((p) => {
@@ -161,7 +161,7 @@ export const PathsPanel: React.FC = () => {
         <div className="flex items-center space-x-1">
           <button
             onClick={handleNewPath}
-            title="Create new path (Pen Tool)"
+            title="Create new path (pen tool)"
             className="p-1 hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
           >
             <Plus size={13} />

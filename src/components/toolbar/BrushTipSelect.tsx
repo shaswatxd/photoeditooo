@@ -54,9 +54,9 @@ export const BrushTipSelect: React.FC = () => {
         className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
       >
         <option value="round">Round</option>
-        <option value="airbrush">Soft Airbrush</option>
+        <option value="airbrush">Soft airbrush</option>
         <option value="calligraphy">Calligraphy</option>
-        <option value="chalk">Textured Chalk</option>
+        <option value="chalk">Textured chalk</option>
         <option value="splatter">Splatter</option>
         <option value="custom">Custom image</option>
         <option value="load">Load image…</option>

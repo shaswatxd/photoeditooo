@@ -514,9 +514,15 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   animation: menu-pop 140ms ease-out both;
 }
 
+/* Panel content fades in when its tab changes (same keyframes, a little slower) */
+.animate-panel-in {
+  animation: menu-pop 180ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-welcome-in,
   .animate-menu-pop,
+  .animate-panel-in,
   .group:hover .drop-ants,
   .drop-active .drop-ants {
     animation: none;

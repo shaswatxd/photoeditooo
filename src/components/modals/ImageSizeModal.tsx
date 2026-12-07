@@ -74,7 +74,7 @@ export const ImageSizeModal: React.FC = () => {
       <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
-          <span className="font-semibold text-pea-bright text-xs">Image Size</span>
+          <span className="font-semibold text-pea-bright text-xs">Image size</span>
           <button
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
@@ -86,7 +86,7 @@ export const ImageSizeModal: React.FC = () => {
         {/* Content */}
         <div className="p-4 space-y-4">
           <div className="text-ui-xs text-pea-text/75 bg-pea-darkest px-3 py-2 border border-pea-border flex items-center justify-between">
-            <span>Original Dimensions:</span>
+            <span>Original dimensions:</span>
             <span className="font-mono text-pea-bright font-semibold">
               {doc.width} × {doc.height} px
             </span>
@@ -166,14 +166,14 @@ export const ImageSizeModal: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-ui-xs text-pea-text mb-1">Resample Quality</label>
+              <label className="block text-ui-xs text-pea-text mb-1">Resample quality</label>
               <select
                 value={resampleMethod}
                 onChange={(e) => setResampleMethod(e.target.value as 'bilinear' | 'nearest')}
                 className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
               >
-                <option value="bilinear">Bilinear (High Quality / Smooth)</option>
-                <option value="nearest">Nearest Neighbor (Pixel Art / Hard Edges)</option>
+                <option value="bilinear">Bilinear (high quality / smooth)</option>
+                <option value="nearest">Nearest neighbor (pixel art / hard edges)</option>
               </select>
             </div>
           </div>

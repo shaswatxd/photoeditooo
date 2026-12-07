@@ -226,7 +226,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
       type="button"
       onClick={() => setZoom(zoom / 1.2)}
       title="Zoom out (Ctrl+-)"
-      aria-label="Zoom Out"
+      aria-label="Zoom out"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
     >
       <ZoomOut size={13} />
@@ -240,7 +240,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
       type="button"
       onClick={() => setZoom(zoom * 1.2)}
       title="Zoom in (Ctrl++)"
-      aria-label="Zoom In"
+      aria-label="Zoom in"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
     >
       <ZoomIn size={13} />
@@ -253,7 +253,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
         setPan({ x: 40, y: 30 });
       }}
       title="Actual size, 100% (Ctrl+0)"
-      aria-label="Reset View 100%"
+      aria-label="Reset view 100%"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
     >
       <Maximize2 size={13} />

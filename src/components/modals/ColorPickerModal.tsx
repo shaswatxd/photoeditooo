@@ -350,7 +350,7 @@ export const ColorPickerModal: React.FC = () => {
         {/* Header */}
         <div className="h-9 bg-pea-darker border-b border-pea-border px-3.5 flex items-center justify-between">
           <span className="font-semibold text-pea-bright">
-            Color Picker ({colorPickerTarget === 'background' ? 'Background Color' : 'Foreground Color'})
+            Color picker ({colorPickerTarget === 'background' ? 'background color' : 'foreground color'})
           </span>
           <button
             onClick={closeColorPicker}
@@ -401,7 +401,7 @@ export const ColorPickerModal: React.FC = () => {
               <div className="flex h-12 border border-pea-border rounded-xs overflow-hidden shadow-xs">
                 <div
                   style={{ backgroundColor: currentHex }}
-                  title="New Color"
+                  title="New color"
                   className="flex-1 flex items-center justify-center font-mono text-ui-xs text-white/80 shadow-inner"
                 >
                   New
@@ -495,7 +495,7 @@ export const ColorPickerModal: React.FC = () => {
 
             {/* Quick Swatches Palette */}
             <div>
-              <span className="block text-ui-xs text-pea-text/70 mb-1">Preset Swatches</span>
+              <span className="block text-ui-xs text-pea-text/70 mb-1">Preset swatches</span>
               <div className="grid grid-cols-8 gap-1">
                 {PALETTE.map((c, i) => (
                   <button

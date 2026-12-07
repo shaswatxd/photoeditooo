@@ -26,7 +26,7 @@ export const BrushPresetMenu: React.FC = () => {
       notify(`Preset deleted: ${name}`, 'success');
     } else if (action === 'save') {
       openPromptModal({
-        title: 'Save Brush Preset',
+        title: 'Save brush preset',
         label: 'Preset name:',
         defaultValue: `Brush ${presets.length + 1}`,
         confirmText: 'Save',

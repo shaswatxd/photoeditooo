@@ -145,7 +145,7 @@ export const ChannelsPanel: React.FC = () => {
                   setActiveChannel(isSelected ? 'rgb' : ch.id);
                 }}
                 className="mr-2 text-pea-text/80 hover:text-pea-bright p-0.5"
-                title="Toggle Channel Visibility"
+                title="Show or hide this channel"
               >
                 {isSelected || activeChannel === 'rgb' ? <Eye size={13} /> : <EyeOff size={13} />}
               </button>

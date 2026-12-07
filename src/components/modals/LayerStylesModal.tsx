@@ -233,7 +233,7 @@ export const LayerStylesModal: React.FC = () => {
                 }}
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
-              <span>Drop Shadow</span>
+              <span>Drop shadow</span>
             </div>
 
             {/* Inner Shadow Tab */}
@@ -254,7 +254,7 @@ export const LayerStylesModal: React.FC = () => {
                 }}
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
-              <span>Inner Shadow</span>
+              <span>Inner shadow</span>
             </div>
 
             {/* Outer Glow Tab */}
@@ -275,7 +275,7 @@ export const LayerStylesModal: React.FC = () => {
                 }}
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
-              <span>Outer Glow</span>
+              <span>Outer glow</span>
             </div>
 
             {/* Stroke Tab */}
@@ -317,7 +317,7 @@ export const LayerStylesModal: React.FC = () => {
                 }}
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
-              <span>Color Overlay</span>
+              <span>Color overlay</span>
             </div>
 
             {/* Gradient Overlay Tab */}
@@ -338,7 +338,7 @@ export const LayerStylesModal: React.FC = () => {
                 }}
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
-              <span>Gradient Overlay</span>
+              <span>Gradient overlay</span>
             </div>
           </div>
 
@@ -347,7 +347,7 @@ export const LayerStylesModal: React.FC = () => {
             {activeTab === 'dropShadow' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
-                  <span className="font-semibold text-pea-bright">Drop Shadow Settings</span>
+                  <span className="font-semibold text-pea-bright">Drop shadow settings</span>
                   <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
@@ -362,7 +362,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Opacity */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -432,7 +432,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Blur */}
                 <div>
                   <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
-                    <span>Size / Blur</span>
+                    <span>Size / blur</span>
                     <span>{dsBlur} px</span>
                   </div>
                   <input
@@ -448,7 +448,7 @@ export const LayerStylesModal: React.FC = () => {
             ) : activeTab === 'innerShadow' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
-                  <span className="font-semibold text-pea-bright">Inner Shadow Settings</span>
+                  <span className="font-semibold text-pea-bright">Inner shadow settings</span>
                   <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
@@ -463,7 +463,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Opacity */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -546,7 +546,7 @@ export const LayerStylesModal: React.FC = () => {
             ) : activeTab === 'outerGlow' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
-                  <span className="font-semibold text-pea-bright">Outer Glow Settings</span>
+                  <span className="font-semibold text-pea-bright">Outer glow settings</span>
                   <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
@@ -561,7 +561,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Blur */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-ui-xs text-pea-text/75 block mb-1">Glow Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Glow color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"
@@ -580,7 +580,7 @@ export const LayerStylesModal: React.FC = () => {
 
                   <div>
                     <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
-                      <span>Blur (Size)</span>
+                      <span>Blur (size)</span>
                       <span>{ogBlur} px</span>
                     </div>
                     <input
@@ -614,7 +614,7 @@ export const LayerStylesModal: React.FC = () => {
             ) : activeTab === 'colorOverlay' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
-                  <span className="font-semibold text-pea-bright">Color Overlay Settings</span>
+                  <span className="font-semibold text-pea-bright">Color overlay settings</span>
                   <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
@@ -628,7 +628,7 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Color */}
                 <div>
-                  <label className="text-ui-xs text-pea-text/75 block mb-1">Overlay Color</label>
+                  <label className="text-ui-xs text-pea-text/75 block mb-1">Overlay color</label>
                   <div className="flex items-center space-x-2">
                     <input
                       type="color"
@@ -665,7 +665,7 @@ export const LayerStylesModal: React.FC = () => {
             ) : activeTab === 'gradientOverlay' ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
-                  <span className="font-semibold text-pea-bright">Gradient Overlay Settings</span>
+                  <span className="font-semibold text-pea-bright">Gradient overlay settings</span>
                   <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
@@ -679,10 +679,10 @@ export const LayerStylesModal: React.FC = () => {
 
                 {/* Gradient Presets */}
                 <div>
-                  <label className="text-ui-xs text-pea-text/75 block mb-1">Preset Palettes</label>
+                  <label className="text-ui-xs text-pea-text/75 block mb-1">Preset palettes</label>
                   <div className="grid grid-cols-4 gap-2 mb-2">
                     {[
-                      { label: 'Blue Purple', colors: ['#3b82f6', '#9333ea'] },
+                      { label: 'Blue purple', colors: ['#3b82f6', '#9333ea'] },
                       { label: 'Sunset', colors: ['#f97316', '#ec4899'] },
                       { label: 'Emerald', colors: ['#10b981', '#06b6d4'] },
                       { label: 'Monochrome', colors: ['#000000', '#ffffff'] },
@@ -758,7 +758,7 @@ export const LayerStylesModal: React.FC = () => {
             ) : (
               <div className="space-y-3">
                 <div className="flex items-center justify-between border-b border-pea-border pb-2">
-                  <span className="font-semibold text-pea-bright">Stroke Settings</span>
+                  <span className="font-semibold text-pea-bright">Stroke settings</span>
                   <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
                     <input
                       type="checkbox"
@@ -773,7 +773,7 @@ export const LayerStylesModal: React.FC = () => {
                 {/* Color & Size */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-ui-xs text-pea-text/75 block mb-1">Stroke Color</label>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Stroke color</label>
                     <div className="flex items-center space-x-2">
                       <input
                         type="color"

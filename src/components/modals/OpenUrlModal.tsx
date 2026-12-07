@@ -310,7 +310,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   }`}
                 >
                   <Layers size={11} />
-                  <span>Insert as Layer</span>
+                  <span>Insert as layer</span>
                 </button>
                 <button
                   type="button"
@@ -322,7 +322,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   }`}
                 >
                   <FilePlus size={11} />
-                  <span>New Project Tab</span>
+                  <span>New project tab</span>
                 </button>
               </div>
             </div>
@@ -341,11 +341,11 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
               {/* 3 Fast Solutions */}
               <div className="pt-1 border-t border-red-500/20 text-ui-xs space-y-1.5 text-pea-text/90">
-                <div className="font-medium text-pea-bright text-ui-xs">Alternative Ways to Open This Image:</div>
+                <div className="font-medium text-pea-bright text-ui-xs">Alternative ways to open this image:</div>
                 <div className="flex items-start space-x-1.5">
                   <span className="font-bold text-pea-accent">1.</span>
                   <span>
-                    <strong className="text-pea-bright">Copy &amp; Paste:</strong> Right-click the image in your browser, choose{' '}
+                    <strong className="text-pea-bright">Copy &amp; paste:</strong> Right-click the image in your browser, choose{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image</code>, and press{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Ctrl+V</code> on the canvas.
                   </span>
@@ -353,7 +353,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                 <div className="flex items-start space-x-1.5">
                   <span className="font-bold text-pea-accent">2.</span>
                   <span>
-                    <strong className="text-pea-bright">Direct Image Address:</strong> Right-click the photo and choose{' '}
+                    <strong className="text-pea-bright">Direct image address:</strong> Right-click the photo and choose{' '}
                     <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image address</code> instead of the page URL.
                   </span>
                 </div>
@@ -377,7 +377,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                     className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-blue-500 text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
                   >
                     <Search size={11} />
-                    <span>Browse Stock Photos</span>
+                    <span>Browse stock photos</span>
                   </button>
                 )}
                 {onOpenFile && (
@@ -387,7 +387,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                     className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-ui-xs transition-colors cursor-pointer"
                   >
                     <FolderOpen size={11} />
-                    <span>Open from Computer</span>
+                    <span>Open from computer</span>
                   </button>
                 )}
               </div>
@@ -403,7 +403,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-pea-bright">
-                    Stock Photos
+                    Stock photos
                   </div>
                   <div className="text-ui-xs text-pea-text/60">
                     Search royalty-free photos and open them directly
@@ -415,7 +415,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                 onClick={handleSwitchToStock}
                 className="shrink-0 flex items-center space-x-1 px-2.5 py-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright font-medium rounded-xs text-xs transition-colors cursor-pointer"
               >
-                <span>Stock Photos</span>
+                <span>Stock photos</span>
                 <ArrowRight size={11} />
               </button>
             </div>
@@ -447,10 +447,10 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
               {loading && <Loader2 size={13} className="animate-spin text-white" />}
               <span>
                 {loading
-                  ? 'Fetching Image...'
+                  ? 'Getting the image…'
                   : hasDocument && importMode === 'insert-layer'
-                  ? 'Insert as Layer'
-                  : 'Open Image'}
+                  ? 'Insert as layer'
+                  : 'Open image'}
               </span>
             </button>
           </div>

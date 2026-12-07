@@ -114,7 +114,7 @@ export const SocialResizerModal: React.FC = () => {
   if (!isOpen) return null;
 
   const categories = [
-    { id: 'all', label: 'All Formats' },
+    { id: 'all', label: 'All formats' },
     { id: 'instagram', label: 'Instagram' },
     { id: 'youtube', label: 'YouTube' },
     { id: 'twitter', label: 'X / Twitter' },
@@ -196,7 +196,7 @@ export const SocialResizerModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <Share2 size={16} className="text-sky-400" />
             <div>
-              <h2 className="text-sm font-semibold text-pea-bright">Social Media Smart Resizer &amp; Formats</h2>
+              <h2 className="text-sm font-semibold text-pea-bright">Social media smart resizer &amp; formats</h2>
               <p className="text-ui-xs text-pea-text/60">
                 Resize your artwork for Instagram, YouTube, X, TikTok and LinkedIn
               </p>
@@ -265,7 +265,7 @@ export const SocialResizerModal: React.FC = () => {
 
             {/* Framing mode */}
             <div className="pt-2 border-t border-pea-border/60 flex items-center justify-between">
-              <span className="text-ui-xs font-semibold text-pea-text/80">Framing Method:</span>
+              <span className="text-ui-xs font-semibold text-pea-text/80">Framing method:</span>
               <div className="flex items-center space-x-1 bg-pea-darkest p-0.5 rounded-xs border border-pea-border">
                 <button
                   onClick={() => setCropMode('fit')}
@@ -275,7 +275,7 @@ export const SocialResizerModal: React.FC = () => {
                       : 'text-pea-text hover:text-pea-bright'
                   }`}
                 >
-                  Fit (Letterbox)
+                  Fit (letterbox)
                 </button>
                 <button
                   onClick={() => setCropMode('fill')}
@@ -285,7 +285,7 @@ export const SocialResizerModal: React.FC = () => {
                       : 'text-pea-text hover:text-pea-bright'
                   }`}
                 >
-                  Fill (Center Crop)
+                  Fill (center crop)
                 </button>
               </div>
             </div>
@@ -295,8 +295,8 @@ export const SocialResizerModal: React.FC = () => {
           <div className="md:col-span-5 p-4 bg-pea-darkest/40 flex flex-col justify-between space-y-3">
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-ui-xs font-semibold text-pea-text/80 uppercase tracking-wider">
-                  Live Platform Preview
+                <span className="text-ui-xs font-semibold text-pea-text/80">
+                  Live platform preview
                 </span>
                 <span className="font-mono text-ui-xs text-sky-400 font-medium">
                   {selectedPreset.label}
@@ -314,8 +314,8 @@ export const SocialResizerModal: React.FC = () => {
               </div>
 
               <div className="text-ui-xs text-pea-text/60 text-center space-y-0.5">
-                <div>Target Canvas: <span className="font-mono text-pea-bright">{selectedPreset.width} × {selectedPreset.height} px</span></div>
-                <div>Current Document: <span className="font-mono text-pea-text">{doc.width} × {doc.height} px</span></div>
+                <div>Target canvas: <span className="font-mono text-pea-bright">{selectedPreset.width} × {selectedPreset.height} px</span></div>
+                <div>Current document: <span className="font-mono text-pea-text">{doc.width} × {doc.height} px</span></div>
               </div>
             </div>
 
@@ -326,7 +326,7 @@ export const SocialResizerModal: React.FC = () => {
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-accent text-white rounded-xs text-xs font-medium transition-colors cursor-pointer shadow-sm"
               >
                 <Maximize2 size={13} />
-                <span>Resize Current Project Canvas</span>
+                <span>Resize current project canvas</span>
               </button>
 
               <button

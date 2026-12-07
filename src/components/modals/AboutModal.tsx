@@ -20,7 +20,7 @@ export const AboutModal: React.FC = () => {
       title={
         <div className="flex items-center space-x-2">
           <PhotoeditoooLogo />
-          <span className="text-ui-xs uppercase tracking-wider font-semibold px-1.5 py-0.5 rounded-xs bg-pea-accent/20 text-blue-400 border border-pea-accent/30">
+          <span className="text-ui-xs font-semibold px-1.5 py-0.5 rounded-xs bg-pea-accent/20 text-blue-400 border border-pea-accent/30">
             v{APP_VERSION}
           </span>
         </div>

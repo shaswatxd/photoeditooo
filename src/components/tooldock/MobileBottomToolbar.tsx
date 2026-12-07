@@ -175,8 +175,8 @@ export const MobileBottomToolbar: React.FC = () => {
             className="relative z-10 bg-pea-panel border-t border-pea-border rounded-t-xl shadow-modal max-h-[78vh] flex flex-col pb-[env(safe-area-inset-bottom)] animate-sheet-enter"
           >
             <div className="flex items-center justify-between px-4 py-2.5 border-b border-pea-border bg-pea-darker rounded-t-xl">
-              <span className="text-xs font-semibold text-pea-bright uppercase tracking-wider">
-                All Tools
+              <span className="text-xs font-semibold text-pea-bright">
+                All tools
               </span>
               <button
                 type="button"
@@ -261,7 +261,7 @@ export const MobileBottomToolbar: React.FC = () => {
                   toggleQuickMask();
                   setMoreOpen(false);
                 }}
-                aria-label={quickMaskMode ? 'Exit Quick Mask Mode' : 'Enter Quick Mask Mode'}
+                aria-label={quickMaskMode ? 'Exit quick mask mode' : 'Enter quick mask mode'}
                 aria-pressed={quickMaskMode}
                 className={`min-h-[44px] px-3 py-2 rounded-md border flex items-center gap-2 text-xs transition-colors cursor-pointer touch-manipulation ${
                   quickMaskMode
@@ -273,7 +273,7 @@ export const MobileBottomToolbar: React.FC = () => {
                   <rect x="3" y="3" width="18" height="18" rx="2" strokeDasharray="3 3" />
                   <circle cx="12" cy="12" r="5" fill={quickMaskMode ? 'currentColor' : 'none'} />
                 </svg>
-                <span>Quick Mask</span>
+                <span>Quick mask</span>
               </button>
             </div>
           </div>

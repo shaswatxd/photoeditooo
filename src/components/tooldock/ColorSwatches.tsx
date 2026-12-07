@@ -18,7 +18,7 @@ export const ColorSwatches: React.FC = () => {
       <button
         type="button"
         onClick={swapColors}
-        title="Switch Colors (X)"
+        title="Switch colors (X)"
         className="text-pea-text hover:text-pea-bright mb-1 p-1.5 sm:p-0.5 self-end mr-0.5 cursor-pointer touch-manipulation"
       >
         <ArrowLeftRight size={10} className="transform rotate-45" />
@@ -51,7 +51,7 @@ export const ColorSwatches: React.FC = () => {
       <button
         type="button"
         onClick={resetColors}
-        title="Default Colors (D)"
+        title="Default colors (D)"
         className="w-6 h-6 sm:w-3 sm:h-3 flex items-center justify-center mt-1 border border-pea-border/80 text-ui-xs sm:text-ui-xs text-pea-text hover:text-white cursor-pointer touch-manipulation"
       >
         D

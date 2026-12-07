@@ -98,7 +98,7 @@ export const GlobalContextMenu: React.FC = () => {
       {contextMenu.isBrushPicker ? (
         <div className="w-[min(20rem,88vw)] p-3 space-y-3 text-pea-text">
           <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-ui-sm">
-            <span>Quick Brush Settings</span>
+            <span>Quick brush settings</span>
             <span className="font-mono text-blue-400">{toolOptions.brushSize}px</span>
           </div>
 

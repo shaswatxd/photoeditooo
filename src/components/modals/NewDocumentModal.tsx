@@ -122,7 +122,7 @@ export const NewDocumentModal: React.FC = () => {
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border shrink-0">
           <div className="flex items-center space-x-2">
             <PhotoeditoooIcon size={15} />
-            <span className="font-semibold text-pea-bright text-xs tracking-wide">New Project</span>
+            <span className="font-semibold text-pea-bright text-xs tracking-wide">New project</span>
           </div>
           <button
             onClick={() => openModal(null)}
@@ -188,7 +188,7 @@ export const NewDocumentModal: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {/* Document Name */}
               <div className="sm:col-span-3">
-                <label className="block text-ui-xs text-pea-text mb-1">Project Name</label>
+                <label className="block text-ui-xs text-pea-text mb-1">Project name</label>
                 <input
                   type="text"
                   value={docName}
@@ -215,7 +215,7 @@ export const NewDocumentModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleSwapDimensions}
-                  title="Swap Width and Height (Orientation)"
+                  title="Swap width and height (orientation)"
                   className="p-1.5 bg-pea-panel border border-pea-border hover:bg-pea-hover text-pea-bright rounded-xs cursor-pointer transition-colors mb-0.5"
                 >
                   <ArrowLeftRight size={13} />

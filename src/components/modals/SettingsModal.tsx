@@ -42,8 +42,8 @@ const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
   { id: 'general', label: 'General', icon: <SlidersHorizontal size={14} /> },
   { id: 'performance', label: 'Performance', icon: <Cpu size={14} /> },
   { id: 'autosave', label: 'Autosave', icon: <HardDrive size={14} /> },
-  { id: 'privacy', label: 'Privacy & Data', icon: <ShieldCheck size={14} /> },
-  { id: 'about', label: 'About & Credits', icon: <Info size={14} /> },
+  { id: 'privacy', label: 'Privacy & data', icon: <ShieldCheck size={14} /> },
+  { id: 'about', label: 'About & credits', icon: <Info size={14} /> },
 ];
 
 const FEATURES = [
@@ -167,7 +167,7 @@ export const SettingsModal: React.FC = () => {
       'The autosave snapshot stored on this device will be deleted. Unsaved documents cannot be recovered after this. Your current document stays open.',
       'Delete Autosave Data?',
       {
-        confirmLabel: 'Delete Data',
+        confirmLabel: 'Delete data',
         cancelLabel: 'Keep It',
         tone: 'danger',
         alwaysPrompt: true,
@@ -594,7 +594,7 @@ export const SettingsModal: React.FC = () => {
                 {activeSection === 'performance' && (
                   <section className="space-y-4">
                     <SectionTitle
-                      title="Performance & Memory"
+                      title="Performance & memory"
                       subtitle="Background worker, segmentation model quality, and undo memory limit."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
@@ -628,7 +628,7 @@ export const SettingsModal: React.FC = () => {
                 {activeSection === 'autosave' && (
                   <section className="space-y-4">
                     <SectionTitle
-                      title="Autosave & Recovery"
+                      title="Autosave & recovery"
                       subtitle="Snapshots are saved locally to IndexedDB on this device. Nothing is uploaded."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
@@ -666,7 +666,7 @@ export const SettingsModal: React.FC = () => {
                 {activeSection === 'privacy' && (
                   <section className="space-y-4">
                     <SectionTitle
-                      title="Privacy & Data"
+                      title="Privacy & data"
                       subtitle="Local files stay on your device. No accounts, tracking, or telemetry."
                     />
 
@@ -776,7 +776,7 @@ export const SettingsModal: React.FC = () => {
                     </div>
 
                     <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-3.5">
-                      <p className="text-ui-xs uppercase tracking-wider font-semibold text-pea-muted mb-2">
+                      <p className="text-ui-xs font-semibold text-pea-muted mb-2">
                         Included features
                       </p>
                       <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
@@ -803,7 +803,7 @@ export const SettingsModal: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-pea-text hover:text-pea-bright hover:bg-pea-hover text-ui-xs transition-colors cursor-pointer"
           >
             <RotateCcw size={12} />
-            <span>Reset to Defaults</span>
+            <span>Reset to defaults</span>
           </button>
 
           <div className="flex items-center gap-3">
