@@ -273,7 +273,7 @@ export const FilterGalleryModal: React.FC = () => {
           activeLayer.invalidateRenderCache();
 
           useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-          pushHistory(`Filter Gallery (${selectedFilter})`);
+          pushHistory(`Filter gallery (${selectedFilter})`);
           return runResult;
         }
       );

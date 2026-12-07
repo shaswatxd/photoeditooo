@@ -367,7 +367,7 @@ export const LayersPanel: React.FC = () => {
                 onClick: () => {
                   layer.invertMask();
                   useEditorStore.setState({ layers: [...store.layers] });
-                  store.pushHistory('Invert Mask');
+                  store.pushHistory('Invert mask');
                 },
               },
             ]
@@ -420,7 +420,7 @@ export const LayersPanel: React.FC = () => {
             }
             layer.ctx.putImageData(imgData, 0, 0);
             useEditorStore.setState({ layers: [...store.layers] });
-            store.pushHistory('Invert Layer');
+            store.pushHistory('Invert layer');
           },
         },
         {
@@ -437,7 +437,7 @@ export const LayersPanel: React.FC = () => {
             }
             layer.ctx.putImageData(imgData, 0, 0);
             useEditorStore.setState({ layers: [...store.layers] });
-            store.pushHistory('Desaturate Layer');
+            store.pushHistory('Desaturate layer');
           },
         },
         {
@@ -447,7 +447,7 @@ export const LayersPanel: React.FC = () => {
             if (!layer.locked) {
               layer.clear();
               useEditorStore.setState({ layers: [...store.layers] });
-              store.pushHistory('Clear Layer');
+              store.pushHistory('Clear layer');
             }
           },
         },

@@ -122,7 +122,7 @@ describe('multi-layer bulk actions and single-step undo/redo', () => {
     useEditorStore.getState().deleteSelectedLayers();
 
     expect(entries().length).toBe(beforeCount + 1);
-    expect(last()).toBe('Delete 2 Layers');
+    expect(last()).toBe('Delete 2 layers');
     expect(useEditorStore.getState().layers.map((l) => l.id)).toEqual([l0.id, l2.id]);
 
     useEditorStore.getState().undo();
@@ -145,7 +145,7 @@ describe('multi-layer bulk actions and single-step undo/redo', () => {
 
     const after = useEditorStore.getState();
     expect(entries().length).toBe(beforeCount + 1);
-    expect(last()).toBe('Merge 2 Layers');
+    expect(last()).toBe('Merge 2 layers');
     // l0 at 0, merged layer at index 1 (bottom-most selected l1's position), l2 at 2
     expect(after.layers).toHaveLength(3);
     expect(after.layers[0].id).toBe(l0.id);

@@ -121,7 +121,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         activeLayer.ctx.putImageData(imgData, 0, 0);
         activeLayer.invalidateRenderCache();
         useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-        useEditorStore.getState().pushHistory(`Filter: Red Eye Removal (${fixed} px)`);
+        useEditorStore.getState().pushHistory(`Filter: Red eye removal (${fixed} px)`);
         notify(`Red-eye removed from ${fixed.toLocaleString()} pixels`, 'success');
       }
     );
@@ -182,7 +182,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       else l.y = docH - (l.y + l.height);
     }
     useEditorStore.setState({ layers: [...state.layers] });
-    state.pushHistory(`Flip Canvas ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+    state.pushHistory(`Flip canvas ${direction === 'horizontal' ? 'horizontal' : 'vertical'}`);
   };
 
   /** Turns the whole document clockwise by `quarterTurns` as one undo step. */
@@ -449,8 +449,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           async ({ reportAndYield }) => {
             await reportAndYield(60, 'Synthesizing texture fill…');
             const ok = store.contentAwareFill();
-            if (ok) notify('Content-Aware Fill applied', 'success');
-            else notify('Could not perform Content-Aware Fill on empty selection', 'warn');
+            if (ok) notify('Content-aware fill applied', 'success');
+            else notify('Make a selection first, then use content-aware fill', 'warn');
           }
         );
       },
@@ -521,7 +521,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.clear();
           useEditorStore.setState({ layers: [...store.layers] });
-          store.pushHistory('Clear Layer');
+          store.pushHistory('Clear layer');
         }
       },
     },
@@ -864,7 +864,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => {
         store.selectionMask.selectAll(store.document.width, store.document.height);
         useEditorStore.setState({ selectionMask: store.selectionMask });
-        store.pushHistory('Select All');
+        store.pushHistory('Select all');
       },
     },
     {
@@ -880,7 +880,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => {
         store.selectionMask.invert(store.document.width, store.document.height);
         useEditorStore.setState({ selectionMask: store.selectionMask });
-        store.pushHistory('Inverse Selection');
+        store.pushHistory('Inverse selection');
       },
     },
     {
@@ -943,7 +943,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
                 const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
                 store.selectionMask.border(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Border Selection (${px}px)`);
+                store.pushHistory(`Border selection (${px}px)`);
               },
             });
           },
@@ -960,7 +960,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
                 const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
                 store.selectionMask.smooth(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Smooth Selection (${px}px)`);
+                store.pushHistory(`Smooth selection (${px}px)`);
               },
             });
           },
@@ -977,7 +977,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                 store.selectionMask.expand(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Expand Selection (${px}px)`);
+                store.pushHistory(`Expand selection (${px}px)`);
               },
             });
           },
@@ -994,7 +994,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                 store.selectionMask.contract(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Contract Selection (${px}px)`);
+                store.pushHistory(`Contract selection (${px}px)`);
               },
             });
           },
@@ -1012,7 +1012,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
                 const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
                 store.selectionMask.feather(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Feather Selection (${px}px)`);
+                store.pushHistory(`Feather selection (${px}px)`);
               },
             });
           },

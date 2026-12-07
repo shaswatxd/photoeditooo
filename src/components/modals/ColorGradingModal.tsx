@@ -190,7 +190,7 @@ export const ColorGradingModal: React.FC = () => {
       'gradient-map': 'Gradient map',
       lut: `3D LUT: ${lutName}`,
     };
-    pushHistory(`Color Grading: ${tabLabels[activeTab] || 'Grade'}`);
+    pushHistory(`Color grading: ${tabLabels[activeTab] || 'Grade'}`);
     origDataRef.current = null;
     openModal(null);
   };

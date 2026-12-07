@@ -91,9 +91,9 @@ export const CommandPalette: React.FC = () => {
     { id: 'edit-fill-bg', title: 'Fill with background color', category: 'Edit', shortcut: 'Ctrl+Backspace', action: () => store.fillSelectionContent(store.backgroundColor) },
 
     // Selection
-    { id: 'sel-all', title: 'Select all', category: 'Select', shortcut: 'Ctrl+A', action: () => { store.selectionMask.selectAll(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Select All'); } },
+    { id: 'sel-all', title: 'Select all', category: 'Select', shortcut: 'Ctrl+A', action: () => { store.selectionMask.selectAll(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Select all'); } },
     { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => store.deselect() },
-    { id: 'sel-inv', title: 'Invert selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
+    { id: 'sel-inv', title: 'Invert selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse selection'); } },
     { id: 'sel-workpath', title: 'Turn selection into a path', category: 'Select', action: () => store.makeWorkPathFromSelection() },
     { id: 'sel-subject-ai', title: 'Select subject', category: 'Select', action: () => {
       void store.selectSubject().then((ok) => {
@@ -119,7 +119,7 @@ export const CommandPalette: React.FC = () => {
             report(90, 'Updating canvas…');
             l.ctx.putImageData(d, 0, 0);
             useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-            useEditorStore.getState().pushHistory('Invert Colors');
+            useEditorStore.getState().pushHistory('Invert colors');
           }
         );
       }
@@ -151,7 +151,7 @@ export const CommandPalette: React.FC = () => {
             report(90, 'Updating canvas…');
             l.ctx.putImageData(d, 0, 0);
             useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-            useEditorStore.getState().pushHistory('Gaussian Blur');
+            useEditorStore.getState().pushHistory('Gaussian blur');
           }
         );
       }

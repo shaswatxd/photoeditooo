@@ -209,7 +209,7 @@ export const ColorRangeModal: React.FC = () => {
 
     selectionMask.syncFromMaskData(maskData, dw, dh);
     useEditorStore.setState({ selectionMask });
-    pushHistory('Color Range Selection');
+    pushHistory('Color range selection');
     openModal(null);
   };
 

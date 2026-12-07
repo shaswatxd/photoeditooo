@@ -86,7 +86,7 @@ describe('Smart filter re-editing', () => {
     useEditorStore.getState().updateSmartFilter(layer.id, filterId, { posterizeLevels: 8 });
     expect(useEditorStore.getState().layers[0].filters[0].params.posterizeLevels).toBe(8);
     const entries = useEditorStore.getState().historyEntries;
-    expect(entries[entries.length - 1]?.description).toContain('Edit Smart Filter');
+    expect(entries[entries.length - 1]?.description).toContain('Edit smart filter');
 
     useEditorStore.getState().undo();
     expect(useEditorStore.getState().layers[0].filters[0].params.posterizeLevels).toBe(2);

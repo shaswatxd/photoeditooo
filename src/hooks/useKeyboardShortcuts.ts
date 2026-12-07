@@ -79,7 +79,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
         if (store.hasDocument) {
           store.selectionMask.selectAll(store.document.width, store.document.height);
           useEditorStore.setState({ selectionMask: store.selectionMask });
-          store.pushHistory('Select All');
+          store.pushHistory('Select all');
         }
         return;
       }
@@ -132,7 +132,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
             const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
             store.selectionMask.feather(px, store.document.width, store.document.height);
             useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-            store.pushHistory(`Feather Selection (${px}px)`);
+            store.pushHistory(`Feather selection (${px}px)`);
           },
         });
         return;
@@ -238,7 +238,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
         if (store.hasDocument) {
           store.selectionMask.invert(store.document.width, store.document.height);
           useEditorStore.setState({ selectionMask: store.selectionMask });
-          store.pushHistory('Inverse Selection');
+          store.pushHistory('Inverse selection');
         }
         return;
       }

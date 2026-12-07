@@ -567,7 +567,7 @@ export const LiquifyModal: React.FC = () => {
         }
         activeLayer.invalidateRenderCache();
         useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-        pushHistory('Liquify & Warp');
+        pushHistory('Liquify & warp');
         notify('Liquify adjustments applied successfully', 'success');
       }
       openModal(null);

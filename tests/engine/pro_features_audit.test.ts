@@ -205,7 +205,7 @@ describe('Pro Features Engine Audit: Magic Wand, Free Transform & Color Picker',
       expect(layer.width).toBe(100);
       expect(layer.height).toBe(100);
       const after = useEditorStore.getState();
-      expect(after.historyEntries[after.historyEntries.length - 1].description).toBe('Clear Selection');
+      expect(after.historyEntries[after.historyEntries.length - 1].description).toBe('Clear selection');
     });
   });
 

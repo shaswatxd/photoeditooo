@@ -204,7 +204,7 @@ export const SelectAndMaskModal: React.FC = () => {
       if (outputMode === 'selection') {
         selectionMask.syncFromMaskData(finalMask, dw, dh);
         useEditorStore.setState({ selectionMask });
-        pushHistory('Select and Mask (Selection)');
+        pushHistory('Select and mask (selection)');
         notify('Refined selection updated', 'success');
       } else if (outputMode === 'layer-mask' && activeLayer) {
         if (!activeLayer.maskCanvas) {
@@ -222,7 +222,7 @@ export const SelectAndMaskModal: React.FC = () => {
           activeLayer.maskCtx.putImageData(mImg, 0, 0);
           activeLayer.invalidateRenderCache();
           useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-          pushHistory('Select and Mask (Layer Mask)');
+          pushHistory('Select and mask (layer mask)');
           notify('Layer mask updated with refined edge', 'success');
         }
       } else if (outputMode === 'new-layer' && activeLayer) {
@@ -246,7 +246,7 @@ export const SelectAndMaskModal: React.FC = () => {
             layers: [newLayer, ...currentLayers],
             activeLayerId: newLayer.id,
           });
-          pushHistory('Select and Mask (New Layer with Mask)');
+          pushHistory('Select and mask (new layer with mask)');
           notify('Created new layer with refined mask', 'success');
         }
       }

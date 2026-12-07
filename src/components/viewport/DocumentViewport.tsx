@@ -217,7 +217,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               state.document.width,
               state.document.height
             );
-            state.commitSelection('Polygonal Lasso');
+            state.commitSelection('Polygonal lasso');
           }
           return [];
         });
@@ -542,7 +542,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           store.document.width,
           store.document.height
         );
-        store.commitSelection('Magic Wand');
+        store.commitSelection('Magic wand');
         showToast(`Selected ${selBox.width}×${selBox.height}px region (Press Del to clear)`);
       } else {
         showToast('No matching color region found');
@@ -632,7 +632,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.bucket.setSelectionMask(store.selectionMask);
       toolsRef.current.bucket.fill(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Paint Bucket');
+      store.pushHistory('Paint bucket');
       return;
     }
 
@@ -806,7 +806,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               store.document.width,
               store.document.height
             );
-            store.commitSelection('Polygonal Lasso');
+            store.commitSelection('Polygonal lasso');
             setLassoPoints([]);
             setIsToolActive(false);
             return;
@@ -1232,13 +1232,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
-      pushPaintHistory('Brush Tool');
+      pushPaintHistory('Brush tool');
     } else if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.onPointerUp(activeLayer);
-      pushPaintHistory('Eraser Tool');
+      pushPaintHistory('Eraser tool');
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerUp(activeLayer);
-      pushPaintHistory('Spot Healing Brush');
+      pushPaintHistory('Spot healing brush');
     } else if (store.activeTool === 'quick-selection') {
       toolsRef.current.quickSelection.quickSelectUp(
         docPos,
@@ -1247,7 +1247,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.selectionMask
       );
       useEditorStore.setState({ selectionMask: store.selectionMask });
-      store.pushHistory('Quick Selection');
+      store.pushHistory('Quick selection');
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
       const label =
@@ -1268,12 +1268,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       pushPaintHistory(label);
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
-      pushPaintHistory('Clone Stamp');
+      pushPaintHistory('Clone stamp');
     } else if (store.activeTool === 'patch') {
       const committed = toolsRef.current.patch.commitPatch(activeLayer, store.selectionMask, store.document.width, store.document.height);
       if (committed) {
         useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Patch Tool');
+        store.pushHistory('Patch tool');
       }
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
@@ -1288,7 +1288,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.gradient.reset();
       setGradientLine(null);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Gradient Tool');
+      store.pushHistory('Gradient tool');
     } else if (store.activeTool === 'pen') {
       toolsRef.current.pen.onPointerUp(activeLayer);
       store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
@@ -1306,7 +1306,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      store.commitSelection('Rectangular Marquee');
+      store.commitSelection('Rectangular marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
       const draft = new SelectionMask();
@@ -1322,7 +1322,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      store.commitSelection('Elliptical Marquee');
+      store.commitSelection('Elliptical marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
       const draft = new SelectionMask();
@@ -1568,7 +1568,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             onClick: () => {
               state.selectionMask.invert(state.document.width, state.document.height);
               useEditorStore.setState({ selectionMask: state.selectionMask, isDirty: true });
-              state.pushHistory('Inverse Selection');
+              state.pushHistory('Inverse selection');
             },
           },
           {
@@ -1586,7 +1586,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   const cur = useEditorStore.getState();
                   cur.selectionMask.feather(px, cur.document.width, cur.document.height);
                   useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                  cur.pushHistory(`Feather Selection (${px}px)`);
+                  cur.pushHistory(`Feather selection (${px}px)`);
                 },
               });
             },
@@ -1607,11 +1607,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   if (px > 0) {
                     const clamped = Math.min(100, px);
                     cur.selectionMask.expand(clamped, cur.document.width, cur.document.height);
-                    cur.pushHistory(`Expand Selection (${clamped}px)`);
+                    cur.pushHistory(`Expand selection (${clamped}px)`);
                   } else {
                     const clamped = Math.min(100, Math.abs(px));
                     cur.selectionMask.contract(clamped, cur.document.width, cur.document.height);
-                    cur.pushHistory(`Contract Selection (${clamped}px)`);
+                    cur.pushHistory(`Contract selection (${clamped}px)`);
                   }
                   useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                 },
@@ -1635,7 +1635,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.border(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Border Selection (${px}px)`);
+                      cur.pushHistory(`Border selection (${px}px)`);
                     },
                   });
                 },
@@ -1653,7 +1653,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.smooth(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Smooth Selection (${px}px)`);
+                      cur.pushHistory(`Smooth selection (${px}px)`);
                     },
                   });
                 },
@@ -1671,7 +1671,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.expand(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Expand Selection (${px}px)`);
+                      cur.pushHistory(`Expand selection (${px}px)`);
                     },
                   });
                 },
@@ -1689,7 +1689,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.contract(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Contract Selection (${px}px)`);
+                      cur.pushHistory(`Contract selection (${px}px)`);
                     },
                   });
                 },
@@ -1708,7 +1708,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.feather(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Feather Selection (${px}px)`);
+                      cur.pushHistory(`Feather selection (${px}px)`);
                     },
                   });
                 },
@@ -1724,7 +1724,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               state.selectionMask.smooth(2, state.document.width, state.document.height);
               state.selectionMask.feather(2, state.document.width, state.document.height);
               useEditorStore.setState({ selectionMask: state.selectionMask });
-              state.pushHistory('Refine Edge (smooth 2px + feather 2px)');
+              state.pushHistory('Refine edge (smooth 2px + feather 2px)');
               showToast('Refined selection edges (smooth 2px, feather 2px)');
             },
           },
@@ -1945,7 +1945,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             if (activeLayer && !activeLayer.locked) {
               activeLayer.clear();
               useEditorStore.setState({ layers: [...state.layers] });
-              state.pushHistory('Clear Layer');
+              state.pushHistory('Clear layer');
             }
           },
         }
@@ -2037,7 +2037,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             if (activeLayer && !activeLayer.locked) {
               activeLayer.clear();
               useEditorStore.setState({ layers: [...state.layers] });
-              state.pushHistory('Clear Layer');
+              state.pushHistory('Clear layer');
             }
           },
         },

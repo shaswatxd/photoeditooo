@@ -142,7 +142,7 @@ export const SocialResizerModal: React.FC = () => {
       },
     }));
 
-    pushHistory(`Resize Canvas to ${selectedPreset.label} (${nw}×${nh})`);
+    pushHistory(`Resize canvas to ${selectedPreset.label} (${nw}×${nh})`);
     notify(`Canvas resized to ${nw}×${nh}`, 'success', 2500);
     openModal(null);
   };

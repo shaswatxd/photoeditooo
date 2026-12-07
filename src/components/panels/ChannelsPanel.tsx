@@ -115,7 +115,7 @@ export const ChannelsPanel: React.FC = () => {
       mctx.putImageData(imgData, 0, 0);
       mask.setMask({ x: 0, y: 0, width: document.width, height: document.height }, maskData, canvas);
       useEditorStore.setState({ selectionMask: mask });
-      pushHistory('Channel to Selection');
+      pushHistory('Channel to selection');
     } catch {
       // Ignore in mock environment
     }
@@ -173,7 +173,7 @@ export const ChannelsPanel: React.FC = () => {
 
         <div className="flex items-center space-x-1">
           <button
-            onClick={() => pushHistory('New Channel')}
+            onClick={() => pushHistory('New channel')}
             title="Create new channel"
             className="p-1 hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
           >

@@ -137,7 +137,7 @@ export const LevelsModal: React.FC = () => {
 
   const handleApply = useCallback(() => {
     if (!activeLayer) return;
-    pushHistory('Apply Levels');
+    pushHistory('Apply levels');
     origDataRef.current = null;
     openModal(null);
   }, [activeLayer, pushHistory, openModal]);

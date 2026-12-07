@@ -36,7 +36,7 @@ export const CanvasSizeModal: React.FC = () => {
       },
     }));
 
-    pushHistory(`Canvas Size: ${nw}×${nh}`);
+    pushHistory(`Canvas size: ${nw}×${nh}`);
     openModal(null);
   };
 

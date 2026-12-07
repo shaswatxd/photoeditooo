@@ -273,7 +273,7 @@ export const AdjustmentsModal: React.FC = () => {
     // the committed image.
     renderSeqRef.current++;
     setIsRendering(false);
-    pushHistory('Apply Adjustments');
+    pushHistory('Apply adjustments');
     origDataRef.current = null;
     setRenderError(null);
     openModal(null);
