@@ -18,16 +18,16 @@ export interface ExportPreset {
 }
 
 export const SOCIAL_PRESETS: ExportPreset[] = [
-  { id: 'ig-post', label: 'Instagram Square', width: 1080, height: 1080, note: '1:1 · 1080 × 1080', category: 'instagram' },
-  { id: 'ig-story', label: 'Instagram Story / Reel', width: 1080, height: 1920, note: '9:16 · 1080 × 1920', category: 'instagram' },
-  { id: 'yt-thumb', label: 'YouTube Thumbnail', width: 1280, height: 720, note: '16:9 · 1280 × 720', category: 'youtube' },
-  { id: 'x-banner', label: 'X / Twitter Header', width: 1500, height: 500, note: '3:1 · 1500 × 500', category: 'twitter' },
-  { id: 'ig-portrait', label: 'Instagram Portrait', width: 1080, height: 1350, note: '4:5 · 1080 × 1350', category: 'instagram' },
-  { id: 'yt-banner', label: 'YouTube Banner', width: 2560, height: 1440, note: '16:9 · 2560 × 1440', category: 'youtube' },
-  { id: 'x-post', label: 'X / Twitter Post', width: 1200, height: 675, note: '16:9 · 1200 × 675', category: 'twitter' },
-  { id: 'fb-post', label: 'Facebook Post', width: 1200, height: 630, note: '1.91:1 · 1200 × 630', category: 'facebook' },
-  { id: 'linkedin-banner', label: 'LinkedIn Banner', width: 1584, height: 396, note: '4:1 · 1584 × 396', category: 'linkedin' },
-  { id: 'tiktok', label: 'TikTok / Shorts', width: 1080, height: 1920, note: '9:16 · 1080 × 1920', category: 'tiktok' },
+  { id: 'ig-post', label: 'Instagram square post', width: 1080, height: 1080, note: '1:1 · 1080 × 1080', category: 'instagram' },
+  { id: 'ig-story', label: 'Instagram story or reel', width: 1080, height: 1920, note: '9:16 · 1080 × 1920', category: 'instagram' },
+  { id: 'yt-thumb', label: 'YouTube thumbnail', width: 1280, height: 720, note: '16:9 · 1280 × 720', category: 'youtube' },
+  { id: 'x-banner', label: 'X (Twitter) header', width: 1500, height: 500, note: '3:1 · 1500 × 500', category: 'twitter' },
+  { id: 'ig-portrait', label: 'Instagram portrait post', width: 1080, height: 1350, note: '4:5 · 1080 × 1350', category: 'instagram' },
+  { id: 'yt-banner', label: 'YouTube banner', width: 2560, height: 1440, note: '16:9 · 2560 × 1440', category: 'youtube' },
+  { id: 'x-post', label: 'X (Twitter) post', width: 1200, height: 675, note: '16:9 · 1200 × 675', category: 'twitter' },
+  { id: 'fb-post', label: 'Facebook post', width: 1200, height: 630, note: '1.91:1 · 1200 × 630', category: 'facebook' },
+  { id: 'linkedin-banner', label: 'LinkedIn banner', width: 1584, height: 396, note: '4:1 · 1584 × 396', category: 'linkedin' },
+  { id: 'tiktok', label: 'TikTok or YouTube Shorts', width: 1080, height: 1920, note: '9:16 · 1080 × 1920', category: 'tiktok' },
 ];
 
 export interface FitResult {

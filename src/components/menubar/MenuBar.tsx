@@ -21,6 +21,8 @@ interface MenuBarProps {
   ) => void;
 }
 
+const PLATFORM_ORDER = ['instagram', 'tiktok', 'youtube', 'twitter', 'facebook', 'linkedin', ''];
+
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const [viewportWidth, setViewportWidth] = useState(() =>
@@ -253,55 +255,38 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Export as…',
+      label: 'Export…',
       shortcut: 'Alt+Shift+Ctrl+W',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('export-as'),
     },
     {
+      // One-click downloads with default settings; the Export dialog above has all the options.
+      label: 'Quick export',
+      disabled: !store.hasDocument,
+      submenu: [
+        { label: 'PNG', onClick: () => onSaveFile?.('png') },
+        { label: 'JPEG', onClick: () => onSaveFile?.('jpeg') },
+        { label: 'WebP', onClick: () => onSaveFile?.('webp') },
+        { divider: true },
+        { label: 'PDF for print', onClick: () => onSaveFile?.('pdf') },
+        { label: 'TIFF for print', onClick: () => onSaveFile?.('tiff') },
+        { divider: true },
+        { label: 'SVG, keeps shapes and text', onClick: () => onSaveFile?.('svg') },
+        { label: 'PSD, keeps layers', onClick: () => onSaveFile?.('psd') },
+      ],
+    },
+    {
       label: 'Export for social media',
       disabled: !store.hasDocument,
-      submenu: SOCIAL_PRESETS.map((preset) => ({
-        label: `${preset.label} (${preset.note})`,
+      // Grouped by platform for the menu; SOCIAL_PRESETS keeps its own order.
+      submenu: [...SOCIAL_PRESETS].sort((a, b) => PLATFORM_ORDER.indexOf(a.category ?? '') - PLATFORM_ORDER.indexOf(b.category ?? '')).map((preset) => ({
+        label: preset.label,
+        shortcut: `${preset.width} × ${preset.height}`,
         onClick: () => {
           void exportPreset(preset);
         },
       })),
-    },
-    {
-      label: 'Export as PNG',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('png'),
-    },
-    {
-      label: 'Export as JPEG',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('jpeg'),
-    },
-    {
-      label: 'Export as WEBP',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('webp'),
-    },
-    {
-      label: 'Export as TIFF (print, 300 DPI)',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('tiff'),
-    },
-    {
-      label: 'Export as PDF (print, 300 DPI)',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('pdf'),
-    },
-    {
-      label: 'Export as SVG (vector shapes and text)',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('svg'),
-    },
-    {
-      label: 'Export as PSD',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('psd'),
     },
     { divider: true },
     {
