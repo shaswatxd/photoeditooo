@@ -190,13 +190,13 @@ export const SocialResizerModal: React.FC = () => {
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
       <EscapeToCancel onEscape={() => openModal(null)} />
-      <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-4xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
+      <div role="dialog" aria-modal="true" aria-label="Resize for social media" className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-4xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Share2 size={16} className="text-sky-400" />
             <div>
-              <h2 className="text-sm font-semibold text-pea-bright">Social media smart resizer &amp; formats</h2>
+              <h2 className="text-sm font-semibold text-pea-bright">Resize for social media</h2>
               <p className="text-ui-xs text-pea-text/60">
                 Resize your artwork for Instagram, YouTube, X, TikTok and LinkedIn
               </p>
@@ -265,7 +265,7 @@ export const SocialResizerModal: React.FC = () => {
 
             {/* Framing mode */}
             <div className="pt-2 border-t border-pea-border/60 flex items-center justify-between">
-              <span className="text-ui-xs font-semibold text-pea-text/80">Framing method:</span>
+              <span className="text-ui-xs font-semibold text-pea-text/80">Fit</span>
               <div className="flex items-center space-x-1 bg-pea-darkest p-0.5 rounded-xs border border-pea-border">
                 <button
                   onClick={() => setCropMode('fit')}
@@ -275,7 +275,7 @@ export const SocialResizerModal: React.FC = () => {
                       : 'text-pea-text hover:text-pea-bright'
                   }`}
                 >
-                  Fit (letterbox)
+                  Show all, add borders
                 </button>
                 <button
                   onClick={() => setCropMode('fill')}
@@ -285,7 +285,7 @@ export const SocialResizerModal: React.FC = () => {
                       : 'text-pea-text hover:text-pea-bright'
                   }`}
                 >
-                  Fill (center crop)
+                  Fill, crop edges
                 </button>
               </div>
             </div>
@@ -296,7 +296,7 @@ export const SocialResizerModal: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-ui-xs font-semibold text-pea-text/80">
-                  Live platform preview
+                  Preview
                 </span>
                 <span className="font-mono text-ui-xs text-sky-400 font-medium">
                   {selectedPreset.label}
@@ -323,7 +323,7 @@ export const SocialResizerModal: React.FC = () => {
             <div className="space-y-2 pt-2 border-t border-pea-border/50">
               <button
                 onClick={handleResizeDocument}
-                className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-accent text-white rounded-xs text-xs font-medium transition-colors cursor-pointer shadow-sm"
+                className="dlg-btn dlg-btn-primary w-full"
               >
                 <Maximize2 size={13} />
                 <span>Resize current project canvas</span>
@@ -335,7 +335,7 @@ export const SocialResizerModal: React.FC = () => {
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Download size={13} className="text-sky-400" />
-                <span>Download Preset PNG ({selectedPreset.width}×{selectedPreset.height})</span>
+                <span>Download this size as PNG</span>
               </button>
 
               <button
@@ -344,7 +344,7 @@ export const SocialResizerModal: React.FC = () => {
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
               >
                 <Download size={13} className="text-sky-400" />
-                <span>Download All Listed ({filteredPresets.length} PNGs)</span>
+                <span>Download all {filteredPresets.length} sizes as PNG</span>
               </button>
             </div>
           </div>

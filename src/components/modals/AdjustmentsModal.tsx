@@ -326,11 +326,11 @@ export const AdjustmentsModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[420px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
+      <div role="dialog" aria-modal="true" aria-label="Adjustments" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[420px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
           <span className="font-semibold text-pea-bright text-xs tracking-wide">
-            Adjustments & camera raw
+            Adjustments
           </span>
           <button
             onClick={handleCancel}
@@ -376,7 +376,7 @@ export const AdjustmentsModal: React.FC = () => {
             }`}
           >
             <Film size={13} />
-            <span>LUT Presets</span>
+            <span>Presets</span>
           </button>
         </div>
 
@@ -713,14 +713,14 @@ export const AdjustmentsModal: React.FC = () => {
           <button
             type="button"
             onClick={handleCancel}
-            className="px-3.5 py-1 bg-pea-panel border border-pea-border hover:border-pea-bright text-pea-text hover:text-pea-bright rounded text-xs cursor-pointer"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleApply}
-            className="px-4 py-1 bg-pea-accent hover:bg-pea-accent/90 text-white font-medium rounded text-xs cursor-pointer shadow-sm"
+            className="dlg-btn dlg-btn-primary"
           >
             Apply
           </button>

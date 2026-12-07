@@ -218,7 +218,7 @@ export const ColorRangeModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 select-none">
       <EscapeToCancel onEscape={() => openModal(null)} />
-      <div className="w-[94vw] max-w-[380px] max-h-[92dvh] bg-pea-darker border border-pea-border rounded-xs shadow-2xl flex flex-col overflow-y-auto text-pea-text text-xs">
+      <div role="dialog" aria-modal="true" aria-label="Select by color" className="w-[94vw] max-w-[380px] max-h-[92dvh] bg-pea-darker border border-pea-border rounded-xs shadow-2xl flex flex-col overflow-y-auto text-pea-text text-xs">
         {/* Header */}
         <div className="h-8 bg-pea-darkest px-3 flex items-center justify-between border-b border-pea-border">
           <span className="font-semibold text-pea-bright flex items-center gap-1.5">
@@ -316,15 +316,15 @@ export const ColorRangeModal: React.FC = () => {
         <div className="h-10 bg-pea-darkest px-3 flex items-center justify-end gap-2 border-t border-pea-border">
           <button
             onClick={() => openModal(null)}
-            className="px-3 py-1 rounded bg-pea-darker border border-pea-border text-pea-text hover:text-pea-bright hover:bg-pea-hover transition-colors cursor-pointer"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-1 rounded bg-pea-bright text-pea-darkest font-semibold hover:brightness-110 transition-all cursor-pointer shadow-xs"
+            className="dlg-btn dlg-btn-primary"
           >
-            OK
+            Select
           </button>
         </div>
       </div>

@@ -138,7 +138,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
-      <div className="bg-pea-panel border border-pea-border w-[94vw] max-w-[620px] max-h-[85vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="bg-pea-panel border border-pea-border w-[94vw] max-w-[620px] max-h-[85vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border shrink-0">
           <div className="flex items-center gap-2">
@@ -203,7 +203,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
           <span>Keyboard shortcuts</span>
           <button
             onClick={() => openModal(null)}
-            className="px-3.5 py-1 text-xs bg-pea-panel hover:bg-pea-hover text-pea-bright border border-pea-border rounded-xs cursor-pointer"
+            className="dlg-btn"
           >
             Close
           </button>

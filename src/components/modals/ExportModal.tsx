@@ -313,7 +313,7 @@ export const ExportModal: React.FC = () => {
       const safeBase = sanitizeFilename(filename, 'export');
       await runWithProgress(
         {
-          label: 'Exporting 1x + 2x retina pack',
+          label: 'Exporting 1x and 2x',
           detail: 'Compositing source canvas…',
           percent: 15,
           completeDetail: 'Retina pack exported',
@@ -390,7 +390,7 @@ export const ExportModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border w-[96vw] max-w-[900px] h-[85vh] max-h-[720px] shadow-2xl flex flex-col rounded-sm overflow-hidden text-xs text-pea-text">
+      <div role="dialog" aria-modal="true" aria-label="Export" className="bg-pea-panel border border-pea-border w-[96vw] max-w-[900px] h-[85vh] max-h-[720px] shadow-2xl flex flex-col rounded-sm overflow-hidden text-xs text-pea-text">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
@@ -670,7 +670,7 @@ export const ExportModal: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-3.5 py-1.5 rounded bg-pea-panel hover:bg-pea-border border border-pea-border text-pea-text hover:text-pea-bright text-xs cursor-pointer transition-colors"
+              className="dlg-btn"
             >
               Cancel
             </button>
@@ -690,10 +690,10 @@ export const ExportModal: React.FC = () => {
               type="button"
               onClick={handleExport}
               disabled={isExporting}
-              className="flex items-center space-x-1.5 px-4 py-1.5 rounded bg-pea-accent hover:bg-pea-accentHover text-white font-medium text-xs shadow-md cursor-pointer transition-colors disabled:opacity-50"
+              className="dlg-btn dlg-btn-primary"
             >
               <Download size={13} />
-              <span>{isExporting ? 'Exporting...' : 'Export'}</span>
+              <span>{isExporting ? 'Exporting…' : 'Export'}</span>
             </button>
           </div>
         </div>

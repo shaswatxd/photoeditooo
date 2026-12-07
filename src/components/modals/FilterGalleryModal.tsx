@@ -21,7 +21,7 @@ const CATEGORIES: FilterCategory[] = [
   {
     name: 'Blur',
     filters: [
-      { id: 'gaussian-blur', label: 'Gaussian Blur' },
+      { id: 'gaussian-blur', label: 'Gaussian blur' },
       { id: 'box-blur', label: 'Box blur' },
       { id: 'motion-blur', label: 'Motion blur' },
       { id: 'surface-blur', label: 'Surface blur' },
@@ -38,7 +38,7 @@ const CATEGORIES: FilterCategory[] = [
     ],
   },
   {
-    name: 'Noise & Restoration',
+    name: 'Noise and restoration',
     filters: [
       { id: 'median', label: 'Median' },
       { id: 'reduce-noise', label: 'Reduce noise' },
@@ -50,7 +50,7 @@ const CATEGORIES: FilterCategory[] = [
     ],
   },
   {
-    name: 'Stylize & Optics',
+    name: 'Stylize and lens',
     filters: [
       { id: 'glow', label: 'Glow / bloom' },
       { id: 'chromatic-aberration', label: 'Chromatic aberration' },
@@ -312,7 +312,7 @@ export const FilterGalleryModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
       <EscapeToCancel onEscape={handleCancel} />
-      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[540px] flex flex-col text-pea-text overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Filter gallery" className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[540px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -971,19 +971,19 @@ export const FilterGalleryModal: React.FC = () => {
                   onChange={(e) => setAsSmartFilter(e.target.checked)}
                   className="accent-pea-accent cursor-pointer"
                 />
-                <span>Smart filter (non-destructive)</span>
+                <span title="Keep the filter editable: you can change or remove it later from the Layers panel">Keep editable</span>
               </label>
               <div className="flex items-center space-x-2">
                 <button
                   onClick={handleCancel}
-                  className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text text-xs rounded-xs"
+                  className="dlg-btn"
                 >
                   {isApplying ? 'Cancel' : 'Close'}
                 </button>
                 <button
                   onClick={() => void handleApply()}
                   disabled={isApplying || !activeLayer || activeLayer.locked}
-                  className="px-4 py-1.5 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5 whitespace-nowrap shrink-0"
+                  className="dlg-btn dlg-btn-primary"
                 >
                   {isApplying && <Loader2 size={12} className="animate-spin" />}
                   <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update smart filter' : 'Add as smart filter') : 'Apply filter'}</span>

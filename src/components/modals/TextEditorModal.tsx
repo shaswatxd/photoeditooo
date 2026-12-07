@@ -389,7 +389,7 @@ export const TextEditorModal: React.FC = () => {
       className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
       onKeyDown={handleKeyDown}
     >
-      <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
+      <div role="dialog" aria-modal="true" aria-label="Edit text" className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -847,14 +847,14 @@ export const TextEditorModal: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-3 py-1.5 text-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors cursor-pointer"
+              className="dlg-btn"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="flex items-center space-x-1.5 px-4 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-white text-xs font-semibold rounded shadow-sm transition-colors cursor-pointer"
+              className="dlg-btn dlg-btn-primary"
             >
               <Check size={14} />
               <span>Apply changes</span>

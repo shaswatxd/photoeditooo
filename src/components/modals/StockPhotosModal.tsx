@@ -874,7 +874,7 @@ export const StockPhotosModal: React.FC = () => {
           </div>
           <button
             onClick={() => openModal(null)}
-            className="px-3 py-1 bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white rounded text-xs transition-colors cursor-pointer"
+            className="dlg-btn"
           >
             Close
           </button>

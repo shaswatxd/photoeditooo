@@ -193,7 +193,7 @@ export const LayerStylesModal: React.FC = () => {
       }}
     >
       <EscapeToCancel onEscape={handleCancel} />
-      <div className="bg-pea-panel border border-pea-border rounded shadow-2xl w-[94vw] max-w-[520px] max-h-[92dvh] flex flex-col overflow-hidden text-pea-text animate-in fade-in zoom-in-95 duration-100">
+      <div role="dialog" aria-modal="true" aria-label="Layer style" className="bg-pea-panel border border-pea-border rounded shadow-2xl w-[94vw] max-w-[520px] max-h-[92dvh] flex flex-col overflow-hidden text-pea-text animate-in fade-in zoom-in-95 duration-100">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
           <span className="text-xs font-semibold text-pea-bright">
@@ -839,16 +839,16 @@ export const LayerStylesModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <button
               onClick={handleCancel}
-              className="px-3.5 py-1.5 text-xs text-pea-text hover:bg-pea-hover cursor-pointer rounded-xs"
+              className="dlg-btn"
             >
               Cancel
             </button>
             <button
               onClick={handleApply}
-              className="px-4 py-1.5 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer rounded-xs flex items-center space-x-1"
+              className="dlg-btn dlg-btn-primary"
             >
               <Check size={13} />
-              <span>OK</span>
+              <span>Apply</span>
             </button>
           </div>
         </div>

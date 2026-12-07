@@ -331,6 +331,48 @@ input[type='radio'] {
   background: rgb(var(--color-accent) / 0.35);
 }
 
+/* Dialog footer buttons: one secondary and one primary style, the same in every dialog. */
+.dlg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgb(var(--color-border-default));
+  border-radius: 6px;
+  background: rgb(var(--color-surface-panel));
+  color: rgb(var(--color-text-primary));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.dlg-btn:hover:not(:disabled) {
+  background: rgb(var(--color-surface-hover));
+  border-color: rgb(var(--color-surface-active));
+}
+
+.dlg-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.dlg-btn-primary {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+  font-weight: 600;
+}
+
+.dlg-btn-primary:hover:not(:disabled) {
+  background: #1d4ed8;
+  border-color: #1d4ed8;
+}
+
 /* Dialog skin: restyles native controls in every modal at once */
 :is([role='dialog'], .fixed.inset-0) {
   scroll-behavior: smooth;

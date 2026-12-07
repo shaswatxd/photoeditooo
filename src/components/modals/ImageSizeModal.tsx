@@ -71,7 +71,7 @@ export const ImageSizeModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
+      <div role="dialog" aria-modal="true" aria-label="Image size" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
           <span className="font-semibold text-pea-bright text-xs">Image size</span>
@@ -183,15 +183,15 @@ export const ImageSizeModal: React.FC = () => {
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
           <button
             onClick={() => openModal(null)}
-            className="px-3.5 py-1 text-xs text-pea-text hover:bg-pea-hover cursor-pointer"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-1 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer shadow-sm"
+            className="dlg-btn dlg-btn-primary"
           >
-            OK
+            Resize
           </button>
         </div>
       </div>

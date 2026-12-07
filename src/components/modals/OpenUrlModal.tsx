@@ -186,7 +186,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
           <div className="flex items-center space-x-2 text-pea-accent font-medium text-xs sm:text-sm">
             <Globe size={15} />
             <span id="open-url-title" className="text-pea-bright font-semibold">
-              Open Image from URL
+              Open image from URL
             </span>
             <span className="hidden sm:inline-flex items-center space-x-1 text-ui-xs px-2 py-0.5 rounded-xs bg-pea-darkest text-pea-text/80 border border-pea-border font-normal">
               <ShieldCheck size={11} className="text-pea-accent" />
@@ -435,14 +435,14 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
               type="button"
               onClick={handleClose}
               disabled={loading}
-              className="px-3.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-xs transition-colors cursor-pointer font-medium disabled:opacity-40"
+              className="dlg-btn"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={loading || !inputUrl.trim()}
-              className="px-4 py-1.5 rounded-xs bg-pea-accent hover:bg-blue-500 disabled:opacity-50 text-white text-xs transition-all cursor-pointer font-semibold shadow-xs flex items-center space-x-1.5 disabled:cursor-not-allowed"
+              className="dlg-btn dlg-btn-primary"
             >
               {loading && <Loader2 size={13} className="animate-spin text-white" />}
               <span>
