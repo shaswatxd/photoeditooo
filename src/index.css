@@ -464,3 +464,61 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     animation: none !important;
   }
 }
+
+/* Start screen: one entrance sequence, staggered with animation-delay */
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-welcome-in {
+  animation: welcome-in 550ms var(--ease-out) both;
+}
+
+/* Marching-ants border on the drop area while hovered or while a file is dragged over it */
+@keyframes marching-ants {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+
+.drop-ants {
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.group:hover .drop-ants,
+.drop-active .drop-ants {
+  opacity: 1;
+  animation: marching-ants 600ms linear infinite;
+}
+
+/* Menus open with a short fade. Opacity only: a transform on a menu would make it
+   the containing block of its position: fixed submenus and throw them off screen. */
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-menu-pop {
+  animation: menu-pop 140ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-welcome-in,
+  .animate-menu-pop,
+  .group:hover .drop-ants,
+  .drop-active .drop-ants {
+    animation: none;
+  }
+}

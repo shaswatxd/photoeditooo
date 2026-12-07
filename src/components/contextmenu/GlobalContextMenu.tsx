@@ -92,7 +92,7 @@ export const GlobalContextMenu: React.FC = () => {
     <div
       ref={menuRef}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
+      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-menu-pop text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
     >
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
