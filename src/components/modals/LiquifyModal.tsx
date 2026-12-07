@@ -594,7 +594,7 @@ export const LiquifyModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
       <EscapeToCancel onEscape={() => openModal(null)} />
-      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[900px] max-w-[96vw] max-h-[92dvh] md:h-[600px] flex flex-col text-pea-text overflow-hidden">
+      <div role="dialog" aria-modal="true" aria-label="Liquify and warp" className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[900px] max-w-[96vw] max-h-[92dvh] md:h-[600px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
@@ -790,14 +790,14 @@ export const LiquifyModal: React.FC = () => {
             <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-end space-x-2">
               <button
                 onClick={() => openModal(null)}
-                className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text text-xs rounded-xs"
+                className="dlg-btn"
               >
                 Cancel
               </button>
               <button
                 onClick={handleApply}
                 disabled={isApplying}
-                className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 text-white font-medium text-xs rounded-xs shadow-xs"
+                className="dlg-btn dlg-btn-primary"
               >
                 {isApplying ? 'Applying…' : 'Apply'}
               </button>

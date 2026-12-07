@@ -237,7 +237,7 @@ export const ColorGradingModal: React.FC = () => {
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
     >
       <EscapeToCancel onEscape={handleCancel} />
-      <div className="bg-pea-panel border border-pea-border w-[94vw] max-w-[480px] max-h-[92vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs">
+      <div role="dialog" aria-modal="true" aria-label="Color grading" className="bg-pea-panel border border-pea-border w-[94vw] max-w-[480px] max-h-[92vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
@@ -739,13 +739,13 @@ export const ColorGradingModal: React.FC = () => {
           <div className="flex items-center space-x-2">
             <button
               onClick={handleCancel}
-              className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text rounded text-xs transition-colors cursor-pointer"
+              className="dlg-btn"
             >
               Cancel
             </button>
             <button
               onClick={handleApply}
-              className="px-3.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded text-xs transition-colors flex items-center space-x-1 cursor-pointer"
+              className="dlg-btn dlg-btn-primary"
             >
               <Check size={12} />
               <span>Apply grade</span>

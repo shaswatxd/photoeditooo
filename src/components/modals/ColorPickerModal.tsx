@@ -346,7 +346,7 @@ export const ColorPickerModal: React.FC = () => {
       }}
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-[540px] text-xs text-pea-text animate-fade-in">
+      <div role="dialog" aria-modal="true" aria-label="Color picker" className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-[540px] text-xs text-pea-text animate-fade-in">
         {/* Header */}
         <div className="h-9 bg-pea-darker border-b border-pea-border px-3.5 flex items-center justify-between">
           <span className="font-semibold text-pea-bright">
@@ -525,17 +525,17 @@ export const ColorPickerModal: React.FC = () => {
               <button
                 type="button"
                 onClick={closeColorPicker}
-                className="px-3.5 py-1.5 rounded-xs bg-pea-darkest border border-pea-border text-pea-bright hover:bg-pea-hover transition-colors cursor-pointer"
+                className="dlg-btn"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleCommit}
-                className="px-4 py-1.5 rounded-xs bg-pea-accent hover:bg-pea-accent/90 text-white font-medium flex items-center space-x-1.5 transition-colors cursor-pointer"
+                className="dlg-btn dlg-btn-primary"
               >
                 <Check size={14} />
-                <span>OK</span>
+                <span>Use color</span>
               </button>
             </div>
           </div>

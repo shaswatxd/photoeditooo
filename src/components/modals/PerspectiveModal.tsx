@@ -181,16 +181,16 @@ export const PerspectiveModal: React.FC = () => {
         </div>
 
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
-          <button onClick={() => setCorners(rectQuad(1, 1))} className="mr-auto px-3 py-1 hover:bg-pea-hover cursor-pointer">
+          <button onClick={() => setCorners(rectQuad(1, 1))} className="dlg-btn mr-auto">
             Reset
           </button>
-          <button onClick={() => openModal(null)} className="px-3 py-1 hover:bg-pea-hover cursor-pointer">
+          <button onClick={() => openModal(null)} className="dlg-btn">
             Cancel
           </button>
           <button
             onClick={() => void apply()}
             disabled={!preview || !changed || busy}
-            className="px-4 py-1 bg-pea-accent text-white font-medium disabled:opacity-50 cursor-pointer"
+            className="dlg-btn dlg-btn-primary"
           >
             Apply
           </button>

@@ -584,7 +584,7 @@ export const App: React.FC = () => {
           void executeOpenUrl();
         },
         `Document "${store.document.name}" has unsaved changes. Opening from URL will replace your current workspace.`,
-        'Open Image from URL'
+        'Open image from URL'
       );
     } else {
       await executeOpenUrl();

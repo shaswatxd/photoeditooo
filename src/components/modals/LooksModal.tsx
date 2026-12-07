@@ -194,7 +194,7 @@ export const LooksModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto p-3 animate-backdrop-enter">
       <EscapeToCancel onEscape={handleCancel} />
-      <div className="w-[460px] max-w-full bg-pea-panel border border-pea-border shadow-modal rounded-xl overflow-hidden flex flex-col text-xs text-pea-text select-none max-h-[88vh] animate-modal-enter">
+      <div role="dialog" aria-modal="true" aria-label="Looks" className="w-[460px] max-w-full bg-pea-panel border border-pea-border shadow-modal rounded-xl overflow-hidden flex flex-col text-xs text-pea-text select-none max-h-[88vh] animate-modal-enter">
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
@@ -276,17 +276,17 @@ export const LooksModal: React.FC = () => {
           <button
             type="button"
             onClick={handleCancel}
-            className="px-3 py-1 bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-text hover:text-pea-bright rounded cursor-pointer"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleApply}
-            className="px-4 py-1 bg-pea-accent hover:bg-blue-600 text-white font-medium rounded flex items-center space-x-1 shadow-xs cursor-pointer"
+            className="dlg-btn dlg-btn-primary"
           >
             <Check size={12} />
-            <span>OK</span>
+            <span>Apply look</span>
           </button>
         </div>
       </div>

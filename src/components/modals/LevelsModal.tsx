@@ -204,10 +204,10 @@ export const LevelsModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[440px] max-h-[92dvh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs animate-fade-in">
+      <div role="dialog" aria-modal="true" aria-label="Levels" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[440px] max-h-[92dvh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs animate-fade-in">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-semibold text-pea-bright text-xs">Levels (Ctrl+L)</span>
+          <span className="font-semibold text-pea-bright text-xs">Levels</span>
           <button
             onClick={handleCancel}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
@@ -374,16 +374,16 @@ export const LevelsModal: React.FC = () => {
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
           <button
             onClick={handleCancel}
-            className="px-3.5 py-1.5 text-xs text-pea-text hover:bg-pea-hover cursor-pointer rounded-xs"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-1.5 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer rounded-xs flex items-center space-x-1"
+            className="dlg-btn dlg-btn-primary"
           >
             <Check size={13} />
-            <span>OK</span>
+            <span>Apply</span>
           </button>
         </div>
       </div>
