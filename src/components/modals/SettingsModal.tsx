@@ -165,7 +165,7 @@ export const SettingsModal: React.FC = () => {
         notify('Autosave data deleted from this device', 'success');
       },
       'The autosave snapshot stored on this device will be deleted. Unsaved documents cannot be recovered after this. Your current document stays open.',
-      'Delete Autosave Data?',
+      'Delete autosave data?',
       {
         confirmLabel: 'Delete data',
         cancelLabel: 'Keep It',
@@ -256,7 +256,7 @@ export const SettingsModal: React.FC = () => {
           title="Background worker for filters"
           description={
             workerSupported
-              ? 'Run Filter Gallery and adjustment previews in a Web Worker so the interface stays responsive.'
+              ? 'Work out filter and adjustment previews in the background, so the editor stays responsive.'
               : 'Web Workers are not available in this browser, so filters run on the main thread.'
           }
           icon={<Cpu size={15} />}

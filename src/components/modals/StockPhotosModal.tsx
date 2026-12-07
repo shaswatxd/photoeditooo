@@ -445,7 +445,7 @@ export const StockPhotosModal: React.FC = () => {
         setStatusMessage(`Loaded ${more.length} more HD photos`);
         setTimeout(() => setStatusMessage(null), 2200);
       } else {
-        setStatusMessage('No more photos for this query — try Refresh New');
+        setStatusMessage('No more photos for this search. Click Refresh to start over.');
         setTimeout(() => setStatusMessage(null), 2500);
       }
     } catch {

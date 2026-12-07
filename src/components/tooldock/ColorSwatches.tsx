@@ -31,8 +31,8 @@ export const ColorSwatches: React.FC = () => {
           type="button"
           onClick={() => openColorPicker('background')}
           style={{ backgroundColor: safeHexColor(backgroundColor, '#ffffff') }}
-          title={`Background Color: ${backgroundColor} (Click to change)`}
-          aria-label={`Background Color: ${backgroundColor} (Click to change)`}
+          title={`Background color ${backgroundColor}. Click to change it`}
+          aria-label={`Background color ${backgroundColor}. Click to change it`}
           className="absolute right-0 bottom-0 w-[24px] h-[24px] sm:w-[18px] sm:h-[18px] rounded-xs border border-pea-border cursor-pointer shadow-xs hover:border-pea-bright transition-colors touch-manipulation"
         />
 
@@ -41,8 +41,8 @@ export const ColorSwatches: React.FC = () => {
           type="button"
           onClick={() => openColorPicker('foreground')}
           style={{ backgroundColor: safeHexColor(foregroundColor, '#000000') }}
-          title={`Foreground Color: ${foregroundColor} (Click to change)`}
-          aria-label={`Foreground Color: ${foregroundColor} (Click to change)`}
+          title={`Foreground color ${foregroundColor}. Click to change it`}
+          aria-label={`Foreground color ${foregroundColor}. Click to change it`}
           className="absolute left-0 top-0 w-[24px] h-[24px] sm:w-[18px] sm:h-[18px] rounded-xs border border-pea-bright/70 cursor-pointer shadow-md z-10 hover:border-white transition-colors touch-manipulation"
         />
       </div>

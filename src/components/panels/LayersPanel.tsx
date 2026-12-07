@@ -488,11 +488,12 @@ export const LayersPanel: React.FC = () => {
           </select>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-ui-xs text-pea-text">Opacity:</span>
+            <span className="text-ui-xs text-pea-text" title="How see-through the whole layer is, styles included">Opacity</span>
             <input
               type="number"
               min="0"
               max="100"
+              aria-label="Layer opacity in percent"
               disabled={!activeLayer}
               value={activeLayer ? Math.round(activeLayer.opacity * 100) : 100}
               onChange={(e) => activeLayer && setLayerOpacity(activeLayer.id, Number(e.target.value) / 100)}
@@ -510,7 +511,7 @@ export const LayersPanel: React.FC = () => {
 
         <div className="flex items-center justify-between text-xs pt-0.5">
           <div className="flex items-center space-x-1">
-            <span className="text-ui-xs text-pea-text/70 mr-0.5">Lock:</span>
+            <span className="text-ui-xs text-pea-text/70 mr-0.5">Lock</span>
             {/* Lock Transparent Pixels */}
             <button
               onClick={() => activeLayer && setLayerLockTransparent(activeLayer.id, !activeLayer.lockTransparent)}
@@ -558,11 +559,12 @@ export const LayersPanel: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-ui-xs text-pea-text">Fill:</span>
+            <span className="text-ui-xs text-pea-text" title="How see-through the layer's pixels are. Shadow and outline styles stay as they are">Fill</span>
             <input
               type="number"
               min="0"
               max="100"
+              aria-label="Layer fill in percent"
               disabled={!activeLayer}
               value={activeLayer ? Math.round((activeLayer.fillOpacity ?? 1.0) * 100) : 100}
               onChange={(e) => activeLayer && setLayerFillOpacity(activeLayer.id, Number(e.target.value) / 100)}

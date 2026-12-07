@@ -986,7 +986,7 @@ export const FilterGalleryModal: React.FC = () => {
                   className="px-4 py-1.5 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5 whitespace-nowrap shrink-0"
                 >
                   {isApplying && <Loader2 size={12} className="animate-spin" />}
-                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update Smart Filter' : 'Add Smart Filter') : 'Apply Filter'}</span>
+                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update smart filter' : 'Add as smart filter') : 'Apply filter'}</span>
                 </button>
               </div>
             </div>

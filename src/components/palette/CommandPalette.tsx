@@ -144,7 +144,7 @@ export const CommandPalette: React.FC = () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
         void runWithProgress(
-          { label: 'Applying Gaussian Blur', detail: 'Processing blur kernel…', percent: 30, completeDetail: 'Gaussian Blur applied' },
+          { label: 'Applying Gaussian blur', detail: 'Blurring…', percent: 30, completeDetail: 'Gaussian blur applied' },
           async ({ report }) => {
             const d = l.ctx.getImageData(0, 0, l.width, l.height);
             Convolution.applyGaussianBlur(d);

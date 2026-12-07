@@ -3798,7 +3798,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       try {
         return await runWithProgress(
           {
-            label: 'Privacy Face Blur',
+            label: 'Blurring faces',
             detail: 'Starting on-device face detection…',
             percent: 10,
             completeDetail: 'Faces blurred',
