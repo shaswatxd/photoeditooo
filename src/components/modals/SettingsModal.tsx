@@ -10,7 +10,7 @@ import { autosave } from '../../core/io/autosave';
 import { FilterRunner } from '../../core/workers/FilterRunner';
 import { APP_NAME, APP_VERSION, DEVELOPER_CREDIT, APP_LICENSE } from '../../config/appInfo';
 import { notify } from '../common/ToastContainer';
-import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
+import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { EscapeToCancel } from '../common/EscapeToCancel';
 import {
   X,
@@ -47,14 +47,14 @@ const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
 ];
 
 const FEATURES = [
-  'Layered raster engine with 16 blend modes',
-  'Multi-layer selection, groups & clipping masks',
-  'Editable layer styles & adjustment layers',
-  'PSD import/export with groups and masks',
-  '12 worker-backed filters & 12 Looks presets',
-  'Project autosave and crash recovery',
-  'Mobile bottom toolbar & multi-finger gestures',
-  'Rulers, guides, smart guides and snapping',
+  'Layers with 16 blend modes',
+  'Select several layers, groups and clipping masks',
+  'Layer styles and adjustment layers you can edit later',
+  'Opens and saves PSD files with groups and masks',
+  '12 filters and 12 ready-made looks',
+  'Autosave, so you can recover your work after a crash',
+  'Touch toolbar and gestures on phones and tablets',
+  'Rulers, guides and snapping',
 ];
 
 const Toggle: React.FC<{
@@ -164,11 +164,11 @@ export const SettingsModal: React.FC = () => {
         void autosave.clear();
         notify('Autosave data deleted from this device', 'success');
       },
-      'The autosave snapshot stored on this device will be deleted. Unsaved documents cannot be recovered after this. Your current document stays open.',
+      'The saved copy in this browser will be deleted, so unsaved work cannot be recovered from it. Your open document stays open.',
       'Delete autosave data?',
       {
         confirmLabel: 'Delete data',
-        cancelLabel: 'Keep It',
+        cancelLabel: 'Keep it',
         tone: 'danger',
         alwaysPrompt: true,
       }
@@ -180,7 +180,7 @@ export const SettingsModal: React.FC = () => {
     if (gridVisible) toggleGrid();
     setSnapToGuides(true);
     fitToScreen();
-    notify('Workspace reset', 'info');
+    notify('View reset', 'info');
   };
 
   const handleResetAllSettings = () => {
@@ -253,29 +253,25 @@ export const SettingsModal: React.FC = () => {
       render: (
         <SettingRow
           key="worker"
-          title="Background worker for filters"
+          title="Run filters in the background"
           description={
             workerSupported
               ? 'Work out filter and adjustment previews in the background, so the editor stays responsive.'
-              : 'Web Workers are not available in this browser, so filters run on the main thread.'
+              : 'This browser cannot run filters in the background, so the editor may pause while a filter runs.'
           }
           icon={<Cpu size={15} />}
           badge={
-            <span
-              className={`px-1.5 py-0.5 rounded-xs text-ui-xs font-medium ${
-                workerSupported
-                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                  : 'bg-pea-panel text-pea-muted border border-pea-border'
-              }`}
-            >
-              {workerSupported ? 'Active' : 'Unavailable'}
-            </span>
+            workerSupported ? undefined : (
+              <span className="px-1.5 py-0.5 rounded-xs text-ui-xs font-medium bg-pea-panel text-pea-muted border border-pea-border">
+                Not available
+              </span>
+            )
           }
         >
           <Toggle
             checked={settings.useWorkerForFilters && workerSupported}
             onChange={(next) => updateSetting({ useWorkerForFilters: next })}
-            label="Toggle background worker"
+            label="Run filters in the background"
             disabled={!workerSupported}
           />
         </SettingRow>
@@ -288,19 +284,14 @@ export const SettingsModal: React.FC = () => {
       render: (
         <SettingRow
           key="segmentation"
-          title="High-quality segmentation model"
-          description="Downloads the multiclass model on first use and caches it locally. Leave off to use the lightweight 250 KB default."
+          title="Better subject detection"
+          description="Downloads a 16 MB model the first time you use Select subject or Remove background, then keeps it on this device. When off, a small built-in model is used."
           icon={<Sparkles size={15} />}
-          badge={
-            <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel border border-pea-border text-ui-xs text-pea-text/80 font-mono">
-              16 MB
-            </span>
-          }
         >
           <Toggle
             checked={settings.highQualitySegmentation}
             onChange={(next) => updateSetting({ highQualitySegmentation: next })}
-            label="Toggle high-quality segmentation model"
+            label="Better subject detection"
           />
         </SettingRow>
       ),
@@ -312,8 +303,8 @@ export const SettingsModal: React.FC = () => {
       render: (
         <SettingRow
           key="history-steps"
-          title="Undo history steps"
-          description="How many snapshots are kept. Lower values use less memory on large documents."
+          title="Undo steps"
+          description="How many steps you can undo. Fewer steps use less memory on large images."
           icon={<History size={15} />}
         >
           <div className="flex items-center gap-2.5">
@@ -324,7 +315,7 @@ export const SettingsModal: React.FC = () => {
               step={5}
               value={settings.historySteps}
               onChange={(e) => updateSetting({ historySteps: Number(e.target.value) })}
-              aria-label="Undo history steps"
+              aria-label="Undo steps"
               className="w-24 accent-pea-accent cursor-pointer"
             />
             <span className="px-2 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-ui-xs text-pea-bright min-w-[2.5rem] text-center">
@@ -342,7 +333,7 @@ export const SettingsModal: React.FC = () => {
         <SettingRow
           key="autosave-enable"
           title="Enable autosave"
-          description="Keep a recoverable snapshot of the current document while it has unsaved changes."
+          description="Keep a copy of your work in this browser, so you can get it back if the tab closes or crashes."
           icon={<HardDrive size={15} />}
         >
           <Toggle
@@ -361,7 +352,7 @@ export const SettingsModal: React.FC = () => {
         <SettingRow
           key="autosave-interval"
           title="Autosave interval"
-          description="How often the snapshot is refreshed. Shorter intervals recover more recent work."
+          description="How often the copy is updated. Shorter times lose less work after a crash."
           icon={<History size={15} />}
         >
           <div
@@ -413,7 +404,7 @@ export const SettingsModal: React.FC = () => {
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[740px] max-h-[88vh] bg-pea-panel border border-pea-border/90 rounded-xl shadow-modal overflow-hidden flex flex-col text-pea-text animate-modal-enter"
+        className="w-full max-w-[740px] h-[min(600px,88vh)] bg-pea-panel border border-pea-border/90 rounded-xl shadow-modal overflow-hidden flex flex-col text-pea-text animate-modal-enter"
       >
         {/* Header with search */}
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-pea-darker border-b border-pea-border shrink-0">
@@ -424,7 +415,7 @@ export const SettingsModal: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <h2 id="settings-dialog-title" className="text-ui-base font-semibold text-pea-bright tracking-wide">
-                  Preferences
+                  Settings
                 </h2>
                 <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel border border-pea-border text-ui-xs font-mono text-pea-text/70">
                   v{APP_VERSION}
@@ -443,7 +434,7 @@ export const SettingsModal: React.FC = () => {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search settings..."
+                placeholder="Search settings"
                 aria-label="Search settings"
                 className="w-full pl-8 pr-7 py-1.5 bg-pea-darkest border border-pea-border rounded-sm text-ui-xs text-pea-bright placeholder:text-pea-muted focus:outline-none focus:border-pea-accent transition-colors"
               />
@@ -482,19 +473,13 @@ export const SettingsModal: React.FC = () => {
               if (section.id === 'autosave') {
                 badge = (
                   <span
-                    className={`px-1.5 py-0.5 rounded-xs font-mono text-ui-xs ${
+                    className={`px-1.5 py-0.5 rounded-xs text-ui-xs ${
                       settings.autosaveEnabled
                         ? 'bg-emerald-500/15 text-emerald-300'
                         : 'bg-pea-panel text-pea-muted'
                     }`}
                   >
-                    {settings.autosaveEnabled ? 'ON' : 'OFF'}
-                  </span>
-                );
-              } else if (section.id === 'performance') {
-                badge = (
-                  <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel font-mono text-ui-xs text-pea-text/80">
-                    {settings.historySteps}
+                    {settings.autosaveEnabled ? 'On' : 'Off'}
                   </span>
                 );
               }
@@ -510,7 +495,7 @@ export const SettingsModal: React.FC = () => {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     active
-                      ? 'bg-[#243455] text-[#cfe0ff] font-medium border border-[#35538c]'
+                      ? 'bg-blue-900 text-white font-medium border border-blue-700'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/70 border border-transparent'
                   }`}
                 >
@@ -531,7 +516,7 @@ export const SettingsModal: React.FC = () => {
               <section>
                 <SectionTitle
                   title="Search results"
-                  subtitle={`${searchMatches.length} matching preference${searchMatches.length === 1 ? '' : 's'} for "${searchQuery.trim()}"`}
+                  subtitle={`${searchMatches.length} matching setting${searchMatches.length === 1 ? '' : 's'} for "${searchQuery.trim()}"`}
                 />
                 {searchMatches.length > 0 ? (
                   <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
@@ -539,9 +524,9 @@ export const SettingsModal: React.FC = () => {
                   </div>
                 ) : (
                   <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-6 text-center space-y-2">
-                    <p className="text-ui-sm text-pea-bright font-medium">No matching preferences</p>
+                    <p className="text-ui-sm text-pea-bright font-medium">No settings match</p>
                     <p className="text-ui-xs text-pea-text/70">
-                      Try searching for rulers, grid, worker, segmentation, history, or autosave.
+                      Try rulers, grid, undo, autosave or subject.
                     </p>
                     <button
                       type="button"
@@ -568,7 +553,7 @@ export const SettingsModal: React.FC = () => {
                     </div>
 
                     <div className="rounded-lg border border-pea-border/70 bg-pea-darker/40 p-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-ui-xs text-pea-text/75">Quick canvas actions</span>
+                      <span className="text-ui-xs text-pea-text/75">View</span>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -584,7 +569,7 @@ export const SettingsModal: React.FC = () => {
                           className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-text hover:text-pea-bright text-ui-xs transition-colors cursor-pointer"
                         >
                           <RotateCcw size={12} />
-                          <span>Reset workspace</span>
+                          <span>Reset view</span>
                         </button>
                       </div>
                     </div>
@@ -595,7 +580,7 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Performance & memory"
-                      subtitle="Background worker, segmentation model quality, and undo memory limit."
+                      subtitle="Speed, subject detection and how much undo history to keep."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
                       {searchableItems[3].render}
@@ -606,7 +591,7 @@ export const SettingsModal: React.FC = () => {
                     {/* Live History Memory Budget card */}
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/50 p-3.5 space-y-2">
                       <div className="flex items-center justify-between text-ui-xs">
-                        <span className="font-medium text-pea-bright">History memory budget</span>
+                        <span className="font-medium text-pea-bright">Undo memory used</span>
                         <span className="font-mono text-pea-text/80">
                           {formatBytesToMb(retainedBytes)} / {formatBytesToMb(maxMemoryBytes)}
                         </span>
@@ -618,8 +603,8 @@ export const SettingsModal: React.FC = () => {
                         />
                       </div>
                       <p className="text-ui-xs text-pea-text/65">
-                        History stops at whichever limit is reached first: {settings.historySteps} steps or{' '}
-                        {formatBytesToMb(maxMemoryBytes)}.
+                        Undo keeps up to {settings.historySteps} steps or {formatBytesToMb(maxMemoryBytes)}, whichever
+                        comes first. Older steps are dropped after that.
                       </p>
                     </div>
                   </section>
@@ -629,7 +614,7 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Autosave & recovery"
-                      subtitle="Snapshots are saved locally to IndexedDB on this device. Nothing is uploaded."
+                      subtitle="Copies are saved in this browser on this device. Nothing is uploaded."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
                       {searchableItems[6].render}
@@ -646,8 +631,8 @@ export const SettingsModal: React.FC = () => {
                         <span className="text-pea-text/85">
                           {settings.autosaveEnabled
                             ? lastAutosave
-                              ? `Last snapshot saved at ${new Date(lastAutosave).toLocaleTimeString()}`
-                              : 'Active — waiting for the next document edit.'
+                              ? `Last copy saved at ${new Date(lastAutosave).toLocaleTimeString()}`
+                              : 'On. The next copy is saved after your next change.'
                             : 'Autosave is turned off.'}
                         </span>
                       </div>
@@ -667,65 +652,46 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Privacy & data"
-                      subtitle="Local files stay on your device. No accounts, tracking, or telemetry."
+                      subtitle="Your files stay on your device. No accounts and no tracking."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
                           <Lock size={14} className="text-emerald-400" />
-                          <span>Local-only decoding</span>
+                          <span>Your files stay here</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          Images, PSDs, and filters run strictly in your browser. Files are never uploaded.
+                          Images, PSD files and filters are opened and processed in your browser. Files are not uploaded.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
                           <Database size={14} className="text-pea-accent" />
-                          <span>IndexedDB snapshots</span>
+                          <span>Autosave stays on this device</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          Crash recovery snapshots stay on this device until you clear them below.
+                          Recovery copies stay in this browser until you delete them in Autosave.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
                           <EyeOff size={14} className="text-pea-text" />
-                          <span>Zero telemetry</span>
+                          <span>No tracking</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          No analytics, cookies, or usage tracking of your artwork or sessions.
+                          No analytics, no cookies and no tracking of your images or what you do.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
                           <Globe size={14} className="text-sky-400" />
-                          <span>Same-origin URL relay</span>
+                          <span>Opening images from links</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          Remote URLs try direct fetch first; CORS-blocked hosts fall back to `/api/proxy`.
+                          The image is loaded straight from the link. If that site blocks it, it is fetched through PhotoEditooo's own server.
                         </p>
                       </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      <button
-                        type="button"
-                        onClick={confirmClearAutosave}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-pea-hover hover:bg-pea-active border border-pea-border text-pea-bright text-ui-xs transition-colors cursor-pointer"
-                      >
-                        <Trash2 size={12} />
-                        <span>Delete autosave snapshot</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleResetAllSettings}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-sm bg-pea-hover hover:bg-pea-active border border-pea-border text-pea-text hover:text-pea-bright text-ui-xs transition-colors cursor-pointer"
-                      >
-                        <RotateCcw size={12} />
-                        <span>Reset all settings</span>
-                      </button>
                     </div>
                   </section>
                 )}
@@ -734,7 +700,7 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 p-4 flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <PhotoeditoooLogo />
+                        <PhotoeditoooIcon size={36} />
                         <div>
                           <p className="text-ui-md font-semibold text-pea-bright">{APP_NAME}</p>
                           <p className="text-ui-xs text-pea-text/70">
@@ -803,7 +769,7 @@ export const SettingsModal: React.FC = () => {
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-pea-text hover:text-pea-bright hover:bg-pea-hover text-ui-xs transition-colors cursor-pointer"
           >
             <RotateCcw size={12} />
-            <span>Reset to defaults</span>
+            <span>Reset all settings</span>
           </button>
 
           <div className="flex items-center gap-3">
