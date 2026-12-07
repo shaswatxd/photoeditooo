@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
+import { SubmenuFlyout } from '../common/SubmenuFlyout';
 
 export interface MenuItem {
   label?: string;
@@ -38,19 +39,21 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
     }
   }, [isOpen]);
 
-  React.useEffect(() => {
-    if (isOpen && dropdownRef.current) {
-      const rect = dropdownRef.current.getBoundingClientRect();
-      const viewportW = window.innerWidth;
-      if (rect.right > viewportW - 8) {
-        const diff = rect.right - (viewportW - 8);
-        dropdownRef.current.style.transform = `translateX(-${diff}px)`;
-      } else if (rect.left < 8) {
-        const diff = 8 - rect.left;
-        dropdownRef.current.style.transform = `translateX(${diff}px)`;
-      }
-    }
-  }, [isOpen]);
+  // Keep the dropdown inside the viewport. Shift it with left/right offsets,
+  // not a transform: a transform would break the fixed-position submenus.
+  React.useLayoutEffect(() => {
+    const el = dropdownRef.current;
+    if (!isOpen || !el) return;
+    el.style.left = el.style.right = '';
+    const rect = el.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    let dx = 0;
+    if (rect.right > viewportW - 8) dx = viewportW - 8 - rect.right;
+    else if (rect.left < 8) dx = 8 - rect.left;
+    if (!dx) return;
+    if (isRightAligned) el.style.right = `${-dx}px`;
+    else el.style.left = `${dx}px`;
+  }, [isOpen, isRightAligned]);
 
   return (
     <div className="relative inline-block text-xs select-none">
@@ -90,7 +93,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
               onClose();
             }
           }}
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain sm:overflow-visible bg-pea-panel border border-pea-border shadow-popover z-dropdown py-1 text-pea-text rounded-xs`}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain bg-pea-panel border border-pea-border shadow-popover z-dropdown py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
@@ -155,9 +158,11 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
 
                 {/* Nested Submenu Flyout */}
                 {hasSub && isSubOpen && (
+                  <SubmenuFlyout preferLeft={isRightAligned}>
+                  {(openLeft) => (
                   <div
                     className={`static w-full pl-2 sm:absolute ${
-                      isRightAligned ? 'sm:right-full sm:left-auto sm:mr-0.5' : 'sm:left-full sm:right-auto sm:ml-0.5'
+                      openLeft ? 'sm:right-full sm:left-auto sm:mr-0.5' : 'sm:left-full sm:right-auto sm:ml-0.5'
                     } sm:top-0 sm:w-56 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/50 sm:border-l-0 sm:border sm:border-pea-border sm:shadow-2xl z-[110] py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain sm:max-h-[60vh]`}
                     style={{ minWidth: '13rem' }}
                   >
@@ -193,6 +198,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       );
                     })}
                   </div>
+                  )}
+                  </SubmenuFlyout>
                 )}
               </div>
             );

@@ -1,5 +1,6 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useLayoutEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { SubmenuFlyout } from '../common/SubmenuFlyout';
 import { Check, ChevronRight, X } from 'lucide-react';
 
 export const GlobalContextMenu: React.FC = () => {
@@ -32,14 +33,16 @@ export const GlobalContextMenu: React.FC = () => {
     };
   }, []);
 
-  useEffect(() => {
+  // Layout effect: place the menu before the first paint, using its real size.
+  useLayoutEffect(() => {
     if (!contextMenu) return;
 
     setActiveSubmenu(null);
 
     // Clamp coordinates so menu stays inside viewport
-    const menuWidth = contextMenu.isBrushPicker ? 260 : 220;
-    const menuHeight = contextMenu.isBrushPicker ? 240 : Math.min(400, (contextMenu.items.length || 5) * 32);
+    const rect = menuRef.current?.getBoundingClientRect();
+    const menuWidth = rect?.width || (contextMenu.isBrushPicker ? 260 : 224);
+    const menuHeight = rect?.height || Math.min(400, (contextMenu.items.length || 5) * 32);
 
     const winW = window.innerWidth;
     const winH = window.innerHeight;
@@ -89,7 +92,7 @@ export const GlobalContextMenu: React.FC = () => {
     <div
       ref={menuRef}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] sm:max-h-none overflow-y-auto sm:overflow-visible overscroll-contain"
+      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-fade-in text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
     >
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
@@ -225,7 +228,6 @@ export const GlobalContextMenu: React.FC = () => {
 
             const hasSubmenu = !!(item.submenu && item.submenu.length > 0);
             const isSubmenuOpen = activeSubmenu === idx;
-            const isNearBottom = typeof window !== 'undefined' && pos.y + (idx * 30) + 180 > window.innerHeight - 8;
 
             return (
               <div
@@ -278,21 +280,21 @@ export const GlobalContextMenu: React.FC = () => {
 
                 {/* Flyout Submenu */}
                 {hasSubmenu && isSubmenuOpen && (
+                  <SubmenuFlyout preferLeft={openSubmenuLeft}>
+                  {(openLeft) => (
                   <div
                     onMouseEnter={() => handleSubmenuEnter(idx)}
                     onMouseLeave={() => handleSubmenuLeave()}
                     className={`static w-full pl-2 sm:absolute ${
-                      openSubmenuLeft
+                      openLeft
                         ? 'sm:right-full sm:left-auto sm:-mr-1'
                         : 'sm:left-full sm:right-auto sm:-ml-1'
-                    } ${
-                      isNearBottom ? 'sm:bottom-0 sm:top-auto' : 'sm:top-0 sm:bottom-auto'
-                    } sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
+                    } sm:top-0 sm:bottom-auto sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
                   >
                     {/* Hover Bridge to ensure zero mouse drop between item and submenu */}
                     <div
                       className={`hidden sm:block absolute inset-y-0 w-3 pointer-events-auto ${
-                        openSubmenuLeft ? '-right-2' : '-left-2'
+                        openLeft ? '-right-2' : '-left-2'
                       }`}
                     />
                     {item.submenu!.map((subItem, sIdx) => {
@@ -341,6 +343,8 @@ export const GlobalContextMenu: React.FC = () => {
                       );
                     })}
                   </div>
+                  )}
+                  </SubmenuFlyout>
                 )}
               </div>
             );
