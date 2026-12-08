@@ -1017,7 +1017,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const y = bounds.y;
       const w = bounds.width;
       const h = bounds.height;
-      let anchors: PathAnchor[] = [];
+      let anchors: PathAnchor[];
 
       if (selectionMask.type === 'ellipse') {
         // Exact 4-point Bézier ellipse using standard kappa = 0.5522847498

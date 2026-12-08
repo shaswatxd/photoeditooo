@@ -92,7 +92,7 @@ export function installStaleBuildRecovery(hasUnsavedWork: () => boolean): void {
  * autosave fails the browser's own "unsaved changes" prompt stays in place.
  */
 export async function saveAndReload(save: () => Promise<boolean>): Promise<void> {
-  let saved = false;
+  let saved: boolean;
   try {
     saved = await save();
   } catch {

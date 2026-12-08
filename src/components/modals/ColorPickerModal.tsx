@@ -63,9 +63,9 @@ function hsvToRgb(h: number, s: number, v: number): { r: number; g: number; b: n
   const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
   const m = vn - c;
 
-  let rn = 0;
-  let gn = 0;
-  let bn = 0;
+  let rn: number;
+  let gn: number;
+  let bn: number;
 
   if (hn >= 0 && hn < 60) {
     rn = c; gn = x; bn = 0;

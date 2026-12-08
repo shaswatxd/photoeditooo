@@ -128,7 +128,7 @@ export class SvgExporter {
 
       const maskId: string | null = (() => {
         if (!layer.maskCanvas || !layer.maskEnabled) return null;
-        let maskDataUrl = '';
+        let maskDataUrl: string;
         try {
           maskDataUrl = SvgExporter.encodeCanvas(layer.maskCanvas);
         } catch {
