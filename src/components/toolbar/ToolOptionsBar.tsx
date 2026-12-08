@@ -980,6 +980,47 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
+        {/* Magic Eraser Controls */}
+        {activeTool === 'magic-eraser' && (
+          <div className="flex items-center space-x-4">
+            <label className="flex items-center space-x-1.5">
+              <span title="Higher values erase a wider range of shades around the color you click">Tolerance</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={toolOptions.magicEraserTolerance ?? 25}
+                onChange={(e) =>
+                  setToolOptions({ magicEraserTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                }
+                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.magicEraserContiguous ?? true}
+                onChange={(e) => setToolOptions({ magicEraserContiguous: e.target.checked })}
+                className="accent-pea-accent cursor-pointer rounded-xs"
+              />
+              <span className="text-pea-bright" title="Only erase matching colors that touch the spot you click">
+                Connected only
+              </span>
+            </label>
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.magicEraserSmooth ?? true}
+                onChange={(e) => setToolOptions({ magicEraserSmooth: e.target.checked })}
+                className="accent-pea-accent cursor-pointer rounded-xs"
+              />
+              <span className="text-pea-bright" title="Fade the border pixels so the edge is not hard and jagged">
+                Smooth edges
+              </span>
+            </label>
+          </div>
+        )}
+
         {/* Shape Controls */}
         {activeTool.startsWith('shape-') && (
           <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">

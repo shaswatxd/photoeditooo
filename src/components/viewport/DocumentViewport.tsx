@@ -16,6 +16,7 @@ import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
+import { magicErase } from '../../core/tools/magicErase';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
 import { PatchTool } from '../../core/tools/PatchTool';
 import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
@@ -523,6 +524,58 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     // Magic Wand tool
+    if (store.activeTool === 'magic-eraser') {
+      if (activeLayer.type !== 'raster') {
+        showToast('The magic eraser works on image layers. Convert text or shapes to pixels first.');
+        return;
+      }
+      if (activeLayer.lockPixels || activeLayer.lockTransparent) {
+        showToast('This layer has locked pixels or transparency. Unlock it in the Layers panel first.');
+        return;
+      }
+      const lw = activeLayer.width;
+      const lh = activeLayer.height;
+      const lx = Math.floor(docPos.x - activeLayer.x);
+      const ly = Math.floor(docPos.y - activeLayer.y);
+      const img = activeLayer.ctx.getImageData(0, 0, lw, lh);
+      // With a selection, only pixels inside it may be erased (mask is in document space).
+      let allowed: Uint8Array | undefined;
+      if (store.selectionMask.hasSelection()) {
+        const docMask = store.selectionMask.getMaskData(store.document.width, store.document.height);
+        allowed = new Uint8Array(lw * lh);
+        for (let y = 0; y < lh; y++) {
+          const dy = y + activeLayer.y;
+          if (dy < 0 || dy >= store.document.height) continue;
+          for (let x = 0; x < lw; x++) {
+            const dx = x + activeLayer.x;
+            if (dx >= 0 && dx < store.document.width) allowed[y * lw + x] = docMask[dy * store.document.width + dx];
+          }
+        }
+      }
+      const erased = magicErase(
+        img.data,
+        lw,
+        lh,
+        lx,
+        ly,
+        {
+          tolerance: store.toolOptions.magicEraserTolerance ?? 25,
+          contiguous: store.toolOptions.magicEraserContiguous ?? true,
+          smooth: store.toolOptions.magicEraserSmooth ?? true,
+        },
+        allowed
+      );
+      if (erased === 0) {
+        showToast('Nothing to erase there. Click a visible part of this layer.');
+        return;
+      }
+      activeLayer.ctx.putImageData(img, 0, 0);
+      activeLayer.invalidateRenderCache();
+      useEditorStore.setState({ layers: [...store.layers] });
+      store.pushHistory('Magic eraser');
+      return;
+    }
+
     if (store.activeTool === 'magic-wand') {
       toolsRef.current.magicWand.options = {
         tolerance: store.toolOptions.wandTolerance ?? 32,
