@@ -180,7 +180,7 @@ export interface EditorStore {
   /** Filter and values the gallery should open on, set by the Filter menu. */
   filterGalleryPreset: { filter: FilterId; params: FilterParams } | null;
   openFilterGallery: (filter: FilterId, params: FilterParams) => void;
-  modalOpen: 'new-doc' | 'adjustments' | 'detail-enhance' | 'watermark' | 'color-match-lut' | 'smart-upscale' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | 'straighten' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'detail-enhance' | 'watermark' | 'color-match-lut' | 'smart-upscale' | 'background-studio' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | 'straighten' | null;
   stockPhotosInitialQuery: string | null;
   setStockPhotosInitialQuery: (query: string | null) => void;
   editingTextLayerId: string | null;
