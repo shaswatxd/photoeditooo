@@ -122,7 +122,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         fillWhite: false,
       });
       const built = tpl.buildLayers();
-      const topId = built[0]?.id || '';
+      const topId = built[built.length - 1]?.id || '';
       const st = useEditorStore.getState();
       useEditorStore.setState({
         layers: built,

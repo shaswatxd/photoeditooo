@@ -51,7 +51,7 @@ export const StickersModal: React.FC = () => {
       layer.y = Math.round((doc.height - size) / 2);
       layer.ctx.drawImage(img, 0, 0, size, size);
 
-      const nextLayers = [layer, ...layers];
+      const nextLayers = [...layers, layer];
       useEditorStore.setState({
         layers: nextLayers,
         activeLayerId: layer.id,
