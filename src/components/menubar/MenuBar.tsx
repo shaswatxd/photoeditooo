@@ -582,6 +582,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('canvas-size'),
     },
     {
+      label: 'Straighten…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('straighten'),
+    },
+    {
       label: 'Resize for social media…',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('social-resizer'),

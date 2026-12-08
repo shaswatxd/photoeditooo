@@ -63,6 +63,9 @@ const NewDocumentModal = lazy(() =>
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
 );
+const StraightenModal = lazy(() =>
+  import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
+);
 const PerspectiveModal = lazy(() =>
   import('./components/modals/PerspectiveModal').then((m) => ({ default: m.PerspectiveModal }))
 );
@@ -819,6 +822,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'liquify' && <LiquifyModal />}
         {store.modalOpen === 'canvas-size' && <CanvasSizeModal />}
         {store.modalOpen === 'perspective' && <PerspectiveModal />}
+        {store.modalOpen === 'straighten' && <StraightenModal />}
         {store.modalOpen === 'image-size' && <ImageSizeModal />}
         {store.modalOpen === 'fill' && <FillModal />}
         {store.modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
