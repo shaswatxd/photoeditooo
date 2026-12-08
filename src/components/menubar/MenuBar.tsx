@@ -555,6 +555,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('adjustments'),
     },
     {
+      label: 'Detail & dehaze…',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('detail-enhance'),
+    },
+    {
       label: 'Levels…',
       shortcut: 'Ctrl+L',
       disabled: isLayerLocked,
