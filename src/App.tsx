@@ -61,6 +61,9 @@ import { isUnloadPromptSuppressed } from './utils/staleBuild';
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
 );
+const DetailEnhanceModal = lazy(() =>
+  import('./components/modals/DetailEnhanceModal').then((m) => ({ default: m.DetailEnhanceModal }))
+);
 const StraightenModal = lazy(() =>
   import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
 );
@@ -827,6 +830,7 @@ export const App: React.FC = () => {
         }
       >
         {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
+        {store.modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
         {store.modalOpen === 'looks' && <LooksModal />}
