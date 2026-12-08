@@ -3,7 +3,8 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { RecentFiles } from './RecentFiles';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
-import { FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
@@ -70,6 +71,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const [isDragging, setIsDragging] = useState(false);
   const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
   const [groupIdx, setGroupIdx] = useState(0);
+  const { canInstall, promptInstall } = usePwaInstall();
 
   useEffect(() => {
     const handleResize = () => setIsMobile(isMobileOrTouchDevice());
@@ -209,6 +211,18 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 <LayoutTemplate size={18} className="text-pea-text" aria-hidden="true" />
                 <span className="flex-1">Open sample image</span>
               </button>
+
+              {canInstall && (
+                <button
+                  type="button"
+                  onClick={() => void promptInstall()}
+                  title="Install PhotoEditooo on your device for offline use"
+                  className={secondaryAction}
+                >
+                  <Download size={18} className="text-pea-accent" aria-hidden="true" />
+                  <span className="flex-1">Install app</span>
+                </button>
+              )}
             </div>
           </section>
 

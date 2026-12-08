@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { registerPwaFileLaunchConsumer, usePwaInstall } from './hooks/usePwaInstall';
 import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
 import { TooltipLayer } from './components/common/TooltipLayer';
@@ -144,6 +145,11 @@ export const App: React.FC = () => {
   const openUrlRef = useRef<((url: string) => Promise<void>) | null>(null);
   const processFileRef = useRef<((file: File) => Promise<void>) | null>(null);
   const settings = useSettingsStore();
+  const { isOnline } = usePwaInstall();
+
+  useEffect(() => {
+    registerPwaFileLaunchConsumer((file) => processFileRef.current?.(file));
+  }, []);
 
   const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
@@ -779,6 +785,17 @@ export const App: React.FC = () => {
           )}
           <span className="text-pea-border">|</span>
           <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
+          {!isOnline && (
+            <>
+              <span className="text-pea-border">|</span>
+              <span
+                className="text-amber-400 font-sans font-medium"
+                title="Working offline — all local editing and export still work"
+              >
+                Offline
+              </span>
+            </>
+          )}
         </div>
         <div className="flex items-center space-x-3 text-ui-xs text-pea-text/75 min-w-0">
           <StatusBarProgress />
