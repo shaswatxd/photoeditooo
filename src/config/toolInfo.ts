@@ -86,6 +86,11 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
     description: 'Erase pixels to transparency',
     howTo: 'Drag to erase. Press [ or ] to change the size.',
   },
+  'magic-eraser': {
+    name: 'Magic eraser',
+    description: 'Erase an area of similar color in one click',
+    howTo: 'Click a color to erase it, for example a plain background. Raise Tolerance to erase more shades.',
+  },
   dodge: {
     name: 'Dodge',
     description: 'Lighten areas where you paint',

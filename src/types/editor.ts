@@ -16,6 +16,7 @@ export type ToolType =
   | 'brush'
   | 'clone-stamp'
   | 'eraser'
+  | 'magic-eraser'
   | 'dodge'
   | 'burn'
   | 'sponge'
@@ -275,6 +276,9 @@ export interface ToolOptions {
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand
   wandContiguous: boolean; // For magic wand
+  magicEraserTolerance?: number; // 0..100
+  magicEraserContiguous?: boolean;
+  magicEraserSmooth?: boolean;
   selectionMode?: SelectionMode; // Marquee / lasso / wand combine mode
   healingSize: number; // For Spot Healing Brush
   dodgeBurnRange: 'shadows' | 'midtones' | 'highlights';

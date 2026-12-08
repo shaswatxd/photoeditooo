@@ -51,14 +51,14 @@ export class PaintBucketTool extends BaseTool {
       return;
     }
 
-    // Use flat Int32Array queue to prevent GC thrashing, bounded to safe allocation limit
-    const initialQueue = Math.min(1000000, width * height * 2);
-    let queue = new Int32Array(initialQueue);
+    // One queue slot per pixel: each pixel is queued at most once, so the fill always
+    // finishes. The old queue stopped growing at 4 million pixels and left large fills
+    // on big photos unfinished.
+    const queue = new Int32Array(width * height);
     let qHead = 0;
     let qTail = 0;
 
-    queue[qTail++] = lx;
-    queue[qTail++] = ly;
+    queue[qTail++] = ly * width + lx;
 
     const visited = new Uint8Array(width * height);
     visited[ly * width + lx] = 1;
@@ -68,9 +68,10 @@ export class PaintBucketTool extends BaseTool {
     const selRect = this.selectionMask?.rect;
 
     while (qHead < qTail) {
-      const cx = queue[qHead++];
-      const cy = queue[qHead++];
-      const idx = (cy * width + cx) * 4;
+      const p = queue[qHead++];
+      const cx = p % width;
+      const cy = (p - cx) / width;
+      const idx = p * 4;
 
       // Color current pixel
       data[idx] = fillColor[0];
@@ -120,17 +121,7 @@ export class PaintBucketTool extends BaseTool {
             const na = data[nIdx + 3];
 
             if (this.colorMatch(nr, ng, nb, na, targetR, targetG, targetB, targetA, tol)) {
-              if (qTail >= queue.length - 2) {
-                if (queue.length * 2 <= 8000000) {
-                  const nextQueue = new Int32Array(queue.length * 2);
-                  nextQueue.set(queue);
-                  queue = nextQueue;
-                } else {
-                  continue;
-                }
-              }
-              queue[qTail++] = nx;
-              queue[qTail++] = ny;
+              queue[qTail++] = nVisitedIdx;
             }
           }
         }
