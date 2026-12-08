@@ -4,6 +4,10 @@ import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
 import { TooltipLayer } from './components/common/TooltipLayer';
+import { GlobalContextMenu } from './components/contextmenu/GlobalContextMenu';
+import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
+import { PromptModal } from './components/modals/PromptModal';
+import { NewDocumentModal } from './components/modals/NewDocumentModal';
 
 const MenuBar = lazy(() =>
   import('./components/menubar/MenuBar').then((m) => ({ default: m.MenuBar }))
@@ -27,11 +31,6 @@ const DocumentViewport = lazy(() =>
 );
 const CommandPalette = lazy(() =>
   import('./components/palette/CommandPalette').then((m) => ({ default: m.CommandPalette }))
-);
-const GlobalContextMenu = lazy(() =>
-  import('./components/contextmenu/GlobalContextMenu').then((m) => ({
-    default: m.GlobalContextMenu,
-  }))
 );
 import { logger, getErrorMessage } from './utils/logger';
 import {
@@ -58,9 +57,6 @@ import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
 import { isUnloadPromptSuppressed } from './utils/staleBuild';
 
-const NewDocumentModal = lazy(() =>
-  import('./components/modals/NewDocumentModal').then((m) => ({ default: m.NewDocumentModal }))
-);
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
 );
@@ -117,19 +113,11 @@ const ColorRangeModal = lazy(() =>
 const TextEditorModal = lazy(() =>
   import('./components/modals/TextEditorModal').then((m) => ({ default: m.TextEditorModal }))
 );
-const ConfirmDiscardModal = lazy(() =>
-  import('./components/modals/ConfirmDiscardModal').then((m) => ({
-    default: m.ConfirmDiscardModal,
-  }))
-);
 const RecoveryModal = lazy(() =>
   import('./components/modals/RecoveryModal').then((m) => ({ default: m.RecoveryModal }))
 );
 const SettingsModal = lazy(() =>
   import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal }))
-);
-const PromptModal = lazy(() =>
-  import('./components/modals/PromptModal').then((m) => ({ default: m.PromptModal }))
 );
 const AboutModal = lazy(() =>
   import('./components/modals/AboutModal').then((m) => ({ default: m.AboutModal }))
@@ -802,10 +790,16 @@ export const App: React.FC = () => {
         </div>
       </div>
 
+      {/* Instant interactive overlays (eagerly loaded so first click never suspends) */}
+      {store.modalOpen === 'new-doc' && <NewDocumentModal />}
+      {store.discardConfirmation?.isOpen && <ConfirmDiscardModal />}
+      {store.promptModal?.isOpen && <PromptModal />}
+      {store.contextMenu && <GlobalContextMenu />}
+
       {/* Floating Dialog Modals (lazy-loaded on demand) */}
       <Suspense
         fallback={
-          store.modalOpen ? (
+          store.modalOpen || store.colorPickerOpen ? (
             <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto">
               <div className="px-4 py-2.5 rounded-lg bg-pea-panel border border-pea-border shadow-modal text-ui-xs text-pea-bright flex items-center gap-2">
                 <span className="w-3.5 h-3.5 rounded-full border-2 border-pea-accent border-t-transparent animate-spin" />
@@ -815,7 +809,6 @@ export const App: React.FC = () => {
           ) : null
         }
       >
-        {store.modalOpen === 'new-doc' && <NewDocumentModal />}
         {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
@@ -834,8 +827,6 @@ export const App: React.FC = () => {
         {store.modalOpen === 'filter-gallery' && <FilterGalleryModal />}
         {store.modalOpen === 'color-range' && <ColorRangeModal />}
         {store.modalOpen === 'text-editor' && <TextEditorModal />}
-        {store.discardConfirmation?.isOpen && <ConfirmDiscardModal />}
-        {store.promptModal?.isOpen && <PromptModal />}
         {store.modalOpen === 'about' && <AboutModal />}
         {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
         {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
@@ -853,7 +844,6 @@ export const App: React.FC = () => {
         )}
         {store.modalOpen === 'settings' && <SettingsModal />}
         {store.modalOpen === 'export-as' && <ExportModal />}
-        {store.contextMenu && <GlobalContextMenu />}
         <CommandPalette />
       </Suspense>
       <OperationProgressOverlay />

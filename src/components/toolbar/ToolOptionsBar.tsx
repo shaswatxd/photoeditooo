@@ -211,6 +211,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
         type="button"
         onClick={() => toggleBeforeAfter?.()}
         title="Compare before and after side by side"
+        aria-label="Compare before and after"
         aria-pressed={beforeAfterMode === 'split'}
         className={`px-2 py-0.5 rounded-xs border text-ui-xs flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
           beforeAfterMode === 'split'

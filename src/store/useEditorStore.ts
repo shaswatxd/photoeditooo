@@ -587,7 +587,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         state.requestDiscardConfirmation(
           performClose,
           `Document "${target.name}" has unsaved changes. Discarding will permanently lose your recent edits.`,
-          'Close Tab'
+          'Close Tab',
+          { alwaysPrompt: true }
         );
       } else {
         performClose();
