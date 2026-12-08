@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
+import { autoEnhance } from '../../core/filters/autoEnhance';
 import { limitToSelection } from '../../core/filters/limitToSelection';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
@@ -541,6 +542,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
   // 3. Image Menu
   const imageItems: MenuItem[] = [
+    {
+      label: 'Auto enhance',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Auto enhance', (d) => void autoEnhance(d)),
+    },
+    { divider: true },
     {
       label: 'Adjustments…',
       shortcut: 'Ctrl+U',

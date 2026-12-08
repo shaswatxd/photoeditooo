@@ -1,4 +1,5 @@
 import { AdjustmentData } from '../../types/editor';
+import { histogramHigh, histogramLow } from './autoEnhance';
 
 export interface ToneBalance {
   cyanRed: number;      // -100 to 100
@@ -667,19 +668,24 @@ export class Adjustments {
   public static applyAutoContrast(imageData: ImageData): void {
     const data = imageData.data;
     const len = data.length;
-    let minR = 255, maxR = 0;
-    let minG = 255, maxG = 0;
-    let minB = 255, maxB = 0;
-
+    // Per-channel histograms. The ends are found at 0.1% / 99.9%, so a few stray
+    // black or white pixels (dust, a watermark, a hot pixel) cannot stop the stretch.
+    const histR = new Uint32Array(256);
+    const histG = new Uint32Array(256);
+    const histB = new Uint32Array(256);
+    let total = 0;
     for (let i = 0; i < len; i += 4) {
       if (data[i + 3] === 0) continue; // Skip fully transparent pixels
-      if (data[i] < minR) minR = data[i];
-      if (data[i] > maxR) maxR = data[i];
-      if (data[i + 1] < minG) minG = data[i + 1];
-      if (data[i + 1] > maxG) maxG = data[i + 1];
-      if (data[i + 2] < minB) minB = data[i + 2];
-      if (data[i + 2] > maxB) maxB = data[i + 2];
+      histR[data[i]]++;
+      histG[data[i + 1]]++;
+      histB[data[i + 2]]++;
+      total++;
     }
+    if (total === 0) return;
+    const CLIP = 0.001;
+    const minR = histogramLow(histR, total, CLIP), maxR = histogramHigh(histR, total, CLIP);
+    const minG = histogramLow(histG, total, CLIP), maxG = histogramHigh(histG, total, CLIP);
+    const minB = histogramLow(histB, total, CLIP), maxB = histogramHigh(histB, total, CLIP);
 
     const rangeR = maxR - minR || 1;
     const rangeG = maxG - minG || 1;
