@@ -262,6 +262,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('export-as'),
     },
     {
+      label: 'Batch process photos…',
+      onClick: () => store.openModal('batch-process'),
+    },
+    {
       // One-click downloads with default settings; the Export dialog above has all the options.
       label: 'Quick export',
       disabled: !store.hasDocument,

@@ -78,6 +78,9 @@ const BackgroundStudioModal = lazy(() =>
     default: m.BackgroundStudioModal,
   }))
 );
+const BatchProcessModal = lazy(() =>
+  import('./components/modals/BatchProcessModal').then((m) => ({ default: m.BatchProcessModal }))
+);
 const StraightenModal = lazy(() =>
   import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
 );
@@ -849,6 +852,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
         {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
         {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}
+        {store.modalOpen === 'batch-process' && <BatchProcessModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
         {store.modalOpen === 'looks' && <LooksModal />}
