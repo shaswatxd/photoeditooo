@@ -35,8 +35,8 @@ export function extractDominantPalette(
   source: PaletteSource,
   maxColors: number = 8
 ): ExtractedSwatch[] {
-  let pixels: Uint8ClampedArray = new Uint8ClampedArray(0);
-  let sampleCount: number = 0;
+  let pixels: Uint8ClampedArray;
+  let sampleCount: number;
 
   if ('data' in source && source.data instanceof Uint8ClampedArray) {
     pixels = source.data;

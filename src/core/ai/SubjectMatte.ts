@@ -263,7 +263,7 @@ export async function computeSubjectMatte(
   for (let i = 0; i < engines.length; i++) {
     const engine = engines[i];
     const basePct = 22 + Math.round((i / engines.length) * 32);
-    let mask: RawAlphaMask | null = null;
+    let mask: RawAlphaMask | null;
     try {
       mask = await segmentSubject(source, engine, (stage) => {
         if (stage === 'loading-model') {
@@ -284,7 +284,7 @@ export async function computeSubjectMatte(
   let hasPerson = !!person && person.coverage >= MIN_USABLE_COVERAGE;
   if (person && hasPerson) {
     // Person models misfire on objects; a face (or a very sure mask) confirms.
-    let faces = 0;
+    let faces: number;
     try {
       faces = (await detectFaces(source)).length;
     } catch {
@@ -386,7 +386,7 @@ export async function computeSubjectMatte(
   onProgress?.(76, 'Refining edges & hair detail…');
   await yieldToPaint();
 
-  let alpha: Uint8ClampedArray | null = null;
+  let alpha: Uint8ClampedArray | null;
   try {
     const guide = guideLuma(source, best.width, best.height);
     const rgba = layer.ctx.getImageData(0, 0, width, height).data;

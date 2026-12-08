@@ -241,7 +241,7 @@ export class ImageLoader {
             }
           } catch (err) {
             if (err instanceof RelayRejection) {
-              throw new Error(err.message);
+              throw new Error(err.message, { cause: err });
             }
             if (err instanceof Error && /not a reachable image|exceeds|web page|not an image/i.test(err.message)) {
               throw err;
