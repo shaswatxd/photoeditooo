@@ -12,6 +12,7 @@ export type ToolType =
   | 'eyedropper'
   | 'healing'
   | 'patch'
+  | 'remove-object'
   | 'brush'
   | 'clone-stamp'
   | 'eraser'

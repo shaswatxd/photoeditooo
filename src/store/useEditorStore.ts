@@ -343,6 +343,8 @@ export interface EditorStore {
   blurFaces: (radius?: number) => Promise<boolean>;
   createMaskFromSubject: () => boolean;
   contentAwareFill: () => boolean;
+  /** Removes whatever lies inside the loop (document points) from the active image layer. */
+  removeObjectArea: (points: Point[]) => boolean;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
@@ -3761,6 +3763,45 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (success) {
         set({ layers: [...state.layers], isDirty: true });
         get().pushHistory('Content-aware fill');
+      }
+      return success;
+    },
+
+    removeObjectArea: (points: Point[]) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!layer || !canMutateRasterLayerForAi(layer) || points.length < 3) return false;
+      const { width: W, height: H } = state.document;
+      const loop = new SelectionMask();
+      loop.setLasso(points);
+      const mask = loop.getMaskData(W, H);
+      // Grow the area a little so the object's soft edge and shadow fringe go too.
+      const GROW = 4;
+      const grown = new Uint8Array(W * H);
+      const rows = new Uint8Array(W * H);
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          let on = 0;
+          for (let k = -GROW; k <= GROW && !on; k++) {
+            const nx = x + k;
+            if (nx >= 0 && nx < W && mask[y * W + nx] > 128) on = 255;
+          }
+          rows[y * W + x] = on;
+        }
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          let on = 0;
+          for (let k = -GROW; k <= GROW && !on; k++) {
+            const ny = y + k;
+            if (ny >= 0 && ny < H && rows[ny * W + x]) on = 255;
+          }
+          grown[y * W + x] = on;
+        }
+      const success = SmartSegmentation.contentAwareFill(layer, grown, W, H);
+      if (success) {
+        layer.invalidateRenderCache();
+        set({ layers: [...state.layers], isDirty: true });
+        get().pushHistory('Remove object');
       }
       return success;
     },

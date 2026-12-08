@@ -16,6 +16,7 @@ import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
+import { runWithProgress } from '../../store/useProgressStore';
 import { magicErase } from '../../core/tools/magicErase';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
 import { PatchTool } from '../../core/tools/PatchTool';
@@ -524,6 +525,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     // Magic Wand tool
+    if (store.activeTool === 'remove-object') {
+      if (activeLayer.type !== 'raster') {
+        showToast('Remove object works on image layers. Select the photo layer first.');
+        setIsToolActive(false);
+        return;
+      }
+      if (activeLayer.lockPixels) {
+        showToast('This layer has locked pixels. Unlock it in the Layers panel first.');
+        setIsToolActive(false);
+        return;
+      }
+      setLassoPoints([docPos]);
+      return;
+    }
+
     if (store.activeTool === 'magic-eraser') {
       if (activeLayer.type !== 'raster') {
         showToast('The magic eraser works on image layers. Convert text or shapes to pixels first.');
@@ -1167,6 +1183,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         return;
       }
       setLassoPoints((prev) => [...prev, docPos]);
+    } else if (store.activeTool === 'remove-object') {
+      setLassoPoints((prev) => [...prev, docPos]);
     } else if (store.activeTool === 'crop') {
       let rawW = Math.abs(docPos.x - startPoint.x);
       let rawH = Math.abs(docPos.y - startPoint.y);
@@ -1377,6 +1395,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       );
       store.commitSelection('Elliptical marquee');
       setDragSelectionRect(null);
+    } else if (store.activeTool === 'remove-object' && lassoPoints.length >= 3) {
+      const points = lassoPoints;
+      setLassoPoints([]);
+      void runWithProgress(
+        { label: 'Remove object', detail: 'Finding matching texture…', percent: 25, completeDetail: 'Object removed' },
+        async ({ reportAndYield }) => {
+          await reportAndYield(40, 'Filling the area…');
+          if (!store.removeObjectArea(points)) showToast('Nothing was removed. Draw the loop over this layer.');
+        }
+      );
+    } else if (store.activeTool === 'remove-object') {
+      setLassoPoints([]);
     } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
       const draft = new SelectionMask();
       draft.setLasso(lassoPoints);
