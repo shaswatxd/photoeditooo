@@ -5,6 +5,7 @@ import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
 import { CanvasRenderer } from './CanvasRenderer';
 import { OverlayCanvas } from './OverlayCanvas';
+import { InlineTextEditor } from './InlineTextEditor';
 import { Point, Rect, ContextMenuItem, SelectionMode } from '../../types/editor';
 import { BrushTool } from '../../core/tools/BrushTool';
 import { EraserTool } from '../../core/tools/EraserTool';
@@ -68,6 +69,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [isToolActive, setIsToolActive] = useState(false);
   const [gradientLine, setGradientLine] = useState<{ start: Point; end: Point } | null>(null);
+  const [inlineTextLayerId, setInlineTextLayerId] = useState<string | null>(null);
 
   // Multi-touch gestures for mobile / tablet pinch-to-zoom & two-finger pan
   const activeTouchPointersRef = useRef<Map<number, Point>>(new Map());
@@ -705,17 +707,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // Text tool - creates or edits an editable typography text layer
+    // Text tool - creates or edits an editable typography text layer inline on canvas
     if (store.activeTool === 'text') {
       if (activeLayer && activeLayer.type === 'text') {
-        store.openTextEditor(activeLayer.id);
+        setInlineTextLayerId(activeLayer.id);
       } else {
         store.addTextLayer(
           'PhotoEditooo',
           Math.round(docPos.x),
           Math.round(docPos.y)
         );
-        store.openModal('text-editor');
+        const createdId = useEditorStore.getState().activeLayerId;
+        if (createdId) setInlineTextLayerId(createdId);
       }
       return;
     }
@@ -2148,6 +2151,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ref={containerRef}
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
+            onDoubleClick={() => {
+              const active = store.layers.find((l) => l.id === store.activeLayerId);
+              if (active && active.type === 'text' && !active.locked) {
+                setInlineTextLayerId(active.id);
+              }
+            }}
             className={`flex-1 relative overflow-hidden bg-pea-panel touch-none ${
               splitHover || isDraggingSplit
                 ? 'cursor-ew-resize'
@@ -2206,6 +2215,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               startPoint={startPoint}
               gradientLine={gradientLine}
             />
+
+            {/* Live On-Canvas Inline Text Editor */}
+            {inlineTextLayerId && (
+              <InlineTextEditor
+                layerId={inlineTextLayerId}
+                viewportWidth={containerRef.current?.clientWidth || 1024}
+                viewportHeight={containerRef.current?.clientHeight || 768}
+                onClose={() => setInlineTextLayerId(null)}
+              />
+            )}
           </div>
         </>
       )}
