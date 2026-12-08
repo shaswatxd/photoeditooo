@@ -6,6 +6,7 @@ import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryM
 import { SelectionMask } from '../core/SelectionMask';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
 import { CropTool } from '../core/tools/CropTool';
+import { straightenLayers } from '../core/straighten';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
@@ -179,7 +180,7 @@ export interface EditorStore {
   /** Filter and values the gallery should open on, set by the Filter menu. */
   filterGalleryPreset: { filter: FilterId; params: FilterParams } | null;
   openFilterGallery: (filter: FilterId, params: FilterParams) => void;
-  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | null;
+  modalOpen: 'new-doc' | 'adjustments' | 'canvas-size' | 'levels' | 'curves' | 'looks' | 'layer-styles' | 'about' | 'filter-gallery' | 'text-editor' | 'color-range' | 'image-size' | 'fill' | 'shortcuts' | 'settings' | 'stock-photos' | 'open-url' | 'color-grading' | 'select-and-mask' | 'liquify' | 'export-as' | 'social-resizer' | 'perspective' | 'straighten' | null;
   stockPhotosInitialQuery: string | null;
   setStockPhotosInitialQuery: (query: string | null) => void;
   editingTextLayerId: string | null;
@@ -308,6 +309,8 @@ export interface EditorStore {
   fillSelection: (color?: string) => void;
   strokeSelection: (color?: string, width?: number) => void;
   executeCrop: (rect: Rect) => void;
+  /** Turns photo layers by `angleDeg` and, when `crop` is on, removes the empty corners. */
+  straightenDocument: (angleDeg: number, crop: boolean) => void;
   resampleDocument: (newWidth: number, newHeight: number, quality?: 'bilinear' | 'nearest') => void;
   /** 'unchanged' when there was nothing to trim, 'empty' when nothing is visible. */
   trimDocument: (basedOn?: 'transparent' | 'top-left') => 'trimmed' | 'unchanged' | 'empty';
@@ -2943,6 +2946,21 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeTool: 'move',
       });
       state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
+    },
+
+    straightenDocument: (angleDeg: number, crop: boolean) => {
+      const state = get();
+      if (!state.hasDocument || Math.abs(angleDeg) < 0.05) return;
+      const size = straightenLayers(state.layers, state.document.width, state.document.height, angleDeg, crop);
+      // A selection drawn before would no longer line up with the turned pixels.
+      state.selectionMask.clear();
+      set({
+        document: { ...state.document, width: size.width, height: size.height },
+        layers: [...state.layers],
+        selectionMask: state.selectionMask,
+      });
+      state.pushHistory(`Straighten ${angleDeg > 0 ? '+' : ''}${angleDeg.toFixed(1)}°`);
+      get().fitToScreen();
     },
 
     resampleDocument: (newWidth: number, newHeight: number, quality: 'bilinear' | 'nearest' = 'bilinear') => {

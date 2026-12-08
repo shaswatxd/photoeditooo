@@ -237,6 +237,7 @@ export const CommandPalette: React.FC = () => {
 
     // Image & layer structure — kept here so every command is reachable on touch
     { id: 'image-size', title: 'Image size…', category: 'Image & Filters', action: () => store.openModal('image-size') },
+    { id: 'image-straighten', title: 'Straighten (fix a tilted horizon)…', category: 'Image & Filters', action: () => store.openModal('straighten') },
     { id: 'image-trim', title: 'Trim transparent edges', category: 'Image & Filters', action: () => notifyTrimResult(store.trimDocument('transparent')) },
     { id: 'layer-flatten', title: 'Flatten image', category: 'Layers', action: () => store.flattenImage() },
     { id: 'layer-merge-visible', title: 'Merge visible layers', category: 'Layers', action: () => store.mergeVisibleLayers() },

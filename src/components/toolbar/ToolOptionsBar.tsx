@@ -1455,6 +1455,15 @@ export const ToolOptionsBar: React.FC = () => {
             </select>
 
             <button
+              type="button"
+              onClick={() => useEditorStore.getState().openModal('straighten')}
+              title="Fix a tilted horizon by turning the image a few degrees"
+              className="px-2.5 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+            >
+              Straighten…
+            </button>
+
+            <button
               onClick={() => {
                 const state = useEditorStore.getState();
                 const rect = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
