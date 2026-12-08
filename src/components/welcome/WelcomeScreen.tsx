@@ -348,16 +348,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   className="h-20 w-full relative flex items-end justify-between px-3 py-2 border-b border-pea-border/70"
                   style={{ background: tpl.previewGradient }}
                 >
-                  <span className="text-[11px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/45 text-white/95 backdrop-blur-xs">
+                  <span className="text-ui-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/45 text-white/95 backdrop-blur-xs">
                     {tpl.category}
                   </span>
-                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-black/45 text-white/90">
+                  <span className="text-ui-xs font-mono px-1.5 py-0.5 rounded bg-black/45 text-white/90">
                     {tpl.previewBadge}
                   </span>
                 </div>
                 <div className="px-3 py-2.5 flex flex-col gap-0.5">
                   <span className="text-sm font-medium text-pea-bright leading-snug">{tpl.name}</span>
-                  <span className="text-[12px] text-pea-muted tabular-nums">
+                  <span className="text-ui-xs text-pea-muted tabular-nums">
                     {tpl.width} × {tpl.height} px
                   </span>
                 </div>

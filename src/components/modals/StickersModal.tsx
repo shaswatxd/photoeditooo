@@ -138,7 +138,7 @@ export const StickersModal: React.FC = () => {
                     />
                   ))}
                 </svg>
-                <span className="text-[11px] truncate max-w-full">{s.name}</span>
+                <span className="text-ui-xs truncate max-w-full">{s.name}</span>
               </button>
             );
           })}
