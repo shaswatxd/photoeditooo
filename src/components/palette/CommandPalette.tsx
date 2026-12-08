@@ -5,6 +5,8 @@ import { runWithProgress } from '../../store/useProgressStore';
 import { Search, Command, ArrowRight } from 'lucide-react';
 import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
+import { autoEnhance } from '../../core/filters/autoEnhance';
+import { limitToSelection } from '../../core/filters/limitToSelection';
 
 interface PaletteCommand {
   id: string;
@@ -108,6 +110,24 @@ export const CommandPalette: React.FC = () => {
     { id: 'filter-levels', title: 'Levels…', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },
     { id: 'filter-curves', title: 'Curves…', category: 'Image & Filters', shortcut: 'Ctrl+M', action: () => store.openModal('curves') },
     { id: 'filter-looks', title: 'Looks…', category: 'Image & Filters', action: () => store.openModal('looks') },
+    { id: 'filter-auto-enhance', title: 'Auto enhance (fix light and color)', category: 'Image & Filters', action: () => {
+      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
+      if (!l || l.locked) return;
+      void runWithProgress(
+        { label: 'Auto enhance', detail: 'Measuring light and color…', percent: 30, completeDetail: 'Photo enhanced' },
+        async ({ report }) => {
+          const d = l.ctx.getImageData(0, 0, l.width, l.height);
+          const { selectionMask, document: doc } = useEditorStore.getState();
+          const before = selectionMask.hasSelection() ? d.data.slice() : null;
+          autoEnhance(d);
+          if (before) limitToSelection(before, d.data, l, selectionMask.getMaskData(doc.width, doc.height), doc.width, doc.height);
+          report(90, 'Updating canvas…');
+          l.ctx.putImageData(d, 0, 0);
+          useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+          useEditorStore.getState().pushHistory('Auto enhance');
+        }
+      );
+    } },
     { id: 'filter-invert', title: 'Invert colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
