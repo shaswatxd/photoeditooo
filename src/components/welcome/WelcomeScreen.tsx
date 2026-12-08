@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { RecentFiles } from './RecentFiles';
+import { READY_TEMPLATES, ReadyTemplate } from '../../core/templates';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
@@ -109,6 +110,37 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
       );
     } else {
       doInit();
+    }
+  };
+
+  const handleTemplateSelect = (tpl: ReadyTemplate) => {
+    const doLoad = () => {
+      initDocument({
+        name: tpl.name.toLowerCase().replace(/[\s/()"]+/g, '-').replace(/-+$/, ''),
+        width: tpl.width,
+        height: tpl.height,
+        fillWhite: false,
+      });
+      const built = tpl.buildLayers();
+      const topId = built[0]?.id || '';
+      const st = useEditorStore.getState();
+      useEditorStore.setState({
+        layers: built,
+        activeLayerId: topId,
+        selectedLayerIds: topId ? [topId] : [],
+      });
+      st.pushHistory(`Template: ${tpl.name}`);
+      st.fitToScreen();
+    };
+
+    if (hasDocument && isDirty) {
+      requestDiscardConfirmation(
+        doLoad,
+        `"${doc.name}" has unsaved changes. Opening "${tpl.name}" replaces it.`,
+        'Open template'
+      );
+    } else {
+      doLoad();
     }
   };
 
@@ -295,6 +327,44 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         </div>
 
         <RecentFiles />
+
+        {/* Ready-made editable templates */}
+        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:150ms]">
+          <div className="border-b border-pea-border pb-3.5">
+            <h2 className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">Start from a template</h2>
+            <p className="mt-0.5 text-sm text-pea-muted">
+              Ready-made layouts with editable text and layered backgrounds.
+            </p>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
+            {READY_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => handleTemplateSelect(tpl)}
+                className="group/tpl flex flex-col overflow-hidden rounded-sm border border-pea-border bg-pea-dark text-left transition-colors hover:bg-pea-panel hover:border-pea-active cursor-pointer"
+              >
+                <div
+                  className="h-20 w-full relative flex items-end justify-between px-3 py-2 border-b border-pea-border/70"
+                  style={{ background: tpl.previewGradient }}
+                >
+                  <span className="text-[11px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/45 text-white/95 backdrop-blur-xs">
+                    {tpl.category}
+                  </span>
+                  <span className="text-[11px] font-mono px-1.5 py-0.5 rounded bg-black/45 text-white/90">
+                    {tpl.previewBadge}
+                  </span>
+                </div>
+                <div className="px-3 py-2.5 flex flex-col gap-0.5">
+                  <span className="text-sm font-medium text-pea-bright leading-snug">{tpl.name}</span>
+                  <span className="text-[12px] text-pea-muted tabular-nums">
+                    {tpl.width} × {tpl.height} px
+                  </span>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* Presets */}
         <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:180ms]">
