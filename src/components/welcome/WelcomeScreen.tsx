@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
+import { RecentFiles } from './RecentFiles';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
@@ -278,6 +279,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </div>
           )}
         </div>
+
+        <RecentFiles />
 
         {/* Presets */}
         <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:180ms]">

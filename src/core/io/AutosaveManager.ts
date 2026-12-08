@@ -15,6 +15,10 @@ export interface AutosaveStorage {
 }
 
 export interface AutosaveProjectSource extends ProjectSelections {
+  /** Identifies the document across saves (used by the recent files list). */
+  documentId?: string;
+  /** Makes a small preview image as a data URL, when asked. */
+  makeThumbnail?: () => string;
   name: string;
   width: number;
   height: number;
@@ -112,6 +116,8 @@ export interface AutosaveOptions {
   maxPixels?: number;
   onError?: (error: Error) => void;
   onSaved?: (savedAt: number) => void;
+  /** Called after each snapshot is written, with the source it was made from. */
+  onSnapshot?: (snapshot: AutosaveSnapshot, source: AutosaveProjectSource) => void;
   now?: () => number;
 }
 
@@ -232,12 +238,9 @@ export class AutosaveManager {
       }
 
       const savedAt = (this.options.now ?? Date.now)();
-      await this.storage.write({
-        version: 1,
-        savedAt,
-        name: source.name,
-        projectJson,
-      });
+      const snapshot: AutosaveSnapshot = { version: 1, savedAt, name: source.name, projectJson };
+      await this.storage.write(snapshot);
+      this.options.onSnapshot?.(snapshot, source);
 
       this.lastSavedAt = savedAt;
       this.lastError = null;

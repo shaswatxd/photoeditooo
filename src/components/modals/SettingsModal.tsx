@@ -7,6 +7,7 @@ import {
   useSettingsStore,
 } from '../../store/useSettingsStore';
 import { autosave } from '../../core/io/autosave';
+import { recentProjects } from '../../core/io/recentProjects';
 import { FilterRunner } from '../../core/workers/FilterRunner';
 import { APP_NAME, APP_VERSION, DEVELOPER_CREDIT, APP_LICENSE } from '../../config/appInfo';
 import { notify } from '../common/ToastContainer';
@@ -162,9 +163,10 @@ export const SettingsModal: React.FC = () => {
     requestDiscardConfirmation(
       () => {
         void autosave.clear();
+        void recentProjects.clear();
         notify('Autosave data deleted from this device', 'success');
       },
-      'The saved copy in this browser will be deleted, so unsaved work cannot be recovered from it. Your open document stays open.',
+      'The saved copy and the recent files list in this browser will be deleted, so unsaved work cannot be recovered from them. Your open document stays open.',
       'Delete autosave data?',
       {
         confirmLabel: 'Delete data',

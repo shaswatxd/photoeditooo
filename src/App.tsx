@@ -42,6 +42,7 @@ import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
+import { makeThumbnail } from './utils/thumbnail';
 import { restoreCustomFonts } from './utils/customFonts';
 import { downloadBytes } from './core/io/download';
 import { Compositor } from './core/Compositor';
@@ -250,6 +251,8 @@ export const App: React.FC = () => {
         const state = useEditorStore.getState();
         if (!state.hasDocument || state.layers.length === 0) return null;
         return {
+          documentId: state.document.id,
+          makeThumbnail: () => makeThumbnail(state.layers, state.document.width, state.document.height),
           name: state.document.name,
           width: state.document.width,
           height: state.document.height,
