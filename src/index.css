@@ -308,7 +308,7 @@ input[type='radio'] {
 }
 
 /* ------------------------------------------------------------------ */
-/* Smooth, tactile interaction layer                                   */
+/* Smooth, instant interaction layer                                   */
 /* ------------------------------------------------------------------ */
 @layer base {
   button,
@@ -316,14 +316,9 @@ input[type='radio'] {
   select,
   input,
   textarea {
-    transition-property: background-color, border-color, color, box-shadow, opacity, transform;
-    transition-duration: var(--dur-fast);
+    transition-property: background-color, border-color, color, box-shadow, opacity;
+    transition-duration: 80ms;
     transition-timing-function: var(--ease-out);
-  }
-
-  button:not(:disabled):active,
-  [role='button']:active {
-    transform: scale(0.97);
   }
 }
 
@@ -479,9 +474,12 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button:not(:disabled):active,
-  [role='button']:active {
-    transform: none;
+  button,
+  [role='button'],
+  select,
+  input,
+  textarea {
+    transition-duration: 0ms;
   }
 }
 

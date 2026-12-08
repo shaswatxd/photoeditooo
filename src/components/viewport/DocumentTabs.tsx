@@ -56,6 +56,7 @@ export const DocumentTabs: React.FC = () => {
     >
       {/* Home / Start Screen Tab Button */}
       <button
+        type="button"
         onClick={() => setWelcomeScreen(true)}
         title="Start screen (Alt+H)"
         className={`flex items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 rounded-t-xs text-ui-xs font-medium transition-colors cursor-pointer border-r border-l border-pea-border touch-manipulation min-h-[32px] sm:min-h-[24px] ${
@@ -109,12 +110,15 @@ export const DocumentTabs: React.FC = () => {
 
             {/* Close Tab Button (X) */}
             <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => handleCloseTab(e, tab.id)}
               title="Close tab (Ctrl+W)"
               aria-label={`Close ${tab.name}`}
-              className="text-pea-text/70 hover:text-white p-1 sm:p-0.5 rounded-xs hover:bg-red-500/30 cursor-pointer ml-1 touch-manipulation min-w-[20px] min-h-[20px] sm:min-w-[16px] sm:min-h-[16px] flex items-center justify-center transition-colors"
+              className="text-pea-text/70 hover:text-white rounded-xs hover:bg-red-500/35 active:bg-red-500/50 cursor-pointer ml-1 shrink-0 touch-manipulation w-7 h-7 sm:w-5 sm:h-5 flex items-center justify-center transition-colors"
             >
-              <X size={11} />
+              <X size={12} aria-hidden="true" />
             </button>
           </div>
         );
@@ -122,6 +126,7 @@ export const DocumentTabs: React.FC = () => {
 
       {/* New Project Tab Button (+) */}
       <button
+        type="button"
         onClick={() => openModal('new-doc')}
         title="Create new document (Ctrl+N)"
         aria-label="New document"
