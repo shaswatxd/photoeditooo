@@ -159,7 +159,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
         76,
         525
       );
-      return [subtitle, headline, badgeText, badge, bg];
+      return [bg, badge, badgeText, headline, subtitle];
     },
   },
   {
@@ -210,7 +210,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
         150,
         820
       );
-      return [handle, title, card, bg];
+      return [bg, card, title, handle];
     },
   },
   {
@@ -261,7 +261,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
         365,
         1552
       );
-      return [cta, title, pill, bg];
+      return [bg, pill, title, cta];
     },
   },
   {
@@ -312,7 +312,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
         560,
         214
       );
-      return [roleLayer, nameLayer, accent, bg];
+      return [bg, accent, nameLayer, roleLayer];
     },
   },
   {
@@ -358,7 +358,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
         80,
         1020
       );
-      return [title, tagText, tag, bg];
+      return [bg, tag, tagText, title];
     },
   },
   {
@@ -390,7 +390,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
       ctx.moveTo(60, 250);
       ctx.lineTo(540, 250);
       ctx.stroke();
-      return [guide, bg];
+      return [bg, guide];
     },
   },
 ];

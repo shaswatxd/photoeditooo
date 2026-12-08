@@ -79,13 +79,13 @@ export const BackgroundStudioModal: React.FC = () => {
     const activeIdx = layers.findIndex((l) => l.id === activeLayerId);
     const nextLayers = [...layers];
 
-    // Insert directly beneath the active layer (or at the bottom if not found)
-    const insertAt = activeIdx >= 0 ? activeIdx + 1 : nextLayers.length;
+    // Layers are stored bottom-to-top, so inserting at `activeIdx` places the backdrop directly beneath the subject.
+    const insertAt = activeIdx >= 0 ? activeIdx : 0;
     nextLayers.splice(insertAt, 0, bgLayer);
 
     // Optionally add a natural soft studio drop shadow onto the active subject layer
     if (opts.addSubjectShadow && activeIdx >= 0) {
-      const subject = nextLayers[activeIdx];
+      const subject = nextLayers[activeIdx + 1];
       if (subject && !subject.isGroup) {
         subject.styles = {
           ...(subject.styles || {}),

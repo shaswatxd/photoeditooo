@@ -87,7 +87,7 @@ export const WatermarkModal: React.FC = () => {
     renderWatermark(wmLayer.ctx, doc.width, doc.height, opts, logoImg);
     saveWatermarkOptions(opts);
 
-    const nextLayers = [wmLayer, ...layers];
+    const nextLayers = [...layers, wmLayer];
     useEditorStore.setState({
       layers: nextLayers,
       activeLayerId: wmLayer.id,

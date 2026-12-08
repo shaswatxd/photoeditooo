@@ -15,7 +15,8 @@ describe('Ready-made Start Screen templates', () => {
     for (const tpl of READY_TEMPLATES) {
       const layers = tpl.buildLayers();
       expect(layers.length).toBeGreaterThanOrEqual(2);
-      const bg = layers[layers.length - 1];
+      const bg = layers[0];
+      expect(bg.name).toBe('Background');
       expect(bg.width).toBe(tpl.width);
       expect(bg.height).toBe(tpl.height);
     }
