@@ -73,6 +73,11 @@ const ColorMatchLutModal = lazy(() =>
 const SmartUpscaleModal = lazy(() =>
   import('./components/modals/SmartUpscaleModal').then((m) => ({ default: m.SmartUpscaleModal }))
 );
+const BackgroundStudioModal = lazy(() =>
+  import('./components/modals/BackgroundStudioModal').then((m) => ({
+    default: m.BackgroundStudioModal,
+  }))
+);
 const StraightenModal = lazy(() =>
   import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
 );
@@ -843,6 +848,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'watermark' && <WatermarkModal />}
         {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
         {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
+        {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
         {store.modalOpen === 'looks' && <LooksModal />}

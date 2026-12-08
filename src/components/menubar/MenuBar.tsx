@@ -343,6 +343,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: handleRemoveBackground,
     },
     {
+      label: 'Background studio…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('background-studio'),
+    },
+    {
       label: 'Blur background…',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
@@ -930,6 +935,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Remove background',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
+    },
+    {
+      label: 'Background studio…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('background-studio'),
     },
     { divider: true },
     {
