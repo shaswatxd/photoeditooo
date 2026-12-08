@@ -689,6 +689,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openTextEditor(),
     },
     {
+      label: 'Add watermark…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('watermark'),
+    },
+    {
       label: 'New group',
       shortcut: 'Ctrl+G',
       onClick: () => store.createLayerGroup(),
