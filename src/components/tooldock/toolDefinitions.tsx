@@ -25,6 +25,7 @@ import {
   Hand,
   ZoomIn,
   CircleDot,
+  WandSparkles,
 } from 'lucide-react';
 
 export interface ToolItem {
@@ -88,7 +89,13 @@ function buildToolItems(activeTool: ToolType, iconSize: number): ToolItem[] {
     },
     { id: 'brush', label: '', hotkey: 'B', icon: <Paintbrush size={iconSize} />, hasSubTools: true },
     { id: 'clone-stamp', label: '', hotkey: 'S', icon: <Stamp size={iconSize} /> },
-    { id: 'eraser', label: '', hotkey: 'E', icon: <Eraser size={iconSize} /> },
+    {
+      id: 'eraser',
+      label: '',
+      hotkey: 'E',
+      icon: activeTool === 'magic-eraser' ? <WandSparkles size={iconSize} /> : <Eraser size={iconSize} />,
+      hasSubTools: true,
+    },
     {
       id: 'dodge',
       label: '',
@@ -150,12 +157,14 @@ export function isToolItemActive(itemId: ToolType, activeTool: ToolType): boolea
     (itemId === 'shape-rect' && activeTool.startsWith('shape-')) ||
     (itemId === 'dodge' && (activeTool === 'burn' || activeTool === 'sponge')) ||
     (itemId === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')) ||
-    (itemId === 'gradient' && activeTool === 'paint-bucket')
+    (itemId === 'gradient' && activeTool === 'paint-bucket') ||
+    (itemId === 'eraser' && activeTool === 'magic-eraser')
   );
 }
 
 export function resolveToolSelection(itemId: ToolType, activeTool: ToolType): ToolType {
   if (itemId === 'gradient' && activeTool === 'paint-bucket') return 'paint-bucket';
+  if (itemId === 'eraser' && activeTool === 'magic-eraser') return 'magic-eraser';
   if (itemId === 'shape-rect' && activeTool.startsWith('shape-')) return activeTool;
   if (itemId === 'dodge' && (activeTool === 'burn' || activeTool === 'sponge')) return activeTool;
   if (itemId === 'blur' && (activeTool === 'sharpen' || activeTool === 'smudge')) return activeTool;
@@ -169,7 +178,7 @@ const TOOL_MENUS: { title: string; tools: [ToolType, string][] }[] = [
     tools: [['marquee-rect', 'M'], ['marquee-ellipse', 'M'], ['lasso', 'L'], ['magic-wand', 'W'], ['quick-selection', 'W']],
   },
   { title: 'Healing tools', tools: [['healing', 'J'], ['patch', 'J']] },
-  { title: 'Painting tools', tools: [['brush', 'B'], ['clone-stamp', 'S'], ['eraser', 'E']] },
+  { title: 'Painting tools', tools: [['brush', 'B'], ['clone-stamp', 'S'], ['eraser', 'E'], ['magic-eraser', 'E']] },
   { title: 'Lighten and darken', tools: [['dodge', 'O'], ['burn', 'O'], ['sponge', 'O']] },
   { title: 'Blur and sharpen', tools: [['blur', 'R'], ['sharpen', 'R'], ['smudge', 'R']] },
   { title: 'Fill tools', tools: [['gradient', 'G'], ['paint-bucket', 'G']] },

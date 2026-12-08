@@ -73,7 +73,9 @@ export class MagicWandTool extends BaseTool {
 
     if (this.options.contiguous) {
       // Breadth-First-Search (BFS) flood fill
-      const queue = new Int32Array(Math.min(1000000, width * height));
+      // Each pixel is queued at most once, so the image size is always enough. The old
+      // cap of 1,000,000 stopped fills partway on photos above about one megapixel.
+      const queue = new Int32Array(width * height);
       let head = 0;
       let tail = 0;
 
