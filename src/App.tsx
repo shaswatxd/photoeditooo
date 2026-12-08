@@ -70,6 +70,9 @@ const WatermarkModal = lazy(() =>
 const ColorMatchLutModal = lazy(() =>
   import('./components/modals/ColorMatchLutModal').then((m) => ({ default: m.ColorMatchLutModal }))
 );
+const SmartUpscaleModal = lazy(() =>
+  import('./components/modals/SmartUpscaleModal').then((m) => ({ default: m.SmartUpscaleModal }))
+);
 const StraightenModal = lazy(() =>
   import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
 );
@@ -839,6 +842,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
         {store.modalOpen === 'watermark' && <WatermarkModal />}
         {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
+        {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
         {store.modalOpen === 'looks' && <LooksModal />}

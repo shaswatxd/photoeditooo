@@ -594,6 +594,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('image-size'),
     },
     {
+      label: 'Smart upscale (2× / 4×)…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('smart-upscale'),
+    },
+    {
       label: 'Canvas size…',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('canvas-size'),
