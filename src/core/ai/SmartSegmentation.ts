@@ -1,3 +1,4 @@
+import { inpaint } from '../filters/inpaint';
 import { Layer } from '../Layer';
 import { Convolution } from '../filters/Convolution';
 
@@ -298,75 +299,9 @@ export class SmartSegmentation {
 
     if (holeCount === 0) return false;
 
-    // Collect boundary valid pixels
-    const boundaryPoints: { x: number; y: number; r: number; g: number; b: number; a: number }[] = [];
-    for (let y = 0; y < lh; y++) {
-      for (let x = 0; x < lw; x++) {
-        if (holeMask[y * lw + x] === 1) {
-          // Check if any 4-neighbor is outside the hole
-          let isBoundary = false;
-          if (x > 0 && holeMask[y * lw + (x - 1)] === 0) isBoundary = true;
-          else if (x < lw - 1 && holeMask[y * lw + (x + 1)] === 0) isBoundary = true;
-          else if (y > 0 && holeMask[(y - 1) * lw + x] === 0) isBoundary = true;
-          else if (y < lh - 1 && holeMask[(y + 1) * lw + x] === 0) isBoundary = true;
-
-          if (isBoundary) {
-            // Sample neighboring valid pixel
-            let sx = x, sy = y;
-            if (x > 0 && holeMask[y * lw + (x - 1)] === 0) sx = x - 1;
-            else if (x < lw - 1 && holeMask[y * lw + (x + 1)] === 0) sx = x + 1;
-            else if (y > 0 && holeMask[(y - 1) * lw + x] === 0) sy = y - 1;
-            else if (y < lh - 1 && holeMask[(y + 1) * lw + x] === 0) sy = y + 1;
-
-            const sIdx = (sy * lw + sx) * 4;
-            boundaryPoints.push({
-              x,
-              y,
-              r: d[sIdx],
-              g: d[sIdx + 1],
-              b: d[sIdx + 2],
-              a: d[sIdx + 3],
-            });
-          }
-        }
-      }
-    }
-
-    if (boundaryPoints.length === 0) return false;
-
-    // Multi-pass distance-weighted interpolation into hole
-    for (let y = 0; y < lh; y++) {
-      for (let x = 0; x < lw; x++) {
-        if (holeMask[y * lw + x] === 1) {
-          // Find k-nearest boundary points and inverse-distance weight
-          let totalWeight = 0;
-          let wr = 0, wg = 0, wb = 0, wa = 0;
-
-          // Step through boundary points
-          const step = Math.max(1, Math.floor(boundaryPoints.length / 32));
-          for (let bp = 0; bp < boundaryPoints.length; bp += step) {
-            const p = boundaryPoints[bp];
-            const dist = Math.hypot(x - p.x, y - p.y) + 0.1;
-            const w = 1.0 / (dist * dist);
-            wr += p.r * w;
-            wg += p.g * w;
-            wb += p.b * w;
-            wa += p.a * w;
-            totalWeight += w;
-          }
-
-          if (totalWeight > 0) {
-            const idx = (y * lw + x) * 4;
-            // Add slight synthetic grain to prevent unnaturally smooth plastic patches
-            const jitter = (Math.random() - 0.5) * 8;
-            d[idx] = Math.max(0, Math.min(255, Math.round(wr / totalWeight + jitter)));
-            d[idx + 1] = Math.max(0, Math.min(255, Math.round(wg / totalWeight + jitter)));
-            d[idx + 2] = Math.max(0, Math.min(255, Math.round(wb / totalWeight + jitter)));
-            d[idx + 3] = Math.max(0, Math.min(255, Math.round(wa / totalWeight)));
-          }
-        }
-      }
-    }
+    // Rebuild the hole from matching texture around it (PatchMatch). The old method
+    // blended 32 edge colors into a smooth smudge with added noise.
+    if (!inpaint(d, lw, lh, holeMask)) return false;
 
     layer.ctx.putImageData(imgData, 0, 0);
     return true;

@@ -25,6 +25,7 @@ import {
   Hand,
   ZoomIn,
   CircleDot,
+  Sparkles,
 } from 'lucide-react';
 
 export interface ToolItem {
@@ -80,10 +81,10 @@ function buildToolItems(activeTool: ToolType, iconSize: number): ToolItem[] {
     { id: 'crop', label: '', hotkey: 'C', icon: <Crop size={iconSize} /> },
     { id: 'eyedropper', label: '', hotkey: 'I', icon: <Pipette size={iconSize} /> },
     {
-      id: activeTool === 'patch' ? 'patch' : 'healing',
+      id: activeTool === 'patch' ? 'patch' : activeTool === 'remove-object' ? 'remove-object' : 'healing',
       label: '',
       hotkey: 'J',
-      icon: <Bandage size={iconSize} />,
+      icon: activeTool === 'remove-object' ? <Sparkles size={iconSize} /> : <Bandage size={iconSize} />,
       hasSubTools: true,
     },
     { id: 'brush', label: '', hotkey: 'B', icon: <Paintbrush size={iconSize} />, hasSubTools: true },
@@ -168,7 +169,7 @@ const TOOL_MENUS: { title: string; tools: [ToolType, string][] }[] = [
     title: 'Selection tools',
     tools: [['marquee-rect', 'M'], ['marquee-ellipse', 'M'], ['lasso', 'L'], ['magic-wand', 'W'], ['quick-selection', 'W']],
   },
-  { title: 'Healing tools', tools: [['healing', 'J'], ['patch', 'J']] },
+  { title: 'Healing tools', tools: [['healing', 'J'], ['remove-object', 'J'], ['patch', 'J']] },
   { title: 'Painting tools', tools: [['brush', 'B'], ['clone-stamp', 'S'], ['eraser', 'E']] },
   { title: 'Lighten and darken', tools: [['dodge', 'O'], ['burn', 'O'], ['sponge', 'O']] },
   { title: 'Blur and sharpen', tools: [['blur', 'R'], ['sharpen', 'R'], ['smudge', 'R']] },

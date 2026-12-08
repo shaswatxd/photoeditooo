@@ -183,6 +183,24 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       // 2. Draw Live In-progress Selection / Shape Drag
+      if (state.activeTool === 'remove-object' && state.lassoPoints && state.lassoPoints.length >= 2) {
+        // The area to remove: a red tint inside the loop, outlined, so it reads as
+        // "this goes" rather than as a selection.
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
+        for (let i = 1; i < state.lassoPoints.length; i++) {
+          ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2 / state.zoom;
+        ctx.stroke();
+        ctx.restore();
+      }
+
       if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length >= 1) {
         // Draw live lasso trail (supports freehand, polygonal rubber-band, and magnetic)
         const isPoly = state.toolOptions.lassoMode === 'polygonal';

@@ -66,6 +66,11 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
     description: 'Replace an area with pixels from another part',
     howTo: 'Select the area to fix with Lasso or Rectangle select, then drag the selection onto a clean part.',
   },
+  'remove-object': {
+    name: 'Remove object',
+    description: 'Draw around something to make it disappear',
+    howTo: 'Draw a loose loop around the thing to remove and let go. Leave a little room around it.',
+  },
   brush: {
     name: 'Brush',
     description: 'Paint with the foreground color',
