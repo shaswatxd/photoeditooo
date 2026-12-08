@@ -92,7 +92,7 @@ export const GlobalContextMenu: React.FC = () => {
     <div
       ref={menuRef}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-menu-pop text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
+      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-menu-drop text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
     >
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
@@ -289,7 +289,7 @@ export const GlobalContextMenu: React.FC = () => {
                       openLeft
                         ? 'sm:right-full sm:left-auto sm:-mr-1'
                         : 'sm:left-full sm:right-auto sm:-ml-1'
-                    } sm:top-0 sm:bottom-auto sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-fade-in max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
+                    } sm:top-0 sm:bottom-auto sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-menu-drop max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
                   >
                     {/* Hover Bridge to ensure zero mouse drop between item and submenu */}
                     <div

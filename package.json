@@ -20,6 +20,7 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\""
   },
   "dependencies": {
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@mediapipe/tasks-vision": "^1.2.2",
     "ag-psd": "^34.1.0",
     "dompurify": "^3.5.0",

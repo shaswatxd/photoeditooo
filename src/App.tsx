@@ -3,6 +3,7 @@ import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
+import { TooltipLayer } from './components/common/TooltipLayer';
 
 const MenuBar = lazy(() =>
   import('./components/menubar/MenuBar').then((m) => ({ default: m.MenuBar }))
@@ -750,7 +751,38 @@ export const App: React.FC = () => {
         <div className="flex items-center space-x-3 font-mono">
           <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo'}</span>
           <span className="text-pea-border">|</span>
-          <span>{store.hasDocument ? `${Math.round(store.zoom * 100)}%` : 'Ready'}</span>
+          {store.hasDocument ? (
+            <span className="inline-flex items-center font-sans">
+              <button
+                type="button"
+                onClick={() => store.setZoom(store.zoom / 1.2)}
+                title="Zoom out (Ctrl+-)"
+                aria-label="Zoom out"
+                className="w-5 h-4 rounded-2xs leading-none hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
+              >
+                −
+              </button>
+              <button
+                type="button"
+                onClick={() => store.fitToScreen()}
+                title="Fit on screen"
+                className="min-w-[3rem] h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
+              >
+                {Math.round(store.zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => store.setZoom(store.zoom * 1.2)}
+                title="Zoom in (Ctrl++)"
+                aria-label="Zoom in"
+                className="w-5 h-4 rounded-2xs leading-none hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
+              >
+                +
+              </button>
+            </span>
+          ) : (
+            <span>Ready</span>
+          )}
           <span className="text-pea-border">|</span>
           <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
         </div>
@@ -819,6 +851,7 @@ export const App: React.FC = () => {
       </Suspense>
       <OperationProgressOverlay />
       <ToastContainer />
+      <TooltipLayer />
     </div>
   );
 };

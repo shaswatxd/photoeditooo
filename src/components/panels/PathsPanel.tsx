@@ -85,8 +85,19 @@ export const PathsPanel: React.FC = () => {
       {/* Paths List */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/40">
         {paths.length === 0 ? (
-          <div className="p-4 text-center text-pea-text/50 italic text-ui-xs">
-            No vector paths in document. Use Pen tool (P) or "Turn selection into a path" in the Select menu.
+          <div className="px-5 py-7 flex flex-col items-center gap-2 text-center animate-panel-in">
+            <span className="text-ui-base font-medium text-pea-bright">No paths yet</span>
+            <span className="text-ui-sm text-pea-text leading-relaxed">
+              Draw one with the Pen tool, or use Select &gt; Turn selection into a path. Paths are handy for exact
+              selections and clean shapes.
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTool('pen')}
+              className="dlg-btn mt-1.5"
+            >
+              Use the Pen tool
+            </button>
           </div>
         ) : (
           paths.map((p) => {
