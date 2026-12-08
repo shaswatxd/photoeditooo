@@ -583,6 +583,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('color-grading'),
     },
     {
+      label: 'Color match & .cube LUT…',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('color-match-lut'),
+    },
+    {
       label: 'Image size…',
       shortcut: 'Alt+Ctrl+I',
       disabled: !store.hasDocument,
