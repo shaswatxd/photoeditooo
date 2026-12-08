@@ -81,6 +81,9 @@ const BackgroundStudioModal = lazy(() =>
 const BatchProcessModal = lazy(() =>
   import('./components/modals/BatchProcessModal').then((m) => ({ default: m.BatchProcessModal }))
 );
+const StickersModal = lazy(() =>
+  import('./components/modals/StickersModal').then((m) => ({ default: m.StickersModal }))
+);
 const StraightenModal = lazy(() =>
   import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
 );
@@ -853,6 +856,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
         {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}
         {store.modalOpen === 'batch-process' && <BatchProcessModal />}
+        {store.modalOpen === 'stickers' && <StickersModal />}
         {store.modalOpen === 'levels' && <LevelsModal />}
         {store.modalOpen === 'curves' && <CurvesModal />}
         {store.modalOpen === 'looks' && <LooksModal />}

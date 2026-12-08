@@ -713,6 +713,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('watermark'),
     },
     {
+      label: 'Insert sticker / icon…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('stickers'),
+    },
+    {
       label: 'New group',
       shortcut: 'Ctrl+G',
       onClick: () => store.createLayerGroup(),
