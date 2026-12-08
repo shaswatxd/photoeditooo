@@ -295,7 +295,7 @@ export const NewDocumentModal: React.FC = () => {
             {/* Live preview at the real shape and background */}
             <div
               aria-hidden="true"
-              className="flex-[0_0_160px] mx-auto flex flex-col items-center justify-center gap-2.5 rounded-xs border border-pea-border bg-pea-darkest py-4"
+              className="order-first sm:order-none basis-full sm:basis-[160px] sm:flex-none flex flex-row sm:flex-col items-center justify-center gap-4 sm:gap-2.5 rounded-xs border border-pea-border bg-pea-darkest py-3 sm:py-4"
             >
               <span
                 className="block box-border border border-[#5b5f6d] transition-[width,height,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
