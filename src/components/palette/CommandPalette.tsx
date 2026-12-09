@@ -1,9 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { notify } from '../common/ToastContainer';
+import { notify, notifyTrimResult } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
 import { Search, Command, ArrowRight } from 'lucide-react';
 import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
+import { autoEnhance } from '../../core/filters/autoEnhance';
+import { limitToSelection } from '../../core/filters/limitToSelection';
 
 interface PaletteCommand {
   id: string;
@@ -12,6 +15,25 @@ interface PaletteCommand {
   shortcut?: string;
   action: () => void;
 }
+
+/**
+ * Older or technical names for commands whose titles were reworded, so a search
+ * for the familiar term still finds them. Lowercase.
+ */
+const SEARCH_ALIASES: Record<string, string> = {
+  'tool-rect': 'marquee rectangular',
+  'tool-ellipse': 'marquee elliptical',
+  'tool-text': 'text typography',
+  'edit-clear-sel': 'clear selection content',
+  'sel-workpath': 'make work path',
+  'filter-adjustments': 'camera raw',
+  'filter-desaturate': 'grayscale greyscale',
+  'layer-rasterize-type': 'rasterize type',
+  'layer-styles': 'fx blending options stroke',
+  'layer-viacopy': 'layer via copy',
+  'layer-viacut': 'layer via cut',
+  'image-trim': 'trim borders',
+};
 
 export const CommandPalette: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
@@ -24,158 +46,214 @@ export const CommandPalette: React.FC = () => {
 
   const commands: PaletteCommand[] = useMemo(() => [
     // Tools
-    { id: 'tool-brush', title: 'Brush Tool', category: 'Tools', shortcut: 'B', action: () => store.setActiveTool('brush') },
-    { id: 'tool-eraser', title: 'Eraser Tool', category: 'Tools', shortcut: 'E', action: () => store.setActiveTool('eraser') },
-    { id: 'tool-rect', title: 'Rectangular Marquee', category: 'Tools', shortcut: 'M', action: () => store.setActiveTool('marquee-rect') },
-    { id: 'tool-ellipse', title: 'Elliptical Marquee', category: 'Tools', shortcut: 'M', action: () => store.setActiveTool('marquee-ellipse') },
-    { id: 'tool-lasso', title: 'Lasso Selection', category: 'Tools', shortcut: 'L', action: () => store.setActiveTool('lasso') },
-    { id: 'tool-wand', title: 'Magic Wand Tool', category: 'Tools', shortcut: 'W', action: () => store.setActiveTool('magic-wand') },
-    { id: 'tool-crop', title: 'Crop Tool', category: 'Tools', shortcut: 'C', action: () => store.setActiveTool('crop') },
-    { id: 'tool-eyedropper', title: 'Eyedropper Tool', category: 'Tools', shortcut: 'I', action: () => store.setActiveTool('eyedropper') },
-    { id: 'tool-healing', title: 'Spot Healing Brush', category: 'Tools', shortcut: 'J', action: () => store.setActiveTool('healing') },
-    { id: 'tool-clone', title: 'Clone Stamp Tool', category: 'Tools', shortcut: 'S', action: () => store.setActiveTool('clone-stamp') },
-    { id: 'tool-gradient', title: 'Gradient Tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('gradient') },
-    { id: 'tool-bucket', title: 'Paint Bucket Tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('paint-bucket') },
-    { id: 'tool-dodge', title: 'Dodge Tool (Lighten)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('dodge') },
-    { id: 'tool-burn', title: 'Burn Tool (Darken)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('burn') },
-    { id: 'tool-sponge', title: 'Sponge Tool (Saturation)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('sponge') },
-    { id: 'tool-blur', title: 'Blur Tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('blur') },
-    { id: 'tool-sharpen', title: 'Sharpen Tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('sharpen') },
-    { id: 'tool-smudge', title: 'Smudge Tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('smudge') },
-    { id: 'tool-pen', title: 'Pen Tool', category: 'Tools', shortcut: 'P', action: () => store.setActiveTool('pen') },
-    { id: 'tool-text', title: 'Text Tool', category: 'Tools', shortcut: 'T', action: () => store.setActiveTool('text') },
-    { id: 'tool-hand', title: 'Hand Tool', category: 'Tools', shortcut: 'H', action: () => store.setActiveTool('hand') },
-    { id: 'tool-zoom', title: 'Zoom Tool', category: 'Tools', shortcut: 'Z', action: () => store.setActiveTool('zoom') },
+    { id: 'tool-brush', title: 'Brush tool', category: 'Tools', shortcut: 'B', action: () => store.setActiveTool('brush') },
+    { id: 'tool-eraser', title: 'Eraser tool', category: 'Tools', shortcut: 'E', action: () => store.setActiveTool('eraser') },
+    { id: 'tool-rect', title: 'Rectangle select tool', category: 'Tools', shortcut: 'M', action: () => store.setActiveTool('marquee-rect') },
+    { id: 'tool-ellipse', title: 'Ellipse select tool', category: 'Tools', shortcut: 'M', action: () => store.setActiveTool('marquee-ellipse') },
+    { id: 'tool-lasso', title: 'Lasso tool', category: 'Tools', shortcut: 'L', action: () => store.setActiveTool('lasso') },
+    { id: 'tool-wand', title: 'Magic wand tool', category: 'Tools', shortcut: 'W', action: () => store.setActiveTool('magic-wand') },
+    { id: 'tool-crop', title: 'Crop tool', category: 'Tools', shortcut: 'C', action: () => store.setActiveTool('crop') },
+    { id: 'tool-eyedropper', title: 'Eyedropper tool', category: 'Tools', shortcut: 'I', action: () => store.setActiveTool('eyedropper') },
+    { id: 'tool-healing', title: 'Spot healing tool', category: 'Tools', shortcut: 'J', action: () => store.setActiveTool('healing') },
+    { id: 'tool-clone', title: 'Clone stamp tool', category: 'Tools', shortcut: 'S', action: () => store.setActiveTool('clone-stamp') },
+    { id: 'tool-gradient', title: 'Gradient tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('gradient') },
+    { id: 'tool-bucket', title: 'Paint bucket tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('paint-bucket') },
+    { id: 'tool-dodge', title: 'Dodge tool (lighten)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('dodge') },
+    { id: 'tool-burn', title: 'Burn tool (darken)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('burn') },
+    { id: 'tool-sponge', title: 'Sponge tool (color strength)', category: 'Tools', shortcut: 'O', action: () => store.setActiveTool('sponge') },
+    { id: 'tool-blur', title: 'Blur tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('blur') },
+    { id: 'tool-sharpen', title: 'Sharpen tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('sharpen') },
+    { id: 'tool-smudge', title: 'Smudge tool', category: 'Tools', shortcut: 'R', action: () => store.setActiveTool('smudge') },
+    { id: 'tool-pen', title: 'Pen tool', category: 'Tools', shortcut: 'P', action: () => store.setActiveTool('pen') },
+    { id: 'tool-text', title: 'Type tool', category: 'Tools', shortcut: 'T', action: () => store.setActiveTool('text') },
+    { id: 'tool-hand', title: 'Hand tool', category: 'Tools', shortcut: 'H', action: () => store.setActiveTool('hand') },
+    { id: 'tool-zoom', title: 'Zoom tool', category: 'Tools', shortcut: 'Z', action: () => store.setActiveTool('zoom') },
 
     // File
-    { id: 'file-new', title: 'New Project...', category: 'File', shortcut: 'Ctrl+N', action: () => store.openModal('new-doc') },
-    { id: 'file-open-url', title: 'Open Image from URL...', category: 'File', action: () => store.openModal('open-url') },
-    { id: 'file-stock-photos', title: 'Search Free Stock Photos...', category: 'File', action: () => store.openModal('stock-photos') },
-    { id: 'file-elements', title: 'Stickers, Badges & Creator Graphics...', category: 'File', action: () => store.openModal('elements') },
-    { id: 'file-canvas-size', title: 'Canvas Size...', category: 'File', action: () => store.openModal('canvas-size') },
+    { id: 'file-new', title: 'New project…', category: 'File', shortcut: 'Ctrl+N', action: () => store.openModal('new-doc') },
+    { id: 'file-open-url', title: 'Open image from URL…', category: 'File', action: () => store.openModal('open-url') },
+    { id: 'file-stock-photos', title: 'Browse stock photos…', category: 'File', action: () => store.openModal('stock-photos') },
+    { id: 'file-canvas-size', title: 'Canvas size…', category: 'File', action: () => store.openModal('canvas-size') },
+    { id: 'file-social-resizer', title: 'Resize for social media (Instagram, YouTube, X, TikTok, LinkedIn)…', category: 'File', action: () => store.openModal('social-resizer') },
 
     // Edit
-    { id: 'edit-remove-bg', title: 'Remove Background (AI)', category: 'Edit', action: () => {
-      notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+    { id: 'edit-remove-bg', title: 'Remove background', category: 'Edit', action: () => {
       void store.removeBackground().then((ok) => {
-        if (ok) notify('✨ Background removed successfully!', 'success');
-        else notify('Could not remove background on active layer', 'warn');
+        if (ok) notify('Background removed', 'success');
+        else notify('No clear subject found to cut out', 'warn');
       });
     } },
     { id: 'edit-undo', title: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: () => store.undo() },
     { id: 'edit-redo', title: 'Redo', category: 'Edit', shortcut: 'Ctrl+Y', action: () => store.redo() },
-    { id: 'edit-free-transform', title: 'Free Transform', category: 'Edit', shortcut: 'Ctrl+T', action: () => store.startTransform() },
-    { id: 'edit-transform-selection', title: 'Transform Selection', category: 'Edit', action: () => store.startTransformSelection() },
-    { id: 'edit-clear-sel', title: 'Clear Selection Content', category: 'Edit', shortcut: 'Del', action: () => store.clearSelectionContent() },
-    { id: 'edit-fill-fg', title: 'Fill with Foreground Color', category: 'Edit', shortcut: 'Alt+Backspace', action: () => store.fillSelectionContent(store.foregroundColor) },
-    { id: 'edit-fill-bg', title: 'Fill with Background Color', category: 'Edit', shortcut: 'Ctrl+Backspace', action: () => store.fillSelectionContent(store.backgroundColor) },
+    { id: 'edit-free-transform', title: 'Free transform', category: 'Edit', shortcut: 'Ctrl+T', action: () => store.startTransform() },
+    { id: 'edit-perspective', title: 'Perspective and distort', category: 'Edit', action: () => store.startTransform('layer', 'perspective') },
+    { id: 'edit-warp', title: 'Warp grid transform', category: 'Edit', action: () => store.startTransform('layer', 'warp') },
+    { id: 'edit-transform-selection', title: 'Transform selection', category: 'Edit', action: () => store.startTransformSelection() },
+    { id: 'edit-clear-sel', title: 'Delete selected pixels', category: 'Edit', shortcut: 'Del', action: () => store.clearSelectionContent() },
+    { id: 'edit-fill-fg', title: 'Fill with foreground color', category: 'Edit', shortcut: 'Alt+Backspace', action: () => store.fillSelectionContent(store.foregroundColor) },
+    { id: 'edit-fill-bg', title: 'Fill with background color', category: 'Edit', shortcut: 'Ctrl+Backspace', action: () => store.fillSelectionContent(store.backgroundColor) },
 
     // Selection
-    { id: 'sel-all', title: 'Select All', category: 'Select', shortcut: 'Ctrl+A', action: () => { store.selectionMask.selectAll(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Select All'); } },
-    { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => { store.selectionMask.clear(); useEditorStore.setState({ selectionMask: store.selectionMask }); } },
-    { id: 'sel-inv', title: 'Inverse Selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse Selection'); } },
-    { id: 'sel-workpath', title: 'Make Work Path from Selection', category: 'Select', action: () => store.makeWorkPathFromSelection() },
-    { id: 'sel-subject-ai', title: 'Select Subject (AI)', category: 'Select', action: () => {
-      notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
+    { id: 'sel-all', title: 'Select all', category: 'Select', shortcut: 'Ctrl+A', action: () => { store.selectionMask.selectAll(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Select all'); } },
+    { id: 'sel-desel', title: 'Deselect', category: 'Select', shortcut: 'Ctrl+D', action: () => store.deselect() },
+    { id: 'sel-inv', title: 'Invert selection', category: 'Select', shortcut: 'Ctrl+Shift+I', action: () => { store.selectionMask.invert(store.document.width, store.document.height); useEditorStore.setState({ selectionMask: store.selectionMask }); store.pushHistory('Inverse selection'); } },
+    { id: 'sel-workpath', title: 'Turn selection into a path', category: 'Select', action: () => store.makeWorkPathFromSelection() },
+    { id: 'sel-subject-ai', title: 'Select subject', category: 'Select', action: () => {
       void store.selectSubject().then((ok) => {
-        if (ok) notify('🎯 Subject selected automatically!', 'success');
-        else notify('Could not clearly isolate subject', 'warn');
+        if (ok) notify('Subject selected', 'success');
+        else notify('No clear subject found to select', 'warn');
       });
     } },
 
     // Image & Filters
-    { id: 'filter-gallery', title: 'Filter Gallery...', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },
-    { id: 'filter-adjustments', title: 'Camera Raw & Adjustments (Exposure, Temp, Tint, Highlights, Shadows, Vibrance)...', category: 'Image & Filters', shortcut: 'Ctrl+U', action: () => store.openModal('adjustments') },
-    { id: 'filter-levels', title: 'Levels...', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },
-    { id: 'filter-curves', title: 'Curves...', category: 'Image & Filters', shortcut: 'Ctrl+M', action: () => store.openModal('curves') },
-    { id: 'filter-invert', title: 'Invert Colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {
+    { id: 'filter-gallery', title: 'Filter gallery…', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },
+    { id: 'filter-adjustments', title: 'Adjustments (exposure, temperature, tint, highlights, shadows, vibrance)…', category: 'Image & Filters', shortcut: 'Ctrl+U', action: () => store.openModal('adjustments') },
+    { id: 'filter-levels', title: 'Levels…', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },
+    { id: 'filter-curves', title: 'Curves…', category: 'Image & Filters', shortcut: 'Ctrl+M', action: () => store.openModal('curves') },
+    { id: 'filter-looks', title: 'Looks…', category: 'Image & Filters', action: () => store.openModal('looks') },
+    { id: 'filter-auto-enhance', title: 'Auto enhance (fix light and color)', category: 'Image & Filters', action: () => {
+      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
+      if (!l || l.locked) return;
+      void runWithProgress(
+        { label: 'Auto enhance', detail: 'Measuring light and color…', percent: 30, completeDetail: 'Photo enhanced' },
+        async ({ report }) => {
+          const d = l.ctx.getImageData(0, 0, l.width, l.height);
+          const { selectionMask, document: doc } = useEditorStore.getState();
+          const before = selectionMask.hasSelection() ? d.data.slice() : null;
+          autoEnhance(d);
+          if (before) limitToSelection(before, d.data, l, selectionMask.getMaskData(doc.width, doc.height), doc.width, doc.height);
+          report(90, 'Updating canvas…');
+          l.ctx.putImageData(d, 0, 0);
+          useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+          useEditorStore.getState().pushHistory('Auto enhance');
+        }
+      );
+    } },
+    { id: 'filter-invert', title: 'Invert colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Adjustments.applyInvert(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Invert Colors');
+        void runWithProgress(
+          { label: 'Inverting Colors', detail: 'Processing layer pixels…', percent: 35, completeDetail: 'Colors inverted' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Adjustments.applyInvert(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Invert colors');
+          }
+        );
       }
     } },
-    { id: 'filter-desaturate', title: 'Desaturate (Grayscale)', category: 'Image & Filters', shortcut: 'Ctrl+Shift+U', action: () => {
+    { id: 'filter-desaturate', title: 'Black and white (desaturate)', category: 'Image & Filters', shortcut: 'Ctrl+Shift+U', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Adjustments.applyGrayscale(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Desaturate');
+        void runWithProgress(
+          { label: 'Desaturating Layer', detail: 'Converting to grayscale…', percent: 35, completeDetail: 'Layer desaturated' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Adjustments.applyGrayscale(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Desaturate');
+          }
+        );
       }
     } },
-    { id: 'filter-gauss', title: 'Gaussian Blur', category: 'Image & Filters', action: () => {
+    { id: 'filter-gauss', title: 'Gaussian blur', category: 'Image & Filters', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Convolution.applyGaussianBlur(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Gaussian Blur');
+        void runWithProgress(
+          { label: 'Applying Gaussian blur', detail: 'Blurring…', percent: 30, completeDetail: 'Gaussian blur applied' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Convolution.applyGaussianBlur(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Gaussian blur');
+          }
+        );
       }
     } },
     { id: 'filter-sharpen', title: 'Sharpen', category: 'Image & Filters', action: () => {
       const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
       if (l && !l.locked) {
-        const d = l.ctx.getImageData(0, 0, l.width, l.height);
-        Convolution.applySharpen(d);
-        l.ctx.putImageData(d, 0, 0);
-        useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Sharpen');
+        void runWithProgress(
+          { label: 'Applying Sharpen', detail: 'Enhancing edge contrast…', percent: 30, completeDetail: 'Sharpen applied' },
+          async ({ report }) => {
+            const d = l.ctx.getImageData(0, 0, l.width, l.height);
+            Convolution.applySharpen(d);
+            report(90, 'Updating canvas…');
+            l.ctx.putImageData(d, 0, 0);
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Sharpen');
+          }
+        );
       }
     } },
 
     // Layers
-    { id: 'select-color-range', title: 'Color Range Selection...', category: 'Select', action: () => store.openModal('color-range') },
-    { id: 'select-quick-mask', title: 'Toggle Quick Mask Mode', category: 'Select', shortcut: 'Q', action: () => store.toggleQuickMask() },
-    { id: 'layer-new', title: 'New Layer', category: 'Layers', shortcut: 'Shift+Ctrl+N', action: () => store.addLayer() },
-    { id: 'layer-new-text', title: 'New Text / Typography Layer', category: 'Layers', action: () => store.openTextEditor() },
-    { id: 'layer-new-element', title: 'New Sticker or Creator Badge Layer...', category: 'Layers', action: () => store.openModal('elements') },
-    { id: 'layer-rasterize-type', title: 'Rasterize Type Layer', category: 'Layers', action: () => {
+    { id: 'select-color-range', title: 'Select by color…', category: 'Select', action: () => store.openModal('color-range') },
+    { id: 'select-quick-mask', title: 'Quick mask on or off', category: 'Select', shortcut: 'Q', action: () => store.toggleQuickMask() },
+    { id: 'layer-new', title: 'New layer', category: 'Layers', shortcut: 'Shift+Ctrl+N', action: () => store.addLayer() },
+    { id: 'layer-new-text', title: 'New text layer', category: 'Layers', action: () => store.openTextEditor() },
+    { id: 'layer-rasterize-type', title: 'Convert text to pixels', category: 'Layers', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.rasterizeLayer(aid);
     } },
-    { id: 'layer-dup', title: 'Duplicate Layer', category: 'Layers', shortcut: 'Ctrl+J', action: () => {
-      const aid = store.activeLayerId;
-      if (aid) store.duplicateLayer(aid);
+    { id: 'layer-dup', title: 'Duplicate layers', category: 'Layers', shortcut: 'Ctrl+J', action: () => {
+      if (store.selectedLayerIds.length > 1) {
+        store.duplicateSelectedLayers();
+      } else {
+        const aid = store.activeLayerId;
+        if (aid) store.duplicateLayer(aid);
+      }
     } },
-    { id: 'layer-mask', title: 'Add Layer Mask', category: 'Layers', action: () => {
+    { id: 'layer-delete', title: 'Delete layers', category: 'Layers', shortcut: 'Del', action: () => {
+      if (store.selectedLayerIds.length > 1) {
+        store.deleteSelectedLayers();
+      } else {
+        const aid = store.activeLayerId;
+        if (aid) store.deleteLayer(aid);
+      }
+    } },
+    { id: 'layer-mask', title: 'Add layer mask', category: 'Layers', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.addLayerMask(aid);
     } },
-    { id: 'layer-clip', title: 'Toggle Clipping Mask', category: 'Layers', shortcut: 'Ctrl+Alt+G', action: () => {
+    { id: 'layer-clip', title: 'Clipping mask on or off', category: 'Layers', shortcut: 'Ctrl+Alt+G', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.toggleClippingMask(aid);
     } },
-    { id: 'layer-group', title: 'Group Selected Layers', category: 'Layers', shortcut: 'Ctrl+G', action: () => store.groupSelectedLayers() },
-    { id: 'layer-styles', title: 'Layer Styles (fx)...', category: 'Layers', action: () => store.openModal('layer-styles') },
-    { id: 'layer-viacopy', title: 'Layer Via Copy', category: 'Layers', shortcut: 'Ctrl+J', action: () => store.layerViaCopy() },
-    { id: 'layer-viacut', title: 'Layer Via Cut', category: 'Layers', shortcut: 'Ctrl+Shift+J', action: () => store.layerViaCut() },
+    { id: 'layer-group', title: 'Group selected layers', category: 'Layers', shortcut: 'Ctrl+G', action: () => store.groupSelectedLayers() },
+    { id: 'layer-styles', title: 'Layer style (shadow, outline)…', category: 'Layers', action: () => store.openModal('layer-styles') },
+    { id: 'layer-viacopy', title: 'New layer from copied selection', category: 'Layers', shortcut: 'Ctrl+J', action: () => store.layerViaCopy() },
+    { id: 'layer-viacut', title: 'New layer from cut selection', category: 'Layers', shortcut: 'Ctrl+Shift+J', action: () => store.layerViaCut() },
 
     // View
-    { id: 'view-fit', title: 'Fit on Screen', category: 'View', shortcut: 'Ctrl+0', action: () => store.fitToScreen() },
-    { id: 'view-100', title: 'Actual Pixels (100%)', category: 'View', shortcut: 'Ctrl+1', action: () => store.setZoom(1.0) },
+    { id: 'view-fit', title: 'Fit on screen', category: 'View', shortcut: 'Ctrl+0', action: () => store.fitToScreen() },
+    { id: 'view-100', title: 'Actual size (100%)', category: 'View', shortcut: 'Ctrl+1', action: () => store.setZoom(1.0) },
 
     // Image & layer structure — kept here so every command is reachable on touch
-    { id: 'image-size', title: 'Image Size...', category: 'Image & Filters', action: () => store.openModal('image-size') },
-    { id: 'image-trim', title: 'Trim Transparent Borders', category: 'Image & Filters', action: () => store.trimDocument('transparent') },
-    { id: 'layer-flatten', title: 'Flatten Image', category: 'Layers', action: () => store.flattenImage() },
-    { id: 'layer-merge-visible', title: 'Merge Visible', category: 'Layers', action: () => store.mergeVisibleLayers() },
-    { id: 'layer-merge-down', title: 'Merge Down', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeDown(store.activeLayerId) },
-    { id: 'layer-front', title: 'Bring to Front', category: 'Layers', action: () => store.bringToFront() },
-    { id: 'layer-forward', title: 'Bring Forward', category: 'Layers', action: () => store.bringForward() },
-    { id: 'layer-backward', title: 'Send Backward', category: 'Layers', action: () => store.sendBackward() },
-    { id: 'layer-back', title: 'Send to Back', category: 'Layers', action: () => store.sendToBack() },
-    { id: 'view-grid', title: 'Toggle Pixel Grid', category: 'View', action: () => store.toggleGrid() },
-    { id: 'view-rulers', title: 'Toggle Rulers', category: 'View', shortcut: 'Ctrl+R', action: () => store.toggleRuler() },
+    { id: 'image-size', title: 'Image size…', category: 'Image & Filters', action: () => store.openModal('image-size') },
+    { id: 'image-straighten', title: 'Straighten (fix a tilted horizon)…', category: 'Image & Filters', action: () => store.openModal('straighten') },
+    { id: 'image-trim', title: 'Trim transparent edges', category: 'Image & Filters', action: () => notifyTrimResult(store.trimDocument('transparent')) },
+    { id: 'layer-flatten', title: 'Flatten image', category: 'Layers', action: () => store.flattenImage() },
+    { id: 'layer-merge-visible', title: 'Merge visible layers', category: 'Layers', action: () => store.mergeVisibleLayers() },
+    { id: 'layer-merge-selected', title: 'Merge selected layers', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeSelectedLayers() },
+    { id: 'layer-merge-down', title: 'Merge down', category: 'Layers', shortcut: 'Ctrl+E', action: () => store.mergeDown(store.activeLayerId) },
+    { id: 'layer-front', title: 'Bring to front', category: 'Layers', action: () => store.bringToFront() },
+    { id: 'layer-forward', title: 'Bring forward', category: 'Layers', action: () => store.bringForward() },
+    { id: 'layer-backward', title: 'Send backward', category: 'Layers', action: () => store.sendBackward() },
+    { id: 'layer-back', title: 'Send to back', category: 'Layers', action: () => store.sendToBack() },
+    { id: 'view-grid', title: 'Pixel grid on or off', category: 'View', action: () => store.toggleGrid() },
+    { id: 'view-rulers', title: 'Rulers on or off', category: 'View', shortcut: 'Ctrl+R', action: () => store.toggleRuler() },
 
     // Settings & credits
-    { id: 'app-settings', title: 'Settings (autosave, performance, privacy)...', category: 'Settings', shortcut: 'Ctrl+,', action: () => store.openModal('settings') },
-    { id: 'app-about', title: 'About PhotoEditooo — Developed by ShaswatCrafts', category: 'Settings', action: () => store.openModal('about') },
+    { id: 'app-settings', title: 'Settings (autosave, performance, privacy)…', category: 'Settings', shortcut: 'Ctrl+,', action: () => store.openModal('settings') },
+    { id: 'app-about', title: 'About PhotoEditooo', category: 'Settings', action: () => store.openModal('about') },
   ], [store]);
 
   const filteredCommands = useMemo(() => {
@@ -184,6 +262,7 @@ export const CommandPalette: React.FC = () => {
     return commands.filter(
       (c) =>
         c.title.toLowerCase().includes(q) ||
+        (SEARCH_ALIASES[c.id] ?? '').includes(q) ||
         c.category.toLowerCase().includes(q) ||
         (c.shortcut && c.shortcut.toLowerCase().includes(q))
     );
@@ -269,7 +348,7 @@ export const CommandPalette: React.FC = () => {
             placeholder="Type a command or tool... (e.g. Brush, Filter, Levels, Mask)"
             className="w-full bg-transparent text-sm text-pea-bright placeholder:text-pea-text/40 focus:outline-none"
           />
-          <kbd className="text-[10px] font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
+          <kbd className="text-ui-xs font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
             ESC
           </kbd>
         </div>
@@ -295,7 +374,7 @@ export const CommandPalette: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] uppercase font-bold text-pea-text/50 tracking-wider">
+                    <span className="text-ui-xs uppercase font-bold text-pea-text/50 tracking-wider">
                       {cmd.category}
                     </span>
                     <ArrowRight size={10} className="text-pea-border" />
@@ -303,7 +382,7 @@ export const CommandPalette: React.FC = () => {
                   </div>
 
                   {cmd.shortcut && (
-                    <kbd className="text-[10px] font-mono bg-pea-darkest px-1.5 py-0.5 rounded border border-pea-border text-pea-text/70">
+                    <kbd className="text-ui-xs font-mono bg-pea-darkest px-1.5 py-0.5 rounded border border-pea-border text-pea-text/70">
                       {cmd.shortcut}
                     </kbd>
                   )}
@@ -314,7 +393,7 @@ export const CommandPalette: React.FC = () => {
         </div>
 
         {/* Footer info */}
-        <div className="h-7 px-3 bg-pea-darker border-t border-pea-border flex items-center justify-between text-[10px] text-pea-text/50">
+        <div className="h-7 px-3 bg-pea-darker border-t border-pea-border flex items-center justify-between text-ui-xs text-pea-text/50">
           <div className="flex items-center space-x-2">
             <span>↑↓ Navigate</span>
             <span>•</span>
@@ -324,7 +403,7 @@ export const CommandPalette: React.FC = () => {
           </div>
           <div className="flex items-center space-x-1">
             <Command size={10} />
-            <span>PhotoEditooo Studio</span>
+            <span>PhotoEditooo</span>
           </div>
         </div>
       </div>

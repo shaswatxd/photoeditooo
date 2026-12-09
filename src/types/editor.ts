@@ -1,3 +1,6 @@
+import type { Layer } from '../core/Layer';
+import type { HistoryEntry, HistoryManager } from '../core/HistoryManager';
+
 export type ToolType =
   | 'move'
   | 'magic-wand'
@@ -9,9 +12,11 @@ export type ToolType =
   | 'eyedropper'
   | 'healing'
   | 'patch'
+  | 'remove-object'
   | 'brush'
   | 'clone-stamp'
   | 'eraser'
+  | 'magic-eraser'
   | 'dodge'
   | 'burn'
   | 'sponge'
@@ -97,7 +102,7 @@ export interface AdjustmentData {
     | 'selective-color'
     | 'gradient-map'
     | 'lookup';
-  params: Record<string, any>;
+  params: Record<string, unknown>;
 }
 
 export interface InnerShadowStyle {
@@ -159,6 +164,17 @@ export interface Guide {
   pos: number;
 }
 
+export interface SmartGuide {
+  type: 'h' | 'v';
+  pos: number;
+  /** Optional Figma-style pixel distance measurement segment along the orthogonal axis */
+  measureFrom?: number;
+  measureTo?: number;
+  measureLabel?: string;
+}
+
+export type TextWarpStyle = 'none' | 'arc' | 'arch' | 'bulge' | 'wave' | 'flag' | 'circle' | 'fisheye';
+
 export interface TextData {
   text: string;
   fontSize: number;
@@ -171,6 +187,11 @@ export interface TextData {
   letterSpacing?: number;
   /** Curved text: -100..100. 0 = straight, positive arches up, negative down. */
   curve?: number;
+  /** Pro Text Warp configuration */
+  warpStyle?: TextWarpStyle;
+  warpBend?: number; // -100..100 bend amount
+  warpDistortH?: number; // -100..100 horizontal perspective distortion
+  warpDistortV?: number; // -100..100 vertical perspective distortion
   /** Stroke/outline styling */
   strokeColor?: string;
   strokeWidth?: number;
@@ -239,12 +260,25 @@ export interface ToolOptions {
   brushOpacity: number;
   /** Dab spacing as a fraction of the brush diameter (0.05 = dense, 1 = loose). */
   brushSpacing?: number;
+  /** Paint laid down per dab, 0…1. */
+  brushFlow?: number;
+  /** Brush stroke stabilisation, 0…1. */
+  brushSmoothing?: number;
   /** Scale dab size with stylus/touch pressure. */
   brushPressureSize?: boolean;
+  /** Symmetry painting mode around canvas center. */
+  brushSymmetry?: 'off' | 'vertical' | 'horizontal' | 'quad' | 'radial-6';
+  /** Brush tip preset. */
+  brushPreset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter' | 'custom';
+  /** Lasso tool interaction mode. */
+  lassoMode?: 'freehand' | 'polygonal' | 'magnetic';
   eraserSize: number;
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand
   wandContiguous: boolean; // For magic wand
+  magicEraserTolerance?: number; // 0..100
+  magicEraserContiguous?: boolean;
+  magicEraserSmooth?: boolean;
   selectionMode?: SelectionMode; // Marquee / lasso / wand combine mode
   healingSize: number; // For Spot Healing Brush
   dodgeBurnRange: 'shadows' | 'midtones' | 'highlights';
@@ -290,6 +324,13 @@ export interface ToolOptions {
 }
 
 export type TransformTarget = 'layer' | 'selection-content' | 'selection-bounds';
+export type TransformMode = 'free' | 'skew' | 'distort' | 'perspective' | 'warp';
+
+export interface TransformWarpGrid {
+  cols: number;
+  rows: number;
+  points: Point[];
+}
 
 export interface TransformState {
   active: boolean;
@@ -297,6 +338,7 @@ export interface TransformState {
   layerId: string;
   originalSnapshot: HTMLCanvasElement | null;
   originalLayerRest?: HTMLCanvasElement | null;
+  previewSnapshot?: HTMLCanvasElement | null;
   x: number;
   y: number;
   width: number;
@@ -306,7 +348,13 @@ export interface TransformState {
   scaleY: number;
   skewX?: number;
   skewY?: number;
-  mode?: 'free' | 'skew' | 'distort' | 'perspective';
+  mode?: TransformMode;
+  /** Document-space 4 corners [TL, TR, BR, BL] when mode is 'perspective' or 'distort'. */
+  quad?: [Point, Point, Point, Point];
+  /** Document-space control mesh when mode is 'warp'. */
+  warpGrid?: TransformWarpGrid;
+  warpPreset?: 'none' | 'arc' | 'arch' | 'bulge' | 'flag' | 'wave' | 'twist';
+  warpBend?: number;
 }
 
 export interface DocumentState {
@@ -326,13 +374,22 @@ export interface DocumentSession {
   height: number;
   zoom: number;
   pan: Point;
-  layers: any[];
+  layers: Layer[];
   activeLayerId: string;
+  selectedLayerIds?: string[];
   isDirty?: boolean;
-  history?: any;
-  historyEntries?: any[];
+  history?: HistoryManager;
+  historyEntries?: HistoryEntry[];
   guides?: Guide[];
   lastSavedAt?: number | null;
+  savedSelections?: Array<{
+    id: string;
+    name: string;
+    mask: Uint8Array;
+    width: number;
+    height: number;
+    createdAt: number;
+  }>;
 }
 
 export interface ContextMenuItem {
@@ -341,6 +398,8 @@ export interface ContextMenuItem {
   disabled?: boolean;
   divider?: boolean;
   header?: boolean;
+  checked?: boolean;
+  colorDot?: string;
   onClick?: () => void;
   submenu?: ContextMenuItem[];
 }

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Point, Rect } from '../../types/editor';
+import { evaluateWarpSurface } from '../../core/transform/warpGrid';
 import { PenTool } from '../../core/tools/PenTool';
 import { getCustomShape } from '../../utils/customShapes';
 
@@ -136,7 +137,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       // 1. Draw Active Selection (Marching Ants) - supports Rect, Ellipse, Lasso
-      // Hide static marching ants during selection-content Free Transform (Photopea & Photoshop standard)
+      // Hide static marching ants during selection-content Free Transform
       if (hasSelection && (!state.transformState?.active || state.transformState?.target === 'selection-bounds')) {
         const mask = state.selectionMask;
         ctx.save();
@@ -183,8 +184,27 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       // 2. Draw Live In-progress Selection / Shape Drag
-      if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length > 1) {
-        // Draw live lasso trail
+      if (state.activeTool === 'remove-object' && state.lassoPoints && state.lassoPoints.length >= 2) {
+        // The area to remove: a red tint inside the loop, outlined, so it reads as
+        // "this goes" rather than as a selection.
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
+        for (let i = 1; i < state.lassoPoints.length; i++) {
+          ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(239, 68, 68, 0.32)';
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2 / state.zoom;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      if (state.activeTool === 'lasso' && state.lassoPoints && state.lassoPoints.length >= 1) {
+        // Draw live lasso trail (supports freehand, polygonal rubber-band, and magnetic)
+        const isPoly = state.toolOptions.lassoMode === 'polygonal';
         ctx.save();
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 2 / state.zoom;
@@ -192,6 +212,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
         for (let i = 1; i < state.lassoPoints.length; i++) {
           ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        if (isPoly && state.cursorPos) {
+          ctx.lineTo(state.cursorPos.x, state.cursorPos.y);
         }
         ctx.stroke();
 
@@ -203,7 +226,25 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         for (let i = 1; i < state.lassoPoints.length; i++) {
           ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
         }
+        if (isPoly && state.cursorPos) {
+          ctx.lineTo(state.cursorPos.x, state.cursorPos.y);
+        }
         ctx.stroke();
+
+        if (isPoly) {
+          ctx.setLineDash([]);
+          const r = 3.5 / state.zoom;
+          for (let i = 0; i < state.lassoPoints.length; i++) {
+            const pt = state.lassoPoints[i];
+            ctx.fillStyle = i === 0 ? '#10b981' : '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.2 / state.zoom;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
         ctx.restore();
       } else if (state.activeTool === 'shape-line' && state.startPoint && state.cursorPos) {
         // Draw live line drag
@@ -403,7 +444,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.restore();
       }
 
-      // 4c. Draw Dynamic Smart Alignment Guides (Photoshop Magenta Pink #ec4899)
+      // 4c. Draw Dynamic Smart Alignment Guides & Pixel Distance Badges (Magenta #ec4899)
       if (state.activeSmartGuides && state.activeSmartGuides.length > 0) {
         ctx.save();
         ctx.strokeStyle = '#ec4899';
@@ -420,13 +461,203 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
             ctx.lineTo(guide.pos, 20000);
           }
           ctx.stroke();
+
+          // Figma-style pixel distance measurement badge
+          if (
+            guide.measureLabel &&
+            guide.measureFrom !== undefined &&
+            guide.measureTo !== undefined &&
+            Math.abs(guide.measureTo - guide.measureFrom) > 2
+          ) {
+            ctx.save();
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#f43f5e';
+            ctx.lineWidth = 1.5 / state.zoom;
+            ctx.beginPath();
+            if (guide.type === 'h') {
+              ctx.moveTo(guide.measureFrom, guide.pos);
+              ctx.lineTo(guide.measureTo, guide.pos);
+            } else {
+              ctx.moveTo(guide.pos, guide.measureFrom);
+              ctx.lineTo(guide.pos, guide.measureTo);
+            }
+            ctx.stroke();
+
+            const mid = (guide.measureFrom + guide.measureTo) / 2;
+            const bx = guide.type === 'h' ? mid : guide.pos + 24 / state.zoom;
+            const by = guide.type === 'h' ? guide.pos - 14 / state.zoom : mid;
+            const bw = 42 / state.zoom;
+            const bh = 16 / state.zoom;
+
+            ctx.fillStyle = '#ec4899';
+            ctx.fillRect(bx - bw / 2, by - bh / 2, bw, bh);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `bold ${Math.max(8, Math.round(9.5 / state.zoom))}px Inter, monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(guide.measureLabel, bx, by);
+            ctx.restore();
+          }
         }
         ctx.restore();
       }
 
-      // 5. Draw Free Transform Bounding Box & 8 Handles
+      // 4d. Draw Brush Symmetry Axes Guidelines when active
+      if (
+        state.activeTool === 'brush' &&
+        state.toolOptions.brushSymmetry &&
+        state.toolOptions.brushSymmetry !== 'off' &&
+        state.doc
+      ) {
+        const sym = state.toolOptions.brushSymmetry;
+        const cx = state.doc.width / 2;
+        const cy = state.doc.height / 2;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(168, 85, 247, 0.75)';
+        ctx.lineWidth = 1.2 / state.zoom;
+        ctx.setLineDash([6 / state.zoom, 4 / state.zoom]);
+
+        if (sym === 'vertical' || sym === 'quad') {
+          ctx.beginPath();
+          ctx.moveTo(cx, 0);
+          ctx.lineTo(cx, state.doc.height);
+          ctx.stroke();
+        }
+        if (sym === 'horizontal' || sym === 'quad') {
+          ctx.beginPath();
+          ctx.moveTo(0, cy);
+          ctx.lineTo(state.doc.width, cy);
+          ctx.stroke();
+        }
+        if (sym === 'radial-6') {
+          const r = Math.hypot(cx, cy);
+          for (let i = 0; i < 3; i++) {
+            const angle = (i * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.moveTo(cx - Math.cos(angle) * r, cy - Math.sin(angle) * r);
+            ctx.lineTo(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 5. Draw Free Transform, On-Canvas Perspective, or Warp Grid Overlay
       if (state.transformState && state.transformState.active) {
         const ts = state.transformState;
+
+        if (ts.mode === 'perspective' && ts.quad) {
+          const [p0, p1, p2, p3] = ts.quad;
+          ctx.save();
+
+          // 3x3 perspective subdivision grid lines inside quad
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
+          ctx.lineWidth = 1 / state.zoom;
+          ctx.setLineDash([]);
+          for (let i = 1; i <= 2; i++) {
+            const t = i / 3;
+            const top = { x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t };
+            const bot = { x: p3.x + (p2.x - p3.x) * t, y: p3.y + (p2.y - p3.y) * t };
+            ctx.beginPath();
+            ctx.moveTo(top.x, top.y);
+            ctx.lineTo(bot.x, bot.y);
+            ctx.stroke();
+
+            const left = { x: p0.x + (p3.x - p0.x) * t, y: p0.y + (p3.y - p0.y) * t };
+            const right = { x: p1.x + (p2.x - p1.x) * t, y: p1.y + (p2.y - p1.y) * t };
+            ctx.beginPath();
+            ctx.moveTo(left.x, left.y);
+            ctx.lineTo(right.x, right.y);
+            ctx.stroke();
+          }
+
+          // Quad border (high-contrast black + dashed cyan)
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.lineTo(p3.x, p3.y);
+          ctx.closePath();
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 1.6 / state.zoom;
+          ctx.stroke();
+
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.4 / state.zoom;
+          ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 4 draggable corner handles
+          const handleR = 5.5 / state.zoom;
+          for (const pt of ts.quad) {
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0284c7';
+            ctx.lineWidth = 1.8 / state.zoom;
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, handleR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else if (ts.mode === 'warp' && ts.warpGrid) {
+          const grid = ts.warpGrid;
+          const samples = 24;
+          ctx.save();
+
+          // Smooth curved horizontal grid lines
+          for (let r = 0; r <= grid.rows; r++) {
+            const v = r / grid.rows;
+            const isBorder = r === 0 || r === grid.rows;
+            ctx.beginPath();
+            for (let s = 0; s <= samples; s++) {
+              const pt = evaluateWarpSurface(grid, s / samples, v);
+              if (s === 0) ctx.moveTo(pt.x, pt.y);
+              else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.strokeStyle = isBorder ? '#38bdf8' : 'rgba(56, 189, 248, 0.5)';
+            ctx.lineWidth = (isBorder ? 1.5 : 1) / state.zoom;
+            ctx.stroke();
+          }
+
+          // Smooth curved vertical grid lines
+          for (let c = 0; c <= grid.cols; c++) {
+            const u = c / grid.cols;
+            const isBorder = c === 0 || c === grid.cols;
+            ctx.beginPath();
+            for (let s = 0; s <= samples; s++) {
+              const pt = evaluateWarpSurface(grid, u, s / samples);
+              if (s === 0) ctx.moveTo(pt.x, pt.y);
+              else ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.strokeStyle = isBorder ? '#38bdf8' : 'rgba(56, 189, 248, 0.5)';
+            ctx.lineWidth = (isBorder ? 1.5 : 1) / state.zoom;
+            ctx.stroke();
+          }
+
+          // Control point handles (squares on corners, circles on edge/interior)
+          const cornerHalf = 5 / state.zoom;
+          const nodeR = 4.2 / state.zoom;
+          for (let r = 0; r <= grid.rows; r++) {
+            for (let c = 0; c <= grid.cols; c++) {
+              const pt = grid.points[r * (grid.cols + 1) + c];
+              const isCorner = (r === 0 || r === grid.rows) && (c === 0 || c === grid.cols);
+              ctx.fillStyle = isCorner ? '#ffffff' : '#e0f2fe';
+              ctx.strokeStyle = '#0284c7';
+              ctx.lineWidth = 1.5 / state.zoom;
+              if (isCorner) {
+                ctx.fillRect(pt.x - cornerHalf, pt.y - cornerHalf, cornerHalf * 2, cornerHalf * 2);
+                ctx.strokeRect(pt.x - cornerHalf, pt.y - cornerHalf, cornerHalf * 2, cornerHalf * 2);
+              } else {
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, nodeR, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+              }
+            }
+          }
+          ctx.restore();
+        } else {
         const tw = ts.width * ts.scaleX;
         const th = ts.height * ts.scaleY;
         const cx = ts.x + tw / 2;
@@ -521,6 +752,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         ctx.fillText(label, 0, badgeY + badgeH / 2);
 
         ctx.restore();
+        }
       }
 
       // 6. Draw Gradient Vector Line

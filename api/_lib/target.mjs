@@ -180,6 +180,36 @@ function unwrapTargetUrl(url) {
       }
     }
 
+    // 10. Pinterest CDN thumbnail -> full resolution original
+    if (host === 'i.pinimg.com') {
+      const upgraded = url.pathname.replace(/^\/(236x|474x|564x|736x)\//i, '/originals/');
+      if (upgraded !== url.pathname) {
+        return new URL(`https://i.pinimg.com${upgraded}`);
+      }
+      return url;
+    }
+
+    // 11. Twitter / X media URLs -> ensure format & large resolution
+    if (host === 'pbs.twimg.com' && url.pathname.startsWith('/media/')) {
+      const copy = new URL(url.href);
+      if (!copy.searchParams.has('format') && !/\.(jpe?g|png|webp|gif)$/i.test(copy.pathname)) {
+        copy.searchParams.set('format', 'jpg');
+      }
+      if (!copy.searchParams.has('name')) {
+        copy.searchParams.set('name', 'large');
+      }
+      return copy;
+    }
+
+    // 12. Discord media proxy -> remove low-res width/height clamps
+    if (host === 'media.discordapp.net') {
+      const copy = new URL(url.href);
+      copy.hostname = 'cdn.discordapp.com';
+      copy.searchParams.delete('width');
+      copy.searchParams.delete('height');
+      return copy;
+    }
+
     return url;
   } catch {
     return url;

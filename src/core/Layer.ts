@@ -1,7 +1,55 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, ShapeData, SmartFilter } from '../types/editor';
-import { layoutCurvedText } from '../utils/textLayout';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, TextWarpStyle, ShapeData, SmartFilter, Rect } from '../types/editor';
+import { layoutCurvedText, layoutWarpedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 import { applyFilterToPixels, type FilterId } from './workers/filterJob';
+
+const WRITE_EPOCH = Symbol('photoeditooo.writeEpoch');
+type TrackedContext = CanvasRenderingContext2D & { [WRITE_EPOCH]?: number };
+
+/** Context methods that change pixels. */
+const PIXEL_WRITING_METHODS = [
+  'putImageData',
+  'drawImage',
+  'fillRect',
+  'clearRect',
+  'fill',
+  'stroke',
+  'fillText',
+  'strokeText',
+  'reset',
+] as const;
+
+/**
+ * Counts pixel writes on a 2D context (idempotent). Many edits change a layer
+ * in place with `putImageData`/`drawImage` and never call
+ * `invalidateRenderCache()`; history then shared the *previous* step's pixels
+ * for the new step, so redo restored the old image. Counting writes lets
+ * `settlePixelWrites()` catch every such edit without touching each call site.
+ */
+export function trackContextWrites<T extends CanvasRenderingContext2D | null>(ctx: T): T {
+  if (!ctx) return ctx;
+  const tracked = ctx as TrackedContext;
+  if (tracked[WRITE_EPOCH] !== undefined) return ctx;
+  tracked[WRITE_EPOCH] = 0;
+  const methods = ctx as unknown as Record<string, unknown>;
+  for (const name of PIXEL_WRITING_METHODS) {
+    const original = methods[name];
+    if (typeof original !== 'function') continue;
+    Object.defineProperty(ctx, name, {
+      configurable: true,
+      writable: true,
+      value: (...args: unknown[]) => {
+        tracked[WRITE_EPOCH] = (tracked[WRITE_EPOCH] ?? 0) + 1;
+        return (original as (...a: unknown[]) => unknown).apply(ctx, args);
+      },
+    });
+  }
+  return ctx;
+}
+
+function writeEpoch(ctx: CanvasRenderingContext2D | null): number {
+  return ctx ? ((ctx as TrackedContext)[WRITE_EPOCH] ?? 0) : 0;
+}
 
 export interface LayerOptions {
   id?: string;
@@ -61,7 +109,7 @@ export interface DirtyRegion {
 export function cloneAdjustmentData(adjustment?: AdjustmentData): AdjustmentData | undefined {
   if (!adjustment) return undefined;
 
-  const params: Record<string, any> = {};
+  const params: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(adjustment.params || {})) {
     if (value instanceof Uint8Array) {
       params[key] = new Uint8Array(value);
@@ -105,7 +153,13 @@ export class Layer {
   public colorLabel: LayerColorLabel;
   public maskEnabled: boolean;
   public maskCanvas: HTMLCanvasElement | null = null;
-  public maskCtx: CanvasRenderingContext2D | null = null;
+  private _maskCtx: CanvasRenderingContext2D | null = null;
+  public get maskCtx(): CanvasRenderingContext2D | null {
+    return this._maskCtx;
+  }
+  public set maskCtx(value: CanvasRenderingContext2D | null) {
+    this._maskCtx = trackContextWrites(value);
+  }
   public editingTarget: 'layer' | 'mask' = 'layer';
   public adjustment?: AdjustmentData;
   public textData?: TextData;
@@ -113,7 +167,19 @@ export class Layer {
   /** Non-destructive filter stack, applied in order before the layer mask. */
   public filters: SmartFilter[] = [];
   public canvas: HTMLCanvasElement;
-  public ctx: CanvasRenderingContext2D;
+  private _ctx!: CanvasRenderingContext2D;
+  /** Every context assigned here is write-tracked, whoever assigns it. */
+  public get ctx(): CanvasRenderingContext2D {
+    return this._ctx;
+  }
+  public set ctx(value: CanvasRenderingContext2D) {
+    this._ctx = trackContextWrites(value);
+  }
+  /** Write counts (and the contexts they belong to) that `contentVersion` already reflects. */
+  private settledCtx: CanvasRenderingContext2D | null = null;
+  private settledEpoch = 0;
+  private settledMaskCtx: CanvasRenderingContext2D | null = null;
+  private settledMaskEpoch = 0;
 
   /**
    * Bumped whenever pixel or mask content changes. Cached render buffers are
@@ -192,6 +258,7 @@ export class Layer {
       this.maskEnabled = shared.maskEnabled;
       this.contentVersion = shared.contentVersion;
       this.contentCanvas = shared.canvas;
+      this.markWritesSettled();
       return;
     }
 
@@ -208,6 +275,7 @@ export class Layer {
     } else if (this.type === 'shape' && this.shapeData) {
       this.renderShapeLayer();
     }
+    this.markWritesSettled();
   }
 
   public setVisible(visible: boolean): void {
@@ -260,11 +328,42 @@ export class Layer {
   }
 
   /** Invalidates cached compositing buffers after any pixel or mask edit. */
-  public invalidateRenderCache(): void {
+  public invalidateRenderCache(fromSettle = false): void {
     this.contentVersion++;
     this.contentCanvas = this.canvas;
     this.maskAlphaCanvas = null;
     this.maskAlphaVersion = -1;
+    if (!fromSettle) {
+      this.viewportDirtyRegion = null;
+      this.viewportDirtyFull = true;
+    }
+    this.markWritesSettled();
+  }
+
+  /** Records that `contentVersion` describes everything written so far. */
+  private markWritesSettled(): void {
+    this.settledCtx = this._ctx;
+    this.settledEpoch = writeEpoch(this._ctx);
+    this.settledMaskCtx = this._maskCtx;
+    this.settledMaskEpoch = writeEpoch(this._maskCtx);
+  }
+
+  /**
+   * Bumps `contentVersion` if pixels or mask were written since it was last
+   * bumped. Called before anything that trusts the version (history sharing,
+   * autosave encoding). Returns true when the version changed.
+   */
+  public settlePixelWrites(): boolean {
+    if (
+      this.settledCtx === this._ctx &&
+      this.settledEpoch === writeEpoch(this._ctx) &&
+      this.settledMaskCtx === this._maskCtx &&
+      this.settledMaskEpoch === writeEpoch(this._maskCtx)
+    ) {
+      return false;
+    }
+    this.invalidateRenderCache(true);
+    return true;
   }
 
   /**
@@ -304,6 +403,29 @@ export class Layer {
     );
   }
 
+  /**
+   * Pixel region touched since the last viewport repaint frame, in layer-local
+   * pixels. Separate from `dirtyRegion` (which spans a whole stroke for undo).
+   */
+  public viewportDirtyRegion: Rect | null = null;
+  private viewportDirtyFull = false;
+
+  /**
+   * Returns and clears the per-frame dirty region. Returns `null` when a full
+   * repaint is required (e.g. non-brush mutation or untracked pixel write).
+   */
+  public consumeViewportDirtyRegion(): Rect | null {
+    const region = this.viewportDirtyFull ? null : this.viewportDirtyRegion;
+    this.viewportDirtyRegion = null;
+    this.viewportDirtyFull = false;
+    return region;
+  }
+
+  public clearViewportDirtyRegion(): void {
+    this.viewportDirtyRegion = null;
+    this.viewportDirtyFull = false;
+  }
+
   /** Adds a rectangle (layer-local, unclamped) to the tracked region. */
   public markPixelsDirty(
     x: number,
@@ -321,6 +443,22 @@ export class Layer {
     const x1 = Math.min(this.width, Math.ceil(Math.max(x, x + width)));
     const y1 = Math.min(this.height, Math.ceil(Math.max(y, y + height)));
     if (x1 <= x0 || y1 <= y0) return;
+
+    if (!this.viewportDirtyFull) {
+      const vp = this.viewportDirtyRegion;
+      if (!vp) {
+        this.viewportDirtyRegion = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+      } else {
+        const vx0 = Math.min(vp.x, x0);
+        const vy0 = Math.min(vp.y, y0);
+        const vx1 = Math.max(vp.x + vp.width, x1);
+        const vy1 = Math.max(vp.y + vp.height, y1);
+        vp.x = vx0;
+        vp.y = vy0;
+        vp.width = vx1 - vx0;
+        vp.height = vy1 - vy0;
+      }
+    }
 
     const current = this.dirtyRegion;
     if (!current || current.target !== target) {
@@ -756,6 +894,22 @@ export class Layer {
     const lines = (td.text || '').split('\n');
     const lh = td.lineHeight || td.fontSize * 1.25;
 
+    const warpStyle = td.warpStyle;
+    const bend = td.warpBend ?? td.curve ?? 0;
+    if (warpStyle && warpStyle !== 'none' && lines.length > 0) {
+      this.renderWarpedText(
+        ctx,
+        lines.join(' '),
+        warpStyle,
+        bend,
+        td.warpDistortH ?? 0,
+        td.warpDistortV ?? 0
+      );
+      ctx.restore();
+      this.invalidateRenderCache();
+      return;
+    }
+
     const curve = Math.max(-100, Math.min(100, td.curve ?? 0));
     if (curve !== 0 && lines.length > 0) {
       this.renderCurvedText(ctx, lines.join(' '), curve);
@@ -792,6 +946,78 @@ export class Layer {
 
     ctx.restore();
     this.invalidateRenderCache();
+  }
+
+  /** Lays out glyphs using the vector warp engine (arc, arch, bulge, wave, flag, circle, fisheye). */
+  private renderWarpedText(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    style: TextWarpStyle,
+    bend: number,
+    hDistort: number,
+    vDistort: number
+  ): void {
+    const td = this.textData;
+    if (!td) return;
+
+    const chars = Array.from(text);
+    if (chars.length === 0) return;
+
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const glyphs = layoutWarpedText(
+      chars,
+      widths,
+      style,
+      bend,
+      hDistort,
+      vDistort,
+      this.width / 2,
+      this.height / 2,
+      td.fontSize
+    );
+    if (glyphs.length === 0) return;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const hasStroke = Boolean((td.strokeWidth ?? 0) > 0);
+    const hasShadow = Boolean(
+      td.shadowColor &&
+        ((td.shadowBlur ?? 0) > 0 || (td.shadowOffsetX ?? 0) !== 0 || (td.shadowOffsetY ?? 0) !== 0)
+    );
+
+    if (hasStroke && typeof ctx.strokeText === 'function') {
+      ctx.strokeStyle = td.strokeColor || '#000000';
+      ctx.lineWidth = td.strokeWidth!;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.miterLimit = 2;
+      for (const glyph of glyphs) {
+        ctx.save();
+        ctx.translate(glyph.x, glyph.y);
+        ctx.rotate(glyph.rotation);
+        if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+          ctx.scale(glyph.scaleX, glyph.scaleY);
+        }
+        ctx.strokeText(glyph.char, -glyph.width / 2, 0);
+        ctx.restore();
+      }
+    }
+
+    if (hasStroke && hasShadow) {
+      ctx.shadowColor = 'transparent';
+    }
+
+    for (const glyph of glyphs) {
+      ctx.save();
+      ctx.translate(glyph.x, glyph.y);
+      ctx.rotate(glyph.rotation);
+      if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+        ctx.scale(glyph.scaleX, glyph.scaleY);
+      }
+      ctx.fillText(glyph.char, -glyph.width / 2, 0);
+      ctx.restore();
+    }
   }
 
   /** Lays out glyphs along a circular arc (curved text). */
@@ -861,12 +1087,30 @@ export class Layer {
   }
 
   /**
-   * Rasterizes text layer into ordinary pixels (Photoshop Rasterize Type).
+   * Rasterizes text layer into ordinary pixels.
    */
   public rasterize(): void {
     this.type = 'raster';
     this.textData = undefined;
     this.shapeData = undefined;
+  }
+
+  /** Every user-visible property (not pixels), for "did anything change?" checks. */
+  public propertySignature(): string {
+    // Only enabled effects change what is drawn; the Layer Styles dialog writes
+    // every effect (disabled ones included) even when nothing was touched.
+    const effectiveStyles = Object.fromEntries(
+      Object.entries(this.styles ?? {}).filter(([, style]) => (style as { enabled?: boolean } | undefined)?.enabled)
+    );
+    return JSON.stringify({ ...this.optionsForCopy(this.id, this.name), styles: effectiveStyles });
+  }
+
+  /**
+   * True when this live layer's pixels and mask are exactly what `snapshot`
+   * holds, judged by version (call `settlePixelWrites()` first).
+   */
+  public hasSamePixelsAs(snapshot: Layer): boolean {
+    return this.canSharePixelsWith(snapshot) && !this.dirtyRegion;
   }
 
   private optionsForCopy(id: string | undefined, name: string): LayerOptions {
@@ -903,12 +1147,14 @@ export class Layer {
   public clone(newName?: string, id?: string): Layer {
     const clone = new Layer(this.optionsForCopy(id, newName || `${this.name} copy`));
 
+    clone.ctx.clearRect(0, 0, clone.width, clone.height);
     clone.ctx.drawImage(this.canvas, 0, 0);
     clone.contentVersion = this.contentVersion;
 
     if (this.maskCanvas && this.maskCtx) {
       clone.addMask(true);
       if (clone.maskCtx) {
+        clone.maskCtx.clearRect(0, 0, clone.width, clone.height);
         clone.maskCtx.drawImage(this.maskCanvas, 0, 0);
         clone.maskEnabled = this.maskEnabled;
         clone.editingTarget = this.editingTarget;
@@ -916,6 +1162,8 @@ export class Layer {
       }
     }
 
+    // The copied pixels are exactly what the copied version describes.
+    clone.markWritesSettled();
     return clone;
   }
 

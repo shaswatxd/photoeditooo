@@ -1,6 +1,13 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
+  WARP_PRESETS,
+  applyWarpPreset,
+  createWarpGrid,
+  type WarpPreset,
+} from '../../core/transform/warpGrid';
+import type { Quad } from '../../core/transform/perspective';
+import {
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -21,21 +28,30 @@ import {
   Square,
   Plus,
   Minus,
-  Sparkles,
+  Scan,
   Scissors,
+  Columns2,
+  Loader2,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { notify } from '../common/ToastContainer';
-import { SelectionMode } from '../../types/editor';
+import { BlendMode, SelectionMode, ToolOptions, ToolType } from '../../types/editor';
+import { TOOL_INFO } from '../../config/toolInfo';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
+import { PercentInput } from './PercentInput';
+import { BrushPresetMenu } from './BrushPresetMenu';
+import { BrushTipSelect } from './BrushTipSelect';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
-  { id: 'add', label: 'Add to selection', hint: 'Shift + drag', icon: <Plus size={12} /> },
-  { id: 'subtract', label: 'Subtract from selection', hint: 'Alt + drag', icon: <Minus size={12} /> },
-  { id: 'intersect', label: 'Intersect with selection', hint: 'Shift + Alt + drag', icon: <X size={12} /> },
+  { id: 'add', label: 'Add to selection', hint: 'or hold Shift while you drag', icon: <Plus size={12} /> },
+  { id: 'subtract', label: 'Remove from selection', hint: 'or hold Alt while you drag', icon: <Minus size={12} /> },
+  { id: 'intersect', label: 'Keep only the overlap', hint: 'or hold Shift+Alt while you drag', icon: <X size={12} /> },
 ];
 
 const SelectionModePicker: React.FC<{
@@ -69,6 +85,190 @@ const SelectionModePicker: React.FC<{
   </div>
 );
 
+interface AiQuickActionsProps {
+  canSelectSubject: boolean;
+  canRemoveBg: boolean;
+  aiBusy: boolean;
+  selectSubject: () => Promise<boolean>;
+  removeBackground: () => Promise<boolean>;
+  className?: string;
+}
+
+const AiQuickActions: React.FC<AiQuickActionsProps> = ({
+  canSelectSubject,
+  canRemoveBg,
+  aiBusy,
+  selectSubject,
+  removeBackground,
+  className = '',
+}) => (
+  <div className={className}>
+    <button
+      type="button"
+      disabled={!canSelectSubject || aiBusy}
+      onClick={async () => {
+        if (aiBusy || !canSelectSubject) return;
+        const ok = await selectSubject();
+        if (ok) notify('Subject selected', 'success');
+        else notify('No clear subject found to select', 'warn');
+      }}
+      className={`px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-40 ${
+        aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+      }`}
+      title={
+        aiBusy
+          ? 'Processing…'
+          : canSelectSubject
+          ? 'Select the main subject of the image automatically'
+          : 'Pick an image layer first. This does not work on groups or adjustment layers'
+      }
+    >
+      {aiBusy ? (
+        <Loader2 size={11} className="text-sky-400 animate-spin" />
+      ) : (
+        <Scan size={11} className="text-sky-400" />
+      )}
+      <span>{aiBusy ? 'Working…' : 'Select subject'}</span>
+    </button>
+    <button
+      type="button"
+      disabled={!canRemoveBg || aiBusy}
+      onClick={async () => {
+        if (aiBusy || !canRemoveBg) return;
+        const ok = await removeBackground();
+        if (ok) notify('Background removed', 'success');
+        else notify('No clear subject found to cut out', 'warn');
+      }}
+      className={`px-2 py-0.5 rounded-xs bg-pea-darkest hover:bg-pea-hover text-pea-bright border border-pea-border text-ui-xs font-medium flex items-center space-x-1 transition-colors cursor-pointer disabled:opacity-40 ${
+        aiBusy ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed'
+      }`}
+      title={
+        aiBusy
+          ? 'Processing…'
+          : canRemoveBg
+          ? 'Cut out the subject and remove the background of this layer. Runs on your device'
+          : 'Pick an unlocked image layer first'
+      }
+    >
+      {aiBusy ? (
+        <Loader2 size={11} className="text-sky-400 animate-spin" />
+      ) : (
+        <Scissors size={11} className="text-pea-text" />
+      )}
+      <span>{aiBusy ? 'Working…' : 'Remove background'}</span>
+    </button>
+  </div>
+);
+
+interface ZoomCompareControlsProps {
+  zoom: number;
+  setZoom: (zoom: number) => void;
+  setPan: (pan: { x: number; y: number }) => void;
+  hasDocument?: boolean;
+  canUndo?: boolean;
+  canRedo?: boolean;
+  undo?: () => void;
+  redo?: () => void;
+  beforeAfterMode?: string;
+  toggleBeforeAfter?: () => void;
+  showCompareAndHistory?: boolean;
+}
+
+const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
+  zoom,
+  setZoom,
+  setPan,
+  hasDocument = false,
+  canUndo = false,
+  canRedo = false,
+  undo,
+  redo,
+  beforeAfterMode,
+  toggleBeforeAfter,
+  showCompareAndHistory = false,
+}) => (
+  <div className="order-2 sm:order-3 ml-auto flex items-center space-x-1 sm:space-x-1.5 sm:pl-3 sm:border-l sm:border-pea-border/60 shrink-0">
+    {showCompareAndHistory && hasDocument && (
+      // Below md, MobileBottomToolbar pins Undo/Redo instead.
+      <div className="hidden md:flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
+        <button
+          type="button"
+          onClick={() => undo?.()}
+          disabled={!canUndo}
+          title="Undo (Ctrl+Z)"
+          aria-label="Undo"
+          className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
+        >
+          <Undo2 size={14} />
+        </button>
+        <button
+          type="button"
+          onClick={() => redo?.()}
+          disabled={!canRedo}
+          title="Redo (Ctrl+Shift+Z)"
+          aria-label="Redo"
+          className="p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer disabled:opacity-35 disabled:cursor-default disabled:hover:bg-transparent disabled:hover:text-pea-text"
+        >
+          <Redo2 size={14} />
+        </button>
+      </div>
+    )}
+    {showCompareAndHistory && hasDocument && (
+      <button
+        type="button"
+        onClick={() => toggleBeforeAfter?.()}
+        title="Compare before and after side by side"
+        aria-label="Compare before and after"
+        aria-pressed={beforeAfterMode === 'split'}
+        className={`px-2 py-0.5 rounded-xs border text-ui-xs flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
+          beforeAfterMode === 'split'
+            ? 'bg-pea-accent text-white border-pea-accent font-medium'
+            : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
+        }`}
+      >
+        <Columns2 size={12} />
+        <span className="hidden lg:inline">Compare</span>
+      </button>
+    )}
+    <button
+      type="button"
+      onClick={() => setZoom(zoom / 1.2)}
+      title="Zoom out (Ctrl+-)"
+      aria-label="Zoom out"
+      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+    >
+      <ZoomOut size={13} />
+    </button>
+
+    <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
+      {Math.round(zoom * 100)}%
+    </span>
+
+    <button
+      type="button"
+      onClick={() => setZoom(zoom * 1.2)}
+      title="Zoom in (Ctrl++)"
+      aria-label="Zoom in"
+      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+    >
+      <ZoomIn size={13} />
+    </button>
+
+    <button
+      type="button"
+      onClick={() => {
+        setZoom(1.0);
+        setPan({ x: 40, y: 30 });
+      }}
+      title="Actual size, 100% (Ctrl+0)"
+      aria-label="Reset view 100%"
+      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
+    >
+      <Maximize2 size={13} />
+    </button>
+  </div>
+);
+
 export const ToolOptionsBar: React.FC = () => {
   const {
     activeTool,
@@ -86,186 +286,320 @@ export const ToolOptionsBar: React.FC = () => {
     strokePath,
     createGradientFillLayer,
     transformState,
+    setTransformMode,
     commitTransform,
     cancelTransform,
     updateTransform,
     selectSubject,
     removeBackground,
     aiBusy,
+    beforeAfterMode,
+    toggleBeforeAfter,
+    hasDocument,
+    layers,
+    activeLayerId,
+    history,
+    undo,
+    redo,
   } = useEditorStore();
 
+  const activeLayer = layers.find((l) => l.id === activeLayerId);
+  const canSelectSubject = hasDocument && canInspectLayerForAi(activeLayer);
+  const canRemoveBg = hasDocument && canMutateRasterLayerForAi(activeLayer);
+
   if (transformState.active) {
+    const tMode = transformState.mode ?? 'free';
+    const isLayerTarget = transformState.target === 'layer';
+    const titleLabel =
+      transformState.target === 'selection-bounds'
+        ? 'Transform selection'
+        : tMode === 'perspective'
+        ? 'Perspective'
+        : tMode === 'warp'
+        ? 'Warp grid'
+        : 'Free transform';
+
+    const resetPerspectiveQuad = () => {
+      const resetQuad: Quad = [
+        { x: transformState.x, y: transformState.y },
+        { x: transformState.x + transformState.width, y: transformState.y },
+        { x: transformState.x + transformState.width, y: transformState.y + transformState.height },
+        { x: transformState.x, y: transformState.y + transformState.height },
+      ];
+      updateTransform({ quad: resetQuad });
+    };
+
+    const applyWarpSettings = (preset: WarpPreset, bend: number, gridSize: number) => {
+      const nextGrid = applyWarpPreset(
+        transformState.width,
+        transformState.height,
+        preset,
+        bend,
+        gridSize,
+        gridSize,
+        transformState.x,
+        transformState.y
+      );
+      updateTransform({
+        warpGrid: nextGrid,
+        warpPreset: preset,
+        warpBend: bend,
+      });
+    };
+
+    const currentGridSize = transformState.warpGrid?.cols ?? 3;
+    const currentPreset: WarpPreset = transformState.warpPreset ?? 'none';
+    const currentBend = transformState.warpBend ?? 0.25;
+
     return (
-      <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-2 sm:px-3 text-xs text-pea-text select-none overflow-x-auto">
-        <div className="flex items-center space-x-4 shrink-0">
-          <span className="font-semibold text-amber-400 uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none flex items-center space-x-1.5">
-            <span>{transformState.target === 'selection-bounds' ? 'Transform Selection' : 'Free Transform'}</span>
-          </span>
+      <div className="tool-options-bar min-h-9 sm:min-h-8 h-auto py-1 sm:py-0.5 bg-pea-darker border-b border-pea-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3 text-xs text-pea-text select-none">
+        <span className="order-1 font-semibold text-amber-400 text-ui-base sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none flex items-center space-x-1.5">
+          <span>{titleLabel}</span>
+        </span>
 
-          <div className="flex items-center space-x-3 text-xs">
-            {/* Position X & Y */}
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">X:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.x)}
-                onChange={(e) => updateTransform({ x: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">px</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">Y:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.y)}
-                onChange={(e) => updateTransform({ y: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">px</span>
-            </label>
-
-            {/* Width & Height % */}
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
-              <span className="text-pea-text/70">W:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.scaleX * 100)}
-                onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">%</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">H:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.scaleY * 100)}
-                onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">%</span>
-            </label>
-
-            {/* Angle */}
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
-              <span className="text-pea-text/70">∠:</span>
-              <input
-                type="number"
-                value={Math.round((transformState.rotation * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">°</span>
-            </label>
-
-            {/* Skew H & V */}
-            <label className="flex items-center space-x-1 border-l border-pea-border pl-2.5">
-              <span className="text-pea-text/70">Skew H:</span>
-              <input
-                type="number"
-                value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">°</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">V:</span>
-              <input
-                type="number"
-                value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-[10px] text-pea-text/50">°</span>
-            </label>
-
-            {/* Commit and Cancel Buttons */}
-            <div className="flex items-center space-x-1.5 border-l border-pea-border pl-3">
-              <button
-                onClick={() => commitTransform()}
-                className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
-                title="Commit Transform (Enter)"
-              >
-                <Check size={12} />
-                <span>Commit</span>
-              </button>
-              <button
-                onClick={() => cancelTransform()}
-                className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
-                title="Cancel Transform (Esc)"
-              >
-                <X size={12} />
-                <span>Cancel</span>
-              </button>
+        <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
+          {isLayerTarget && (
+            <div className="flex items-center bg-pea-darkest border border-pea-border rounded-xs p-0.5 space-x-0.5">
+              {(['free', 'perspective', 'warp'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setTransformMode(m)}
+                  className={`px-2 py-0.5 text-ui-xs rounded-xs cursor-pointer transition-colors ${
+                    tMode === m
+                      ? 'bg-pea-accent text-white font-medium'
+                      : 'text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover'
+                  }`}
+                >
+                  {m === 'free' ? 'Free' : m === 'perspective' ? 'Perspective' : 'Warp'}
+                </button>
+              ))}
             </div>
+          )}
+
+          {tMode === 'perspective' ? (
+            <>
+              <span className="text-ui-xs text-pea-text/75">
+                Drag corners on canvas (Shift: symmetric taper)
+              </span>
+              <button
+                type="button"
+                onClick={resetPerspectiveQuad}
+                className="px-2 py-0.5 bg-pea-hover hover:bg-pea-border text-pea-text rounded-xs text-ui-xs cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          ) : tMode === 'warp' ? (
+            <>
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Preset:</span>
+                <select
+                  value={currentPreset}
+                  onChange={(e) =>
+                    applyWarpSettings(e.target.value as WarpPreset, currentBend, currentGridSize)
+                  }
+                  className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs rounded-xs"
+                >
+                  {WARP_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {currentPreset !== 'none' && (
+                <label className="flex items-center space-x-1.5">
+                  <span className="text-pea-text/70">Bend:</span>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={Math.round(currentBend * 100)}
+                    onChange={(e) =>
+                      applyWarpSettings(currentPreset, Number(e.target.value) / 100, currentGridSize)
+                    }
+                    className="w-20 accent-pea-accent cursor-pointer"
+                  />
+                  <span className="w-9 font-mono text-ui-xs text-right">
+                    {Math.round(currentBend * 100)}%
+                  </span>
+                </label>
+              )}
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Grid:</span>
+                <select
+                  value={currentGridSize}
+                  onChange={(e) => {
+                    const size = Number(e.target.value);
+                    applyWarpSettings(currentPreset, currentBend, size);
+                  }}
+                  className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs rounded-xs"
+                >
+                  <option value={2}>2×2</option>
+                  <option value={3}>3×3</option>
+                  <option value={4}>4×4</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateTransform({
+                    warpGrid: createWarpGrid(
+                      transformState.width,
+                      transformState.height,
+                      currentGridSize,
+                      currentGridSize,
+                      transformState.x,
+                      transformState.y
+                    ),
+                    warpPreset: 'none',
+                  })
+                }
+                className="px-2 py-0.5 bg-pea-hover hover:bg-pea-border text-pea-text rounded-xs text-ui-xs cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Position X & Y */}
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">X:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.x)}
+                  onChange={(e) => updateTransform({ x: Number(e.target.value) })}
+                  className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">px</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Y:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.y)}
+                  onChange={(e) => updateTransform({ y: Number(e.target.value) })}
+                  className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">px</span>
+              </label>
+
+              {/* Width & Height % */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">W:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.scaleX * 100)}
+                  onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">%</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">H:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.scaleY * 100)}
+                  onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">%</span>
+              </label>
+
+              {/* Angle */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">∠:</span>
+                <input
+                  type="number"
+                  value={Math.round((transformState.rotation * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+
+              {/* Skew H & V */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">Skew H</span>
+                <input
+                  type="number"
+                  value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">V:</span>
+                <input
+                  type="number"
+                  value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+            </>
+          )}
+
+          {/* Commit and Cancel Buttons */}
+          <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
+            <button
+              onClick={() => commitTransform()}
+              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              title="Apply the transform (Enter)"
+            >
+              <Check size={12} />
+              <span>Apply</span>
+            </button>
+            <button
+              onClick={() => cancelTransform()}
+              className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              title="Undo the transform (Esc)"
+            >
+              <X size={12} />
+              <span>Cancel</span>
+            </button>
           </div>
         </div>
 
-        {/* Right zoom controls */}
-        <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60">
-          <button
-            onClick={() => setZoom(zoom / 1.2)}
-            title="Zoom Out (Ctrl -)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-          >
-            <ZoomOut size={13} />
-          </button>
-          <span className="font-mono text-pea-bright text-[11px] w-10 text-center">
-            {Math.round(zoom * 100)}%
-          </span>
-          <button
-            onClick={() => setZoom(zoom * 1.2)}
-            title="Zoom In (Ctrl +)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-          >
-            <ZoomIn size={13} />
-          </button>
-          <button
-            onClick={() => {
-              setZoom(1.0);
-              setPan({ x: 40, y: 30 });
-            }}
-            title="Reset View 100% (Ctrl 0)"
-            className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
-          >
-            <Maximize2 size={13} />
-          </button>
-        </div>
+        <ZoomCompareControls zoom={zoom} setZoom={setZoom} setPan={setPan} />
       </div>
     );
   }
 
   return (
-    <div className="tool-options-bar h-10 sm:h-8 bg-pea-darker border-b border-pea-border flex items-center justify-between px-2 sm:px-3 text-xs text-pea-text select-none overflow-x-auto">
-      {/* Left tool options */}
-      <div className="flex items-center space-x-4 shrink-0">
-        <span className="font-semibold text-pea-bright uppercase tracking-wider text-[11px] pr-2.5 border-r border-pea-border shrink-0 select-none">
-          {activeTool.replace('-', ' ')}
-        </span>
+    <div className="tool-options-bar min-h-9 sm:min-h-8 h-auto py-1 sm:py-0.5 bg-pea-darker border-b border-pea-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3 text-xs text-pea-text select-none">
+      <span
+        title={TOOL_INFO[activeTool].description}
+        className="order-1 font-semibold text-pea-bright text-ui-base sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none"
+      >
+        {TOOL_INFO[activeTool].name}
+      </span>
 
-        {/* Move Tool Controls (Photopea 1:1 Parity) */}
+      {/* Left tool options (wraps full-width below the header row on narrow mobile screens so no control clips) */}
+      <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 sm:gap-y-1 empty:hidden">
+
+        {/* Move Tool Controls */}
         {activeTool === 'move' && (
-          <div className="flex items-center space-x-3">
-            <label className="flex items-center space-x-1.5 cursor-pointer">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
+            <label className="flex items-center space-x-1.5 cursor-pointer shrink-0">
               <input
                 type="checkbox"
                 checked={toolOptions.autoSelect ?? true}
                 onChange={(e) => setToolOptions({ autoSelect: e.target.checked })}
                 className="accent-pea-accent cursor-pointer"
               />
-              <span>Auto-Select</span>
+              <span title="Clicking the canvas picks the layer under the pointer">Auto-select layer</span>
             </label>
-            <select className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none">
-              <option value="layer">Layer</option>
-              <option value="group">Group</option>
-            </select>
-
-            <label className="flex items-center space-x-1.5 cursor-pointer border-l border-pea-border pl-2.5">
+            <label className="flex items-center space-x-1.5 cursor-pointer sm:border-l sm:border-pea-border sm:pl-2.5 shrink-0">
               <input
                 type="checkbox"
                 checked={!!toolOptions.transformControls}
@@ -281,54 +615,64 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 className="accent-pea-accent cursor-pointer"
               />
-              <span>Transform controls</span>
+              <span title="Show handles to resize and rotate the layer">Transform handles</span>
             </label>
 
             {/* Alignment Buttons */}
-            <div className="flex items-center space-x-0.5 border-l border-pea-border pl-2.5">
+            <div className="flex items-center space-x-0.5 sm:border-l sm:border-pea-border sm:pl-2.5 shrink-0">
               <button
                 onClick={() => alignLayer('top')}
-                title="Align Top Edges"
+                title="Align top edges"
                 className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
               >
                 <AlignStartVertical size={13} />
               </button>
               <button
                 onClick={() => alignLayer('center-v')}
-                title="Align Vertical Centers"
+                title="Align vertical centers"
                 className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
               >
                 <AlignCenterVertical size={13} />
               </button>
               <button
                 onClick={() => alignLayer('bottom')}
-                title="Align Bottom Edges"
+                title="Align bottom edges"
                 className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
               >
                 <AlignEndVertical size={13} />
               </button>
               <button
                 onClick={() => alignLayer('left')}
-                title="Align Left Edges"
+                title="Align left edges"
                 className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
               >
                 <AlignStartHorizontal size={13} />
               </button>
               <button
                 onClick={() => alignLayer('center-h')}
-                title="Align Horizontal Centers"
+                title="Align horizontal centers"
                 className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
               >
                 <AlignCenterHorizontal size={13} />
               </button>
               <button
                 onClick={() => alignLayer('right')}
-                title="Align Right Edges"
+                title="Align right edges"
                 className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
               >
                 <AlignEndHorizontal size={13} />
               </button>
             </div>
+
+            {/* 1-Click Subject & Background Actions in the Move toolbar */}
+            <AiQuickActions
+              canSelectSubject={canSelectSubject}
+              canRemoveBg={canRemoveBg}
+              aiBusy={aiBusy}
+              selectSubject={selectSubject}
+              removeBackground={removeBackground}
+              className="hidden md:flex items-center space-x-1.5 border-l border-pea-border pl-2.5"
+            />
           </div>
         )}
 
@@ -337,15 +681,29 @@ export const ToolOptionsBar: React.FC = () => {
           activeTool === 'lasso' ||
           activeTool === 'magic-wand' ||
           activeTool === 'quick-selection') && (
-          <div className="flex items-center space-x-2">
-            <span>Mode:</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-y-1">
+            <span>Mode</span>
             <SelectionModePicker
               value={toolOptions.selectionMode ?? 'new'}
               onChange={(selectionMode) => setToolOptions({ selectionMode })}
             />
+            {activeTool === 'lasso' && (
+              <label className="flex items-center space-x-1.5 sm:ml-1">
+                <span>Type</span>
+                <select
+                  value={toolOptions.lassoMode ?? 'freehand'}
+                  onChange={(e) => setToolOptions({ lassoMode: e.target.value as ToolOptions['lassoMode'] })}
+                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+                >
+                  <option value="freehand">Freehand: drag around the area</option>
+                  <option value="polygonal">Straight edges: click points</option>
+                  <option value="magnetic">Magnetic: snaps to edges</option>
+                </select>
+              </label>
+            )}
             {activeTool === 'quick-selection' && (
-              <div className="flex items-center space-x-1.5 ml-2">
-                <span>Size:</span>
+              <div className="flex items-center space-x-1.5 sm:ml-1">
+                <span>Size</span>
                 <input
                   type="range"
                   min="5"
@@ -354,81 +712,54 @@ export const ToolOptionsBar: React.FC = () => {
                   onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
                   className="w-16 h-1 bg-pea-darkest accent-pea-accent cursor-pointer"
                 />
-                <span className="w-7 text-[10px] text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
+                <span className="w-7 text-ui-xs text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
               </div>
             )}
-            {/* On a phone the options row scrolls sideways, so the AI actions are
-                pulled to the front to stay visible without horizontal scrolling. */}
-            <div className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-none sm:ml-2 sm:pl-2 sm:border-l sm:border-pea-border">
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={async () => {
-                  if (aiBusy) return;
-                  notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
-                  const ok = await selectSubject();
-                  if (ok) notify('🎯 Subject selected automatically!', 'success');
-                  else notify('Could not clearly isolate subject', 'warn');
-                }}
-                className="px-2 py-0.5 rounded bg-sky-600/30 text-sky-300 hover:bg-sky-600/50 hover:text-white border border-sky-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors disabled:opacity-50 disabled:cursor-wait"
-                title="Isolate the primary subject with on-device MediaPipe AI"
-              >
-                <Sparkles size={11} className={aiBusy ? 'text-sky-300 animate-pulse' : 'text-sky-300'} />
-                <span>{aiBusy ? 'Working…' : 'Select Subject'}</span>
-              </button>
-              <button
-                type="button"
-                disabled={aiBusy}
-                onClick={async () => {
-                  if (aiBusy) return;
-                  notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
-                  const ok = await removeBackground();
-                  if (ok) notify('✨ Background removed successfully!', 'success');
-                  else notify('Could not remove background on active layer', 'warn');
-                }}
-                className="px-2 py-0.5 rounded bg-purple-600/30 text-purple-300 hover:bg-purple-600/50 hover:text-white border border-purple-500/40 text-[11px] font-medium flex items-center space-x-1 transition-colors disabled:opacity-50 disabled:cursor-wait"
-                title="1-click AI background removal (runs 100% offline in-browser)"
-              >
-                <Scissors size={11} className={aiBusy ? 'text-purple-300 animate-pulse' : 'text-purple-300'} />
-                <span>{aiBusy ? 'Working…' : 'Remove BG'}</span>
-              </button>
-            </div>
+            <AiQuickActions
+              canSelectSubject={canSelectSubject}
+              canRemoveBg={canRemoveBg}
+              aiBusy={aiBusy}
+              selectSubject={selectSubject}
+              removeBackground={removeBackground}
+              className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-none sm:ml-1 sm:pl-2 sm:border-l sm:border-pea-border"
+            />
           </div>
         )}
 
         {/* Marquee Options */}
         {(activeTool === 'marquee-rect' || activeTool === 'marquee-ellipse') && (
-          <div className="flex items-center space-x-2">
-            <span>Shape:</span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Shape</span>
             <select
               value={activeTool}
-              onChange={(e) => setActiveTool(e.target.value as any)}
+              onChange={(e) => setActiveTool(e.target.value as ToolType)}
               className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
             >
-              <option value="marquee-rect">Rectangular Marquee</option>
-              <option value="marquee-ellipse">Elliptical Marquee</option>
+              <option value="marquee-rect">Rectangle</option>
+              <option value="marquee-ellipse">Ellipse</option>
             </select>
           </div>
         )}
 
         {/* Brush & Clone Stamp Controls */}
         {(activeTool === 'brush' || activeTool === 'clone-stamp') && (
-          <div className="flex items-center space-x-3">
-            <label className="flex items-center space-x-1.5">
-              <span>Size:</span>
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
+            {activeTool === 'brush' && <BrushPresetMenu />}
+            <label className="flex items-center space-x-1.5 shrink-0">
+              <span>Size</span>
               <input
                 type="range"
                 min="1"
                 max="150"
                 value={toolOptions.brushSize}
                 onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
-                className="w-20 accent-pea-accent cursor-pointer"
+                className="w-14 sm:w-20 accent-pea-accent cursor-pointer"
               />
               <span className="font-mono w-7 text-right">{toolOptions.brushSize}px</span>
             </label>
 
-            <label className="flex items-center space-x-1.5">
-              <span>Opacity:</span>
+            <label className="flex items-center space-x-1.5 shrink-0">
+              <span>Opacity</span>
               <input
                 type="range"
                 min="0.05"
@@ -436,15 +767,15 @@ export const ToolOptionsBar: React.FC = () => {
                 step="0.05"
                 value={toolOptions.brushOpacity}
                 onChange={(e) => setToolOptions({ brushOpacity: Number(e.target.value) })}
-                className="w-16 accent-pea-accent cursor-pointer"
+                className="w-12 sm:w-16 accent-pea-accent cursor-pointer"
               />
               <span className="font-mono w-8 text-right">
                 {Math.round(toolOptions.brushOpacity * 100)}%
               </span>
             </label>
 
-            <label className="flex items-center space-x-1.5">
-              <span>Hardness:</span>
+            <label className="flex items-center space-x-1.5 shrink-0">
+              <span title="Lower values give a softer edge">Hardness</span>
               <input
                 type="range"
                 min="0.1"
@@ -452,7 +783,7 @@ export const ToolOptionsBar: React.FC = () => {
                 step="0.05"
                 value={toolOptions.brushHardness}
                 onChange={(e) => setToolOptions({ brushHardness: Number(e.target.value) })}
-                className="w-16 accent-pea-accent cursor-pointer"
+                className="w-12 sm:w-16 accent-pea-accent cursor-pointer"
               />
               <span className="font-mono w-7 text-right">
                 {Math.round(toolOptions.brushHardness * 100)}%
@@ -468,18 +799,18 @@ export const ToolOptionsBar: React.FC = () => {
                     onChange={(e) => setToolOptions({ cloneAligned: e.target.checked })}
                     className="accent-pea-accent cursor-pointer"
                   />
-                  <span>Aligned</span>
+                  <span title="The source moves along with your brush between strokes">Aligned</span>
                 </label>
 
                 <label className="flex items-center space-x-1">
-                  <span className="text-pea-text/70">Sample:</span>
+                  <span className="text-pea-text/70" title="Which layers to copy pixels from">Sample from</span>
                   <select
                     value={toolOptions.cloneSample ?? 'current'}
-                    onChange={(e) => setToolOptions({ cloneSample: e.target.value as any })}
+                    onChange={(e) => setToolOptions({ cloneSample: e.target.value as ToolOptions['cloneSample'] })}
                     className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none"
                   >
-                    <option value="current">Current Layer</option>
-                    <option value="all">All Layers</option>
+                    <option value="current">Current layer</option>
+                    <option value="all">All layers</option>
                   </select>
                 </label>
               </>
@@ -490,8 +821,21 @@ export const ToolOptionsBar: React.FC = () => {
         {/* Brush dynamics: dab spacing and stylus pressure */}
         {activeTool === 'brush' && (
           <div className="hidden sm:flex items-center space-x-3">
+            <PercentInput
+              label="Flow"
+              value={toolOptions.brushFlow ?? 1}
+              min={1}
+              onChange={(brushFlow) => setToolOptions({ brushFlow })}
+            />
+            <PercentInput
+              label="Smooth"
+              value={toolOptions.brushSmoothing ?? 0}
+              min={0}
+              onChange={(brushSmoothing) => setToolOptions({ brushSmoothing })}
+            />
+
             <label className="flex items-center space-x-1.5">
-              <span>Spacing:</span>
+              <span title="Gap between brush dabs. Higher values give a dotted stroke">Spacing</span>
               <input
                 type="range"
                 min="0.05"
@@ -511,9 +855,9 @@ export const ToolOptionsBar: React.FC = () => {
               onClick={() =>
                 setToolOptions({ brushPressureSize: !(toolOptions.brushPressureSize ?? true) })
               }
-              title="Scale brush size with pen/touch pressure"
+              title="Press harder with a pen to paint a thicker line"
               aria-pressed={toolOptions.brushPressureSize ?? true}
-              className={`px-2 py-0.5 rounded border text-[10px] transition-colors ${
+              className={`px-2 py-0.5 rounded border text-ui-xs transition-colors ${
                 (toolOptions.brushPressureSize ?? true)
                   ? 'border-pea-accent text-pea-bright bg-pea-accent/15'
                   : 'border-pea-border text-pea-muted hover:text-pea-text'
@@ -521,6 +865,23 @@ export const ToolOptionsBar: React.FC = () => {
             >
               Pressure
             </button>
+
+            <BrushTipSelect />
+
+            <label className="flex items-center space-x-1">
+              <span title="Mirror each stroke as you paint">Symmetry</span>
+              <select
+                value={toolOptions.brushSymmetry ?? 'off'}
+                onChange={(e) => setToolOptions({ brushSymmetry: e.target.value as ToolOptions['brushSymmetry'] })}
+                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+              >
+                <option value="off">Off</option>
+                <option value="vertical">Mirror left and right</option>
+                <option value="horizontal">Mirror top and bottom</option>
+                <option value="quad">4 ways</option>
+                <option value="radial-6">6 ways (mandala)</option>
+              </select>
+            </label>
           </div>
         )}
 
@@ -528,7 +889,7 @@ export const ToolOptionsBar: React.FC = () => {
         {activeTool === 'eraser' && (
           <div className="flex items-center space-x-3">
             <label className="flex items-center space-x-1.5">
-              <span>Size:</span>
+              <span>Size</span>
               <input
                 type="range"
                 min="1"
@@ -546,7 +907,7 @@ export const ToolOptionsBar: React.FC = () => {
         {activeTool === 'healing' && (
           <div className="flex items-center space-x-3">
             <label className="flex items-center space-x-1.5">
-              <span>Size:</span>
+              <span>Size</span>
               <input
                 type="range"
                 min="5"
@@ -557,8 +918,8 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span className="font-mono w-7 text-right">{toolOptions.healingSize ?? 25}px</span>
             </label>
-            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
-              Paint over spots, blemishes, or dust to seamlessly remove them
+            <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
+              Paint over a spot to remove it.
             </span>
           </div>
         )}
@@ -567,18 +928,18 @@ export const ToolOptionsBar: React.FC = () => {
         {activeTool === 'patch' && (
           <div className="flex items-center space-x-3">
             <label className="flex items-center space-x-1.5">
-              <span>Patch:</span>
+              <span title="Which way the pixels move when you drag the selection">Patch</span>
               <select
                 value={toolOptions.patchMode ?? 'source'}
-                onChange={(e) => setToolOptions({ patchMode: e.target.value as any })}
+                onChange={(e) => setToolOptions({ patchMode: e.target.value as ToolOptions['patchMode'] })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
-                <option value="source">Source (Sample Clean Area)</option>
-                <option value="destination">Destination (Clone to Target)</option>
+                <option value="source">Fix the selection with the spot you drag to</option>
+                <option value="destination">Copy the selection to the spot you drag to</option>
               </select>
             </label>
             <label className="flex items-center space-x-1.5">
-              <span>Feather:</span>
+              <span title="Softens the edge of the patch">Feather</span>
               <input
                 type="range"
                 min="0"
@@ -589,44 +950,44 @@ export const ToolOptionsBar: React.FC = () => {
               />
               <span className="font-mono w-6 text-right">{toolOptions.patchFeather ?? 3}px</span>
             </label>
-            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
-              Make a selection, then drag inside it to blend seamlessly
+            <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
+              Select an area, then drag inside it to sample a replacement.
             </span>
           </div>
         )}
 
         {/* Dodge, Burn & Sponge Controls */}
         {(activeTool === 'dodge' || activeTool === 'burn' || activeTool === 'sponge') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <label className="flex items-center space-x-1.5">
-              <span>Tool:</span>
+              <span>Tool</span>
               <select
                 value={activeTool}
-                onChange={(e) => setActiveTool(e.target.value as any)}
+                onChange={(e) => setActiveTool(e.target.value as ToolType)}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
-                <option value="dodge">Dodge (Lighten)</option>
-                <option value="burn">Burn (Darken)</option>
-                <option value="sponge">Sponge (Saturation)</option>
+                <option value="dodge">Dodge: lighten</option>
+                <option value="burn">Burn: darken</option>
+                <option value="sponge">Sponge: change color strength</option>
               </select>
             </label>
 
             {activeTool === 'sponge' ? (
               <>
                 <label className="flex items-center space-x-1.5">
-                  <span>Mode:</span>
+                  <span>Mode</span>
                   <select
                     value={toolOptions.spongeMode ?? 'desaturate'}
-                    onChange={(e) => setToolOptions({ spongeMode: e.target.value as any })}
+                    onChange={(e) => setToolOptions({ spongeMode: e.target.value as ToolOptions['spongeMode'] })}
                     className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
                   >
-                    <option value="desaturate">Desaturate</option>
-                    <option value="saturate">Saturate</option>
+                    <option value="desaturate">Weaker colors</option>
+                    <option value="saturate">Stronger colors</option>
                   </select>
                 </label>
 
                 <label className="flex items-center space-x-1.5">
-                  <span>Flow:</span>
+                  <span title="How fast the effect builds up as you go over the same spot">Flow</span>
                   <input
                     type="range"
                     min="0.05"
@@ -644,10 +1005,10 @@ export const ToolOptionsBar: React.FC = () => {
             ) : (
               <>
                 <label className="flex items-center space-x-1.5">
-                  <span>Range:</span>
+                  <span title="Which tones are changed">Range</span>
                   <select
                     value={toolOptions.dodgeBurnRange ?? 'midtones'}
-                    onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as any })}
+                    onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as ToolOptions['dodgeBurnRange'] })}
                     className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
                   >
                     <option value="shadows">Shadows</option>
@@ -657,7 +1018,7 @@ export const ToolOptionsBar: React.FC = () => {
                 </label>
 
                 <label className="flex items-center space-x-1.5">
-                  <span>Exposure:</span>
+                  <span title="How strong each stroke is">Exposure</span>
                   <input
                     type="range"
                     min="0.05"
@@ -675,7 +1036,7 @@ export const ToolOptionsBar: React.FC = () => {
             )}
 
             <label className="flex items-center space-x-1.5">
-              <span>Size:</span>
+              <span>Size</span>
               <input
                 type="range"
                 min="5"
@@ -691,22 +1052,22 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Blur, Sharpen & Smudge Controls */}
         {(activeTool === 'blur' || activeTool === 'sharpen' || activeTool === 'smudge') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <label className="flex items-center space-x-1.5">
-              <span>Tool:</span>
+              <span>Tool</span>
               <select
                 value={activeTool}
-                onChange={(e) => setActiveTool(e.target.value as any)}
+                onChange={(e) => setActiveTool(e.target.value as ToolType)}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
-                <option value="blur">Blur Tool</option>
-                <option value="sharpen">Sharpen Tool</option>
-                <option value="smudge">Smudge Tool</option>
+                <option value="blur">Blur</option>
+                <option value="sharpen">Sharpen</option>
+                <option value="smudge">Smudge</option>
               </select>
             </label>
 
             <label className="flex items-center space-x-1.5">
-              <span>Size:</span>
+              <span>Size</span>
               <input
                 type="range"
                 min="5"
@@ -719,7 +1080,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             <label className="flex items-center space-x-1.5">
-              <span>Strength:</span>
+              <span title="How much each stroke changes the pixels">Strength</span>
               <input
                 type="range"
                 min="0.05"
@@ -739,7 +1100,7 @@ export const ToolOptionsBar: React.FC = () => {
         {/* Paint Bucket Controls */}
         {activeTool === 'paint-bucket' && (
           <div className="flex items-center space-x-2">
-            <span>Tolerance:</span>
+            <span title="Higher values select a wider range of colors">Tolerance</span>
             <input
               type="number"
               min="0"
@@ -755,7 +1116,7 @@ export const ToolOptionsBar: React.FC = () => {
         {activeTool === 'magic-wand' && (
           <div className="flex items-center space-x-4">
             <label className="flex items-center space-x-1.5">
-              <span>Tolerance:</span>
+              <span title="Higher values select a wider range of colors">Tolerance</span>
               <input
                 type="number"
                 min="0"
@@ -775,35 +1136,73 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => setToolOptions({ wandContiguous: e.target.checked })}
                 className="accent-pea-accent cursor-pointer rounded-xs"
               />
-              <span className="text-pea-bright">Contiguous</span>
+              <span className="text-pea-bright" title="Only select matching colors that touch the spot you click">Connected only</span>
             </label>
 
-            <span className="text-[11px] text-pea-text/70 italic hidden sm:inline">
-              Click canvas to select matching colors. Press Delete to clear.
-            </span>
+          </div>
+        )}
+
+        {/* Magic Eraser Controls */}
+        {activeTool === 'magic-eraser' && (
+          <div className="flex items-center space-x-4">
+            <label className="flex items-center space-x-1.5">
+              <span title="Higher values erase a wider range of shades around the color you click">Tolerance</span>
+              <input
+                type="number"
+                min="0"
+                max="100"
+                value={toolOptions.magicEraserTolerance ?? 25}
+                onChange={(e) =>
+                  setToolOptions({ magicEraserTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                }
+                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+              />
+            </label>
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.magicEraserContiguous ?? true}
+                onChange={(e) => setToolOptions({ magicEraserContiguous: e.target.checked })}
+                className="accent-pea-accent cursor-pointer rounded-xs"
+              />
+              <span className="text-pea-bright" title="Only erase matching colors that touch the spot you click">
+                Connected only
+              </span>
+            </label>
+            <label className="flex items-center space-x-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={toolOptions.magicEraserSmooth ?? true}
+                onChange={(e) => setToolOptions({ magicEraserSmooth: e.target.checked })}
+                className="accent-pea-accent cursor-pointer rounded-xs"
+              />
+              <span className="text-pea-bright" title="Fade the border pixels so the edge is not hard and jagged">
+                Smooth edges
+              </span>
+            </label>
           </div>
         )}
 
         {/* Shape Controls */}
         {activeTool.startsWith('shape-') && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <label className="flex items-center space-x-1.5">
-              <span>Type:</span>
+              <span>Type</span>
               <select
                 value={activeTool}
-                onChange={(e) => setActiveTool(e.target.value as any)}
+                onChange={(e) => setActiveTool(e.target.value as ToolType)}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="shape-rect">Rectangle</option>
-                <option value="shape-ellipse">Ellipse / Circle</option>
+                <option value="shape-ellipse">Ellipse</option>
                 <option value="shape-line">Line</option>
-                <option value="shape-custom">Custom Shape</option>
+                <option value="shape-custom">Custom shape</option>
               </select>
             </label>
 
             {activeTool === 'shape-custom' && (
               <label className="flex items-center space-x-1.5">
-                <span>Shape:</span>
+                <span>Shape</span>
                 <select
                   value={toolOptions.customShapeId || 'heart'}
                   onChange={(e) => setToolOptions({ customShapeId: e.target.value })}
@@ -819,7 +1218,7 @@ export const ToolOptionsBar: React.FC = () => {
             )}
 
             <label className="flex items-center space-x-1.5">
-              <span>Fill:</span>
+              <span>Fill</span>
               <input
                 type="color"
                 value={safeHexColor(toolOptions.shapeFillColor, '#3b82f6')}
@@ -829,7 +1228,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             <label className="flex items-center space-x-1.5">
-              <span>Stroke:</span>
+              <span title="Outline color">Outline</span>
               <input
                 type="color"
                 value={safeHexColor(toolOptions.shapeStrokeColor, '#ffffff')}
@@ -839,7 +1238,7 @@ export const ToolOptionsBar: React.FC = () => {
             </label>
 
             <label className="flex items-center space-x-1.5">
-              <span>Width:</span>
+              <span>Width</span>
               <input
                 type="number"
                 min="0"
@@ -866,7 +1265,7 @@ export const ToolOptionsBar: React.FC = () => {
 
             {activeTool === 'shape-rect' && toolOptions.vectorShapes !== false && (
               <label className="flex items-center space-x-1.5">
-                <span>Radius:</span>
+                <span title="Corner roundness">Corners</span>
                 <input
                   type="number"
                   min="0"
@@ -882,13 +1281,13 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
-        {/* Gradient Controls (Photopea 1:1 Parity) */}
+        {/* Gradient Controls */}
         {activeTool === 'gradient' && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             {/* Gradient Swatch Preview */}
             <div
               className="w-16 h-5 border border-pea-border rounded-xs shadow-inner cursor-pointer"
-              title="Click to toggle reverse"
+              title="Swap the start and end colors"
               style={{
                 background: `linear-gradient(to right, ${
                   toolOptions.gradientReverse ? backgroundColor : foregroundColor
@@ -899,10 +1298,10 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Gradient Style / Type */}
             <div className="flex items-center space-x-1.5">
-              <span>Type:</span>
+              <span>Type</span>
               <select
                 value={toolOptions.gradientType || 'linear'}
-                onChange={(e) => setToolOptions({ gradientType: e.target.value as any })}
+                onChange={(e) => setToolOptions({ gradientType: e.target.value as ToolOptions['gradientType'] })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="linear">Linear</option>
@@ -915,10 +1314,10 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Blend Mode */}
             <div className="flex items-center space-x-1.5">
-              <span>Blend:</span>
+              <span title="How the gradient mixes with the pixels under it">Blend</span>
               <select
                 value={toolOptions.gradientBlendMode || 'source-over'}
-                onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as any })}
+                onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as BlendMode })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="source-over">Normal</option>
@@ -927,17 +1326,17 @@ export const ToolOptionsBar: React.FC = () => {
                 <option value="overlay">Overlay</option>
                 <option value="darken">Darken</option>
                 <option value="lighten">Lighten</option>
-                <option value="color-dodge">Color Dodge</option>
-                <option value="color-burn">Color Burn</option>
-                <option value="hard-light">Hard Light</option>
-                <option value="soft-light">Soft Light</option>
+                <option value="color-dodge">Color dodge</option>
+                <option value="color-burn">Color burn</option>
+                <option value="hard-light">Hard light</option>
+                <option value="soft-light">Soft light</option>
                 <option value="difference">Difference</option>
               </select>
             </div>
 
             {/* Opacity */}
             <label className="flex items-center space-x-1.5">
-              <span>Opacity:</span>
+              <span>Opacity</span>
               <input
                 type="range"
                 min="0.05"
@@ -971,7 +1370,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => setToolOptions({ gradientDither: e.target.checked })}
                 className="accent-pea-accent cursor-pointer"
               />
-              <span>Dither</span>
+              <span title="Adds fine noise to avoid visible color bands">Smooth banding</span>
             </label>
 
             {/* New Fill Layer button */}
@@ -979,19 +1378,19 @@ export const ToolOptionsBar: React.FC = () => {
               onClick={() => createGradientFillLayer()}
               className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer flex items-center space-x-1"
             >
-              <span>New Fill Layer</span>
+              <span title="Add a new layer filled with this gradient">Fill a new layer</span>
             </button>
           </div>
         )}
 
-        {/* Pen Tool Controls (Photopea 1:1 Parity) */}
+        {/* Pen Tool Controls */}
         {activeTool === 'pen' && (
-          <div className="flex items-center space-x-3">
+          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <div className="flex items-center space-x-1.5">
-              <span>Mode:</span>
+              <span>Mode</span>
               <select
                 value={toolOptions.penMode ?? 'path'}
-                onChange={(e) => setToolOptions({ penMode: e.target.value as any })}
+                onChange={(e) => setToolOptions({ penMode: e.target.value as ToolOptions['penMode'] })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
               >
                 <option value="path">Path</option>
@@ -1003,7 +1402,7 @@ export const ToolOptionsBar: React.FC = () => {
               onClick={() => convertPathToSelection()}
               className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
             >
-              <span>Selection...</span>
+              <span>Make selection</span>
             </button>
 
             <button
@@ -1036,7 +1435,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Text Controls */}
         {activeTool === 'text' && (
-          <div className="flex items-center space-x-2.5">
+          <div className="flex flex-wrap items-center gap-x-2 sm:gap-x-2.5 gap-y-1.5 sm:gap-y-1">
             {/* Font Family */}
             <FontPickerDropdown
               compact
@@ -1054,7 +1453,7 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Font Size */}
             <label className="flex items-center space-x-1">
-              <span>Size:</span>
+              <span>Size</span>
               <input
                 type="number"
                 min="8"
@@ -1071,7 +1470,7 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 className="w-13 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
               />
-              <span className="text-[10px]">px</span>
+              <span className="text-ui-xs">px</span>
             </label>
 
             {/* Bold / Italic */}
@@ -1126,7 +1525,7 @@ export const ToolOptionsBar: React.FC = () => {
                     state.updateTextLayer(active.id, { align: 'left' });
                   }
                 }}
-                title="Align Left"
+                title="Align left"
                 className={`p-0.5 rounded-2xs ${
                   toolOptions.textAlign !== 'center' && toolOptions.textAlign !== 'right'
                     ? 'bg-pea-accent text-white'
@@ -1145,7 +1544,7 @@ export const ToolOptionsBar: React.FC = () => {
                     state.updateTextLayer(active.id, { align: 'center' });
                   }
                 }}
-                title="Align Center"
+                title="Center"
                 className={`p-0.5 rounded-2xs ${
                   toolOptions.textAlign === 'center' ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
                 }`}
@@ -1162,7 +1561,7 @@ export const ToolOptionsBar: React.FC = () => {
                     state.updateTextLayer(active.id, { align: 'right' });
                   }
                 }}
-                title="Align Right"
+                title="Align right"
                 className={`p-0.5 rounded-2xs ${
                   toolOptions.textAlign === 'right' ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
                 }`}
@@ -1173,7 +1572,7 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Color */}
             <label className="flex items-center space-x-1">
-              <span>Color:</span>
+              <span>Color</span>
               <input
                 type="color"
                 value={safeHexColor(toolOptions.textColor, '#ffffff')}
@@ -1192,7 +1591,7 @@ export const ToolOptionsBar: React.FC = () => {
 
             {/* Outline Quick Control */}
             <div className="flex items-center space-x-1 pl-1 border-l border-pea-border/60">
-              <span className="text-[11px] text-pea-muted">Outline:</span>
+              <span className="text-ui-xs text-pea-muted">Outline</span>
               <input
                 type="color"
                 value={safeHexColor(toolOptions.textStrokeColor, '#000000')}
@@ -1206,7 +1605,7 @@ export const ToolOptionsBar: React.FC = () => {
                     state.updateTextLayer(active.id, { strokeColor: sCol, strokeWidth: newWidth });
                   }
                 }}
-                title="Text outline / stroke color"
+                title="Outline color"
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />
               <input
@@ -1223,7 +1622,7 @@ export const ToolOptionsBar: React.FC = () => {
                     state.updateTextLayer(active.id, { strokeWidth: sW });
                   }
                 }}
-                title="Outline width (0 = off)"
+                title="Outline width. 0 means no outline"
                 className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
               />
             </div>
@@ -1238,25 +1637,34 @@ export const ToolOptionsBar: React.FC = () => {
               className="px-2 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
             >
               <Type size={12} />
-              <span>Edit Text...</span>
+              <span>Edit text</span>
             </button>
           </div>
         )}
 
         {/* Crop Controls */}
         {activeTool === 'crop' && (
-          <div className="flex items-center space-x-3">
-            <span>Aspect Ratio:</span>
+          <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
+            <span title="Keep the crop at a fixed shape">Ratio</span>
             <select
               value={toolOptions.cropAspect}
-              onChange={(e) => setToolOptions({ cropAspect: e.target.value as any })}
+              onChange={(e) => setToolOptions({ cropAspect: e.target.value as ToolOptions['cropAspect'] })}
               className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
             >
-              <option value="free">Freeform</option>
-              <option value="1:1">1 : 1 (Square)</option>
-              <option value="16:9">16 : 9</option>
-              <option value="4:3">4 : 3</option>
+              <option value="free">Free</option>
+              <option value="1:1">1:1 square</option>
+              <option value="16:9">16:9</option>
+              <option value="4:3">4:3</option>
             </select>
+
+            <button
+              type="button"
+              onClick={() => useEditorStore.getState().openModal('straighten')}
+              title="Fix a tilted horizon by turning the image a few degrees"
+              className="px-2.5 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+            >
+              Straighten…
+            </button>
 
             <button
               onClick={() => {
@@ -1266,7 +1674,7 @@ export const ToolOptionsBar: React.FC = () => {
               }}
               className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
             >
-              <span>✓ Apply Crop</span>
+              <span>Crop</span>
             </button>
 
             <button
@@ -1281,39 +1689,19 @@ export const ToolOptionsBar: React.FC = () => {
         )}
       </div>
 
-      {/* Right zoom controls */}
-      <div className="flex items-center space-x-2 pl-4 border-l border-pea-border/60">
-        <button
-          onClick={() => setZoom(zoom / 1.2)}
-          title="Zoom Out (Ctrl -)"
-          className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-        >
-          <ZoomOut size={13} />
-        </button>
-
-        <span className="font-mono text-pea-bright text-[11px] w-10 text-center">
-          {Math.round(zoom * 100)}%
-        </span>
-
-        <button
-          onClick={() => setZoom(zoom * 1.2)}
-          title="Zoom In (Ctrl +)"
-          className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
-        >
-          <ZoomIn size={13} />
-        </button>
-
-        <button
-          onClick={() => {
-            setZoom(1.0);
-            setPan({ x: 40, y: 30 });
-          }}
-          title="Reset View 100% (Ctrl 0)"
-          className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
-        >
-          <Maximize2 size={13} />
-        </button>
-      </div>
+      <ZoomCompareControls
+        zoom={zoom}
+        setZoom={setZoom}
+        setPan={setPan}
+        hasDocument={hasDocument}
+        canUndo={history.canUndo()}
+        canRedo={history.canRedo()}
+        undo={undo}
+        redo={redo}
+        beforeAfterMode={beforeAfterMode}
+        toggleBeforeAfter={toggleBeforeAfter}
+        showCompareAndHistory
+      />
     </div>
   );
 };

@@ -115,7 +115,7 @@ export const ChannelsPanel: React.FC = () => {
       mctx.putImageData(imgData, 0, 0);
       mask.setMask({ x: 0, y: 0, width: document.width, height: document.height }, maskData, canvas);
       useEditorStore.setState({ selectionMask: mask });
-      pushHistory('Channel to Selection');
+      pushHistory('Channel to selection');
     } catch {
       // Ignore in mock environment
     }
@@ -145,7 +145,7 @@ export const ChannelsPanel: React.FC = () => {
                   setActiveChannel(isSelected ? 'rgb' : ch.id);
                 }}
                 className="mr-2 text-pea-text/80 hover:text-pea-bright p-0.5"
-                title="Toggle Channel Visibility"
+                title="Show or hide this channel"
               >
                 {isSelected || activeChannel === 'rgb' ? <Eye size={13} /> : <EyeOff size={13} />}
               </button>
@@ -153,8 +153,8 @@ export const ChannelsPanel: React.FC = () => {
               <ChannelThumbnail channelId={ch.id} />
 
               <div className="flex-1 flex items-center justify-between">
-                <span className="text-[12px]">{ch.name}</span>
-                <span className="text-[10px] text-pea-text/50 font-mono">{ch.shortcut}</span>
+                <span className="text-ui-sm">{ch.name}</span>
+                <span className="text-ui-xs text-pea-text/50 font-mono">{ch.shortcut}</span>
               </div>
             </div>
           );
@@ -173,7 +173,7 @@ export const ChannelsPanel: React.FC = () => {
 
         <div className="flex items-center space-x-1">
           <button
-            onClick={() => pushHistory('New Channel')}
+            onClick={() => pushHistory('New channel')}
             title="Create new channel"
             className="p-1 hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
           >

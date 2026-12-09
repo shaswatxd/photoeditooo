@@ -5,10 +5,13 @@ import {
   FilterId,
   FilterParams,
 } from '../../core/workers/filterJob';
+import { limitToSelection } from '../../core/filters/limitToSelection';
 import { filterRunner } from '../../core/workers/FilterRunner';
+import { runWithProgress } from '../../store/useProgressStore';
 import { notify } from '../common/ToastContainer';
 import { X, ZoomIn, ZoomOut, Maximize2, Sliders, Loader2 } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 interface FilterCategory {
   name: string;
   filters: { id: FilterId; label: string }[];
@@ -18,41 +21,41 @@ const CATEGORIES: FilterCategory[] = [
   {
     name: 'Blur',
     filters: [
-      { id: 'gaussian-blur', label: 'Gaussian Blur' },
-      { id: 'box-blur', label: 'Box Blur' },
-      { id: 'motion-blur', label: 'Motion Blur' },
-      { id: 'surface-blur', label: 'Surface Blur' },
-      { id: 'lens-blur', label: 'Lens Blur' },
-      { id: 'radial-blur', label: 'Radial Blur' },
+      { id: 'gaussian-blur', label: 'Gaussian blur' },
+      { id: 'box-blur', label: 'Box blur' },
+      { id: 'motion-blur', label: 'Motion blur' },
+      { id: 'surface-blur', label: 'Surface blur' },
+      { id: 'lens-blur', label: 'Lens blur' },
+      { id: 'radial-blur', label: 'Radial blur' },
     ],
   },
   {
     name: 'Sharpen',
     filters: [
       { id: 'sharpen', label: 'Sharpen' },
-      { id: 'unsharp-mask', label: 'Unsharp Mask' },
-      { id: 'high-pass', label: 'High Pass' },
+      { id: 'unsharp-mask', label: 'Unsharp mask' },
+      { id: 'high-pass', label: 'High pass' },
     ],
   },
   {
-    name: 'Noise & Restoration',
+    name: 'Noise and restoration',
     filters: [
       { id: 'median', label: 'Median' },
-      { id: 'reduce-noise', label: 'Reduce Noise' },
-      { id: 'dust-scratches', label: 'Dust & Scratches' },
-      { id: 'noise', label: 'Add Noise' },
-      { id: 'film-grain', label: 'Film Grain' },
-      { id: 'mosaic', label: 'Pixelate / Mosaic' },
+      { id: 'reduce-noise', label: 'Reduce noise' },
+      { id: 'dust-scratches', label: 'Dust & scratches' },
+      { id: 'noise', label: 'Add noise' },
+      { id: 'film-grain', label: 'Film grain' },
+      { id: 'mosaic', label: 'Pixelate / mosaic' },
       { id: 'posterize', label: 'Posterize' },
     ],
   },
   {
-    name: 'Stylize & Optics',
+    name: 'Stylize and lens',
     filters: [
-      { id: 'glow', label: 'Glow / Bloom' },
-      { id: 'chromatic-aberration', label: 'Chromatic Aberration' },
-      { id: 'lens-distortion', label: 'Lens Distortion' },
-      { id: 'edge-detect', label: 'Find Edges' },
+      { id: 'glow', label: 'Glow / bloom' },
+      { id: 'chromatic-aberration', label: 'Chromatic aberration' },
+      { id: 'lens-distortion', label: 'Lens distortion' },
+      { id: 'edge-detect', label: 'Find edges' },
       { id: 'emboss', label: 'Emboss' },
       { id: 'solarize', label: 'Solarize' },
       { id: 'vignette', label: 'Vignette' },
@@ -72,8 +75,10 @@ export const FilterGalleryModal: React.FC = () => {
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
-  const [selectedFilter, setSelectedFilter] = useState<FilterId>('gaussian-blur');
-  const [params, setParams] = useState<FilterParams>({
+  const [selectedFilter, setSelectedFilter] = useState<FilterId>(
+    () => useEditorStore.getState().filterGalleryPreset?.filter ?? 'gaussian-blur'
+  );
+  const [params, setParams] = useState<FilterParams>(() => ({
     blurRadius: 4,
     motionAngle: 0,
     motionDistance: 12,
@@ -95,7 +100,8 @@ export const FilterGalleryModal: React.FC = () => {
     aberrationShiftX: 4,
     aberrationShiftY: 0,
     distortionAmount: 20,
-  });
+    ...useEditorStore.getState().filterGalleryPreset?.params,
+  }));
 
   const [zoom, setZoom] = useState(() =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.5 : 1
@@ -221,23 +227,56 @@ export const FilterGalleryModal: React.FC = () => {
     setIsApplying(true);
     setApplyError(null);
 
+    const filterLabel = selectedFilter
+      .split('-')
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join(' ');
+
     try {
-      const width = activeLayer.width;
-      const height = activeLayer.height;
-      const imgData = activeLayer.ctx.getImageData(0, 0, width, height);
+      const result = await runWithProgress(
+        {
+          label: `Applying ${filterLabel}`,
+          detail: 'Reading full-resolution layer…',
+          percent: 20,
+          cancellable: true,
+          onCancel: () => filterRunner.cancel(),
+          completeDetail: `${filterLabel} applied`,
+        },
+        async ({ report, reportAndYield }) => {
+          const width = activeLayer.width;
+          const height = activeLayer.height;
+          const imgData = activeLayer.ctx.getImageData(0, 0, width, height);
 
-      const result = await filterRunner.run(imgData.data, width, height, {
-        kind: 'filter',
-        filter: selectedFilter,
-        params,
-      });
+          await reportAndYield(
+            48,
+            filterRunner.isWorkerEnabled()
+              ? 'Processing filter in background worker…'
+              : 'Processing filter…'
+          );
 
-      const output = new ImageData(new Uint8ClampedArray(result.pixels), width, height);
-      activeLayer.ctx.putImageData(output, 0, 0);
-      activeLayer.invalidateRenderCache();
+          const runResult = await filterRunner.run(imgData.data, width, height, {
+            kind: 'filter',
+            filter: selectedFilter,
+            params,
+          });
 
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      pushHistory(`Filter Gallery (${selectedFilter})`);
+          report(90, 'Updating layer pixels…');
+          const output = new ImageData(new Uint8ClampedArray(runResult.pixels), width, height);
+          const { selectionMask, document: doc } = useEditorStore.getState();
+          if (selectionMask.hasSelection()) {
+            // Read again: the buffer handed to the worker is no longer usable.
+            const before = activeLayer.ctx.getImageData(0, 0, width, height).data;
+            const mask = selectionMask.getMaskData(doc.width, doc.height);
+            limitToSelection(before, output.data, activeLayer, mask, doc.width, doc.height);
+          }
+          activeLayer.ctx.putImageData(output, 0, 0);
+          activeLayer.invalidateRenderCache();
+
+          useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+          pushHistory(`Filter gallery (${selectedFilter})`);
+          return runResult;
+        }
+      );
 
       setLastDuration(result.durationMs);
       notify(
@@ -247,12 +286,13 @@ export const FilterGalleryModal: React.FC = () => {
         'success'
       );
       openModal(null);
-    } catch (err: any) {
-      if (err?.message === 'Filter cancelled') {
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg === 'Filter cancelled') {
         setApplyError('Cancelled. The layer was not modified.');
       } else {
-        setApplyError(err?.message || 'The filter could not be applied.');
-        notify(`Filter failed: ${err?.message || 'Unknown error'}`, 'error');
+        setApplyError(msg || 'The filter could not be applied.');
+        notify(`Filter failed: ${msg || 'Unknown error'}`, 'error');
       }
     } finally {
       setIsApplying(false);
@@ -271,17 +311,15 @@ export const FilterGalleryModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
-      <div className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[540px] flex flex-col text-pea-text overflow-hidden">
+      <EscapeToCancel onEscape={handleCancel} />
+      <div role="dialog" aria-modal="true" aria-label="Filter gallery" className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[760px] max-w-[95vw] max-h-[92dvh] md:h-[540px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Sliders size={14} className="text-pea-accent" />
             <span className="text-xs font-semibold text-pea-bright tracking-wide">
-              Filter Gallery
+              Filter gallery
             </span>
-            {filterRunner.isUsingWorker() && (
-              <span className="text-[10px] text-pea-text/40 font-mono">worker</span>
-            )}
           </div>
           <button
             onClick={() => openModal(null)}
@@ -295,21 +333,21 @@ export const FilterGalleryModal: React.FC = () => {
         {/* Modal Body: Left Preview, Right Filters & Parameters */}
         <div className="flex flex-1 min-h-0 flex-col md:flex-row overflow-hidden">
           {/* Left: Interactive Preview Canvas */}
-          <div className="h-52 md:h-auto md:flex-1 shrink-0 bg-pea-darkest flex flex-col items-center justify-center relative p-3 border-b md:border-b-0 md:border-r border-pea-border">
+          <div className="h-52 md:h-auto md:flex-1 md:shrink md:min-w-0 shrink-0 bg-pea-darkest flex flex-col items-center justify-center relative p-3 border-b md:border-b-0 md:border-r border-pea-border">
             <div className="overflow-auto max-w-full max-h-full flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}
                 style={{ transform: `scale(${zoom})`, transformOrigin: 'center center' }}
-                className="shadow-lg border border-pea-border bg-pea-darker transition-transform duration-100"
+                className="max-w-full shadow-lg border border-pea-border bg-pea-darker transition-transform duration-100"
               />
             </div>
 
             {/* Preview Toolbar */}
-            <div className="absolute bottom-2 left-2 flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-0.5 rounded text-[11px]">
+            <div className="absolute bottom-2 left-2 flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-0.5 rounded text-ui-xs">
               <button
                 onClick={() => setZoom((z) => Math.max(0.5, z - 0.25))}
                 className="hover:text-pea-bright p-0.5"
-                title="Zoom Out"
+                title="Zoom out"
               >
                 <ZoomOut size={12} />
               </button>
@@ -317,14 +355,14 @@ export const FilterGalleryModal: React.FC = () => {
               <button
                 onClick={() => setZoom((z) => Math.min(2.5, z + 0.25))}
                 className="hover:text-pea-bright p-0.5"
-                title="Zoom In"
+                title="Zoom in"
               >
                 <ZoomIn size={12} />
               </button>
               <button
                 onClick={() => setZoom(1)}
                 className="hover:text-pea-bright p-0.5 ml-1 border-l border-pea-border/50 pl-1.5"
-                title="Actual Pixels (100%)"
+                title="Actual pixels (100%)"
               >
                 <Maximize2 size={11} />
               </button>
@@ -337,7 +375,7 @@ export const FilterGalleryModal: React.FC = () => {
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
               {CATEGORIES.map((cat) => (
                 <div key={cat.name} className="space-y-1">
-                  <div className="text-[11px] font-bold text-pea-bright/80 uppercase tracking-wider pb-0.5 border-b border-pea-border/40">
+                  <div className="text-ui-xs font-bold text-pea-bright/80 pb-0.5 border-b border-pea-border/40">
                     {cat.name}
                   </div>
                   <div className="grid grid-cols-2 gap-1 pt-1">
@@ -364,7 +402,7 @@ export const FilterGalleryModal: React.FC = () => {
 
               {/* Dynamic Parameter Sliders */}
               <div className="pt-2 border-t border-pea-border/60 space-y-2.5">
-                <div className="text-[11px] font-bold text-pea-bright/80 uppercase tracking-wider">
+                <div className="text-ui-xs font-bold text-pea-bright/80">
                   Parameters
                 </div>
 
@@ -483,7 +521,7 @@ export const FilterGalleryModal: React.FC = () => {
                     </label>
                     <label className="flex flex-col space-y-1 text-xs">
                       <div className="flex justify-between">
-                        <span>Highlight Boost:</span>
+                        <span>Highlight boost:</span>
                         <span className="font-mono text-pea-bright">{params.lensBrightness}</span>
                       </div>
                       <input
@@ -507,7 +545,7 @@ export const FilterGalleryModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setParams((p) => ({ ...p, radialMode: 'spin' }))}
-                        className={`px-2 py-0.5 rounded text-[11px] ${
+                        className={`px-2 py-0.5 rounded text-ui-xs ${
                           params.radialMode !== 'zoom'
                             ? 'bg-pea-accent text-white'
                             : 'bg-pea-darker border border-pea-border text-pea-text'
@@ -518,7 +556,7 @@ export const FilterGalleryModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setParams((p) => ({ ...p, radialMode: 'zoom' }))}
-                        className={`px-2 py-0.5 rounded text-[11px] ${
+                        className={`px-2 py-0.5 rounded text-ui-xs ${
                           params.radialMode === 'zoom'
                             ? 'bg-pea-accent text-white'
                             : 'bg-pea-darker border border-pea-border text-pea-text'
@@ -715,7 +753,7 @@ export const FilterGalleryModal: React.FC = () => {
                 {selectedFilter === 'mosaic' && (
                   <label className="flex flex-col space-y-1 text-xs">
                     <div className="flex justify-between">
-                      <span>Cell Size:</span>
+                      <span>Cell size:</span>
                       <span className="font-mono text-pea-bright">{params.mosaicSize} px</span>
                     </div>
                     <input
@@ -885,7 +923,7 @@ export const FilterGalleryModal: React.FC = () => {
                 {selectedFilter === 'lens-distortion' && (
                   <label className="flex flex-col space-y-1 text-xs">
                     <div className="flex justify-between">
-                      <span>Distortion Amount:</span>
+                      <span>Distortion amount:</span>
                       <span className="font-mono text-pea-bright">{params.distortionAmount}</span>
                     </div>
                     <input
@@ -906,18 +944,18 @@ export const FilterGalleryModal: React.FC = () => {
                   selectedFilter === 'high-pass' ||
                   selectedFilter === 'edge-detect' ||
                   selectedFilter === 'emboss') && (
-                  <p className="text-[11px] text-pea-text/50 italic">
-                    Preset convolution matrix optimized for crisp studio output.
+                  <p className="text-ui-xs text-pea-text/50 italic">
+                    Preset convolution matrix.
                   </p>
                 )}
 
                 {lastDuration !== null && (
-                  <p className="text-[11px] text-emerald-300/80 font-mono">
+                  <p className="text-ui-xs text-emerald-300/80 font-mono">
                     Last apply: {lastDuration} ms
                   </p>
                 )}
                 {applyError && (
-                  <p role="alert" className="text-[11px] text-red-300 bg-red-950/40 border border-red-900/60 rounded-xs px-2 py-1.5">
+                  <p role="alert" className="text-ui-xs text-red-300 bg-red-950/40 border border-red-900/60 rounded-xs px-2 py-1.5">
                     {applyError}
                   </p>
                 )}
@@ -926,29 +964,29 @@ export const FilterGalleryModal: React.FC = () => {
 
             {/* Modal Footer Controls */}
             <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-              <label className="flex items-center space-x-2 text-[11px] text-pea-muted cursor-pointer">
+              <label className="flex items-center space-x-2 text-ui-xs text-pea-muted cursor-pointer">
                 <input
                   type="checkbox"
                   checked={asSmartFilter}
                   onChange={(e) => setAsSmartFilter(e.target.checked)}
                   className="accent-pea-accent cursor-pointer"
                 />
-                <span>Smart filter (non-destructive)</span>
+                <span title="Keep the filter editable: you can change or remove it later from the Layers panel">Keep editable</span>
               </label>
               <div className="flex items-center space-x-2">
                 <button
                   onClick={handleCancel}
-                  className="px-3 py-1 bg-pea-hover hover:bg-pea-hover/80 text-pea-text text-xs rounded-xs"
+                  className="dlg-btn"
                 >
                   {isApplying ? 'Cancel' : 'Close'}
                 </button>
                 <button
                   onClick={() => void handleApply()}
                   disabled={isApplying || !activeLayer || activeLayer.locked}
-                  className="px-3 py-1 bg-pea-accent hover:bg-pea-accent/90 disabled:opacity-60 disabled:cursor-wait text-white font-medium text-xs rounded-xs shadow-xs inline-flex items-center space-x-1.5"
+                  className="dlg-btn dlg-btn-primary"
                 >
                   {isApplying && <Loader2 size={12} className="animate-spin" />}
-                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update Smart Filter' : 'Add Smart Filter') : 'Apply Filter'}</span>
+                  <span>{isApplying ? 'Applying…' : asSmartFilter ? (editingFilter ? 'Update smart filter' : 'Add as smart filter') : 'Apply filter'}</span>
                 </button>
               </div>
             </div>

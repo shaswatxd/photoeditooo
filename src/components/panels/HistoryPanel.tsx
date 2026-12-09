@@ -8,19 +8,19 @@ export const HistoryPanel: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full text-xs text-pea-text select-none bg-pea-panel">
-      <div className="p-2 border-b border-pea-border bg-pea-darker/50 flex items-center justify-between text-[11px] font-medium text-pea-bright">
+      <div className="p-2 border-b border-pea-border bg-pea-darker/50 flex items-center justify-between text-ui-xs font-medium text-pea-bright">
         <span className="flex items-center space-x-1.5">
           <History size={13} />
-          <span>History States</span>
+          <span>History states</span>
         </span>
-        <span className="text-[10px] text-pea-text/60 font-mono">
+        <span className="text-ui-xs text-pea-text/60 font-mono">
           {currentIndex + 1} / {historyEntries.length}
         </span>
       </div>
 
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/40">
         {historyEntries.length === 0 && (
-          <div className="p-4 text-center text-pea-text/50 text-[11px]">
+          <div className="p-4 text-center text-pea-text/50 text-ui-xs">
             No history states yet
           </div>
         )}

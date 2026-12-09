@@ -233,11 +233,15 @@ export class ImageLoader {
               } catch {
                 message = '';
               }
+              if (!message && resp.status === 413) {
+                message =
+                  'Image is larger than the 4.3 MB URL relay limit. Save it and use "Open from computer", or copy-paste with Ctrl+V.';
+              }
               throw new RelayRejection(message || `The image relay could not fetch that URL (${resp.status})`);
             }
           } catch (err) {
             if (err instanceof RelayRejection) {
-              throw new Error(err.message);
+              throw new Error(err.message, { cause: err });
             }
             if (err instanceof Error && /not a reachable image|exceeds|web page|not an image/i.test(err.message)) {
               throw err;
@@ -252,8 +256,8 @@ export class ImageLoader {
 
       throw new Error(
         looksLikePage(trimmed)
-          ? 'Could not load image: that link is a web page, not an image file. Open the photo, right-click it and choose "Copy image address", then paste that direct image link — or save the file and use "Open from Computer".'
-          : 'Could not load image: the host blocked access (CORS policy). Copy the image and paste it with Ctrl+V, save it and use "Open from Computer", or use a direct image URL that the browser can open on its own.'
+          ? 'Could not load image: that link is a web page, not an image file. Open the photo, right-click it and choose "Copy image address", then paste that direct image link — or save the file and use "Open from computer".'
+          : 'Could not load image: the host blocked access (CORS policy). Copy the image and paste it with Ctrl+V, save it and use "Open from computer", or use a direct image URL that the browser can open on its own.'
       );
     }
   }

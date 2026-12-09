@@ -7,6 +7,7 @@ import { PdfExporter } from '../../core/io/PdfExporter';
 import { SvgExporter } from '../../core/io/SvgExporter';
 import { downloadBytes } from '../../core/io/download';
 import { notify } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
 import { X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'tiff' | 'pdf' | 'svg';
@@ -216,73 +217,158 @@ export const ExportModal: React.FC = () => {
     setIsExporting(true);
 
     try {
-      const source = renderSourceCanvas();
-      if (!source) throw new Error('Unable to render export canvas');
-
-      // Create target output canvas scaled to requested width and height
-      const targetCanvas = createCanvas(width, height);
-      const tCtx = targetCanvas.getContext('2d');
-      if (!tCtx) throw new Error('Unable to initialize export context');
-
-      if (useMatte || format === 'jpeg') {
-        tCtx.fillStyle = matte;
-        tCtx.fillRect(0, 0, width, height);
-      }
-      tCtx.imageSmoothingEnabled = true;
-      tCtx.imageSmoothingQuality = 'high';
-      tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, width, height);
-
       const safeBase = sanitizeFilename(filename, 'export');
-      const q = Math.max(0.01, Math.min(1.0, quality / 100));
+      await runWithProgress(
+        {
+          label: `Exporting ${format.toUpperCase()}`,
+          detail: 'Compositing layers…',
+          percent: 20,
+          completeDetail: `Saved ${safeBase}.${format === 'jpeg' ? 'jpg' : format}`,
+        },
+        async ({ report, reportAndYield }) => {
+          const source = renderSourceCanvas();
+          if (!source) throw new Error('Unable to render export canvas');
 
-      if (format === 'tiff') {
-        const bytes = TiffEncoder.encodeCanvas(targetCanvas, {
-          dpi,
-          alpha: !useMatte,
-          software: 'PhotoEditooo Pro',
-        });
-        downloadBytes(bytes, `${safeBase}.tiff`, 'image/tiff');
-      } else if (format === 'pdf') {
-        const bytes = await PdfExporter.encodeCanvas(targetCanvas, {
-          dpi,
-          title: safeBase,
-          software: 'PhotoEditooo Pro',
-          jpegQuality: q,
-        });
-        downloadBytes(bytes, `${safeBase}.pdf`, 'application/pdf');
-      } else if (format === 'svg') {
-        SvgExporter.download(layers, width, height, safeBase);
-      } else {
-        const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-        const ext = format === 'jpeg' ? 'jpg' : format;
+          await reportAndYield(48, `Scaling to ${width}×${height} px…`);
+          // Create target output canvas scaled to requested width and height
+          const targetCanvas = createCanvas(width, height);
+          const tCtx = targetCanvas.getContext('2d');
+          if (!tCtx) throw new Error('Unable to initialize export context');
 
-        if (typeof targetCanvas.toBlob === 'function') {
-          targetCanvas.toBlob((blob) => {
-            if (!blob) return;
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.download = `${safeBase}.${ext}`;
-            a.href = url;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }, mime, q);
-        } else if (typeof targetCanvas.toDataURL === 'function') {
-          const dataUrl = targetCanvas.toDataURL(mime, q);
-          const a = document.createElement('a');
-          a.download = `${safeBase}.${ext}`;
-          a.href = dataUrl;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
+          if (useMatte || format === 'jpeg') {
+            tCtx.fillStyle = matte;
+            tCtx.fillRect(0, 0, width, height);
+          }
+          tCtx.imageSmoothingEnabled = true;
+          tCtx.imageSmoothingQuality = 'high';
+          tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, width, height);
+
+          const q = Math.max(0.01, Math.min(1.0, quality / 100));
+          await reportAndYield(74, `Encoding ${format.toUpperCase()}…`);
+
+          if (format === 'tiff') {
+            const bytes = TiffEncoder.encodeCanvas(targetCanvas, {
+              dpi,
+              alpha: !useMatte,
+              software: 'PhotoEditooo',
+            });
+            downloadBytes(bytes, `${safeBase}.tiff`, 'image/tiff');
+          } else if (format === 'pdf') {
+            const bytes = await PdfExporter.encodeCanvas(targetCanvas, {
+              dpi,
+              title: safeBase,
+              software: 'PhotoEditooo',
+              jpegQuality: q,
+            });
+            downloadBytes(bytes, `${safeBase}.pdf`, 'application/pdf');
+          } else if (format === 'svg') {
+            SvgExporter.download(layers, width, height, safeBase);
+          } else {
+            const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+            const ext = format === 'jpeg' ? 'jpg' : format;
+
+            if (typeof targetCanvas.toBlob === 'function') {
+              await new Promise<void>((resolve) => {
+                targetCanvas.toBlob((blob) => {
+                  if (blob) {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.download = `${safeBase}.${ext}`;
+                    a.href = url;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  }
+                  resolve();
+                }, mime, q);
+              });
+            } else if (typeof targetCanvas.toDataURL === 'function') {
+              const dataUrl = targetCanvas.toDataURL(mime, q);
+              const a = document.createElement('a');
+              a.download = `${safeBase}.${ext}`;
+              a.href = dataUrl;
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+            }
+          }
+          report(96, 'Starting download…');
         }
-      }
+      );
 
       notify(`Successfully exported ${safeBase}.${format === 'jpeg' ? 'jpg' : format}`, 'success');
       openModal(null);
-    } catch (err: any) {
-      notify(`Export failed: ${err.message || 'Unknown error'}`, 'error');
+    } catch (err: unknown) {
+      notify(`Export failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const handleBatchRetinaExport = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+    try {
+      const safeBase = sanitizeFilename(filename, 'export');
+      await runWithProgress(
+        {
+          label: 'Exporting 1x and 2x',
+          detail: 'Compositing source canvas…',
+          percent: 15,
+          completeDetail: 'Retina pack exported',
+        },
+        async ({ report, reportAndYield }) => {
+          const source = renderSourceCanvas();
+          if (!source) throw new Error('Unable to render export canvas');
+          const q = Math.max(0.01, Math.min(1.0, quality / 100));
+          const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
+          const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+
+          for (const scale of [1, 2]) {
+            const w = Math.max(1, Math.round(doc.width * scale));
+            const h = Math.max(1, Math.round(doc.height * scale));
+            await reportAndYield(
+              scale === 1 ? 38 : 75,
+              `Encoding @${scale}x (${w}×${h} px)…`
+            );
+            const targetCanvas = createCanvas(w, h);
+            const tCtx = targetCanvas.getContext('2d');
+            if (!tCtx) continue;
+            if (useMatte || format === 'jpeg') {
+              tCtx.fillStyle = matte;
+              tCtx.fillRect(0, 0, w, h);
+            }
+            tCtx.imageSmoothingEnabled = true;
+            tCtx.imageSmoothingQuality = 'high';
+            tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, w, h);
+
+            const suffix = scale === 1 ? '@1x' : '@2x';
+            if (typeof targetCanvas.toBlob === 'function') {
+              await new Promise<void>((resolve) => {
+                targetCanvas.toBlob((blob) => {
+                  if (blob) {
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.download = `${safeBase}${suffix}.${ext}`;
+                    a.href = url;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  }
+                  resolve();
+                }, mime, q);
+              });
+            }
+          }
+          report(98, 'Downloads triggered…');
+        }
+      );
+      notify(`Exported ${safeBase}@1x and @2x pack`, 'success');
+      openModal(null);
+    } catch (err: unknown) {
+      notify(`Batch export failed: ${err instanceof Error ? err.message : 'Unknown error'}`, 'error');
     } finally {
       setIsExporting(false);
     }
@@ -304,12 +390,12 @@ export const ExportModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border w-[96vw] max-w-[900px] h-[85vh] max-h-[720px] shadow-2xl flex flex-col rounded-sm overflow-hidden text-xs text-pea-text">
+      <div role="dialog" aria-modal="true" aria-label="Export" className="bg-pea-panel border border-pea-border w-[96vw] max-w-[900px] h-[85vh] max-h-[720px] shadow-2xl flex flex-col rounded-sm overflow-hidden text-xs text-pea-text">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
             <ImageIcon size={15} className="text-pea-accent" />
-            <span className="font-semibold text-pea-bright text-xs">Export As</span>
+            <span className="font-semibold text-pea-bright text-xs">Export as</span>
           </div>
           <button
             onClick={() => openModal(null)}
@@ -330,7 +416,7 @@ export const ExportModal: React.FC = () => {
               />
             </div>
             {/* Preview metadata footer */}
-            <div className="w-full mt-2.5 flex items-center justify-between text-[11px] text-pea-text/80 px-1 font-mono">
+            <div className="w-full mt-2.5 flex items-center justify-between text-ui-xs text-pea-text/80 px-1 font-mono">
               <span className="uppercase text-pea-accent font-semibold">{format}</span>
               <span>{width} × {height} px</span>
               <span className="text-pea-bright font-medium">{formatFileSize(estimatedSize)}</span>
@@ -341,10 +427,10 @@ export const ExportModal: React.FC = () => {
           <div className="w-[340px] flex flex-col bg-pea-panel overflow-y-auto p-4 space-y-4">
             {/* Format Selection */}
             <div>
-              <label className="text-[11px] font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
+              <label className="text-ui-xs font-semibold text-pea-bright block mb-1.5">
                 Format
               </label>
-              <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded border border-pea-border">
+              <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded-lg border border-pea-border">
                 {(['png', 'jpeg', 'webp', 'tiff', 'pdf', 'svg'] as ExportFormatType[]).map((fmt) => (
                   <button
                     key={fmt}
@@ -353,9 +439,9 @@ export const ExportModal: React.FC = () => {
                       setFormat(fmt);
                       if (fmt === 'jpeg') setUseMatte(true);
                     }}
-                    className={`py-1.5 rounded text-[11px] font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
+                    className={`py-1.5 rounded-md text-ui-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
                       format === fmt
-                        ? 'bg-pea-accent text-white shadow-xs'
+                        ? 'bg-pea-active text-pea-bright shadow-sm'
                         : 'text-pea-text hover:text-pea-bright hover:bg-pea-panel'
                     }`}
                   >
@@ -369,7 +455,7 @@ export const ExportModal: React.FC = () => {
             {['jpeg', 'webp', 'pdf'].includes(format) && (
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-medium text-pea-bright">Quality</label>
+                  <label className="text-ui-xs font-medium text-pea-bright">Quality</label>
                   <span className="font-mono text-pea-accent font-semibold">{quality}%</span>
                 </div>
                 <input
@@ -386,8 +472,8 @@ export const ExportModal: React.FC = () => {
             {/* Dimensions & Scale */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-pea-bright uppercase tracking-wider">
-                  Image Size
+                <label className="text-ui-xs font-semibold text-pea-bright">
+                  Image size
                 </label>
                 <div className="flex space-x-1">
                   {[0.5, 1, 2, 3].map((preset) => (
@@ -395,7 +481,7 @@ export const ExportModal: React.FC = () => {
                       key={preset}
                       type="button"
                       onClick={() => applyScalePreset(preset)}
-                      className={`px-1.5 py-0.5 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                      className={`px-1.5 py-0.5 rounded text-ui-xs font-mono cursor-pointer transition-colors ${
                         scalePreset === preset
                           ? 'bg-pea-accent text-white font-semibold'
                           : 'bg-pea-darker border border-pea-border text-pea-text hover:text-pea-bright'
@@ -409,7 +495,7 @@ export const ExportModal: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2 items-center">
                 <div>
-                  <span className="text-[10px] text-pea-text/75 block mb-0.5">Width</span>
+                  <span className="text-ui-xs text-pea-text/75 block mb-0.5">Width</span>
                   <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
                     <input
                       type="number"
@@ -419,12 +505,12 @@ export const ExportModal: React.FC = () => {
                       onChange={(e) => handleWidthChange(Number(e.target.value))}
                       className="w-full bg-transparent text-pea-bright text-xs font-mono outline-hidden"
                     />
-                    <span className="text-[10px] text-pea-text/50 font-mono ml-1">px</span>
+                    <span className="text-ui-xs text-pea-text/50 font-mono ml-1">px</span>
                   </div>
                 </div>
 
                 <div>
-                  <span className="text-[10px] text-pea-text/75 block mb-0.5">Height</span>
+                  <span className="text-ui-xs text-pea-text/75 block mb-0.5">Height</span>
                   <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
                     <input
                       type="number"
@@ -434,7 +520,7 @@ export const ExportModal: React.FC = () => {
                       onChange={(e) => handleHeightChange(Number(e.target.value))}
                       className="w-full bg-transparent text-pea-bright text-xs font-mono outline-hidden"
                     />
-                    <span className="text-[10px] text-pea-text/50 font-mono ml-1">px</span>
+                    <span className="text-ui-xs text-pea-text/50 font-mono ml-1">px</span>
                   </div>
                 </div>
               </div>
@@ -443,19 +529,19 @@ export const ExportModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setLockAspect(!lockAspect)}
-                  className="flex items-center space-x-1.5 text-[11px] text-pea-text hover:text-pea-bright cursor-pointer"
+                  className="flex items-center space-x-1.5 text-ui-xs text-pea-text hover:text-pea-bright cursor-pointer"
                 >
                   {lockAspect ? (
                     <Lock size={12} className="text-pea-accent" />
                   ) : (
                     <Unlock size={12} className="text-pea-text/50" />
                   )}
-                  <span>Constrain Proportions</span>
+                  <span>Constrain proportions</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => applyScalePreset(1)}
-                  className="flex items-center space-x-1 text-[10px] text-pea-text/70 hover:text-pea-bright cursor-pointer"
+                  className="flex items-center space-x-1 text-ui-xs text-pea-text/70 hover:text-pea-bright cursor-pointer"
                 >
                   <RefreshCw size={10} />
                   <span>Reset</span>
@@ -465,16 +551,16 @@ export const ExportModal: React.FC = () => {
 
             {/* Scope Selection */}
             <div>
-              <label className="text-[11px] font-semibold text-pea-bright uppercase tracking-wider block mb-1.5">
-                Export Scope
+              <label className="text-ui-xs font-semibold text-pea-bright block mb-1.5">
+                Export scope
               </label>
               <select
                 value={scope}
                 onChange={(e) => setScope(e.target.value as ExportScope)}
                 className="w-full bg-pea-darker border border-pea-border rounded px-2.5 py-1.5 text-pea-bright text-xs outline-hidden cursor-pointer"
               >
-                <option value="entire-document">Entire Document</option>
-                <option value="active-layer">Active Layer Only</option>
+                <option value="entire-document">Entire document</option>
+                <option value="active-layer">Active layer only</option>
                 <option value="selection-area" disabled={!selectionMask?.hasSelection()}>
                   Selection Area {selectionMask?.hasSelection() ? '' : '(No Selection)'}
                 </option>
@@ -484,7 +570,7 @@ export const ExportModal: React.FC = () => {
             {/* Matte / Background Color */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-pea-bright">Matte Background</label>
+                <label className="text-ui-xs font-medium text-pea-bright">Matte background</label>
                 {format !== 'jpeg' && (
                   <input
                     type="checkbox"
@@ -512,14 +598,14 @@ export const ExportModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setMatte('#ffffff')}
-                      className="px-1.5 py-0.5 rounded text-[10px] bg-white text-black font-semibold cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-ui-xs bg-white text-black font-semibold cursor-pointer"
                     >
                       White
                     </button>
                     <button
                       type="button"
                       onClick={() => setMatte('#000000')}
-                      className="px-1.5 py-0.5 rounded text-[10px] bg-black text-white border border-pea-border cursor-pointer"
+                      className="px-1.5 py-0.5 rounded text-ui-xs bg-black text-white border border-pea-border cursor-pointer"
                     >
                       Black
                     </button>
@@ -531,7 +617,7 @@ export const ExportModal: React.FC = () => {
             {/* Resolution DPI (Print) */}
             {['tiff', 'pdf', 'png'].includes(format) && (
               <div>
-                <label className="text-[11px] font-medium text-pea-bright block mb-1">
+                <label className="text-ui-xs font-medium text-pea-bright block mb-1">
                   Resolution (DPI)
                 </label>
                 <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded border border-pea-border">
@@ -540,7 +626,7 @@ export const ExportModal: React.FC = () => {
                       key={d}
                       type="button"
                       onClick={() => setDpi(d)}
-                      className={`py-1 rounded text-[10px] font-mono cursor-pointer transition-colors ${
+                      className={`py-1 rounded text-ui-xs font-mono cursor-pointer transition-colors ${
                         dpi === d
                           ? 'bg-pea-accent text-white font-semibold'
                           : 'text-pea-text hover:text-pea-bright'
@@ -555,7 +641,7 @@ export const ExportModal: React.FC = () => {
 
             {/* Filename Input */}
             <div>
-              <span className="text-[10px] text-pea-text/75 block mb-0.5">Filename</span>
+              <span className="text-ui-xs text-pea-text/75 block mb-0.5">Filename</span>
               <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
                 <input
                   type="text"
@@ -563,7 +649,7 @@ export const ExportModal: React.FC = () => {
                   onChange={(e) => setFilename(e.target.value)}
                   className="w-full bg-transparent text-pea-bright text-xs outline-hidden"
                 />
-                <span className="text-[11px] text-pea-accent font-mono ml-1 font-semibold">
+                <span className="text-ui-xs text-pea-accent font-mono ml-1 font-semibold">
                   .{format === 'jpeg' ? 'jpg' : format}
                 </span>
               </div>
@@ -573,7 +659,7 @@ export const ExportModal: React.FC = () => {
 
         {/* Footer */}
         <div className="px-4 py-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-          <div className="flex items-center space-x-2 text-[11px]">
+          <div className="flex items-center space-x-2 text-ui-xs">
             <span className="text-pea-text/60">Estimated:</span>
             <span className="font-mono text-pea-bright font-semibold">
               {formatFileSize(estimatedSize)}
@@ -584,18 +670,30 @@ export const ExportModal: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-3.5 py-1.5 rounded bg-pea-panel hover:bg-pea-border border border-pea-border text-pea-text hover:text-pea-bright text-xs cursor-pointer transition-colors"
+              className="dlg-btn"
             >
               Cancel
             </button>
+            {['png', 'jpeg', 'webp'].includes(format) && (
+              <button
+                type="button"
+                onClick={handleBatchRetinaExport}
+                disabled={isExporting}
+                title="Batch export both @1x and @2x Retina versions"
+                className="flex items-center space-x-1 px-3 py-1.5 rounded bg-pea-panel hover:bg-pea-hover border border-pea-accent/50 text-pea-bright text-xs cursor-pointer transition-colors disabled:opacity-50"
+              >
+                <Download size={12} className="text-pea-accent" />
+                <span>Export 1x and 2x</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleExport}
               disabled={isExporting}
-              className="flex items-center space-x-1.5 px-4 py-1.5 rounded bg-pea-accent hover:bg-pea-accent-hover text-white font-medium text-xs shadow-md cursor-pointer transition-colors disabled:opacity-50"
+              className="dlg-btn dlg-btn-primary"
             >
               <Download size={13} />
-              <span>{isExporting ? 'Exporting...' : 'Export'}</span>
+              <span>{isExporting ? 'Exporting…' : 'Export'}</span>
             </button>
           </div>
         </div>

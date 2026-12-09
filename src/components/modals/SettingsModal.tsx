@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   AUTOSAVE_INTERVAL_OPTIONS,
@@ -7,10 +7,12 @@ import {
   useSettingsStore,
 } from '../../store/useSettingsStore';
 import { autosave } from '../../core/io/autosave';
+import { recentProjects } from '../../core/io/recentProjects';
 import { FilterRunner } from '../../core/workers/FilterRunner';
-import { APP_NAME, APP_VERSION, DEVELOPER_NAME, DEVELOPER_CREDIT, APP_LICENSE } from '../../config/appInfo';
+import { APP_NAME, APP_VERSION, DEVELOPER_CREDIT, APP_LICENSE } from '../../config/appInfo';
 import { notify } from '../common/ToastContainer';
-import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
+import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
+import { EscapeToCancel } from '../common/EscapeToCancel';
 import {
   X,
   SlidersHorizontal,
@@ -25,29 +27,35 @@ import {
   LayoutGrid,
   Magnet,
   History,
-  ExternalLink,
   Heart,
+  Search,
+  Maximize2,
+  Lock,
+  Database,
+  EyeOff,
+  Globe,
+  Sparkles,
 } from 'lucide-react';
 
 type SectionId = 'general' | 'performance' | 'autosave' | 'privacy' | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
-  { id: 'general', label: 'General', icon: <SlidersHorizontal size={13} /> },
-  { id: 'performance', label: 'Performance', icon: <Cpu size={13} /> },
-  { id: 'autosave', label: 'Autosave', icon: <HardDrive size={13} /> },
-  { id: 'privacy', label: 'Privacy & Data', icon: <ShieldCheck size={13} /> },
-  { id: 'about', label: 'About & Credits', icon: <Info size={13} /> },
+  { id: 'general', label: 'General', icon: <SlidersHorizontal size={14} /> },
+  { id: 'performance', label: 'Performance', icon: <Cpu size={14} /> },
+  { id: 'autosave', label: 'Autosave', icon: <HardDrive size={14} /> },
+  { id: 'privacy', label: 'Privacy & data', icon: <ShieldCheck size={14} /> },
+  { id: 'about', label: 'About & credits', icon: <Info size={14} /> },
 ];
 
 const FEATURES = [
-  'Layered raster engine with 12 blend modes',
-  'Layer masks, clipping masks and real layer groups',
-  'Editable layer styles and adjustment layers',
-  'PSD import/export with groups and masks',
-  '12 worker-backed filters with live preview',
-  'Project autosave and crash recovery',
-  'Selections with add / subtract / intersect',
-  'Rulers, guides, smart guides and snapping',
+  'Layers with 16 blend modes',
+  'Select several layers, groups and clipping masks',
+  'Layer styles and adjustment layers you can edit later',
+  'Opens and saves PSD files with groups and masks',
+  '12 filters and 12 ready-made looks',
+  'Autosave, so you can recover your work after a crash',
+  'Touch toolbar and gestures on phones and tablets',
+  'Rulers, guides and snapping',
 ];
 
 const Toggle: React.FC<{
@@ -63,13 +71,13 @@ const Toggle: React.FC<{
     aria-label={label}
     disabled={disabled}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors ${
-      checked ? 'bg-pea-accent' : 'bg-pea-border'
+    className={`relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-200 ${
+      checked ? 'bg-pea-accent shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)]' : 'bg-[#3b3e4a]'
     } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
   >
     <span
-      className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-xs transition-transform ${
-        checked ? 'translate-x-[18px]' : 'translate-x-[3px]'
+      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+        checked ? 'translate-x-[21px]' : 'translate-x-[3px]'
       }`}
     />
   </button>
@@ -79,26 +87,44 @@ const SettingRow: React.FC<{
   title: string;
   description: string;
   icon?: React.ReactNode;
+  shortcut?: string;
+  badge?: React.ReactNode;
   children: React.ReactNode;
-}> = ({ title, description, icon, children }) => (
-  <div className="flex items-start justify-between gap-4 py-3 border-b border-pea-border/50 last:border-b-0">
-    <div className="flex items-start space-x-2 min-w-0">
-      {icon && <span className="text-pea-text/60 mt-0.5 shrink-0">{icon}</span>}
+}> = ({ title, description, icon, shortcut, badge, children }) => (
+  <div className="flex items-center justify-between gap-4 px-3.5 py-3 transition-colors hover:bg-pea-hover/25">
+    <div className="flex items-start gap-3 min-w-0">
+      {icon && (
+        <span className="w-8 h-8 rounded-md bg-pea-panel border border-pea-border/70 flex items-center justify-center text-pea-text/80 shrink-0 mt-0.5">
+          {icon}
+        </span>
+      )}
       <div className="min-w-0">
-        <p className="text-xs font-medium text-pea-bright">{title}</p>
-        <p className="text-[11px] text-pea-text/70 leading-relaxed mt-0.5">{description}</p>
+        <div className="flex items-center gap-2 flex-wrap">
+          <p className="text-ui-sm font-medium text-pea-bright">{title}</p>
+          {shortcut && (
+            <kbd className="px-1.5 py-0.5 rounded-xs bg-pea-darkest border border-pea-border/80 font-mono text-ui-xs text-pea-text/80">
+              {shortcut}
+            </kbd>
+          )}
+          {badge}
+        </div>
+        <p className="text-ui-xs text-pea-text/75 leading-relaxed mt-0.5">{description}</p>
       </div>
     </div>
-    <div className="shrink-0 pt-0.5">{children}</div>
+    <div className="shrink-0">{children}</div>
   </div>
 );
 
 const SectionTitle: React.FC<{ title: string; subtitle: string }> = ({ title, subtitle }) => (
-  <div className="mb-2">
-    <h3 className="text-sm font-semibold text-pea-bright">{title}</h3>
-    <p className="text-[11px] text-pea-text/60 mt-0.5">{subtitle}</p>
+  <div className="mb-3">
+    <h3 className="text-ui-md font-semibold text-pea-bright">{title}</h3>
+    <p className="text-ui-xs text-pea-text/70 mt-0.5">{subtitle}</p>
   </div>
 );
+
+function formatBytesToMb(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export const SettingsModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
@@ -111,44 +137,40 @@ export const SettingsModal: React.FC = () => {
   const toggleRuler = useEditorStore((state) => state.toggleRuler);
   const toggleGrid = useEditorStore((state) => state.toggleGrid);
   const setSnapToGuides = useEditorStore((state) => state.setSnapToGuides);
+  const history = useEditorStore((state) => state.history);
 
   const settings = useSettingsStore();
   const updateSetting = useSettingsStore((state) => state.update);
   const resetSettings = useSettingsStore((state) => state.reset);
 
   const [activeSection, setActiveSection] = useState<SectionId>('general');
+  const [searchQuery, setSearchQuery] = useState('');
 
   const isOpen = modalOpen === 'settings';
   const lastAutosave = useMemo(
     () => (isOpen ? autosave.getLastSavedAt() : null),
-    [isOpen, settings.autosaveEnabled, settings.autosaveIntervalMs]
+    [isOpen]
   );
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        openModal(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, openModal]);
-
   if (!isOpen) return null;
+
+  const workerSupported = FilterRunner.isWorkerSupported();
+  const retainedBytes = history.getTotalMemoryBytes();
+  const maxMemoryBytes = history.getMaxMemoryBytes();
+  const memoryPct = Math.min(100, Math.round((retainedBytes / Math.max(1, maxMemoryBytes)) * 100));
 
   const confirmClearAutosave = () => {
     requestDiscardConfirmation(
       () => {
         void autosave.clear();
+        void recentProjects.clear();
         notify('Autosave data deleted from this device', 'success');
       },
-      'The autosave snapshot stored on this device will be deleted. Unsaved documents cannot be recovered after this. Your current document stays open.',
-      'Delete Autosave Data?',
+      'The saved copy and the recent files list in this browser will be deleted, so unsaved work cannot be recovered from them. Your open document stays open.',
+      'Delete autosave data?',
       {
-        confirmLabel: 'Delete Data',
-        cancelLabel: 'Keep It',
+        confirmLabel: 'Delete data',
+        cancelLabel: 'Keep it',
         tone: 'danger',
         alwaysPrompt: true,
       }
@@ -160,7 +182,7 @@ export const SettingsModal: React.FC = () => {
     if (gridVisible) toggleGrid();
     setSnapToGuides(true);
     fitToScreen();
-    notify('Workspace reset', 'info');
+    notify('View reset', 'info');
   };
 
   const handleResetAllSettings = () => {
@@ -168,350 +190,605 @@ export const SettingsModal: React.FC = () => {
     notify('All settings restored to defaults', 'info');
   };
 
-  const workerSupported = FilterRunner.isWorkerSupported();
+  const query = searchQuery.trim().toLowerCase();
+
+  const searchableItems: Array<{
+    id: string;
+    section: string;
+    keywords: string;
+    render: React.ReactNode;
+  }> = [
+    {
+      id: 'rulers',
+      section: 'General',
+      keywords: 'rulers guides ctrl+r measurements canvas edge',
+      render: (
+        <SettingRow
+          key="rulers"
+          title="Rulers"
+          shortcut="Ctrl+R"
+          description="Show document rulers along the top and left edges."
+          icon={<Ruler size={15} />}
+        >
+          <Toggle checked={rulerVisible} onChange={() => toggleRuler()} label="Toggle rulers" />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'grid',
+      section: 'General',
+      keywords: 'pixel grid alignment overlay canvas',
+      render: (
+        <SettingRow
+          key="grid"
+          title="Pixel grid"
+          description="Overlay a 50 px grid on the canvas for alignment checks."
+          icon={<LayoutGrid size={15} />}
+        >
+          <Toggle checked={gridVisible} onChange={() => toggleGrid()} label="Toggle grid" />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'snap',
+      section: 'General',
+      keywords: 'snap guides smart guides move align',
+      render: (
+        <SettingRow
+          key="snap"
+          title="Snap to guides"
+          description="Snap moved layers and shapes to guides and smart guides."
+          icon={<Magnet size={15} />}
+        >
+          <Toggle
+            checked={snapToGuides}
+            onChange={(next) => setSnapToGuides(next)}
+            label="Toggle snap to guides"
+          />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'worker',
+      section: 'Performance',
+      keywords: 'background worker filters web worker speed performance',
+      render: (
+        <SettingRow
+          key="worker"
+          title="Run filters in the background"
+          description={
+            workerSupported
+              ? 'Work out filter and adjustment previews in the background, so the editor stays responsive.'
+              : 'This browser cannot run filters in the background, so the editor may pause while a filter runs.'
+          }
+          icon={<Cpu size={15} />}
+          badge={
+            workerSupported ? undefined : (
+              <span className="px-1.5 py-0.5 rounded-xs text-ui-xs font-medium bg-pea-panel text-pea-muted border border-pea-border">
+                Not available
+              </span>
+            )
+          }
+        >
+          <Toggle
+            checked={settings.useWorkerForFilters && workerSupported}
+            onChange={(next) => updateSetting({ useWorkerForFilters: next })}
+            label="Run filters in the background"
+            disabled={!workerSupported}
+          />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'segmentation',
+      section: 'Performance',
+      keywords: 'ai segmentation model quality remove background subject 16mb',
+      render: (
+        <SettingRow
+          key="segmentation"
+          title="Better subject detection"
+          description="Downloads a 16 MB model the first time you use Select subject or Remove background, then keeps it on this device. When off, a small built-in model is used."
+          icon={<Sparkles size={15} />}
+        >
+          <Toggle
+            checked={settings.highQualitySegmentation}
+            onChange={(next) => updateSetting({ highQualitySegmentation: next })}
+            label="Better subject detection"
+          />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'history-steps',
+      section: 'Performance',
+      keywords: 'undo history steps memory snapshots budget',
+      render: (
+        <SettingRow
+          key="history-steps"
+          title="Undo steps"
+          description="How many steps you can undo. Fewer steps use less memory on large images."
+          icon={<History size={15} />}
+        >
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              min={HISTORY_STEP_MIN}
+              max={HISTORY_STEP_MAX}
+              step={5}
+              value={settings.historySteps}
+              onChange={(e) => updateSetting({ historySteps: Number(e.target.value) })}
+              aria-label="Undo steps"
+              className="w-24 accent-pea-accent cursor-pointer"
+            />
+            <span className="px-2 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-ui-xs text-pea-bright min-w-[2.5rem] text-center">
+              {settings.historySteps}
+            </span>
+          </div>
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'autosave-enable',
+      section: 'Autosave',
+      keywords: 'autosave recovery backup indexeddb crash',
+      render: (
+        <SettingRow
+          key="autosave-enable"
+          title="Enable autosave"
+          description="Keep a copy of your work in this browser, so you can get it back if the tab closes or crashes."
+          icon={<HardDrive size={15} />}
+        >
+          <Toggle
+            checked={settings.autosaveEnabled}
+            onChange={(next) => updateSetting({ autosaveEnabled: next })}
+            label="Toggle autosave"
+          />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'autosave-interval',
+      section: 'Autosave',
+      keywords: 'autosave interval seconds frequency timer',
+      render: (
+        <SettingRow
+          key="autosave-interval"
+          title="Autosave interval"
+          description="How often the copy is updated. Shorter times lose less work after a crash."
+          icon={<History size={15} />}
+        >
+          <div
+            role="group"
+            aria-label="Autosave interval"
+            className="inline-flex rounded-sm bg-pea-darkest border border-pea-border p-0.5 gap-0.5"
+          >
+            {AUTOSAVE_INTERVAL_OPTIONS.map((ms) => {
+              const selected = settings.autosaveIntervalMs === ms;
+              return (
+                <button
+                  key={ms}
+                  type="button"
+                  disabled={!settings.autosaveEnabled}
+                  aria-pressed={selected}
+                  onClick={() => updateSetting({ autosaveIntervalMs: ms })}
+                  className={`px-2 py-1 rounded-xs font-mono text-ui-xs transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+                    selected
+                      ? 'bg-pea-active text-pea-bright font-medium shadow-sm'
+                      : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/60'
+                  }`}
+                >
+                  {ms / 1000}s
+                </button>
+              );
+            })}
+          </div>
+        </SettingRow>
+      ),
+    },
+  ];
+
+  const searchMatches = query
+    ? searchableItems.filter(
+        (item) =>
+          item.keywords.includes(query) || item.section.toLowerCase().includes(query)
+      )
+    : [];
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
       onClick={() => openModal(null)}
       role="presentation"
     >
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[620px] max-h-[88vh] bg-pea-panel border border-pea-border rounded-sm shadow-2xl overflow-hidden flex flex-col text-pea-text"
+        className="w-full max-w-[740px] h-[min(600px,88vh)] bg-pea-panel border border-pea-border/90 rounded-xl shadow-modal overflow-hidden flex flex-col text-pea-text animate-modal-enter"
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border shrink-0">
-          <div className="flex items-center space-x-2">
-            <span className="text-pea-accent">
+        {/* Header with search */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-pea-darker border-b border-pea-border shrink-0">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-md bg-pea-accent/15 border border-pea-accent/30 flex items-center justify-center text-pea-accent">
               <SlidersHorizontal size={15} />
             </span>
-            <h2 id="settings-dialog-title" className="text-xs font-semibold text-pea-bright tracking-wide">
-              Settings
-            </h2>
-            <span className="text-[10px] font-mono text-pea-text/50">v{APP_VERSION}</span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 id="settings-dialog-title" className="text-ui-base font-semibold text-pea-bright tracking-wide">
+                  Settings
+                </h2>
+                <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel border border-pea-border text-ui-xs font-mono text-pea-text/70">
+                  v{APP_VERSION}
+                </span>
+              </div>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => openModal(null)}
-            aria-label="Close settings"
-            className="text-pea-text/70 hover:text-white p-1 rounded-xs transition-colors cursor-pointer"
-          >
-            <X size={15} />
-          </button>
+
+          <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+            <div className="relative flex-1 sm:w-52 max-w-xs">
+              <Search
+                size={13}
+                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-pea-muted pointer-events-none"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search settings"
+                aria-label="Search settings"
+                className="w-full pl-8 pr-7 py-1.5 bg-pea-darkest border border-pea-border rounded-sm text-ui-xs text-pea-bright placeholder:text-pea-muted focus:outline-none focus:border-pea-accent transition-colors"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-pea-muted hover:text-pea-bright cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openModal(null)}
+              aria-label="Close settings"
+              className="text-pea-text/70 hover:text-white hover:bg-pea-hover p-1.5 rounded-sm transition-colors cursor-pointer"
+            >
+              <X size={15} />
+            </button>
+          </div>
         </div>
 
         {/* Body: section rail + content */}
         <div className="flex-1 flex min-h-0 flex-col sm:flex-row">
           <nav
             aria-label="Settings sections"
-            className="sm:w-44 shrink-0 bg-pea-darker/60 border-b sm:border-b-0 sm:border-r border-pea-border flex sm:flex-col overflow-x-auto sm:overflow-x-visible p-1.5 gap-0.5"
+            className="sm:w-52 shrink-0 bg-pea-darker/60 border-b sm:border-b-0 sm:border-r border-pea-border flex sm:flex-col overflow-x-auto sm:overflow-x-visible p-2 gap-1"
           >
             {SECTIONS.map((section) => {
-              const active = activeSection === section.id;
+              const active = !query && activeSection === section.id;
+              let badge: React.ReactNode = null;
+              if (section.id === 'autosave') {
+                badge = (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-xs text-ui-xs ${
+                      settings.autosaveEnabled
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : 'bg-pea-panel text-pea-muted'
+                    }`}
+                  >
+                    {settings.autosaveEnabled ? 'On' : 'Off'}
+                  </span>
+                );
+              }
+
               return (
                 <button
                   key={section.id}
                   type="button"
-                  onClick={() => setActiveSection(section.id)}
+                  onClick={() => {
+                    setSearchQuery('');
+                    setActiveSection(section.id);
+                  }}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex items-center space-x-2 px-2.5 py-1.5 rounded-xs text-[11px] whitespace-nowrap transition-colors ${
+                  className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     active
-                      ? 'bg-pea-accent/20 text-pea-bright font-medium border border-pea-accent/40'
-                      : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent'
+                      ? 'bg-blue-900 text-white font-medium border border-blue-700'
+                      : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/70 border border-transparent'
                   }`}
                 >
-                  {section.icon}
-                  <span>{section.label}</span>
+                  <span className="flex items-center gap-2">
+                    <span className={active ? 'text-pea-accent' : 'text-pea-text/70'}>
+                      {section.icon}
+                    </span>
+                    <span>{section.label}</span>
+                  </span>
+                  {badge}
                 </button>
               );
             })}
           </nav>
 
-          <div className="flex-1 min-w-0 overflow-y-auto p-4">
-            {activeSection === 'general' && (
+          <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+            {query ? (
               <section>
                 <SectionTitle
-                  title="Workspace"
-                  subtitle="These preferences are stored on this device and restore on your next visit."
+                  title="Search results"
+                  subtitle={`${searchMatches.length} matching setting${searchMatches.length === 1 ? '' : 's'} for "${searchQuery.trim()}"`}
                 />
-                <SettingRow
-                  title="Rulers"
-                  description="Show document rulers along the top and left edges. Shortcut: Ctrl+R."
-                  icon={<Ruler size={14} />}
-                >
-                  <Toggle checked={rulerVisible} onChange={() => toggleRuler()} label="Toggle rulers" />
-                </SettingRow>
-                <SettingRow
-                  title="Pixel grid"
-                  description="Overlay a 50 px grid on the canvas for alignment checks."
-                  icon={<LayoutGrid size={14} />}
-                >
-                  <Toggle checked={gridVisible} onChange={() => toggleGrid()} label="Toggle grid" />
-                </SettingRow>
-                <SettingRow
-                  title="Snap to guides"
-                  description="Snap moved layers and shapes to guides and smart guides."
-                  icon={<Magnet size={14} />}
-                >
-                  <Toggle
-                    checked={snapToGuides}
-                    onChange={(next) => setSnapToGuides(next)}
-                    label="Toggle snap to guides"
-                  />
-                </SettingRow>
-
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={handleResetWorkspace}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Reset workspace</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fitToScreen()}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
-                  >
-                    <span>Fit on screen</span>
-                  </button>
-                </div>
+                {searchMatches.length > 0 ? (
+                  <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                    {searchMatches.map((item) => item.render)}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-6 text-center space-y-2">
+                    <p className="text-ui-sm text-pea-bright font-medium">No settings match</p>
+                    <p className="text-ui-xs text-pea-text/70">
+                      Try rulers, grid, undo, autosave or subject.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      className="mt-1 px-3 py-1 rounded-sm bg-pea-hover hover:bg-pea-active text-pea-bright text-ui-xs cursor-pointer"
+                    >
+                      Clear search
+                    </button>
+                  </div>
+                )}
               </section>
-            )}
+            ) : (
+              <>
+                {activeSection === 'general' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="Workspace"
+                      subtitle="Stored locally on this device and restored automatically on your next visit."
+                    />
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                      {searchableItems[0].render}
+                      {searchableItems[1].render}
+                      {searchableItems[2].render}
+                    </div>
 
-            {activeSection === 'performance' && (
-              <section>
-                <SectionTitle
-                  title="Performance"
-                  subtitle="Controls how heavy pixel work and undo history are handled."
-                />
-                <SettingRow
-                  title="Background worker for filters"
-                  description={
-                    workerSupported
-                      ? 'Run Filter Gallery and adjustment previews in a Web Worker so the interface stays responsive.'
-                      : 'Web Workers are not available in this browser, so filters run on the main thread.'
-                  }
-                  icon={<Cpu size={14} />}
-                >
-                  <Toggle
-                    checked={settings.useWorkerForFilters && workerSupported}
-                    onChange={(next) => updateSetting({ useWorkerForFilters: next })}
-                    label="Toggle background worker"
-                    disabled={!workerSupported}
-                  />
-                </SettingRow>
+                    <div className="rounded-lg border border-pea-border/70 bg-pea-darker/40 p-3 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-ui-xs text-pea-text/75">View</span>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() => fitToScreen()}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs transition-colors cursor-pointer"
+                        >
+                          <Maximize2 size={12} />
+                          <span>Fit on screen</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetWorkspace}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-text hover:text-pea-bright text-ui-xs transition-colors cursor-pointer"
+                        >
+                          <RotateCcw size={12} />
+                          <span>Reset view</span>
+                        </button>
+                      </div>
+                    </div>
+                  </section>
+                )}
 
-                <div className="flex items-start justify-between gap-4 py-3">
-                  <div className="flex items-start space-x-2">
-                    <span className="text-pea-text/60 mt-0.5">
-                      <History size={14} />
-                    </span>
-                    <div>
-                      <p className="text-xs font-medium text-pea-bright">Undo history steps</p>
-                      <p className="text-[11px] text-pea-text/70 leading-relaxed mt-0.5">
-                        How many snapshots are kept. Lower values use less memory on large documents.
+                {activeSection === 'performance' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="Performance & memory"
+                      subtitle="Speed, subject detection and how much undo history to keep."
+                    />
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                      {searchableItems[3].render}
+                      {searchableItems[4].render}
+                      {searchableItems[5].render}
+                    </div>
+
+                    {/* Live History Memory Budget card */}
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/50 p-3.5 space-y-2">
+                      <div className="flex items-center justify-between text-ui-xs">
+                        <span className="font-medium text-pea-bright">Undo memory used</span>
+                        <span className="font-mono text-pea-text/80">
+                          {formatBytesToMb(retainedBytes)} / {formatBytesToMb(maxMemoryBytes)}
+                        </span>
+                      </div>
+                      <div className="h-2 rounded-full bg-pea-darkest overflow-hidden border border-pea-border/60">
+                        <div
+                          className="h-full rounded-full bg-pea-accent transition-all duration-300"
+                          style={{ width: `${Math.max(2, memoryPct)}%` }}
+                        />
+                      </div>
+                      <p className="text-ui-xs text-pea-text/65">
+                        Undo keeps up to {settings.historySteps} steps or {formatBytesToMb(maxMemoryBytes)}, whichever
+                        comes first. Older steps are dropped after that.
                       </p>
                     </div>
-                  </div>
-                  <div className="flex items-center space-x-2 shrink-0">
-                    <input
-                      type="range"
-                      min={HISTORY_STEP_MIN}
-                      max={HISTORY_STEP_MAX}
-                      step={5}
-                      value={settings.historySteps}
-                      onChange={(e) => updateSetting({ historySteps: Number(e.target.value) })}
-                      aria-label="Undo history steps"
-                      className="w-24 accent-pea-accent cursor-pointer"
+                  </section>
+                )}
+
+                {activeSection === 'autosave' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="Autosave & recovery"
+                      subtitle="Copies are saved in this browser on this device. Nothing is uploaded."
                     />
-                    <span className="font-mono text-[11px] text-pea-bright w-7 text-right">
-                      {settings.historySteps}
-                    </span>
-                  </div>
-                </div>
-                <p className="mt-2 text-[10px] text-pea-text/50">
-                  History is capped by both steps and a 192 MB memory budget; whichever limit is reached first
-                  applies.
-                </p>
-              </section>
-            )}
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                      {searchableItems[6].render}
+                      {searchableItems[7].render}
+                    </div>
 
-            {activeSection === 'autosave' && (
-              <section>
-                <SectionTitle
-                  title="Autosave & recovery"
-                  subtitle="Snapshots are written to IndexedDB on this device. Nothing is uploaded."
-                />
-                <SettingRow
-                  title="Enable autosave"
-                  description="Keep a recoverable snapshot of the current document while it has unsaved changes."
-                  icon={<HardDrive size={14} />}
-                >
-                  <Toggle
-                    checked={settings.autosaveEnabled}
-                    onChange={(next) => updateSetting({ autosaveEnabled: next })}
-                    label="Toggle autosave"
-                  />
-                </SettingRow>
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 text-ui-xs">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            settings.autosaveEnabled ? 'bg-emerald-400 animate-pulse' : 'bg-pea-muted'
+                          }`}
+                        />
+                        <span className="text-pea-text/85">
+                          {settings.autosaveEnabled
+                            ? lastAutosave
+                              ? `Last copy saved at ${new Date(lastAutosave).toLocaleTimeString()}`
+                              : 'On. The next copy is saved after your next change.'
+                            : 'Autosave is turned off.'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={confirmClearAutosave}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-red-950/50 border border-red-900/60 hover:bg-red-900/60 text-red-200 text-ui-xs transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={12} />
+                        <span>Delete autosave data</span>
+                      </button>
+                    </div>
+                  </section>
+                )}
 
-                <SettingRow
-                  title="Autosave interval"
-                  description="How often the snapshot is refreshed. Shorter intervals recover more recent work."
-                  icon={<History size={14} />}
-                >
-                  <select
-                    value={settings.autosaveIntervalMs}
-                    onChange={(e) => updateSetting({ autosaveIntervalMs: Number(e.target.value) })}
-                    disabled={!settings.autosaveEnabled}
-                    aria-label="Autosave interval"
-                    className="bg-pea-darkest border border-pea-border px-2 py-1 text-[11px] text-pea-bright rounded-xs focus:outline-none disabled:opacity-50 cursor-pointer"
-                  >
-                    {AUTOSAVE_INTERVAL_OPTIONS.map((ms) => (
-                      <option key={ms} value={ms}>
-                        Every {ms / 1000} seconds
-                      </option>
-                    ))}
-                  </select>
-                </SettingRow>
+                {activeSection === 'privacy' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="Privacy & data"
+                      subtitle="Your files stay on your device. No accounts and no tracking."
+                    />
 
-                <div className="mt-3 flex items-center justify-between gap-3 text-[11px] text-pea-text/70">
-                  <span>
-                    {settings.autosaveEnabled
-                      ? lastAutosave
-                        ? `Last snapshot: ${new Date(lastAutosave).toLocaleTimeString()}`
-                        : 'Waiting for the document to change.'
-                      : 'Autosave is turned off.'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={confirmClearAutosave}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-red-950/50 border border-red-900/60 hover:bg-red-900/50 text-red-200 text-[11px] transition-colors cursor-pointer"
-                  >
-                    <Trash2 size={12} />
-                    <span>Delete autosave data</span>
-                  </button>
-                </div>
-              </section>
-            )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
+                        <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
+                          <Lock size={14} className="text-emerald-400" />
+                          <span>Your files stay here</span>
+                        </div>
+                        <p className="text-ui-xs text-pea-text/75 leading-relaxed">
+                          Images, PSD files and filters are opened and processed in your browser. Files are not uploaded.
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
+                        <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
+                          <Database size={14} className="text-pea-accent" />
+                          <span>Autosave stays on this device</span>
+                        </div>
+                        <p className="text-ui-xs text-pea-text/75 leading-relaxed">
+                          Recovery copies stay in this browser until you delete them in Autosave.
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
+                        <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
+                          <EyeOff size={14} className="text-pea-text" />
+                          <span>No tracking</span>
+                        </div>
+                        <p className="text-ui-xs text-pea-text/75 leading-relaxed">
+                          No analytics, no cookies and no tracking of your images or what you do.
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
+                        <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
+                          <Globe size={14} className="text-sky-400" />
+                          <span>Opening images from links</span>
+                        </div>
+                        <p className="text-ui-xs text-pea-text/75 leading-relaxed">
+                          The image is loaded straight from the link. If that site blocks it, it is fetched through PhotoEditooo's own server.
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+                )}
 
-            {activeSection === 'privacy' && (
-              <section>
-                <SectionTitle
-                  title="Privacy & data"
-                  subtitle="PhotoEditooo processes images locally. There is no account, telemetry or upload."
-                />
+                {activeSection === 'about' && (
+                  <section className="space-y-4">
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 p-4 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <PhotoeditoooIcon size={36} />
+                        <div>
+                          <p className="text-ui-md font-semibold text-pea-bright">{APP_NAME}</p>
+                          <p className="text-ui-xs text-pea-text/70">
+                            Version {APP_VERSION} · {APP_LICENSE} License
+                          </p>
+                        </div>
+                      </div>
+                    </div>
 
-                <div className="rounded-xs border border-pea-border/70 bg-pea-darkest/70 p-3 mb-3 text-[11px] leading-relaxed text-pea-text/80 space-y-1.5">
-                  <p>
-                    Local files are decoded in the browser and never leave this device. Project snapshots live in
-                    IndexedDB and are cleared on export or when you delete them here.
-                  </p>
-                  <p>
-                    Non-system fonts are fetched from Google Fonts when selected. Remote image URLs are requested
-                    directly first; if a host blocks that, PhotoEditooo retries through its own relay on this domain.
-                    Image URLs are never sent to a third party.
-                  </p>
-                </div>
+                    <div className="rounded-lg border border-pea-accent/40 bg-pea-accent/10 px-3.5 py-3 flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <Heart size={16} className="text-pink-400 shrink-0" />
+                        <div>
+                          <p className="text-ui-sm font-semibold text-pea-bright">{DEVELOPER_CREDIT}</p>
+                          <div className="flex items-center gap-2 text-ui-xs text-pea-text/75">
+                            <a
+                              href="https://shaswatcrafts.vercel.app"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="hover:text-pea-bright hover:underline"
+                            >
+                              shaswatcrafts.vercel.app
+                            </a>
+                            <span className="text-pea-border">·</span>
+                            <a
+                              href="https://github.com/shaswatxd"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 hover:text-pea-bright hover:underline"
+                            >
+                              <svg className="w-3 h-3" viewBox="0 0 24 24" fill="currentColor">
+                                <path fillRule="evenodd" clipRule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+                              </svg>
+                              <span>GitHub</span>
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={confirmClearAutosave}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
-                  >
-                    <Trash2 size={12} />
-                    <span>Delete autosave snapshot</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleResetAllSettings}
-                    className="inline-flex items-center space-x-1.5 px-2.5 py-1.5 rounded-xs bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white text-[11px] transition-colors cursor-pointer"
-                  >
-                    <RotateCcw size={12} />
-                    <span>Reset all settings</span>
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {activeSection === 'about' && (
-              <section>
-                <div className="flex items-center space-x-3">
-                  <PhotoeditoooLogo />
-                  <div>
-                    <p className="text-sm font-semibold text-pea-bright">{APP_NAME}</p>
-                    <p className="text-[11px] text-pea-text/60">
-                      Version {APP_VERSION} · {APP_LICENSE} License
-                    </p>
-                  </div>
-                </div>
-
-                {/* Credit */}
-                <div className="mt-3 rounded-xs border border-pea-accent/40 bg-pea-accent/10 px-3 py-2.5 flex items-center space-x-2.5">
-                  <Heart size={16} className="text-pink-400 shrink-0" />
-                  <div>
-                    <p className="text-xs font-semibold text-pea-bright">{DEVELOPER_CREDIT}</p>
-                    <p className="text-[11px] text-pea-text/70">
-                      Designed and built by {DEVELOPER_NAME}.
-                    </p>
-                  </div>
-                </div>
-
-                <p className="mt-3 text-[11px] leading-relaxed text-pea-text/75">
-                  A privacy-first, browser-based photo and graphic editing workstation: layered raster editing,
-                  masks, PSD interoperability, professional filters and typography, with no install and no
-                  mandatory subscription.
-                </p>
-
-                <div className="mt-3">
-                  <p className="text-[10px] uppercase tracking-wider font-semibold text-pea-text/50 mb-1.5">
-                    Included features
-                  </p>
-                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1">
-                    {FEATURES.map((feature) => (
-                      <li key={feature} className="flex items-start space-x-1.5 text-[11px] text-pea-text/80">
-                        <Check size={12} className="text-emerald-400 mt-0.5 shrink-0" />
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-3 pt-2.5 border-t border-pea-border/60 flex flex-wrap items-center gap-3 text-[11px]">
-                  <a
-                    href="https://photoeditooo.pages.dev"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center space-x-1 text-pea-accent hover:text-pea-bright transition-colors"
-                  >
-                    <ExternalLink size={12} />
-                    <span>Live application</span>
-                  </a>
-                  <span className="text-pea-text/40">© 2026 {DEVELOPER_NAME}</span>
-                </div>
-              </section>
+                    <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-3.5">
+                      <p className="text-ui-xs font-semibold text-pea-muted mb-2">
+                        Included features
+                      </p>
+                      <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-1.5">
+                        {FEATURES.map((feature) => (
+                          <li key={feature} className="flex items-start gap-1.5 text-ui-xs text-pea-text/85">
+                            <Check size={12} className="text-emerald-400 mt-0.5 shrink-0" />
+                            <span>{feature}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </section>
+                )}
+              </>
             )}
           </div>
         </div>
 
-        {/* Footer */}
-        <div className="shrink-0 px-4 py-2 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-          <span className="text-[10px] text-pea-text/50">
-            {APP_NAME} v{APP_VERSION} · {DEVELOPER_CREDIT}
-          </span>
+        {/* Sticky Footer */}
+        <div className="px-4 py-2.5 bg-pea-darker border-t border-pea-border flex items-center justify-between gap-2 shrink-0">
           <button
             type="button"
-            onClick={() => openModal(null)}
-            className="px-3 py-1 rounded-xs bg-pea-accent hover:bg-pea-accent/90 text-white font-medium text-xs cursor-pointer transition-colors"
+            onClick={handleResetAllSettings}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-pea-text hover:text-pea-bright hover:bg-pea-hover text-ui-xs transition-colors cursor-pointer"
           >
-            Done
+            <RotateCcw size={12} />
+            <span>Reset all settings</span>
           </button>
+
+          <div className="flex items-center gap-3">
+            <span className="hidden sm:inline-flex items-center gap-1 text-ui-xs text-pea-muted">
+              <kbd className="px-1.5 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono">
+                Esc
+              </kbd>
+              <span>to close</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => openModal(null)}
+              className="px-4 py-1.5 rounded-sm bg-pea-accent hover:bg-pea-accentHover text-white font-medium text-ui-xs transition-colors cursor-pointer"
+            >
+              Done
+            </button>
+          </div>
         </div>
       </div>
     </div>

@@ -54,7 +54,7 @@ export class GradientTool extends BaseTool {
     this.reset();
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.startPoint = null;
     this.currentPoint = null;
   }
@@ -95,9 +95,9 @@ export class GradientTool extends BaseTool {
         localStartY,
         dist
       );
-    } else if (this.options.type === 'angle' && typeof (ctx as any).createConicGradient === 'function') {
+    } else if (this.options.type === 'angle' && typeof ctx.createConicGradient === 'function') {
       const angle = Math.atan2(dy, dx);
-      grad = (ctx as any).createConicGradient(angle, localStartX, localStartY);
+      grad = ctx.createConicGradient(angle, localStartX, localStartY);
     } else if (this.options.type === 'reflected') {
       // Mirrored reflection on both sides of the start point
       grad = ctx.createLinearGradient(

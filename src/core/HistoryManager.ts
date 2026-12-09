@@ -1,4 +1,5 @@
 import { Layer, DirtyRegion } from './Layer';
+import { SelectionSnapshot } from './SelectionMask';
 
 /** Rect delta of one layer between two consecutive history entries. */
 export interface PixelPatch {
@@ -25,6 +26,14 @@ export interface PushStateOptions {
    * footprint provides these, and the layer is then stored as one rect.
    */
   beforePixels?: Map<string, PixelPatchSource>;
+  /** Snapshot of the active selection mask at this history step. */
+  selection?: SelectionSnapshot;
+  /**
+   * Skip the push when undo could not tell the new step from the current one
+   * (e.g. OK in an untouched dialog). Off by default: callers that build
+   * stacks deliberately keep the plain "always record" behaviour.
+   */
+  skipIfUnchanged?: boolean;
 }
 
 export interface HistoryEntry {
@@ -35,6 +44,7 @@ export interface HistoryEntry {
   activeLayerId: string;
   docWidth?: number;
   docHeight?: number;
+  selection?: SelectionSnapshot;
   /**
    * Per-layer rect deltas against the previous entry. A patch entry keeps the
    * previous entry's pixel buffers and describes only what changed, so a brush
@@ -92,6 +102,52 @@ function readRect(source: HTMLCanvasElement | null | undefined, rect: DirtyRegio
  * entry replays the patches that sit between it and the nearest entry that
  * still owns real pixels for that layer, so the stored state is exact.
  */
+function sameSelection(a: SelectionSnapshot, b: SelectionSnapshot | undefined): boolean {
+  if (!b) return !a.active;
+  if (a.active !== b.active) return false;
+  if (!a.active) return true;
+  if (a.type !== b.type) return false;
+  if (JSON.stringify(a.rect) !== JSON.stringify(b.rect)) return false;
+  if (JSON.stringify(a.points) !== JSON.stringify(b.points)) return false;
+  const ma = a.maskData;
+  const mb = b.maskData;
+  if (!ma || !mb) return ma === mb;
+  if (ma.length !== mb.length) return false;
+  for (let i = 0; i < ma.length; i++) if (ma[i] !== mb[i]) return false;
+  return true;
+}
+
+/** Pixel comparison is a fallback; above this size a layer simply counts as changed. */
+const MAX_COMPARE_PIXELS = 12_000_000;
+
+function canvasesMatch(a: HTMLCanvasElement | null, b: HTMLCanvasElement | null): boolean {
+  if (!a || !b) return a === b;
+  if (a === b) return true;
+  if (a.width !== b.width || a.height !== b.height) return false;
+  const ca = a.getContext('2d');
+  const cb = b.getContext('2d');
+  if (!ca || !cb) return false;
+  const da = ca.getImageData(0, 0, a.width, a.height).data;
+  const db = cb.getImageData(0, 0, b.width, b.height).data;
+  if (da.length !== db.length) return false;
+  // ±1 per channel: browsers read antialiased edges back slightly differently
+  // over time (CPU vs GPU canvas) and premultiplied alpha rounds on write.
+  for (let i = 0; i < da.length; i++) if (Math.abs(da[i] - db[i]) > 1) return false;
+  return true;
+}
+
+/**
+ * Dialogs with live preview write the original pixels back when nothing was
+ * changed, which bumps the version without changing content. Comparing the
+ * actual pixels tells those apart from a real edit.
+ */
+function samePixelContent(live: Layer, snapshot: Layer): boolean {
+  if (live.width !== snapshot.width || live.height !== snapshot.height) return false;
+  if (live.width * live.height > MAX_COMPARE_PIXELS) return false;
+  if (!!live.maskCanvas !== !!snapshot.maskCanvas || live.maskEnabled !== snapshot.maskEnabled) return false;
+  return canvasesMatch(live.canvas, snapshot.canvas) && canvasesMatch(live.maskCanvas, snapshot.maskCanvas);
+}
+
 export class HistoryManager {
   private entries: HistoryEntry[] = [];
   private currentIndex: number = -1;
@@ -119,7 +175,20 @@ export class HistoryManager {
     docWidth?: number,
     docHeight?: number,
     options?: PushStateOptions
-  ): void {
+  ): boolean {
+    // In-place edits that never bumped contentVersion would otherwise be
+    // mistaken for unchanged layers, and the new step would share the previous
+    // step's pixels (redo then restores the old image).
+    for (const layer of layers) layer.settlePixelWrites();
+
+    // A step that undo could not tell apart from the current one is noise:
+    // pressing OK in an untouched dialog used to add one. Checked before the
+    // redo branch is dropped, so a no-op never costs the user their redo.
+    const current = this.entries[this.currentIndex];
+    if (options?.skipIfUnchanged && current && this.isSameState(current, layers, activeLayerId, docWidth, docHeight, options)) {
+      return false;
+    }
+
     // Dropping the redo branch first frees its canvases before we allocate.
     if (this.currentIndex < this.entries.length - 1) {
       const discarded = this.entries.splice(this.currentIndex + 1);
@@ -193,6 +262,17 @@ export class HistoryManager {
       activeLayerId,
       docWidth,
       docHeight,
+      selection:
+        options?.selection ??
+        previous?.selection ?? {
+          type: null,
+          rect: null,
+          points: [],
+          active: false,
+          maskData: null,
+          docWidth,
+          docHeight,
+        },
       patches: patches.size > 0 ? patches : undefined,
       estimatedBytes: newBytes,
     };
@@ -200,6 +280,37 @@ export class HistoryManager {
     this.entries.push(entry);
     this.currentIndex = this.entries.length - 1;
     this.enforceLimits();
+    return true;
+  }
+
+  /**
+   * Whether restoring `entry` would reproduce exactly the given state: same
+   * layers (order, properties, pixels), active layer, size and selection.
+   * Anything uncertain, such as a patched snapshot, counts as a change.
+   */
+  private isSameState(
+    entry: HistoryEntry,
+    layers: Layer[],
+    activeLayerId: string,
+    docWidth: number | undefined,
+    docHeight: number | undefined,
+    options: PushStateOptions | undefined
+  ): boolean {
+    if (options?.beforePixels?.size) return false;
+    if (entry.activeLayerId !== activeLayerId) return false;
+    if ((docWidth ?? entry.docWidth) !== entry.docWidth) return false;
+    if ((docHeight ?? entry.docHeight) !== entry.docHeight) return false;
+    if (entry.layers.length !== layers.length) return false;
+    for (let i = 0; i < layers.length; i++) {
+      const live = layers[i];
+      const snapshot = entry.layers[i];
+      if (snapshot.id !== live.id) return false;
+      if (entry.patches?.has(live.id)) return false;
+      if (!live.hasSamePixelsAs(snapshot) && !samePixelContent(live, snapshot)) return false;
+      if (live.propertySignature() !== snapshot.propertySignature()) return false;
+    }
+    if (options?.selection && !sameSelection(options.selection, entry.selection)) return false;
+    return true;
   }
 
   /**

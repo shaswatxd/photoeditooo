@@ -13,8 +13,9 @@ import {
 } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { loadGoogleFont } from '../../utils/fontLoader';
-import { layoutCurvedText } from '../../utils/textLayout';
+import { layoutCurvedText, layoutWarpedText } from '../../utils/textLayout';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
+import { TextWarpStyle } from '../../types/editor';
 
 export const TextEditorModal: React.FC = () => {
   const { modalOpen, openModal, layers, editingTextLayerId, activeLayerId, updateTextLayer } =
@@ -31,6 +32,9 @@ export const TextEditorModal: React.FC = () => {
   const [align, setAlign] = useState<'left' | 'center' | 'right'>('left');
   const [lineHeight, setLineHeight] = useState(45);
   const [curve, setCurve] = useState(0);
+  const [warpStyle, setWarpStyle] = useState<TextWarpStyle>('none');
+  const [warpBend, setWarpBend] = useState(30);
+  const [warpDistortH, setWarpDistortH] = useState(0);
 
   // Stroke / Outline
   const [strokeEnabled, setStrokeEnabled] = useState(false);
@@ -77,6 +81,9 @@ export const TextEditorModal: React.FC = () => {
       setAlign(td.align || 'left');
       setLineHeight(td.lineHeight || Math.round((td.fontSize || 36) * 1.25));
       setCurve(td.curve ?? 0);
+      setWarpStyle(td.warpStyle || (td.curve ? 'arc' : 'none'));
+      setWarpBend(td.warpBend ?? (td.curve || 30));
+      setWarpDistortH(td.warpDistortH ?? 0);
 
       // Stroke
       const sWidth = td.strokeWidth ?? 0;
@@ -141,7 +148,58 @@ export const TextEditorModal: React.FC = () => {
 
     const startY = 16 / scale;
 
-    if (curve !== 0) {
+    if (warpStyle !== 'none') {
+      const singleLine = (text || 'Sample Text').replace(/\n/g, ' ');
+      const chars = Array.from(singleLine);
+      const widths = chars.map((ch) => ctx.measureText(ch).width);
+      const glyphs = layoutWarpedText(
+        chars,
+        widths,
+        warpStyle,
+        warpBend,
+        warpDistortH,
+        0,
+        canvas.width / 2 / scale,
+        startY + fontSize * 0.65,
+        fontSize
+      );
+
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      if (hasSt) {
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.miterLimit = 2;
+        for (const glyph of glyphs) {
+          ctx.save();
+          ctx.translate(glyph.x, glyph.y);
+          ctx.rotate(glyph.rotation);
+          if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+            ctx.scale(glyph.scaleX, glyph.scaleY);
+          }
+          ctx.strokeText(glyph.char, -glyph.width / 2, 0);
+          ctx.restore();
+        }
+      }
+
+      if (hasSt && hasSh) {
+        ctx.shadowColor = 'transparent';
+      }
+
+      for (const glyph of glyphs) {
+        ctx.save();
+        ctx.translate(glyph.x, glyph.y);
+        ctx.rotate(glyph.rotation);
+        if (glyph.scaleX !== 1 || glyph.scaleY !== 1) {
+          ctx.scale(glyph.scaleX, glyph.scaleY);
+        }
+        ctx.fillText(glyph.char, -glyph.width / 2, 0);
+        ctx.restore();
+      }
+    } else if (curve !== 0) {
       const curvedText = (text || 'Sample Text').replace(/\n/g, ' ');
       const chars = Array.from(curvedText);
       const widths = chars.map((ch) => ctx.measureText(ch).width);
@@ -216,6 +274,9 @@ export const TextEditorModal: React.FC = () => {
     fontSize,
     color,
     bold,
+    warpStyle,
+    warpBend,
+    warpDistortH,
     italic,
     align,
     lineHeight,
@@ -243,7 +304,10 @@ export const TextEditorModal: React.FC = () => {
       italic,
       align,
       lineHeight,
-      curve,
+      curve: warpStyle === 'none' ? curve : 0,
+      warpStyle: warpStyle !== 'none' ? warpStyle : undefined,
+      warpBend: warpStyle !== 'none' ? warpBend : undefined,
+      warpDistortH: warpStyle !== 'none' ? warpDistortH : undefined,
       strokeColor: strokeEnabled ? strokeColor : undefined,
       strokeWidth: strokeEnabled ? strokeWidth : 0,
       shadowColor: shadowEnabled ? shadowColor : undefined,
@@ -325,12 +389,12 @@ export const TextEditorModal: React.FC = () => {
       className="fixed inset-0 bg-black/60 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150"
       onKeyDown={handleKeyDown}
     >
-      <div className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
+      <div role="dialog" aria-modal="true" aria-label="Edit text" className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Type size={16} className="text-pea-accent" />
-            <h2 className="text-sm font-semibold text-pea-bright">Typography &amp; Text Effects</h2>
+            <h2 className="text-sm font-semibold text-pea-bright">Typography &amp; text effects</h2>
           </div>
           <button
             onClick={() => openModal(null)}
@@ -344,9 +408,9 @@ export const TextEditorModal: React.FC = () => {
         <div className="p-4 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
           {/* Textarea */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-pea-text/80 flex items-center justify-between">
-              <span>Text Content (Supports Multi-line)</span>
-              <span className="text-[10px] text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
+            <label className="text-ui-xs font-semibold text-pea-text/80 flex items-center justify-between">
+              <span>Text content (supports multi-line)</span>
+              <span className="text-ui-xs text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
             </label>
             <textarea
               autoFocus
@@ -360,23 +424,23 @@ export const TextEditorModal: React.FC = () => {
 
           {/* Quick Creator Presets */}
           <div className="space-y-1">
-            <div className="flex items-center space-x-1.5 text-[11px] font-semibold text-pea-text/80">
+            <div className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-text/80">
               <Sparkles size={12} className="text-amber-400" />
-              <span>1-Click Style Presets</span>
+              <span>Style presets</span>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'clean', label: 'Clean Standard' },
-                { id: 'youtube', label: '🎬 YouTube Bold' },
-                { id: 'neon', label: '⚡ Cyber Neon' },
-                { id: 'retro', label: '🌴 Retro Pop' },
-                { id: 'luxury', label: '✨ Luxury Gold' },
+                { id: 'clean', label: 'Plain' },
+                { id: 'youtube', label: 'Bold' },
+                { id: 'neon', label: 'Neon' },
+                { id: 'retro', label: 'Retro' },
+                { id: 'luxury', label: 'Serif' },
               ].map((p) => (
                 <button
                   key={p.id}
                   type="button"
-                  onClick={() => applyPreset(p.id as any)}
-                  className="px-2.5 py-1 text-[11px] bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-xs text-pea-text hover:text-white transition-colors cursor-pointer"
+                  onClick={() => applyPreset(p.id as Parameters<typeof applyPreset>[0])}
+                  className="px-2.5 py-1 text-ui-xs bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-xs text-pea-text hover:text-white transition-colors cursor-pointer"
                 >
                   {p.label}
                 </button>
@@ -388,14 +452,14 @@ export const TextEditorModal: React.FC = () => {
           <div className="grid grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
             {/* Font Family (Visual Picker) */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
-              <label className="text-[11px] text-pea-text/70 block">Font Family (Google Web Fonts)</label>
+              <label className="text-ui-xs text-pea-text/70 block">Font family (Google web fonts)</label>
               <FontPickerDropdown value={fontFamily} onChange={(val) => setFontFamily(val)} />
             </div>
 
             {/* Font Size */}
             <div className="space-y-1 col-span-2 sm:col-span-1">
-              <div className="flex justify-between items-center text-[11px] text-pea-text/70">
-                <span>Font Size</span>
+              <div className="flex justify-between items-center text-ui-xs text-pea-text/70">
+                <span>Font size</span>
                 <span className="font-mono text-pea-bright">{fontSize}px</span>
               </div>
               <div className="flex items-center space-x-2">
@@ -428,7 +492,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Formatting: Bold, Italic & Alignment */}
             <div className="space-y-1">
-              <label className="text-[11px] text-pea-text/70 block">Font Style &amp; Alignment</label>
+              <label className="text-ui-xs text-pea-text/70 block">Font style &amp; alignment</label>
               <div className="flex items-center space-x-1">
                 <button
                   type="button"
@@ -458,7 +522,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlign('left')}
-                  title="Align Left"
+                  title="Align left"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'left'
                       ? 'bg-pea-accent text-white border-pea-accent'
@@ -470,7 +534,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlign('center')}
-                  title="Align Center"
+                  title="Align center"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'center'
                       ? 'bg-pea-accent text-white border-pea-accent'
@@ -482,7 +546,7 @@ export const TextEditorModal: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setAlign('right')}
-                  title="Align Right"
+                  title="Align right"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'right'
                       ? 'bg-pea-accent text-white border-pea-accent'
@@ -496,7 +560,7 @@ export const TextEditorModal: React.FC = () => {
 
             {/* Text Color & Line Height */}
             <div className="space-y-1">
-              <label className="text-[11px] text-pea-text/70 block">Text Fill Color &amp; Spacing</label>
+              <label className="text-ui-xs text-pea-text/70 block">Text fill color &amp; spacing</label>
               <div className="flex items-center space-x-2">
                 <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-2 py-0.5">
                   <input
@@ -508,7 +572,7 @@ export const TextEditorModal: React.FC = () => {
                   <span className="font-mono text-xs uppercase text-pea-bright">{color}</span>
                 </div>
                 <div className="flex items-center space-x-1 flex-1">
-                  <span className="text-[10px] text-pea-text/60">Line:</span>
+                  <span className="text-ui-xs text-pea-text/60">Line:</span>
                   <input
                     type="number"
                     min="10"
@@ -517,31 +581,109 @@ export const TextEditorModal: React.FC = () => {
                     onChange={(e) => setLineHeight(Number(e.target.value))}
                     className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                   />
-                  <span className="text-[10px] text-pea-text/50">px</span>
+                  <span className="text-ui-xs text-pea-text/50">px</span>
                 </div>
               </div>
 
-              {/* Curved text */}
-              <div className="flex items-center space-x-2 pt-1">
-                <span className="text-[10px] text-pea-text/60 w-10">Curve:</span>
-                <input
-                  type="range"
-                  min={-100}
-                  max={100}
-                  step={1}
-                  value={curve}
-                  onChange={(e) => setCurve(Number(e.target.value))}
-                  aria-label="Text curve"
-                  className="flex-1 accent-pea-accent cursor-pointer"
-                />
-                <span className="font-mono text-[10px] text-pea-bright w-8 text-right">{curve}</span>
-                <button
-                  type="button"
-                  onClick={() => setCurve(0)}
-                  className="text-[10px] px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
-                >
-                  Reset
-                </button>
+              {/* Text Warp & Curved Path Studio */}
+              <div className="pt-2 border-t border-pea-border/50 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-ui-xs text-pea-text/70 font-semibold">
+                    Text warp &amp; deformation
+                  </span>
+                  {warpStyle !== 'none' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWarpStyle('none');
+                        setCurve(0);
+                      }}
+                      className="text-ui-xs text-pea-accent hover:underline cursor-pointer"
+                    >
+                      Reset to straight
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap gap-1">
+                  {[
+                    { id: 'none', label: 'Straight' },
+                    { id: 'arc', label: 'Arc' },
+                    { id: 'arch', label: 'Arch' },
+                    { id: 'bulge', label: 'Bulge' },
+                    { id: 'wave', label: 'Wave' },
+                    { id: 'flag', label: 'Flag' },
+                    { id: 'circle', label: 'Circle (badge)' },
+                    { id: 'fisheye', label: 'Fisheye' },
+                  ].map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setWarpStyle(w.id as Parameters<typeof setWarpStyle>[0])}
+                      className={`px-2 py-0.5 rounded-2xs text-ui-xs border transition-colors cursor-pointer ${
+                        warpStyle === w.id
+                          ? 'bg-pea-accent text-white border-pea-accent font-medium'
+                          : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
+                      }`}
+                    >
+                      {w.label}
+                    </button>
+                  ))}
+                </div>
+
+                {warpStyle !== 'none' ? (
+                  <div className="space-y-1.5 pt-1">
+                    <div className="flex items-center space-x-2">
+                      <span className="text-ui-xs text-pea-text/60 w-12">Bend:</span>
+                      <input
+                        type="range"
+                        min={-100}
+                        max={100}
+                        step={1}
+                        value={warpBend}
+                        onChange={(e) => setWarpBend(Number(e.target.value))}
+                        className="flex-1 accent-pea-accent cursor-pointer"
+                      />
+                      <span className="font-mono text-ui-xs text-pea-bright w-8 text-right">{warpBend}%</span>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <span className="text-ui-xs text-pea-text/60 w-12">Distort:</span>
+                      <input
+                        type="range"
+                        min={-100}
+                        max={100}
+                        step={1}
+                        value={warpDistortH}
+                        onChange={(e) => setWarpDistortH(Number(e.target.value))}
+                        className="flex-1 accent-pea-accent cursor-pointer"
+                      />
+                      <span className="font-mono text-ui-xs text-pea-bright w-8 text-right">{warpDistortH}%</span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center space-x-2 pt-0.5">
+                    <span className="text-ui-xs text-pea-text/60 w-12">Curve:</span>
+                    <input
+                      type="range"
+                      min={-100}
+                      max={100}
+                      step={1}
+                      value={curve}
+                      onChange={(e) => setCurve(Number(e.target.value))}
+                      aria-label="Text curve"
+                      className="flex-1 accent-pea-accent cursor-pointer"
+                    />
+                    <span className="font-mono text-ui-xs text-pea-bright w-8 text-right">{curve}</span>
+                    <button
+                      type="button"
+                      onClick={() => setCurve(0)}
+                      className="text-ui-xs px-1.5 py-0.5 rounded-xs border border-pea-border text-pea-text/70 hover:text-pea-bright hover:border-pea-accent transition-colors cursor-pointer"
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -551,24 +693,24 @@ export const TextEditorModal: React.FC = () => {
             {/* Outline / Stroke Section */}
             <div className="bg-pea-darker/60 p-3 rounded border border-pea-border/60 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
+                <label className="text-ui-xs font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={strokeEnabled}
                     onChange={(e) => setStrokeEnabled(e.target.checked)}
                     className="accent-pea-accent rounded"
                   />
-                  <span>Text Stroke (Outline)</span>
+                  <span>Text stroke (outline)</span>
                 </label>
                 {strokeEnabled && (
-                  <span className="text-[10px] font-mono text-sky-400">{strokeWidth}px</span>
+                  <span className="text-ui-xs font-mono text-sky-400">{strokeWidth}px</span>
                 )}
               </div>
 
               {strokeEnabled && (
                 <div className="space-y-2 pt-1 border-t border-pea-border/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-pea-text/70">Outline Color:</span>
+                    <span className="text-ui-xs text-pea-text/70">Outline color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
                       <input
                         type="color"
@@ -576,14 +718,14 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setStrokeColor(e.target.value)}
                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
                       />
-                      <span className="font-mono text-[10px] uppercase text-pea-bright">
+                      <span className="font-mono text-ui-xs uppercase text-pea-bright">
                         {strokeColor}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] text-pea-text/70 w-10">Width:</span>
+                    <span className="text-ui-xs text-pea-text/70 w-10">Width:</span>
                     <input
                       type="range"
                       min={1}
@@ -600,24 +742,24 @@ export const TextEditorModal: React.FC = () => {
             {/* Drop Shadow / Glow Section */}
             <div className="bg-pea-darker/60 p-3 rounded border border-pea-border/60 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
+                <label className="text-ui-xs font-semibold text-pea-text/90 flex items-center space-x-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={shadowEnabled}
                     onChange={(e) => setShadowEnabled(e.target.checked)}
                     className="accent-pea-accent rounded"
                   />
-                  <span>Drop Shadow / Glow</span>
+                  <span>Drop shadow / glow</span>
                 </label>
                 {shadowEnabled && (
-                  <span className="text-[10px] font-mono text-sky-400">{shadowBlur}px blur</span>
+                  <span className="text-ui-xs font-mono text-sky-400">{shadowBlur}px blur</span>
                 )}
               </div>
 
               {shadowEnabled && (
                 <div className="space-y-2 pt-1 border-t border-pea-border/40">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] text-pea-text/70">Shadow Color:</span>
+                    <span className="text-ui-xs text-pea-text/70">Shadow color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
                       <input
                         type="color"
@@ -625,14 +767,14 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setShadowColor(e.target.value)}
                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
                       />
-                      <span className="font-mono text-[10px] uppercase text-pea-bright">
+                      <span className="font-mono text-ui-xs uppercase text-pea-bright">
                         {shadowColor}
                       </span>
                     </div>
                   </div>
 
                   <div className="flex items-center space-x-2">
-                    <span className="text-[10px] text-pea-text/70 w-10">Blur:</span>
+                    <span className="text-ui-xs text-pea-text/70 w-10">Blur:</span>
                     <input
                       type="range"
                       min={0}
@@ -645,25 +787,25 @@ export const TextEditorModal: React.FC = () => {
 
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex items-center space-x-1">
-                      <span className="text-[10px] text-pea-text/70">Offset X:</span>
+                      <span className="text-ui-xs text-pea-text/70">Offset X:</span>
                       <input
                         type="number"
                         min={-30}
                         max={30}
                         value={shadowOffsetX}
                         onChange={(e) => setShadowOffsetX(Number(e.target.value))}
-                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-[10px] text-right"
+                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-ui-xs text-right"
                       />
                     </div>
                     <div className="flex items-center space-x-1">
-                      <span className="text-[10px] text-pea-text/70">Offset Y:</span>
+                      <span className="text-ui-xs text-pea-text/70">Offset Y:</span>
                       <input
                         type="number"
                         min={-30}
                         max={30}
                         value={shadowOffsetY}
                         onChange={(e) => setShadowOffsetY(Number(e.target.value))}
-                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-[10px] text-right"
+                        className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-ui-xs text-right"
                       />
                     </div>
                   </div>
@@ -674,7 +816,7 @@ export const TextEditorModal: React.FC = () => {
 
           {/* Live Preview Canvas */}
           <div className="space-y-1">
-            <label className="text-[11px] font-semibold text-pea-text/80 block">Live Typography Preview</label>
+            <label className="text-ui-xs font-semibold text-pea-text/80 block">Preview</label>
             <div className="border border-pea-border rounded bg-pea-darkest p-1 overflow-hidden flex items-center justify-center">
               <canvas
                 ref={previewCanvasRef}
@@ -699,23 +841,23 @@ export const TextEditorModal: React.FC = () => {
             title="Convert vector text layer to raster pixels"
             className="text-xs text-pea-text/70 hover:text-amber-400 transition-colors cursor-pointer"
           >
-            Rasterize Type
+            Rasterize type
           </button>
           <div className="flex items-center space-x-2">
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-3 py-1.5 text-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded transition-colors cursor-pointer"
+              className="dlg-btn"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="flex items-center space-x-1.5 px-4 py-1.5 bg-pea-accent hover:bg-pea-accent-hover text-white text-xs font-semibold rounded shadow-sm transition-colors cursor-pointer"
+              className="dlg-btn dlg-btn-primary"
             >
               <Check size={14} />
-              <span>Apply Changes</span>
+              <span>Apply changes</span>
             </button>
           </div>
         </div>

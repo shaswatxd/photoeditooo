@@ -1,3 +1,4 @@
+import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -26,7 +27,8 @@ export const LevelsModal: React.FC = () => {
 
   // Initialize and compute histogram when modal opens
   useEffect(() => {
-    if (modalOpen === 'levels' && activeLayer) {
+    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
+    if (modalOpen === 'levels' && layer) {
       setInBlack(0);
       setInGamma(1.0);
       setInWhite(255);
@@ -34,7 +36,7 @@ export const LevelsModal: React.FC = () => {
       setOutWhite(255);
       setPreview(true);
 
-      const orig = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
       const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
       origDataRef.current = copy;
 
@@ -121,7 +123,7 @@ export const LevelsModal: React.FC = () => {
 
     Adjustments.applyLevels(working, inBlack, inGamma, inWhite, outBlack, outWhite);
 
-    activeLayer.ctx.putImageData(working, 0, 0);
+    putWithinSelection(activeLayer, origDataRef.current!, working);
     useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
   }, [inBlack, inGamma, inWhite, outBlack, outWhite, preview, activeLayer, modalOpen]);
 
@@ -135,7 +137,7 @@ export const LevelsModal: React.FC = () => {
 
   const handleApply = useCallback(() => {
     if (!activeLayer) return;
-    pushHistory('Apply Levels');
+    pushHistory('Apply levels');
     origDataRef.current = null;
     openModal(null);
   }, [activeLayer, pushHistory, openModal]);
@@ -202,10 +204,10 @@ export const LevelsModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[440px] max-h-[92dvh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs animate-fade-in">
+      <div role="dialog" aria-modal="true" aria-label="Levels" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[440px] max-h-[92dvh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs animate-fade-in">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-semibold text-pea-bright text-xs">Levels (Ctrl+L)</span>
+          <span className="font-semibold text-pea-bright text-xs">Levels</span>
           <button
             onClick={handleCancel}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
@@ -218,20 +220,20 @@ export const LevelsModal: React.FC = () => {
         <div className="p-4 space-y-4">
           {/* Histogram Canvas */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between text-[11px] text-pea-text/80">
+            <div className="flex items-center justify-between text-ui-xs text-pea-text/80">
               <span>Channel: RGB</span>
               <div className="space-x-1.5">
                 <button
                   type="button"
                   onClick={handleAutoLevels}
-                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-[10px] cursor-pointer"
+                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-ui-xs cursor-pointer"
                 >
-                  Auto Levels
+                  Auto levels
                 </button>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-[10px] inline-flex items-center space-x-1 cursor-pointer"
+                  className="px-2 py-0.5 bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright rounded-2xs text-ui-xs inline-flex items-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw size={10} />
                   <span>Reset</span>
@@ -251,9 +253,9 @@ export const LevelsModal: React.FC = () => {
 
           {/* Input Levels (Black, Gamma, White) */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-[11px] font-medium text-pea-bright">
-              <span>Input Levels</span>
-              <div className="flex space-x-2 font-mono text-[11px]">
+            <div className="flex items-center justify-between text-ui-xs font-medium text-pea-bright">
+              <span>Input levels</span>
+              <div className="flex space-x-2 font-mono text-ui-xs">
                 <input
                   type="number"
                   min="0"
@@ -314,9 +316,9 @@ export const LevelsModal: React.FC = () => {
 
           {/* Output Levels (Black, White) */}
           <div className="space-y-2 pt-2 border-t border-pea-border/50">
-            <div className="flex items-center justify-between text-[11px] font-medium text-pea-bright">
-              <span>Output Levels</span>
-              <div className="flex space-x-2 font-mono text-[11px]">
+            <div className="flex items-center justify-between text-ui-xs font-medium text-pea-bright">
+              <span>Output levels</span>
+              <div className="flex space-x-2 font-mono text-ui-xs">
                 <input
                   type="number"
                   min="0"
@@ -357,7 +359,7 @@ export const LevelsModal: React.FC = () => {
           </div>
 
           {/* Live Preview Toggle */}
-          <label className="flex items-center space-x-2 text-[11px] cursor-pointer pt-1">
+          <label className="flex items-center space-x-2 text-ui-xs cursor-pointer pt-1">
             <input
               type="checkbox"
               checked={preview}
@@ -372,16 +374,16 @@ export const LevelsModal: React.FC = () => {
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
           <button
             onClick={handleCancel}
-            className="px-3.5 py-1.5 text-xs text-pea-text hover:bg-pea-hover cursor-pointer rounded-xs"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-1.5 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer rounded-xs flex items-center space-x-1"
+            className="dlg-btn dlg-btn-primary"
           >
             <Check size={13} />
-            <span>OK</span>
+            <span>Apply</span>
           </button>
         </div>
       </div>

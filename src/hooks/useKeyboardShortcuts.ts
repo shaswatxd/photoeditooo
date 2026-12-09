@@ -1,7 +1,30 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
+import { Adjustments } from '../core/filters/Adjustments';
+import { notify } from '../components/common/ToastContainer';
 
-export function useKeyboardShortcuts() {
+export interface FileCommands {
+  save: () => void;
+  open: () => void;
+}
+
+/** In-place pixel edit of the active layer, as one history step. */
+function filterActiveLayer(label: string, apply: (data: ImageData) => void): void {
+  const store = useEditorStore.getState();
+  const layer = store.layers.find((l) => l.id === store.activeLayerId);
+  if (!layer || layer.locked) return;
+  const data = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+  apply(data);
+  layer.ctx.putImageData(data, 0, 0);
+  useEditorStore.setState({ layers: [...store.layers] });
+  useEditorStore.getState().pushHistory(`Filter: ${label}`);
+}
+
+export function useKeyboardShortcuts(fileCommands: FileCommands) {
+  // The listener is bound once; the ref keeps it calling the latest handlers.
+  const commands = useRef(fileCommands);
+  commands.current = fileCommands;
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Ignore if user is typing in an input or textarea
@@ -15,6 +38,11 @@ export function useKeyboardShortcuts() {
       const store = useEditorStore.getState();
       const isCtrl = e.ctrlKey || e.metaKey;
 
+      // An open dialog owns the keyboard. Editor shortcuts used to keep running
+      // behind it: Escape cleared the selection Select and Mask was refining,
+      // Ctrl+Z undid steps the dialog was previewing on top of.
+      if (store.modalOpen) return;
+
       // Undo / Redo
       if (isCtrl && (e.key === 'z' || e.key === 'Z')) {
         e.preventDefault();
@@ -23,6 +51,98 @@ export function useKeyboardShortcuts() {
         } else {
           store.undo();
         }
+        return;
+      }
+
+      const key = e.key.toLowerCase();
+
+      // Open (Ctrl+O)
+      if (isCtrl && key === 'o') {
+        e.preventDefault();
+        commands.current.open();
+        return;
+      }
+
+      // Save Project (Ctrl+S) & Export As (Ctrl+Shift+S). Always swallow the
+      // browser's "save page" dialog.
+      if (isCtrl && key === 's') {
+        e.preventDefault();
+        if (!store.hasDocument) return;
+        if (e.shiftKey) store.openModal('export-as');
+        else commands.current.save();
+        return;
+      }
+
+      // Select All (Ctrl+A)
+      if (isCtrl && key === 'a') {
+        e.preventDefault();
+        if (store.hasDocument) {
+          store.selectionMask.selectAll(store.document.width, store.document.height);
+          useEditorStore.setState({ selectionMask: store.selectionMask });
+          store.pushHistory('Select all');
+        }
+        return;
+      }
+
+      // New Layer (Shift+Ctrl+N), checked before New Project
+      if (isCtrl && e.shiftKey && key === 'n') {
+        e.preventDefault();
+        if (store.hasDocument) store.addLayer();
+        return;
+      }
+
+      // Adjustments (Ctrl+U) & Desaturate (Ctrl+Shift+U)
+      if (isCtrl && key === 'u') {
+        e.preventDefault();
+        if (!store.hasDocument) return;
+        if (e.shiftKey) filterActiveLayer('Grayscale', (d) => Adjustments.applyGrayscale(d));
+        else store.openModal('adjustments');
+        return;
+      }
+
+      // Invert Colors (Ctrl+I)
+      if (isCtrl && !e.shiftKey && !e.altKey && key === 'i') {
+        e.preventDefault();
+        filterActiveLayer('Invert', (d) => Adjustments.applyInvert(d));
+        return;
+      }
+
+      // Select Subject (Alt+Shift+S)
+      if (!isCtrl && e.altKey && e.shiftKey && e.code === 'KeyS') {
+        e.preventDefault();
+        if (store.hasDocument && !store.aiBusy) {
+          void store.selectSubject().then((ok) => {
+            if (ok) notify('Subject selected', 'success');
+            else notify('No clear subject found to select', 'warn');
+          });
+        }
+        return;
+      }
+
+      // Feather Selection (Shift+F6)
+      if (e.shiftKey && e.key === 'F6') {
+        e.preventDefault();
+        if (!store.selectionMask.hasSelection()) return;
+        store.openPromptModal({
+          title: 'Feather Selection',
+          label: 'Feather radius in pixels (1 - 50):',
+          defaultValue: '5',
+          confirmText: 'Feather',
+          onConfirm: (val) => {
+            const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
+            store.selectionMask.feather(px, store.document.width, store.document.height);
+            useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
+            store.pushHistory(`Feather selection (${px}px)`);
+          },
+        });
+        return;
+      }
+
+      // Actual Pixels (Ctrl+1)
+      if (isCtrl && e.key === '1') {
+        e.preventDefault();
+        store.setZoom(1);
+        store.setPan({ x: 0, y: 0 });
         return;
       }
 
@@ -65,7 +185,7 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Channel Selection (Photoshop / Photopea Standard: Ctrl+2 RGB, Ctrl+3 Red, Ctrl+4 Green, Ctrl+5 Blue)
+      // Channel Selection (Ctrl+2 RGB, Ctrl+3 Red, Ctrl+4 Green, Ctrl+5 Blue)
       if (isCtrl && ['2', '3', '4', '5'].includes(e.key)) {
         e.preventDefault();
         if (e.key === '2') store.setActiveChannel('rgb');
@@ -118,16 +238,18 @@ export function useKeyboardShortcuts() {
         if (store.hasDocument) {
           store.selectionMask.invert(store.document.width, store.document.height);
           useEditorStore.setState({ selectionMask: store.selectionMask });
-          store.pushHistory('Inverse Selection');
+          store.pushHistory('Inverse selection');
         }
         return;
       }
 
-      // Merge Visible (Shift+Ctrl+E) vs Merge Down (Ctrl+E)
+      // Merge Visible (Shift+Ctrl+E) vs Merge Selected / Merge Down (Ctrl+E)
       if (isCtrl && (e.key === 'e' || e.key === 'E')) {
         e.preventDefault();
         if (e.shiftKey) {
           store.mergeVisibleLayers();
+        } else if (store.selectedLayerIds.length > 1) {
+          store.mergeSelectedLayers();
         } else if (store.activeLayerId) {
           store.mergeDown(store.activeLayerId);
         }
@@ -185,7 +307,7 @@ export function useKeyboardShortcuts() {
       // Deselect (Ctrl+D)
       if (isCtrl && (e.key === 'd' || e.key === 'D')) {
         e.preventDefault();
-        store.selectionMask.clear();
+        store.deselect();
         return;
       }
 
@@ -219,7 +341,8 @@ export function useKeyboardShortcuts() {
       // Liquify & Warp (Shift+Ctrl+X)
       if (isCtrl && e.shiftKey && (e.key === 'x' || e.key === 'X')) {
         e.preventDefault();
-        if (store.hasDocument && store.activeLayerId) {
+        const layer = store.layers.find((l) => l.id === store.activeLayerId);
+        if (store.hasDocument && layer && !layer.locked) {
           store.openModal('liquify');
         }
         return;
@@ -264,7 +387,7 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Toggle Before / After Split View (\ - backslash, Lightroom/Photoshop standard)
+      // Toggle Before / After Split View (\ - backslash)
       if (e.key === '\\' && !isCtrl && !e.altKey && !e.metaKey) {
         if (store.hasDocument) {
           e.preventDefault();
@@ -321,7 +444,7 @@ export function useKeyboardShortcuts() {
         }
         if (store.selectionMask.hasSelection()) {
           e.preventDefault();
-          store.selectionMask.clear();
+          store.deselect();
           return;
         }
       }
@@ -338,12 +461,19 @@ export function useKeyboardShortcuts() {
         return;
       }
 
-      // Delete / Backspace (Clear Selection Content or Layer)
+      // Delete / Backspace (Delete Selected Layers when multi-selected without a pixel selection, else Clear)
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.preventDefault();
-        store.clearSelectionContent();
+        if (!store.selectionMask.hasSelection() && store.selectedLayerIds.length > 1) {
+          store.deleteSelectedLayers();
+        } else {
+          store.clearSelectionContent();
+        }
         return;
       }
+
+      // Unhandled Ctrl/Alt combinations (Ctrl+C, Ctrl+V, ...) are not tool keys.
+      if (isCtrl || e.altKey) return;
 
       // Tool Hotkeys
       switch (e.key.toLowerCase()) {

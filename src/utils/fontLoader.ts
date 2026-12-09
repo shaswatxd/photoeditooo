@@ -1,3 +1,5 @@
+import { isCustomFont, restoreCustomFonts } from './customFonts';
+
 export type FontCategory = 'all' | 'display' | 'sans' | 'serif' | 'handwriting' | 'monospace';
 
 export interface FontOption {
@@ -135,6 +137,10 @@ export function preloadPopularFonts(): void {
 export function loadGoogleFont(fontFamilyName: string): Promise<boolean> {
   // Extract clean font name (e.g. '"Playfair Display", serif' -> 'Playfair Display')
   const cleanName = fontFamilyName.split(',')[0].replace(/['"]/g, '').trim();
+
+  // Uploaded fonts are local: never ask Google Fonts for their names.
+  if (isCustomFont(cleanName)) return Promise.resolve(true);
+  void restoreCustomFonts();
 
   // Skip standard local/system fonts
   const systemFonts = [

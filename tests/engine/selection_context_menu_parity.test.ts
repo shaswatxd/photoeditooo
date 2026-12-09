@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { SelectionMask } from '../../src/core/SelectionMask';
 import { useEditorStore } from '../../src/store/useEditorStore';
 
-describe('Photopea Selection Operations & Context Menu Parity', () => {
+describe('Selection Operations & Context Menu', () => {
   it('should expand and contract selection bounds correctly', () => {
     const mask = new SelectionMask();
     mask.setRect(50, 50, 100, 100);

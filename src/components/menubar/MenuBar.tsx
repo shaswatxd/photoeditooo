@@ -2,11 +2,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
+import { autoEnhance } from '../../core/filters/autoEnhance';
+import { limitToSelection } from '../../core/filters/limitToSelection';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
+import { flipLayerPixels, rotateLayerPixelsCW, rotatedLayerOrigin } from '../../core/layerGeometry';
 import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
-import { notify } from '../common/ToastContainer';
+import { notify, notifyTrimResult } from '../common/ToastContainer';
+import { runWithProgress } from '../../store/useProgressStore';
+import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { Layers, Settings, Search } from 'lucide-react';
 
 interface MenuBarProps {
@@ -16,6 +21,8 @@ interface MenuBarProps {
     format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json' | 'tiff' | 'pdf'
   ) => void;
 }
+
+const PLATFORM_ORDER = ['instagram', 'tiktok', 'youtube', 'twitter', 'facebook', 'linkedin', ''];
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
@@ -61,48 +68,90 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
   const applyActiveLayerFilter = (name: string, filterFn: (imgData: ImageData) => void) => {
     if (!activeLayer || activeLayer.locked) return;
-    const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-    filterFn(imgData);
-    activeLayer.ctx.putImageData(imgData, 0, 0);
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Filter: ${name}`);
+    void runWithProgress(
+      {
+        label: `Applying ${name}`,
+        detail: 'Reading layer pixels…',
+        percent: 18,
+        completeDetail: `${name} applied`,
+      },
+      async ({ report, reportAndYield }) => {
+        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+        await reportAndYield(52, `Processing ${name}…`);
+        const { selectionMask, document: doc } = useEditorStore.getState();
+        const before = selectionMask.hasSelection() ? imgData.data.slice() : null;
+        filterFn(imgData);
+        if (before) {
+          const mask = selectionMask.getMaskData(doc.width, doc.height);
+          limitToSelection(before, imgData.data, activeLayer, mask, doc.width, doc.height);
+        }
+        report(88, 'Updating canvas…');
+        activeLayer.ctx.putImageData(imgData, 0, 0);
+        useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+        useEditorStore.getState().pushHistory(`Filter: ${name}`);
+      }
+    );
   };
 
   /** Red-eye fix for the active layer, limited to the selection when there is one. */
   const applyRedEyeRemoval = () => {
     if (!activeLayer || activeLayer.locked) return;
 
-    const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-    const mask = store.selectionMask;
-    const useMask = Boolean(mask && mask.hasSelection());
-    const fixed = Adjustments.applyRedEye(
-      imgData,
-      useMask ? (x, y) => mask.isInside(x + activeLayer.x, y + activeLayer.y) : undefined,
-      activeLayer.width
+    void runWithProgress(
+      {
+        label: 'Remove red eye',
+        detail: 'Scanning layer for red-eye pixels…',
+        percent: 20,
+        completeDetail: 'Red-eye scan complete',
+      },
+      async ({ report, reportAndYield }) => {
+        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
+        const mask = store.selectionMask;
+        const useMask = Boolean(mask && mask.hasSelection());
+        await reportAndYield(58, 'Correcting red-eye regions…');
+        const fixed = Adjustments.applyRedEye(
+          imgData,
+          useMask ? (x, y) => mask.isInside(x + activeLayer.x, y + activeLayer.y) : undefined,
+          activeLayer.width
+        );
+
+        if (fixed === 0) {
+          notify('No red-eye pixels found on this layer', 'info');
+          return;
+        }
+
+        report(90, 'Updating layer…');
+        activeLayer.ctx.putImageData(imgData, 0, 0);
+        activeLayer.invalidateRenderCache();
+        useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+        useEditorStore.getState().pushHistory(`Filter: Red eye removal (${fixed} px)`);
+        notify(`Red-eye removed from ${fixed.toLocaleString()} pixels`, 'success');
+      }
     );
-
-    if (fixed === 0) {
-      notify('No red-eye pixels found on this layer', 'info');
-      return;
-    }
-
-    activeLayer.ctx.putImageData(imgData, 0, 0);
-    activeLayer.invalidateRenderCache();
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Filter: Red Eye Removal (${fixed} px)`);
-    notify(`Red-eye removed from ${fixed.toLocaleString()} pixels`, 'success');
   };
 
   /** Scales the document into a social preset and downloads it. */
   const exportPreset = async (preset: (typeof SOCIAL_PRESETS)[number]) => {
     if (!store.hasDocument) return;
-    const ok = await ImageExporter.downloadPreset(
-      store.layers,
-      store.document.width,
-      store.document.height,
-      preset,
-      store.document.name.replace(/\.[^/.]+$/, ''),
-      'png'
+    const ok = await runWithProgress(
+      {
+        label: `Exporting ${preset.label}`,
+        detail: `Rendering ${preset.width}×${preset.height} PNG…`,
+        percent: 30,
+        completeDetail: 'Export complete',
+      },
+      async ({ report }) => {
+        const exported = await ImageExporter.downloadPreset(
+          store.layers,
+          store.document.width,
+          store.document.height,
+          preset,
+          store.document.name.replace(/\.[^/.]+$/, ''),
+          'png'
+        );
+        report(95, 'Starting download…');
+        return exported;
+      }
     );
     if (ok) {
       notify(`Exported ${preset.label} (${preset.width}×${preset.height})`, 'success');
@@ -111,156 +160,68 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     }
   };
 
+  // All four read the store fresh: a menu action that runs several steps would
+  // otherwise compute every step from the render-time snapshot.
   const flipActiveLayer = (direction: 'horizontal' | 'vertical') => {
-    if (!activeLayer || activeLayer.locked) return;
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = activeLayer.width;
-    tempCanvas.height = activeLayer.height;
-    const tempCtx = tempCanvas.getContext('2d');
-    if (!tempCtx) return;
-    tempCtx.drawImage(activeLayer.canvas, 0, 0);
-
-    activeLayer.ctx.save();
-    activeLayer.ctx.clearRect(0, 0, activeLayer.width, activeLayer.height);
-    if (direction === 'horizontal') {
-      activeLayer.ctx.translate(activeLayer.width, 0);
-      activeLayer.ctx.scale(-1, 1);
-    } else {
-      activeLayer.ctx.translate(0, activeLayer.height);
-      activeLayer.ctx.scale(1, -1);
-    }
-    activeLayer.ctx.drawImage(tempCanvas, 0, 0);
-    activeLayer.ctx.restore();
-
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Flip ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+    useEditorStore.getState().flipLayer(direction);
   };
 
-  const rotateActiveLayer90 = () => {
-    if (!activeLayer || activeLayer.locked) return;
-    const origW = activeLayer.width;
-    const origH = activeLayer.height;
-    const tempCanvas = document.createElement('canvas');
-    tempCanvas.width = origW;
-    tempCanvas.height = origH;
-    const tempCtx = tempCanvas.getContext('2d');
-    if (!tempCtx) return;
-    tempCtx.drawImage(activeLayer.canvas, 0, 0);
-
-    activeLayer.canvas.width = origH;
-    activeLayer.canvas.height = origW;
-    activeLayer.width = origH;
-    activeLayer.height = origW;
-
-    activeLayer.ctx.save();
-    activeLayer.ctx.translate(origH, 0);
-    activeLayer.ctx.rotate(Math.PI / 2);
-    activeLayer.ctx.drawImage(tempCanvas, 0, 0);
-    activeLayer.ctx.restore();
-
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory('Rotate 90° CW');
+  /** Turns the active layer clockwise by `quarterTurns` as one undo step. */
+  const rotateActiveLayer = (quarterTurns: 1 | 2 | 3) => {
+    const state = useEditorStore.getState();
+    const layer = state.layers.find((l) => l.id === state.activeLayerId);
+    if (!layer || layer.locked || layer.lockPixels) return;
+    for (let i = 0; i < quarterTurns; i++) rotateLayerPixelsCW(layer);
+    useEditorStore.setState({ layers: [...state.layers] });
+    state.pushHistory(quarterTurns === 2 ? 'Rotate 180°' : quarterTurns === 1 ? 'Rotate 90° CW' : 'Rotate 90° CCW');
   };
 
   const flipCanvas = (direction: 'horizontal' | 'vertical') => {
-    const docW = store.document.width;
-    const docH = store.document.height;
-
-    for (const l of store.layers) {
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = l.width;
-      tempCanvas.height = l.height;
-      const tCtx = tempCanvas.getContext('2d');
-      if (!tCtx) continue;
-      tCtx.drawImage(l.canvas, 0, 0);
-
-      l.ctx.save();
-      l.ctx.clearRect(0, 0, l.width, l.height);
-      if (direction === 'horizontal') {
-        l.ctx.translate(l.width, 0);
-        l.ctx.scale(-1, 1);
-        l.x = docW - (l.x + l.width);
-      } else {
-        l.ctx.translate(0, l.height);
-        l.ctx.scale(1, -1);
-        l.y = docH - (l.y + l.height);
-      }
-      l.ctx.drawImage(tempCanvas, 0, 0);
-      l.ctx.restore();
+    const state = useEditorStore.getState();
+    const { width: docW, height: docH } = state.document;
+    for (const l of state.layers) {
+      flipLayerPixels(l, direction);
+      if (direction === 'horizontal') l.x = docW - (l.x + l.width);
+      else l.y = docH - (l.y + l.height);
     }
-
-    useEditorStore.setState({ layers: [...store.layers] });
-    store.pushHistory(`Flip Canvas ${direction === 'horizontal' ? 'Horizontal' : 'Vertical'}`);
+    useEditorStore.setState({ layers: [...state.layers] });
+    state.pushHistory(`Flip canvas ${direction === 'horizontal' ? 'horizontal' : 'vertical'}`);
   };
 
-  const rotateCanvas90 = (clockwise = true) => {
-    const oldW = store.document.width;
-    const oldH = store.document.height;
-    const newW = oldH;
-    const newH = oldW;
-
-    for (const l of store.layers) {
-      const origW = l.width;
-      const origH = l.height;
-      const tempCanvas = document.createElement('canvas');
-      tempCanvas.width = origW;
-      tempCanvas.height = origH;
-      const tCtx = tempCanvas.getContext('2d');
-      if (!tCtx) continue;
-      tCtx.drawImage(l.canvas, 0, 0);
-
-      l.canvas.width = origH;
-      l.canvas.height = origW;
-      l.width = origH;
-      l.height = origW;
-
-      l.ctx.save();
-      if (clockwise) {
-        l.ctx.translate(origH, 0);
-        l.ctx.rotate(Math.PI / 2);
-        const oldX = l.x;
-        const oldY = l.y;
-        l.x = oldH - (oldY + origH);
-        l.y = oldX;
-      } else {
-        l.ctx.translate(0, origW);
-        l.ctx.rotate(-Math.PI / 2);
-        const oldX = l.x;
-        const oldY = l.y;
-        l.x = oldY;
-        l.y = oldW - (oldX + origW);
-      }
-      l.ctx.drawImage(tempCanvas, 0, 0);
-      l.ctx.restore();
+  /** Turns the whole document clockwise by `quarterTurns` as one undo step. */
+  const rotateCanvas = (quarterTurns: 1 | 2 | 3) => {
+    const state = useEditorStore.getState();
+    const { width: docW, height: docH } = state.document;
+    for (const l of state.layers) {
+      const origin = rotatedLayerOrigin(l.x, l.y, l.width, l.height, docW, docH, quarterTurns);
+      for (let i = 0; i < quarterTurns; i++) rotateLayerPixelsCW(l);
+      l.x = origin.x;
+      l.y = origin.y;
     }
-
+    const swap = quarterTurns % 2 === 1;
     useEditorStore.setState({
-      document: {
-        ...store.document,
-        width: newW,
-        height: newH,
-      },
-      layers: [...store.layers],
+      document: { ...state.document, width: swap ? docH : docW, height: swap ? docW : docH },
+      layers: [...state.layers],
     });
-    store.pushHistory(clockwise ? 'Rotate 90° CW' : 'Rotate 90° CCW');
+    state.pushHistory(quarterTurns === 2 ? 'Rotate Canvas 180°' : quarterTurns === 1 ? 'Rotate Canvas 90° CW' : 'Rotate Canvas 90° CCW');
   };
 
   // 1. File Menu
   const isMobile = isMobileOrTouchDevice();
   const fileItems: MenuItem[] = [
     {
-      label: 'Home / Start Screen',
+      label: 'Start screen',
       shortcut: isMobile ? undefined : 'Alt+H',
       onClick: () => store.setWelcomeScreen(true),
     },
     { divider: true },
     {
-      label: 'New Project...',
+      label: 'New project…',
       shortcut: isMobile ? undefined : 'Ctrl+N',
       onClick: () => store.openModal('new-doc'),
     },
     {
-      label: 'Open...',
+      label: 'Open…',
       shortcut: isMobile ? undefined : 'Ctrl+O',
       onClick: () => {
         onOpenFile?.();
@@ -268,31 +229,25 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     {
       // Photo, screenshot or article link: resolves direct CDN images or preview photos
-      label: 'Open from URL...',
+      label: 'Open from URL…',
       onClick: () => {
         store.openModal('open-url');
       },
     },
     {
-      label: 'Search Stock Photos...',
+      label: 'Browse stock photos…',
       onClick: () => {
         store.openModal('stock-photos');
       },
     },
     {
-      label: 'Stickers & Creator Badges...',
-      onClick: () => {
-        store.openModal('elements');
-      },
-    },
-    {
-      label: 'Sample Artwork Template',
+      label: 'Open sample image',
       onClick: () => {
         store.loadSampleProject();
       },
     },
     {
-      label: 'Close Document',
+      label: 'Close document',
       shortcut: 'Ctrl+W',
       disabled: !store.hasDocument,
       onClick: () => {
@@ -301,59 +256,46 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Export As...',
+      label: 'Export…',
       shortcut: 'Alt+Shift+Ctrl+W',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('export-as'),
     },
     {
-      label: 'Export for Social',
+      label: 'Batch process photos…',
+      onClick: () => store.openModal('batch-process'),
+    },
+    {
+      // One-click downloads with default settings; the Export dialog above has all the options.
+      label: 'Quick export',
       disabled: !store.hasDocument,
-      submenu: SOCIAL_PRESETS.map((preset) => ({
-        label: `${preset.label} (${preset.note})`,
+      submenu: [
+        { label: 'PNG', onClick: () => onSaveFile?.('png') },
+        { label: 'JPEG', onClick: () => onSaveFile?.('jpeg') },
+        { label: 'WebP', onClick: () => onSaveFile?.('webp') },
+        { divider: true },
+        { label: 'PDF for print', onClick: () => onSaveFile?.('pdf') },
+        { label: 'TIFF for print', onClick: () => onSaveFile?.('tiff') },
+        { divider: true },
+        { label: 'SVG, keeps shapes and text', onClick: () => onSaveFile?.('svg') },
+        { label: 'PSD, keeps layers', onClick: () => onSaveFile?.('psd') },
+      ],
+    },
+    {
+      label: 'Export for social media',
+      disabled: !store.hasDocument,
+      // Grouped by platform for the menu; SOCIAL_PRESETS keeps its own order.
+      submenu: [...SOCIAL_PRESETS].sort((a, b) => PLATFORM_ORDER.indexOf(a.category ?? '') - PLATFORM_ORDER.indexOf(b.category ?? '')).map((preset) => ({
+        label: preset.label,
+        shortcut: `${preset.width} × ${preset.height}`,
         onClick: () => {
           void exportPreset(preset);
         },
       })),
     },
-    {
-      label: 'Export as PNG',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('png'),
-    },
-    {
-      label: 'Export as JPEG',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('jpeg'),
-    },
-    {
-      label: 'Export as WEBP',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('webp'),
-    },
-    {
-      label: 'Export as TIFF (print, 300 DPI)',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('tiff'),
-    },
-    {
-      label: 'Export as PDF (print, 300 DPI)',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('pdf'),
-    },
-    {
-      label: 'Export as SVG (vector shapes & text)',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('svg'),
-    },
-    {
-      label: 'Export as PSD',
-      disabled: !store.hasDocument,
-      onClick: () => onSaveFile?.('psd'),
-    },
     { divider: true },
     {
-      label: 'Save Project (.photoeditooo)',
+      label: 'Save project (.photoeditooo)',
       shortcut: 'Ctrl+S',
       disabled: !store.hasDocument,
       onClick: () => onSaveFile?.('json'),
@@ -361,23 +303,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   ];
 
   const isLayerLocked = !activeLayer || activeLayer.locked;
+  const isPixelEditable = canMutateRasterLayerForAi(activeLayer);
+  const isLayerInspectable = canInspectLayerForAi(activeLayer);
 
   // Shared AI entry points. Kept in one place because the same commands are
   // offered by the Edit menu, the Select menu and the phone menus, so each of
   // them must behave (and report) identically.
   const handleRemoveBackground = () => {
-    notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
     void store.removeBackground().then((ok) => {
-      if (ok) notify('✨ Background removed successfully!', 'success');
-      else notify('Could not remove background on active layer', 'warn');
+      if (ok) notify('Background removed', 'success');
+      else notify('No clear subject found to cut out', 'warn');
     });
   };
 
   const handleSelectSubject = () => {
-    notify('Loading on-device AI model (first run caches it)…', 'info', 2000);
     void store.selectSubject().then((ok) => {
-      if (ok) notify('🎯 Subject selected automatically!', 'success');
-      else notify('Could not clearly isolate subject', 'warn');
+      if (ok) notify('Subject selected', 'success');
+      else notify('No clear subject found to select', 'warn');
     });
   };
 
@@ -400,45 +342,73 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     // Select menu is folded away, so Edit is the only menu that is always on
     // screen and reachable by touch.
     {
-      label: 'Remove Background (AI)',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      label: 'Remove background',
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
     },
     {
-      label: 'Blur Background (Portrait Bokeh AI)...',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      label: 'Background studio…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('background-studio'),
+    },
+    {
+      label: 'Blur background…',
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
-        const ok = store.blurBackground(10);
-        if (ok) notify('Portrait background blur applied', 'success');
-        else notify('Could not detect distinct background', 'warn');
+        void runWithProgress(
+          {
+            label: 'Blurring background',
+            detail: 'Isolating foreground subject…',
+            percent: 25,
+            completeDetail: 'Background bokeh applied',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(60, 'Applying portrait bokeh blur…');
+            const ok = store.blurBackground(10);
+            if (ok) notify('Portrait background blur applied', 'success');
+            else notify('Could not detect distinct background', 'warn');
+          }
+        );
       },
     },
     {
-      label: 'Replace Background with Studio Backdrop...',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      label: 'Replace background with a studio backdrop…',
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
-        const ok = store.replaceBackground(245, 245, 248);
-        if (ok) notify('Replaced background with studio backdrop', 'success');
-        else notify('Could not detect distinct subject', 'warn');
+        void runWithProgress(
+          {
+            label: 'Replacing background',
+            detail: 'Detecting subject silhouette…',
+            percent: 25,
+            completeDetail: 'Studio backdrop applied',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(62, 'Compositing studio backdrop…');
+            const ok = store.replaceBackground(245, 245, 248);
+            if (ok) notify('Replaced background with studio backdrop', 'success');
+            else notify('Could not detect distinct subject', 'warn');
+          }
+        );
       },
     },
     {
-      label: 'Privacy Face Blur (AI)...',
-      disabled: !store.hasDocument || isLayerLocked,
+      label: 'Blur faces…',
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
-        const ok = store.blurFaces(14);
-        if (ok) notify('Detected facial regions blurred for privacy', 'success');
-        else notify('No prominent faces detected on this layer', 'info');
+        void store.blurFaces(14).then((ok) => {
+          if (ok) notify('Detected facial regions blurred for privacy', 'success');
+          else notify('No faces detected on this layer', 'info');
+        });
       },
     },
     {
-      label: 'Select Subject (AI)',
-      disabled: !store.hasDocument || store.aiBusy,
+      label: 'Select subject',
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
       onClick: handleSelectSubject,
     },
     { divider: true },
     {
-      label: 'Copy Merged',
+      label: 'Copy merged (all visible layers)',
       shortcut: 'Ctrl+Shift+C',
       disabled: !store.hasDocument,
       onClick: async () => {
@@ -447,31 +417,42 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Paste in Place',
+      label: 'Paste in place',
       shortcut: 'Ctrl+Shift+V',
-      disabled: !(window as any).__PHOTOEDITOOO_CLIPBOARD_LAYER__,
+      disabled: !window.__PHOTOEDITOOO_CLIPBOARD_LAYER__,
       onClick: async () => {
         await store.pasteInPlace();
       },
     },
     {
-      label: 'Fill...',
+      label: 'Fill…',
       shortcut: 'Shift+F5',
       disabled: isLayerLocked,
       onClick: () => store.openModal('fill'),
     },
     {
-      label: 'Content-Aware Fill...',
+      label: 'Content-aware fill…',
       disabled: isLayerLocked || !store.selectionMask.hasSelection(),
       onClick: () => {
-        const ok = store.contentAwareFill();
-        if (ok) notify('✨ Content-Aware Fill applied seamlessly!', 'success');
-        else notify('Could not perform Content-Aware Fill on empty selection', 'warn');
+        void runWithProgress(
+          {
+            label: 'Content-aware fill',
+            detail: 'Analyzing surrounding pixels…',
+            percent: 25,
+            completeDetail: 'Fill complete',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(60, 'Synthesizing texture fill…');
+            const ok = store.contentAwareFill();
+            if (ok) notify('Content-aware fill applied', 'success');
+            else notify('Make a selection first, then use content-aware fill', 'warn');
+          }
+        );
       },
     },
     { divider: true },
     {
-      label: 'Free Transform',
+      label: 'Free transform',
       shortcut: 'Ctrl+T',
       disabled: isLayerLocked,
       onClick: () => store.startTransform(),
@@ -488,39 +469,40 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           label: 'Rotate',
           onClick: () => store.startTransform(),
         },
+        {
+          label: 'Perspective and distort',
+          onClick: () => store.startTransform('layer', 'perspective'),
+        },
+        {
+          label: 'Warp grid',
+          onClick: () => store.startTransform('layer', 'warp'),
+        },
         { divider: true },
         {
           label: 'Rotate 180°',
-          onClick: () => {
-            rotateActiveLayer90();
-            rotateActiveLayer90();
-          },
+          onClick: () => rotateActiveLayer(2),
         },
         {
-          label: 'Rotate 90° Clockwise',
-          onClick: () => rotateActiveLayer90(),
+          label: 'Rotate 90° clockwise',
+          onClick: () => rotateActiveLayer(1),
         },
         {
-          label: 'Rotate 90° Counter-Clockwise',
-          onClick: () => {
-            rotateActiveLayer90();
-            rotateActiveLayer90();
-            rotateActiveLayer90();
-          },
+          label: 'Rotate 90° counterclockwise',
+          onClick: () => rotateActiveLayer(3),
         },
         { divider: true },
         {
-          label: 'Flip Horizontal',
+          label: 'Flip horizontal',
           onClick: () => flipActiveLayer('horizontal'),
         },
         {
-          label: 'Flip Vertical',
+          label: 'Flip vertical',
           onClick: () => flipActiveLayer('vertical'),
         },
       ],
     },
     {
-      label: 'Clear Selection Content',
+      label: 'Delete selected pixels',
       shortcut: 'Del',
       disabled: isLayerLocked,
       onClick: () => store.clearSelectionContent(),
@@ -529,21 +511,21 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
       disabled: !store.selectionMask.hasSelection(),
-      onClick: () => store.selectionMask.clear(),
+      onClick: () => store.deselect(),
     },
     {
-      label: 'Clear Layer',
+      label: 'Clear layer',
       disabled: isLayerLocked,
       onClick: () => {
         if (activeLayer && !activeLayer.locked) {
           activeLayer.clear();
           useEditorStore.setState({ layers: [...store.layers] });
-          store.pushHistory('Clear Layer');
+          store.pushHistory('Clear layer');
         }
       },
     },
     {
-      label: 'Fill with Foreground',
+      label: 'Fill with foreground color',
       shortcut: 'Alt+Backspace',
       disabled: isLayerLocked,
       onClick: () => {
@@ -551,7 +533,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Fill with Background',
+      label: 'Fill with background color',
       shortcut: 'Ctrl+Backspace',
       disabled: isLayerLocked,
       onClick: () => {
@@ -560,12 +542,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Distribute Horizontally',
+      label: 'Distribute horizontally',
       disabled: !store.hasDocument || store.layers.length < 3,
       onClick: () => store.distributeLayers('horizontal'),
     },
     {
-      label: 'Distribute Vertically',
+      label: 'Distribute vertically',
       disabled: !store.hasDocument || store.layers.length < 3,
       onClick: () => store.distributeLayers('vertical'),
     },
@@ -574,112 +556,144 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 3. Image Menu
   const imageItems: MenuItem[] = [
     {
-      label: 'Camera Raw & Adjustments...',
+      label: 'Auto enhance',
+      disabled: isLayerLocked,
+      onClick: () => applyActiveLayerFilter('Auto enhance', (d) => void autoEnhance(d)),
+    },
+    { divider: true },
+    {
+      label: 'Adjustments…',
       shortcut: 'Ctrl+U',
       disabled: isLayerLocked,
       onClick: () => store.openModal('adjustments'),
     },
     {
-      label: 'Levels...',
+      label: 'Detail & dehaze…',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('detail-enhance'),
+    },
+    {
+      label: 'Levels…',
       shortcut: 'Ctrl+L',
       disabled: isLayerLocked,
       onClick: () => store.openModal('levels'),
     },
     {
-      label: 'Curves...',
+      label: 'Curves…',
       shortcut: 'Ctrl+M',
       disabled: isLayerLocked,
       onClick: () => store.openModal('curves'),
     },
     {
-      label: 'Color Grading & Balance...',
+      label: 'Looks…',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('looks'),
+    },
+    {
+      label: 'Color grading and balance…',
       shortcut: 'Ctrl+B',
       disabled: isLayerLocked,
       onClick: () => store.openModal('color-grading'),
     },
     {
-      label: 'Image Size...',
+      label: 'Color match & .cube LUT…',
+      disabled: isLayerLocked,
+      onClick: () => store.openModal('color-match-lut'),
+    },
+    {
+      label: 'Image size…',
       shortcut: 'Alt+Ctrl+I',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('image-size'),
     },
     {
-      label: 'Canvas Size...',
+      label: 'Smart upscale (2× / 4×)…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('smart-upscale'),
+    },
+    {
+      label: 'Canvas size…',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('canvas-size'),
     },
     {
-      label: 'Trim...',
+      label: 'Straighten…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('straighten'),
+    },
+    {
+      label: 'Resize for social media…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('social-resizer'),
+    },
+    {
+      label: 'Trim…',
       disabled: !store.hasDocument,
       onClick: () => {
-        store.trimDocument('transparent');
-        notify('Trimmed transparent canvas borders', 'info');
+        notifyTrimResult(store.trimDocument('transparent'));
       },
     },
     { divider: true },
     {
-      label: 'Invert Colors',
+      label: 'Invert colors',
       shortcut: 'Ctrl+I',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Invert', (d) => Adjustments.applyInvert(d)),
     },
     {
-      label: 'Red Eye Removal',
+      label: 'Remove red eye',
       disabled: isLayerLocked,
       onClick: () => applyRedEyeRemoval(),
     },
     {
-      label: 'Desaturate (Grayscale)',
+      label: 'Black and white',
       shortcut: 'Ctrl+Shift+U',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Grayscale', (d) => Adjustments.applyGrayscale(d)),
     },
     {
-      label: 'Sepia Tone',
+      label: 'Sepia',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Sepia', (d) => Adjustments.applySepia(d)),
     },
     {
-      label: 'Auto Contrast',
+      label: 'Auto contrast',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Auto Contrast', (d) => Adjustments.applyAutoContrast(d)),
     },
     {
-      label: 'Threshold (128)...',
+      label: 'Threshold (pure black and white)',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Threshold', (d) => Adjustments.applyThreshold(d, 128)),
     },
     {
-      label: 'Posterize (4 levels)...',
+      label: 'Posterize (4 levels)…',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Posterize', (d) => Adjustments.applyPosterize(d, 4)),
+      onClick: () => store.openFilterGallery('posterize', { posterizeLevels: 4 }),
     },
     { divider: true },
     {
-      label: 'Image Rotation',
+      label: 'Rotate image',
       submenu: [
         {
           label: '180°',
-          onClick: () => {
-            rotateCanvas90(true);
-            rotateCanvas90(true);
-          },
+          onClick: () => rotateCanvas(2),
         },
         {
-          label: '90° Clockwise',
-          onClick: () => rotateCanvas90(true),
+          label: '90° clockwise',
+          onClick: () => rotateCanvas(1),
         },
         {
-          label: '90° Counter-Clockwise',
-          onClick: () => rotateCanvas90(false),
+          label: '90° counterclockwise',
+          onClick: () => rotateCanvas(3),
         },
         { divider: true },
         {
-          label: 'Flip Canvas Horizontal',
+          label: 'Flip horizontal',
           onClick: () => flipCanvas('horizontal'),
         },
         {
-          label: 'Flip Canvas Vertical',
+          label: 'Flip vertical',
           onClick: () => flipCanvas('vertical'),
         },
       ],
@@ -689,44 +703,76 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 4. Layer Menu
   const layerItems: MenuItem[] = [
     {
-      label: 'New Layer',
+      label: 'New layer',
       shortcut: 'Shift+Ctrl+N',
       onClick: () => store.addLayer(),
     },
     {
-      label: 'New Text Layer',
+      label: 'New text layer',
       onClick: () => store.openTextEditor(),
     },
     {
-      label: 'New Sticker or Creator Badge...',
-      onClick: () => store.openModal('elements'),
+      label: 'Add watermark…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('watermark'),
     },
     {
-      label: 'New Group / Folder',
+      label: 'Insert sticker / icon…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('stickers'),
+    },
+    {
+      label: 'New group',
       shortcut: 'Ctrl+G',
       onClick: () => store.createLayerGroup(),
     },
     {
-      label: 'Duplicate Layer',
+      label:
+        store.selectedLayerIds.length > 1
+          ? `Duplicate ${store.selectedLayerIds.length} Layers`
+          : 'Duplicate layer',
       shortcut: 'Ctrl+J',
       disabled: !activeLayer,
-      onClick: () => activeLayer && store.duplicateLayer(activeLayer.id),
+      onClick: () => {
+        if (store.selectedLayerIds.length > 1) {
+          store.duplicateSelectedLayers();
+        } else if (activeLayer) {
+          store.duplicateLayer(activeLayer.id);
+        }
+      },
     },
     {
-      label: 'Delete Layer',
+      label:
+        store.selectedLayerIds.length > 1
+          ? `Delete ${store.selectedLayerIds.length} Layers`
+          : 'Delete layer',
       shortcut: 'Delete',
       disabled: store.layers.length <= 1,
-      onClick: () => activeLayer && store.deleteLayer(activeLayer.id),
+      onClick: () => {
+        if (store.selectedLayerIds.length > 1) {
+          store.deleteSelectedLayers();
+        } else if (activeLayer) {
+          store.deleteLayer(activeLayer.id);
+        }
+      },
     },
+    ...(store.selectedLayerIds.length > 1
+      ? [
+          {
+            label: 'Show or hide selected layers',
+            onClick: () => store.toggleSelectedLayersVisibility(),
+          },
+        ]
+      : []),
     { divider: true },
     ...(activeLayer?.type === 'text'
       ? [
           {
-            label: 'Edit Text...',
+            label: 'Edit text…',
             onClick: () => store.openTextEditor(activeLayer.id),
           },
           {
-            label: 'Rasterize Type',
+            label: 'Convert text to pixels',
             onClick: () => store.rasterizeLayer(activeLayer.id),
           },
           { divider: true },
@@ -737,23 +783,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: !activeLayer,
       submenu: [
         {
-          label: 'Bring Forward',
+          label: 'Bring forward',
           shortcut: 'Ctrl+]',
           onClick: () => store.bringForward(),
         },
         {
-          label: 'Send Backward',
+          label: 'Send backward',
           shortcut: 'Ctrl+[',
           onClick: () => store.sendBackward(),
         },
         { divider: true },
         {
-          label: 'Bring to Front',
+          label: 'Bring to front',
           shortcut: 'Ctrl+Shift+]',
           onClick: () => store.bringToFront(),
         },
         {
-          label: 'Send to Back',
+          label: 'Send to back',
           shortcut: 'Ctrl+Shift+[',
           onClick: () => store.sendToBack(),
         },
@@ -761,13 +807,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: activeLayer?.clippingMask ? 'Release Clipping Mask' : 'Create Clipping Mask',
+      label: activeLayer?.clippingMask ? 'Release clipping mask' : 'Create clipping mask',
       shortcut: 'Ctrl+Alt+G',
       disabled: !activeLayer,
       onClick: () => activeLayer && store.toggleClippingMask(activeLayer.id),
     },
     {
-      label: activeLayer?.maskCanvas ? 'Delete Layer Mask' : 'Add Layer Mask',
+      label: activeLayer?.maskCanvas ? 'Delete layer mask' : 'Add layer mask',
       disabled: !activeLayer || activeLayer.isGroup,
       onClick: () => {
         if (!activeLayer) return;
@@ -777,16 +823,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Layer Style',
+      label: 'Layer style',
       disabled: !activeLayer,
       submenu: [
         {
-          label: 'Blending Options (Shadow, Stroke)...',
+          label: 'Shadow and outline…',
           onClick: () => store.openModal('layer-styles'),
         },
         { divider: true },
         {
-          label: 'Copy Layer Style',
+          label: 'Copy layer style',
           disabled: !activeLayer?.styles,
           onClick: () => {
             store.copyLayerStyles();
@@ -794,7 +840,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           },
         },
         {
-          label: 'Paste Layer Style',
+          label: 'Paste layer style',
           disabled: !store.copiedLayerStyles,
           onClick: () => {
             store.pasteLayerStyles();
@@ -802,7 +848,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           },
         },
         {
-          label: 'Clear Layer Style',
+          label: 'Clear layer style',
           disabled: !activeLayer?.styles,
           onClick: () => store.clearLayerStyles(),
         },
@@ -810,24 +856,36 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Merge Down',
+      label:
+        store.selectedLayerIds.length > 1
+          ? `Merge Selected (${store.selectedLayerIds.length})`
+          : 'Merge down',
       shortcut: 'Ctrl+E',
-      disabled: store.layers.findIndex((l) => l.id === store.activeLayerId) <= 0,
-      onClick: () => activeLayer && store.mergeDown(activeLayer.id),
+      disabled:
+        store.selectedLayerIds.length > 1
+          ? store.selectedLayerIds.length < 2
+          : store.layers.findIndex((l) => l.id === store.activeLayerId) <= 0,
+      onClick: () => {
+        if (store.selectedLayerIds.length > 1) {
+          store.mergeSelectedLayers();
+        } else if (activeLayer) {
+          store.mergeDown(activeLayer.id);
+        }
+      },
     },
     {
-      label: 'Merge Visible',
+      label: 'Merge visible layers',
       shortcut: 'Shift+Ctrl+E',
       disabled: store.layers.filter((l) => l.visible).length <= 1,
       onClick: () => store.mergeVisibleLayers(),
     },
     {
-      label: 'Flatten Image',
+      label: 'Flatten image',
       disabled: store.layers.length === 0,
       onClick: () => store.flattenImage(),
     },
     {
-      label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+      label: activeLayer?.locked ? 'Unlock layer' : 'Lock layer',
       disabled: !activeLayer,
       onClick: () => activeLayer && store.setLayerLocked(activeLayer.id, !activeLayer.locked),
     },
@@ -836,61 +894,74 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 5. Select Menu
   const selectItems: MenuItem[] = [
     {
-      label: 'Select All',
+      label: 'Select all',
       shortcut: 'Ctrl+A',
       onClick: () => {
         store.selectionMask.selectAll(store.document.width, store.document.height);
         useEditorStore.setState({ selectionMask: store.selectionMask });
-        store.pushHistory('Select All');
+        store.pushHistory('Select all');
       },
     },
     {
       label: 'Deselect',
       shortcut: 'Ctrl+D',
       disabled: !store.selectionMask.hasSelection(),
-      onClick: () => {
-        store.selectionMask.clear();
-        useEditorStore.setState({ selectionMask: store.selectionMask });
-      },
+      onClick: () => store.deselect(),
     },
     {
-      label: 'Inverse',
+      label: 'Invert selection',
       shortcut: 'Shift+Ctrl+I',
       disabled: !store.selectionMask.hasSelection(),
       onClick: () => {
         store.selectionMask.invert(store.document.width, store.document.height);
         useEditorStore.setState({ selectionMask: store.selectionMask });
-        store.pushHistory('Inverse Selection');
+        store.pushHistory('Inverse selection');
       },
     },
     {
-      label: 'Select Subject (AI)',
+      label: 'Select subject',
       shortcut: 'Alt+Shift+S',
-      disabled: !store.hasDocument || store.aiBusy,
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
       onClick: handleSelectSubject,
     },
     {
-      label: 'Create Layer Mask from Subject (AI)',
-      disabled: !store.hasDocument || isLayerLocked,
+      label: 'Mask the subject',
+      disabled: !store.hasDocument || isLayerLocked || !isLayerInspectable,
       onClick: () => {
-        const ok = store.createMaskFromSubject();
-        if (ok) notify('Created Layer Mask from AI Subject', 'success');
-        else notify('Could not clearly isolate subject', 'warn');
+        void runWithProgress(
+          {
+            label: 'Masking the subject',
+            detail: 'Detecting primary subject…',
+            percent: 28,
+            completeDetail: 'Layer mask created',
+          },
+          async ({ reportAndYield }) => {
+            await reportAndYield(68, 'Generating layer mask…');
+            const ok = store.createMaskFromSubject();
+            if (ok) notify('Layer mask created from subject', 'success');
+            else notify('No clear subject found to select', 'warn');
+          }
+        );
       },
     },
     {
-      label: 'Remove Background (AI)',
-      disabled: !store.hasDocument || isLayerLocked || store.aiBusy,
+      label: 'Remove background',
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: handleRemoveBackground,
+    },
+    {
+      label: 'Background studio…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('background-studio'),
     },
     { divider: true },
     {
-      label: 'Color Range...',
+      label: 'Select by color…',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('color-range'),
     },
     {
-      label: 'Select and Mask (Refine Edge)...',
+      label: 'Refine edges…',
       shortcut: 'Alt+Ctrl+R',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('select-and-mask'),
@@ -901,87 +972,87 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: !store.selectionMask.hasSelection(),
       submenu: [
         {
-          label: 'Border...',
+          label: 'Border…',
           onClick: () => {
             store.openPromptModal({
-              title: 'Border Selection',
-              label: 'Border width in pixels (1 - 50):',
+              title: 'Border selection',
+              label: 'Border width in pixels (1 to 50)',
               defaultValue: '4',
               confirmText: 'Apply',
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(50, parseInt(val, 10) || 4));
                 store.selectionMask.border(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Border Selection (${px}px)`);
+                store.pushHistory(`Border selection (${px}px)`);
               },
             });
           },
         },
         {
-          label: 'Smooth...',
+          label: 'Smooth…',
           onClick: () => {
             store.openPromptModal({
-              title: 'Smooth Selection',
-              label: 'Sample radius in pixels (1 - 5):',
+              title: 'Smooth selection',
+              label: 'Smoothing radius in pixels (1 to 5)',
               defaultValue: '2',
               confirmText: 'Smooth',
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(5, parseInt(val, 10) || 2));
                 store.selectionMask.smooth(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Smooth Selection (${px}px)`);
+                store.pushHistory(`Smooth selection (${px}px)`);
               },
             });
           },
         },
         {
-          label: 'Expand...',
+          label: 'Expand…',
           onClick: () => {
             store.openPromptModal({
-              title: 'Expand Selection',
-              label: 'Expand by (pixels):',
+              title: 'Expand selection',
+              label: 'Grow the selection by how many pixels?',
               defaultValue: '5',
               confirmText: 'Expand',
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                 store.selectionMask.expand(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Expand Selection (${px}px)`);
+                store.pushHistory(`Expand selection (${px}px)`);
               },
             });
           },
         },
         {
-          label: 'Contract...',
+          label: 'Contract…',
           onClick: () => {
             store.openPromptModal({
-              title: 'Contract Selection',
-              label: 'Contract by (pixels):',
+              title: 'Contract selection',
+              label: 'Shrink the selection by how many pixels?',
               defaultValue: '5',
               confirmText: 'Contract',
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(100, parseInt(val, 10) || 5));
                 store.selectionMask.contract(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Contract Selection (${px}px)`);
+                store.pushHistory(`Contract selection (${px}px)`);
               },
             });
           },
         },
         {
-          label: 'Feather...',
+          label: 'Feather…',
           shortcut: 'Shift+F6',
           onClick: () => {
             store.openPromptModal({
-              title: 'Feather Selection',
-              label: 'Feather radius in pixels (1 - 50):',
+              title: 'Feather selection',
+              label: 'Feather radius in pixels (1 to 50)',
               defaultValue: '5',
               confirmText: 'Feather',
               onConfirm: (val) => {
                 const px = Math.max(1, Math.min(50, parseInt(val, 10) || 5));
                 store.selectionMask.feather(px, store.document.width, store.document.height);
                 useEditorStore.setState({ selectionMask: store.selectionMask, isDirty: true });
-                store.pushHistory(`Feather Selection (${px}px)`);
+                store.pushHistory(`Feather selection (${px}px)`);
               },
             });
           },
@@ -989,12 +1060,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       ],
     },
     {
-      label: 'Transform Selection',
+      label: 'Transform selection',
       disabled: !store.selectionMask.hasSelection(),
       onClick: () => store.startTransformSelection(),
     },
     {
-      label: 'Make Work Path',
+      label: 'Turn selection into a path',
       disabled: !store.selectionMask.hasSelection(),
       onClick: () => {
         store.makeWorkPathFromSelection();
@@ -1005,13 +1076,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 6. Filter Menu
   const filterItems: MenuItem[] = [
     {
-      label: 'Filter Gallery...',
+      label: 'Filter gallery…',
       shortcut: 'Alt+Ctrl+F',
       disabled: isLayerLocked,
       onClick: () => store.openModal('filter-gallery'),
     },
     {
-      label: 'Liquify & Mesh Warp...',
+      label: 'Liquify and warp…',
       shortcut: 'Shift+Ctrl+X',
       disabled: isLayerLocked,
       onClick: () => store.openModal('liquify'),
@@ -1022,32 +1093,32 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       submenu: [
         {
-          label: 'Gaussian Blur',
+          label: 'Gaussian blur',
           onClick: () => applyActiveLayerFilter('Gaussian Blur', (d) => Convolution.applyGaussianBlur(d)),
         },
         {
-          label: 'Box Blur (3px)...',
-          onClick: () => applyActiveLayerFilter('Box Blur', (d) => Convolution.applyBoxBlur(d, 3)),
+          label: 'Box blur (3 px)…',
+          onClick: () => store.openFilterGallery('box-blur', { blurRadius: 3 }),
         },
         {
-          label: 'Surface Blur (5px)...',
-          onClick: () => applyActiveLayerFilter('Surface Blur', (d) => Convolution.applySurfaceBlur(d, 5, 25)),
+          label: 'Surface blur, keeps edges (5 px)…',
+          onClick: () => store.openFilterGallery('surface-blur', { blurRadius: 5, surfaceThreshold: 25 }),
         },
         {
-          label: 'Lens Blur (6px)...',
-          onClick: () => applyActiveLayerFilter('Lens Blur', (d) => Convolution.applyLensBlur(d, 6, 0)),
+          label: 'Lens blur (6 px)…',
+          onClick: () => store.openFilterGallery('lens-blur', { blurRadius: 6 }),
         },
         {
-          label: 'Radial Blur (Spin)...',
-          onClick: () => applyActiveLayerFilter('Radial Blur', (d) => Convolution.applyRadialBlur(d, 'spin', 10)),
+          label: 'Spin blur…',
+          onClick: () => store.openFilterGallery('radial-blur', { radialMode: 'spin', radialAmount: 10 }),
         },
         {
-          label: 'Motion Blur Horizontal...',
-          onClick: () => applyActiveLayerFilter('Motion Blur', (d) => Convolution.applyMotionBlur(d, 0, 12)),
+          label: 'Motion blur, horizontal…',
+          onClick: () => store.openFilterGallery('motion-blur', { motionAngle: 0, motionDistance: 12 }),
         },
         {
-          label: 'Motion Blur Vertical...',
-          onClick: () => applyActiveLayerFilter('Motion Blur', (d) => Convolution.applyMotionBlur(d, 90, 12)),
+          label: 'Motion blur, vertical…',
+          onClick: () => store.openFilterGallery('motion-blur', { motionAngle: 90, motionDistance: 12 }),
         },
       ],
     },
@@ -1060,33 +1131,33 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
         },
         {
-          label: 'Unsharp Mask (2px, 100%)...',
-          onClick: () => applyActiveLayerFilter('Unsharp Mask', (d) => Convolution.applyUnsharpMask(d, 2, 100, 0)),
+          label: 'Unsharp mask (2 px, 100%)…',
+          onClick: () => store.openFilterGallery('unsharp-mask', { blurRadius: 2, unsharpAmount: 100 }),
         },
         {
-          label: 'High Pass...',
+          label: 'High pass',
           onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
         },
       ],
     },
     {
-      label: 'Distort & Optics',
+      label: 'Distort and lens',
       disabled: isLayerLocked,
       submenu: [
         {
-          label: 'Lens Distortion (20)...',
-          onClick: () => applyActiveLayerFilter('Lens Distortion', (d) => Convolution.applyLensDistortion(d, 20)),
+          label: 'Lens distortion…',
+          onClick: () => store.openFilterGallery('lens-distortion', { distortionAmount: 20 }),
         },
         {
-          label: 'Chromatic Aberration (4px)...',
-          onClick: () => applyActiveLayerFilter('Chromatic Aberration', (d) => Convolution.applyChromaticAberration(d, 4, 0)),
+          label: 'Color fringing (4 px)…',
+          onClick: () => store.openFilterGallery('chromatic-aberration', { aberrationShiftX: 4 }),
         },
         {
-          label: 'Ripple...',
+          label: 'Ripple',
           onClick: () => applyActiveLayerFilter('Ripple', (d) => Convolution.applyRipple(d, 8, 30)),
         },
         {
-          label: 'Twirl...',
+          label: 'Twirl',
           onClick: () => applyActiveLayerFilter('Twirl', (d) => Convolution.applyTwirl(d, 60)),
         },
       ],
@@ -1096,11 +1167,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       submenu: [
         {
-          label: 'Mosaic (12px)...',
-          onClick: () => applyActiveLayerFilter('Mosaic', (d) => Convolution.applyMosaic(d, 12)),
+          label: 'Mosaic (12 px)…',
+          onClick: () => store.openFilterGallery('mosaic', { mosaicSize: 12 }),
         },
         {
-          label: 'Color Halftone...',
+          label: 'Color halftone',
           onClick: () => applyActiveLayerFilter('Halftone', (d) => Convolution.applyHalftone(d, 6)),
         },
       ],
@@ -1110,7 +1181,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       submenu: [
         {
-          label: 'Clouds (Procedural Noise)',
+          label: 'Clouds',
           onClick: () => applyActiveLayerFilter('Clouds', (d) => Convolution.applyClouds(d)),
         },
       ],
@@ -1120,11 +1191,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       submenu: [
         {
-          label: 'Glow / Bloom...',
-          onClick: () => applyActiveLayerFilter('Glow', (d) => Convolution.applyGlow(d, 8, 0.5, 160)),
+          label: 'Glow…',
+          onClick: () => store.openFilterGallery('glow', { blurRadius: 8, glowIntensity: 0.5, glowThreshold: 160 }),
         },
         {
-          label: 'Find Edges',
+          label: 'Find edges',
           onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
         },
         {
@@ -1138,34 +1209,34 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       ],
     },
     {
-      label: 'Noise & Restoration',
+      label: 'Noise and restoration',
       disabled: isLayerLocked,
       submenu: [
         {
-          label: 'Median (2px)...',
-          onClick: () => applyActiveLayerFilter('Median', (d) => Convolution.applyMedian(d, 2)),
+          label: 'Median (2 px)…',
+          onClick: () => store.openFilterGallery('median', { blurRadius: 2 }),
         },
         {
-          label: 'Reduce Noise (5)...',
-          onClick: () => applyActiveLayerFilter('Reduce Noise', (d) => Convolution.applyReduceNoise(d, 5)),
+          label: 'Reduce noise…',
+          onClick: () => store.openFilterGallery('reduce-noise', { noiseAmount: 5 }),
         },
         {
-          label: 'Dust & Scratches...',
-          onClick: () => applyActiveLayerFilter('Dust & Scratches', (d) => Convolution.applyDustAndScratches(d, 2, 15)),
+          label: 'Dust and scratches…',
+          onClick: () => store.openFilterGallery('dust-scratches', { blurRadius: 2, dustThreshold: 15 }),
         },
         {
-          label: 'Add Noise (25)...',
-          onClick: () => applyActiveLayerFilter('Add Noise', (d) => Convolution.applyNoise(d, 25)),
+          label: 'Add noise…',
+          onClick: () => store.openFilterGallery('noise', { noiseAmount: 25 }),
         },
         {
-          label: 'Film Grain (20)...',
-          onClick: () => applyActiveLayerFilter('Film Grain', (d) => Convolution.applyFilmGrain(d, 20)),
+          label: 'Film grain…',
+          onClick: () => store.openFilterGallery('film-grain', { filmGrainAmount: 20 }),
         },
       ],
     },
     { divider: true },
     {
-      label: 'Vignette Shading',
+      label: 'Vignette',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Vignette', (d) => Convolution.applyVignette(d, 0.5)),
     },
@@ -1174,22 +1245,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 7. View Menu
   const viewItems: MenuItem[] = [
     {
-      label: 'Zoom In',
+      label: 'Zoom in',
       shortcut: 'Ctrl +',
       onClick: () => store.setZoom(store.zoom * 1.25),
     },
     {
-      label: 'Zoom Out',
+      label: 'Zoom out',
       shortcut: 'Ctrl -',
       onClick: () => store.setZoom(store.zoom / 1.25),
     },
     {
-      label: 'Fit on Screen',
+      label: 'Fit on screen',
       shortcut: 'Ctrl 0',
       onClick: () => store.fitToScreen(),
     },
     {
-      label: 'Actual Pixels (100%)',
+      label: 'Actual size (100%)',
       shortcut: 'Ctrl 1',
       onClick: () => {
         store.setZoom(1.0);
@@ -1198,27 +1269,29 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers',
+      label: store.rulerVisible ? 'Hide rulers' : 'Show rulers',
       shortcut: 'Ctrl R',
       onClick: () => store.toggleRuler(),
     },
     {
-      label: store.gridVisible ? 'Hide Grid' : 'Show Grid',
+      label: store.gridVisible ? 'Hide grid' : 'Show grid',
       onClick: () => store.toggleGrid(),
     },
     { divider: true },
     {
-      label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides',
+      label: 'Snap to guides',
+      checked: store.snapToGuides,
       onClick: () => store.setSnapToGuides(!store.snapToGuides),
     },
     {
-      label: 'Clear Guides',
+      label: 'Clear guides',
       disabled: store.guides.length === 0,
       onClick: () => store.clearGuides(),
     },
     { divider: true },
     {
-      label: store.beforeAfterMode !== 'off' ? '✓ Before / After Split View' : 'Before / After Split View',
+      label: 'Compare before and after',
+      checked: store.beforeAfterMode !== 'off',
       shortcut: '\\',
       disabled: !store.hasDocument,
       onClick: () => store.toggleBeforeAfter(),
@@ -1251,7 +1324,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     },
     { divider: true },
     {
-      label: 'Reset Workspace',
+      label: 'Reset panels',
       onClick: () => {
         store.setZoom(1.0);
         store.setPan({ x: 40, y: 30 });
@@ -1262,20 +1335,20 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   // 9. More Menu
   const moreItems: MenuItem[] = [
     {
-      label: 'All Commands (Command Palette)...',
+      label: 'Find a command…',
       shortcut: 'Ctrl+K',
       onClick: () => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette')),
     },
     { divider: true },
     {
-      label: 'Settings...',
+      label: 'Settings…',
       shortcut: 'Ctrl+,',
       onClick: () => {
         store.openModal('settings');
       },
     },
     {
-      label: 'Keyboard Shortcuts Reference...',
+      label: 'Keyboard shortcuts…',
       shortcut: 'F1',
       onClick: () => {
         store.openModal('shortcuts');
@@ -1289,7 +1362,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       },
     },
     {
-      label: 'Toggle Fullscreen',
+      label: 'Full screen',
       shortcut: 'F11',
       onClick: () => {
         if (!document.fullscreenElement) {
@@ -1319,30 +1392,30 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
     // 2. Command palette — the only way to reach every command on a touch device
     {
-      label: 'All Commands (Command Palette)...',
+      label: 'Find a command…',
       onClick: () => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette')),
     },
     { divider: true },
 
     // 3. Selection
-    { label: 'Select All', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
+    { label: 'Select all', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
     { label: 'Deselect', shortcut: 'Ctrl+D', onClick: () => selectItems[1]?.onClick?.() },
-    { label: 'Inverse Selection', shortcut: 'Ctrl+Shift+I', onClick: () => selectItems[2]?.onClick?.() },
+    { label: 'Invert selection', shortcut: 'Ctrl+Shift+I', onClick: () => selectItems[2]?.onClick?.() },
     { divider: true },
 
     // 4. View & Navigation
-    { label: 'Zoom In', shortcut: 'Ctrl +', onClick: () => store.setZoom(store.zoom * 1.25) },
-    { label: 'Zoom Out', shortcut: 'Ctrl -', onClick: () => store.setZoom(store.zoom / 1.25) },
-    { label: 'Fit on Screen', shortcut: 'Ctrl 0', onClick: () => store.fitToScreen() },
-    { label: 'Actual Pixels (100%)', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
-    { label: store.rulerVisible ? 'Hide Rulers' : 'Show Rulers', onClick: () => store.toggleRuler() },
-    { label: store.gridVisible ? 'Hide Grid' : 'Show Grid', onClick: () => store.toggleGrid() },
-    { label: store.snapToGuides ? '✓ Snap to Guides' : 'Snap to Guides', onClick: () => store.setSnapToGuides(!store.snapToGuides) },
-    { label: 'Clear Guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
+    { label: 'Zoom in', shortcut: 'Ctrl +', onClick: () => store.setZoom(store.zoom * 1.25) },
+    { label: 'Zoom out', shortcut: 'Ctrl -', onClick: () => store.setZoom(store.zoom / 1.25) },
+    { label: 'Fit on screen', shortcut: 'Ctrl 0', onClick: () => store.fitToScreen() },
+    { label: 'Actual size (100%)', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
+    { label: store.rulerVisible ? 'Hide rulers' : 'Show rulers', onClick: () => store.toggleRuler() },
+    { label: store.gridVisible ? 'Hide grid' : 'Show grid', onClick: () => store.toggleGrid() },
+    { label: 'Snap to guides', checked: store.snapToGuides, onClick: () => store.setSnapToGuides(!store.snapToGuides) },
+    { label: 'Clear guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
     { divider: true },
 
     // 5. Workspace
-    { label: 'Reset Workspace', onClick: () => { store.setZoom(1.0); store.setPan({ x: 40, y: 30 }); } },
+    { label: 'Reset panels', onClick: () => { store.setZoom(1.0); store.setPan({ x: 40, y: 30 }); } },
     { divider: true },
 
     // 6. System / App
@@ -1384,8 +1457,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       className="h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
       {/* Menu Items - overflow-visible so dropdowns pop down cleanly */}
-      <div className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5">
-        {menus.map((menu) => (
+      <div
+        role="menubar"
+        aria-label="Main menu"
+        className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5"
+      >
+        {menus.map((menu, menuIdx) => (
           <MenuDropdown
             key={menu.title}
             title={menu.title}
@@ -1397,6 +1474,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               if (activeMenu !== null && activeMenu !== menu.title) {
                 setActiveMenu(menu.title);
               }
+            }}
+            onNavigateMenu={(delta) => {
+              const next = menus[(menuIdx + delta + menus.length) % menus.length];
+              if (next) setActiveMenu(next.title);
             }}
           />
         ))}
@@ -1419,20 +1500,20 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
 
         <button
           onClick={() => store.openModal('settings')}
-          title="Settings (Ctrl+,) — Developed by ShaswatCrafts"
+          title="Settings (Ctrl+,)"
           aria-label="Open settings"
           className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
         >
           <Settings size={13} />
         </button>
 
-        {/* Mobile right sidebar toggle */}
-        <div className="flex items-center md:hidden">
+        {/* Mobile right sidebar toggle: there are no panels without a document */}
+        <div className={store.hasDocument ? 'flex items-center md:hidden' : 'hidden'}>
           <button
             onClick={store.toggleSidebar}
             title="Toggle Layers & Panels"
             aria-label="Toggle Layers & Panels"
-            className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-[11px] cursor-pointer transition-colors ${
+            className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-ui-xs cursor-pointer transition-colors ${
               store.isSidebarOpen
                 ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-xs'
                 : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'

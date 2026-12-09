@@ -4,6 +4,13 @@ import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 import { yieldToMainThread } from '../../utils/scheduling';
 import { FILTER_IDS } from '../workers/filterJob';
 import type { SmartFilter } from '../../types/editor';
+import { encodeMask, decodeMask } from './selectionCodec';
+import { loadGoogleFont } from '../../utils/fontLoader';
+import {
+  exportEmbeddedFonts,
+  importEmbeddedFonts,
+  type EmbeddedFont,
+} from '../../utils/customFonts';
 
 export interface SerializedLayer {
   id?: string;
@@ -50,7 +57,22 @@ export interface SerializedProject {
   layers: SerializedLayer[];
   version: string;
   activeLayerId?: string;
+  /** Active selection, document-sized (project format 1.5+). */
+  selection?: string;
+  /** Named selections (project format 1.5+). */
+  savedSelections?: Array<{ name: string; mask: string }>;
+  /** User-uploaded custom fonts referenced by text layers (project format 1.6+). */
+  embeddedFonts?: EmbeddedFont[];
 }
+
+/** Selection state carried in and out of a project file. */
+export interface ProjectSelections {
+  /** Document-sized mask of the active selection. */
+  selection?: Uint8Array | null;
+  savedSelections?: Array<{ name: string; mask: Uint8Array; width: number; height: number }>;
+}
+
+const MAX_SAVED_SELECTIONS = 20;
 
 export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'source-over',
@@ -71,7 +93,7 @@ export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'luminosity',
 ];
 
-export const PROJECT_FORMAT_VERSION = '1.4.0';
+export const PROJECT_FORMAT_VERSION = '1.6.0';
 
 const SAFE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PROJECT_LAYERS = 100;
@@ -79,8 +101,8 @@ const MAX_AGGREGATE_PIXELS = 64_000_000;
 const SUPPORTED_MAJOR_VERSION = 1;
 const MAX_TEXT_LENGTH = 20_000;
 
-/** Layer pixels (mask counted twice) an incremental autosave will encode. */
-export const AUTOSAVE_MAX_PIXELS = 32_000_000;
+/** Layer pixels (mask counted twice) an incremental autosave will encode (raised to 120 MP for multi-layer pro projects). */
+export const AUTOSAVE_MAX_PIXELS = 120_000_000;
 
 /**
  * Thrown before any encoding work when a document is too large to snapshot on
@@ -154,9 +176,54 @@ export class ProjectSerializer {
         typeof raw.lineHeight === 'number' && Number.isFinite(raw.lineHeight)
           ? Math.max(1, Math.min(4000, raw.lineHeight))
           : undefined,
+      letterSpacing:
+        typeof raw.letterSpacing === 'number' && Number.isFinite(raw.letterSpacing)
+          ? Math.max(-200, Math.min(500, raw.letterSpacing))
+          : undefined,
       curve:
         typeof raw.curve === 'number' && Number.isFinite(raw.curve)
           ? Math.max(-100, Math.min(100, raw.curve))
+          : undefined,
+      warpStyle:
+        raw.warpStyle === 'none' ||
+        raw.warpStyle === 'arc' ||
+        raw.warpStyle === 'arch' ||
+        raw.warpStyle === 'bulge' ||
+        raw.warpStyle === 'wave' ||
+        raw.warpStyle === 'flag' ||
+        raw.warpStyle === 'circle' ||
+        raw.warpStyle === 'fisheye'
+          ? raw.warpStyle
+          : undefined,
+      warpBend:
+        typeof raw.warpBend === 'number' && Number.isFinite(raw.warpBend)
+          ? Math.max(-100, Math.min(100, raw.warpBend))
+          : undefined,
+      warpDistortH:
+        typeof raw.warpDistortH === 'number' && Number.isFinite(raw.warpDistortH)
+          ? Math.max(-100, Math.min(100, raw.warpDistortH))
+          : undefined,
+      warpDistortV:
+        typeof raw.warpDistortV === 'number' && Number.isFinite(raw.warpDistortV)
+          ? Math.max(-100, Math.min(100, raw.warpDistortV))
+          : undefined,
+      strokeColor: typeof raw.strokeColor === 'string' ? raw.strokeColor.slice(0, 40) : undefined,
+      strokeWidth:
+        typeof raw.strokeWidth === 'number' && Number.isFinite(raw.strokeWidth)
+          ? Math.max(0, Math.min(200, raw.strokeWidth))
+          : undefined,
+      shadowColor: typeof raw.shadowColor === 'string' ? raw.shadowColor.slice(0, 40) : undefined,
+      shadowBlur:
+        typeof raw.shadowBlur === 'number' && Number.isFinite(raw.shadowBlur)
+          ? Math.max(0, Math.min(200, raw.shadowBlur))
+          : undefined,
+      shadowOffsetX:
+        typeof raw.shadowOffsetX === 'number' && Number.isFinite(raw.shadowOffsetX)
+          ? Math.max(-500, Math.min(500, raw.shadowOffsetX))
+          : undefined,
+      shadowOffsetY:
+        typeof raw.shadowOffsetY === 'number' && Number.isFinite(raw.shadowOffsetY)
+          ? Math.max(-500, Math.min(500, raw.shadowOffsetY))
           : undefined,
     };
   }
@@ -346,7 +413,53 @@ export class ProjectSerializer {
     };
   }
 
-  public static serialize(project: {
+  private static serializeSelections(
+    project: ProjectSelections & { width: number; height: number }
+  ): Pick<SerializedProject, 'selection' | 'savedSelections'> {
+    // A saved selection from before a canvas resize no longer fits the document.
+    const saved = (project.savedSelections ?? [])
+      .filter((s) => s.width === project.width && s.height === project.height)
+      .slice(0, MAX_SAVED_SELECTIONS);
+    return {
+      selection: project.selection ? encodeMask(project.selection) : undefined,
+      savedSelections: saved.length
+        ? saved.map((s) => ({ name: s.name, mask: encodeMask(s.mask) }))
+        : undefined,
+    };
+  }
+
+  private static deserializeSelections(
+    data: Partial<SerializedProject>,
+    width: number,
+    height: number
+  ): ProjectSelections {
+    const pixels = width * height;
+    const savedSelections: NonNullable<ProjectSelections['savedSelections']> = [];
+    const raw = Array.isArray(data.savedSelections) ? data.savedSelections : [];
+    for (const entry of raw.slice(0, MAX_SAVED_SELECTIONS)) {
+      const mask = decodeMask(entry?.mask, pixels);
+      if (!mask) continue;
+      savedSelections.push({
+        name: String(entry.name || `Selection ${savedSelections.length + 1}`).slice(0, 60),
+        mask,
+        width,
+        height,
+      });
+    }
+    return { selection: decodeMask(data.selection, pixels), savedSelections };
+  }
+
+  private static collectUsedFontFamilies(layers: Layer[]): string[] {
+    const out: string[] = [];
+    for (const layer of layers) {
+      if (layer.type === 'text' && layer.textData?.fontFamily) {
+        out.push(layer.textData.fontFamily);
+      }
+    }
+    return out;
+  }
+
+  public static serialize(project: ProjectSelections & {
     name: string;
     width: number;
     height: number;
@@ -358,6 +471,7 @@ export class ProjectSerializer {
       dataUrl: this.canvasToDataUrl(layer.canvas),
       maskDataUrl: this.canvasToDataUrl(layer.maskCanvas),
     }));
+    const embeddedFonts = exportEmbeddedFonts(this.collectUsedFontFamilies(project.layers));
 
     const data: SerializedProject = {
       name: sanitizeFilename(project.name, 'photoeditooo-canvas'),
@@ -366,6 +480,8 @@ export class ProjectSerializer {
       activeLayerId: project.activeLayerId,
       layers: serializedLayers,
       version: PROJECT_FORMAT_VERSION,
+      ...this.serializeSelections(project),
+      embeddedFonts: embeddedFonts.length > 0 ? embeddedFonts : undefined,
     };
 
     return JSON.stringify(data);
@@ -377,7 +493,7 @@ export class ProjectSerializer {
    * refused before the expensive work starts.
    */
   public static async serializeAsync(
-    project: {
+    project: ProjectSelections & {
       name: string;
       width: number;
       height: number;
@@ -404,6 +520,9 @@ export class ProjectSerializer {
     const serializedLayers: SerializedLayer[] = [];
     for (let i = 0; i < project.layers.length; i++) {
       const layer = project.layers[i];
+      // The encode cache is keyed on contentVersion; an in-place edit that never
+      // bumped it would otherwise autosave the previous pixels.
+      layer.settlePixelWrites();
       const serialized = this.serializeLayerProps(layer);
       serialized.dataUrl = await this.encodeCanvasIncremental(layer.canvas, layer.contentVersion);
       if (layer.maskCanvas) {
@@ -417,6 +536,8 @@ export class ProjectSerializer {
       if (options.yieldToUi !== false) await yieldToMainThread();
     }
 
+    const embeddedFonts = exportEmbeddedFonts(this.collectUsedFontFamilies(project.layers));
+
     const data: SerializedProject = {
       name: sanitizeFilename(project.name, 'photoeditooo-canvas'),
       width: project.width,
@@ -424,6 +545,8 @@ export class ProjectSerializer {
       activeLayerId: project.activeLayerId,
       layers: serializedLayers,
       version: PROJECT_FORMAT_VERSION,
+      ...this.serializeSelections(project),
+      embeddedFonts: embeddedFonts.length > 0 ? embeddedFonts : undefined,
     };
 
     return JSON.stringify(data);
@@ -431,17 +554,20 @@ export class ProjectSerializer {
 
   public static async deserialize(
     jsonString: string
-  ): Promise<{ name: string; width: number; height: number; layers: Layer[]; activeLayerId?: string }> {
-    let data: any;
+  ): Promise<ProjectSelections & { name: string; width: number; height: number; layers: Layer[]; activeLayerId?: string }> {
+    let parsed: unknown;
     try {
-      data = JSON.parse(jsonString);
+      parsed = JSON.parse(jsonString);
     } catch {
       throw new Error('Invalid project file: malformed JSON syntax');
     }
 
-    if (!data || typeof data !== 'object' || !Array.isArray(data.layers)) {
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as { layers?: unknown }).layers)) {
       throw new Error('Invalid project file: missing required project layers schema');
     }
+    const data = parsed as Partial<SerializedProject> & {
+      layers: Partial<SerializedLayer>[];
+    };
 
     // Supported version validation
     if (data.version && typeof data.version === 'string') {
@@ -451,6 +577,11 @@ export class ProjectSerializer {
           `Unsupported project version: ${data.version} (maximum supported version: ${SUPPORTED_MAJOR_VERSION}.x)`
         );
       }
+    }
+
+    // Restore embedded custom fonts before creating/rendering text layers
+    if (Array.isArray(data.embeddedFonts) && data.embeddedFonts.length > 0) {
+      await importEmbeddedFonts(data.embeddedFonts);
     }
 
     const { width: docW, height: docH } = clampDimensions(
@@ -525,6 +656,14 @@ export class ProjectSerializer {
       // Strictly allow ONLY verified base64 raster data URIs; reject session blob: URLs
       await this.restoreCanvas(layer, sLayer.dataUrl, layer.name);
       await this.restoreMask(layer, sLayer.maskDataUrl, sLayer.maskEnabled ?? true);
+      if (layer.type === 'text' && layer.textData?.fontFamily && typeof document !== 'undefined') {
+        void loadGoogleFont(layer.textData.fontFamily).then(() => {
+          // Only re-render automatically when no pixel snapshot was saved.
+          if (typeof sLayer.dataUrl !== 'string') {
+            layer.renderTextLayer();
+          }
+        }).catch(() => undefined);
+      }
 
       usedLayerIds.add(layer.id);
       loadedLayers.push(layer);
@@ -550,6 +689,7 @@ export class ProjectSerializer {
         typeof data.activeLayerId === 'string' && validIds.has(data.activeLayerId)
           ? data.activeLayerId
           : undefined,
+      ...this.deserializeSelections(data, docW, docH),
     };
   }
 
@@ -578,12 +718,15 @@ export class ProjectSerializer {
       const img = new Image();
       img.onload = () => {
         try {
+          // Clear constructor-rendered text/shape pixels before painting the saved snapshot.
+          layer.ctx.clearRect(0, 0, layer.width, layer.height);
           layer.ctx.drawImage(img, 0, 0);
+          layer.invalidateRenderCache();
           resolve();
-        } catch (drawErr: any) {
+        } catch (drawErr: unknown) {
           reject(
             new Error(
-              `Failed to render image on layer "${label}": ${drawErr?.message || 'Draw error'}`
+              `Failed to render image on layer "${label}": ${drawErr instanceof Error ? drawErr.message : 'Draw error'}`
             )
           );
         }
@@ -620,8 +763,8 @@ export class ProjectSerializer {
           layer.maskCtx?.clearRect(0, 0, layer.width, layer.height);
           layer.maskCtx?.drawImage(img, 0, 0, layer.width, layer.height);
           resolve();
-        } catch (err: any) {
-          reject(new Error(`Failed to decode layer mask: ${err?.message || 'Draw error'}`));
+        } catch (err: unknown) {
+          reject(new Error(`Failed to decode layer mask: ${err instanceof Error ? err.message : 'Draw error'}`));
         }
       };
       img.onerror = () => reject(new Error(`Failed to decode embedded layer mask on "${layer.name}"`));
@@ -631,7 +774,7 @@ export class ProjectSerializer {
     layer.invalidateRenderCache();
   }
 
-  public static downloadProject(project: {
+  public static downloadProject(project: ProjectSelections & {
     name: string;
     width: number;
     height: number;

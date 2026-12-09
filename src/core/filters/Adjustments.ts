@@ -1,4 +1,5 @@
 import { AdjustmentData } from '../../types/editor';
+import { histogramHigh, histogramLow } from './autoEnhance';
 
 export interface ToneBalance {
   cyanRed: number;      // -100 to 100
@@ -82,9 +83,9 @@ export class Adjustments {
 
     for (let i = 0; i < len; i += 4) {
       // Contrast then Brightness
-      let r = factor * (data[i] - 128) + 128 + brightness;
-      let g = factor * (data[i + 1] - 128) + 128 + brightness;
-      let b = factor * (data[i + 2] - 128) + 128 + brightness;
+      const r = factor * (data[i] - 128) + 128 + brightness;
+      const g = factor * (data[i + 1] - 128) + 128 + brightness;
+      const b = factor * (data[i + 2] - 128) + 128 + brightness;
 
       data[i] = Math.max(0, Math.min(255, Math.round(r)));
       data[i + 1] = Math.max(0, Math.min(255, Math.round(g)));
@@ -269,9 +270,9 @@ export class Adjustments {
         }
 
         if (hasHue) {
-          let [h, s, l] = this.rgbToHsl(r / 255, g / 255, b / 255);
-          h = (h + hueNorm + 1) % 1;
-          s = Math.max(0, Math.min(1, s * totalSat));
+          const [h0, s0, l] = this.rgbToHsl(r / 255, g / 255, b / 255);
+          const h = (h0 + hueNorm + 1) % 1;
+          const s = Math.max(0, Math.min(1, s0 * totalSat));
           const [nr, ng, nb] = this.hslToRgb(h, s, l);
           r = nr * 255;
           g = ng * 255;
@@ -295,16 +296,16 @@ export class Adjustments {
     const satFactor = (saturationDelta + 100) / 100;
 
     for (let i = 0; i < len; i += 4) {
-      let r = data[i] / 255;
-      let g = data[i + 1] / 255;
-      let b = data[i + 2] / 255;
+      const r = data[i] / 255;
+      const g = data[i + 1] / 255;
+      const b = data[i + 2] / 255;
 
-      let [h, s, l] = this.rgbToHsl(r, g, b);
+      const [h0, s0, l] = this.rgbToHsl(r, g, b);
 
-      h = (h + hueDelta / 360 + 1) % 1;
-      s = Math.max(0, Math.min(1, s * satFactor));
+      const h = (h0 + hueDelta / 360 + 1) % 1;
+      const s = Math.max(0, Math.min(1, s0 * satFactor));
 
-      let [newR, newG, newB] = this.hslToRgb(h, s, l);
+      const [newR, newG, newB] = this.hslToRgb(h, s, l);
 
       data[i] = Math.round(newR * 255);
       data[i + 1] = Math.round(newG * 255);
@@ -442,7 +443,7 @@ export class Adjustments {
   }
 
   /**
-   * Generates a 256-byte lookup table for Photoshop-standard Levels adjustments.
+   * Generates a 256-byte lookup table for Levels adjustments.
    */
   public static createLevelsLut(
     inBlack: number = 0,
@@ -489,7 +490,12 @@ export class Adjustments {
   }
 
   /**
-   * Creates a monotonic cubic spline 256-byte LUT for Photoshop-style Curves adjustments.
+   * Creates a 256-entry Curves LUT with monotone cubic (Fritsch–Carlson)
+   * interpolation: a straight line through two points stays straight (the
+   * default diagonal is an exact identity), and more points give a smooth
+   * curve that never overshoots between them. The previous cosine easing
+   * bent even the untouched diagonal into an S-curve, so OK in an untouched
+   * Curves dialog raised contrast.
    */
   public static createCurveLut(points: { x: number; y: number }[]): Uint8Array {
     const lut = new Uint8Array(256);
@@ -498,30 +504,72 @@ export class Adjustments {
       return lut;
     }
 
-    // Sort control points by x
+    // Sorted, with duplicate x values collapsed (the later point wins).
     const sorted = [...points].sort((a, b) => a.x - b.x);
-
-    // Linear piecewise interpolation between control points with clamping
-    for (let i = 0; i < 256; i++) {
-      if (i <= sorted[0].x) {
-        lut[i] = Math.max(0, Math.min(255, Math.round(sorted[0].y)));
-      } else if (i >= sorted[sorted.length - 1].x) {
-        lut[i] = Math.max(0, Math.min(255, Math.round(sorted[sorted.length - 1].y)));
+    const xs: number[] = [];
+    const ys: number[] = [];
+    for (const p of sorted) {
+      if (xs.length > 0 && p.x === xs[xs.length - 1]) {
+        ys[ys.length - 1] = p.y;
       } else {
-        // Find segment
-        for (let s = 0; s < sorted.length - 1; s++) {
-          const p1 = sorted[s];
-          const p2 = sorted[s + 1];
-          if (i >= p1.x && i <= p2.x) {
-            const t = (i - p1.x) / (p2.x - p1.x);
-            // Smooth cosine / hermite curve interpolation
-            const smoothT = (1 - Math.cos(t * Math.PI)) / 2;
-            const y = p1.y + smoothT * (p2.y - p1.y);
-            lut[i] = Math.max(0, Math.min(255, Math.round(y)));
-            break;
-          }
-        }
+        xs.push(p.x);
+        ys.push(p.y);
       }
+    }
+    const n = xs.length;
+    const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+
+    if (n === 1) {
+      lut.fill(clamp(ys[0]));
+      return lut;
+    }
+
+    const slopes: number[] = [];
+    for (let k = 0; k < n - 1; k++) slopes.push((ys[k + 1] - ys[k]) / (xs[k + 1] - xs[k]));
+
+    const tangents: number[] = new Array(n);
+    tangents[0] = slopes[0];
+    tangents[n - 1] = slopes[n - 2];
+    for (let k = 1; k < n - 1; k++) {
+      tangents[k] = slopes[k - 1] * slopes[k] <= 0 ? 0 : (slopes[k - 1] + slopes[k]) / 2;
+    }
+    for (let k = 0; k < n - 1; k++) {
+      if (slopes[k] === 0) {
+        tangents[k] = 0;
+        tangents[k + 1] = 0;
+        continue;
+      }
+      const a = tangents[k] / slopes[k];
+      const b = tangents[k + 1] / slopes[k];
+      const h = a * a + b * b;
+      if (h > 9) {
+        const tau = 3 / Math.sqrt(h);
+        tangents[k] = tau * a * slopes[k];
+        tangents[k + 1] = tau * b * slopes[k];
+      }
+    }
+
+    let seg = 0;
+    for (let i = 0; i < 256; i++) {
+      if (i <= xs[0]) {
+        lut[i] = clamp(ys[0]);
+        continue;
+      }
+      if (i >= xs[n - 1]) {
+        lut[i] = clamp(ys[n - 1]);
+        continue;
+      }
+      while (seg < n - 2 && i > xs[seg + 1]) seg++;
+      const span = xs[seg + 1] - xs[seg];
+      const t = (i - xs[seg]) / span;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const y =
+        (2 * t3 - 3 * t2 + 1) * ys[seg] +
+        (t3 - 2 * t2 + t) * span * tangents[seg] +
+        (-2 * t3 + 3 * t2) * ys[seg + 1] +
+        (t3 - t2) * span * tangents[seg + 1];
+      lut[i] = clamp(y);
     }
 
     return lut;
@@ -620,19 +668,24 @@ export class Adjustments {
   public static applyAutoContrast(imageData: ImageData): void {
     const data = imageData.data;
     const len = data.length;
-    let minR = 255, maxR = 0;
-    let minG = 255, maxG = 0;
-    let minB = 255, maxB = 0;
-
+    // Per-channel histograms. The ends are found at 0.1% / 99.9%, so a few stray
+    // black or white pixels (dust, a watermark, a hot pixel) cannot stop the stretch.
+    const histR = new Uint32Array(256);
+    const histG = new Uint32Array(256);
+    const histB = new Uint32Array(256);
+    let total = 0;
     for (let i = 0; i < len; i += 4) {
       if (data[i + 3] === 0) continue; // Skip fully transparent pixels
-      if (data[i] < minR) minR = data[i];
-      if (data[i] > maxR) maxR = data[i];
-      if (data[i + 1] < minG) minG = data[i + 1];
-      if (data[i + 1] > maxG) maxG = data[i + 1];
-      if (data[i + 2] < minB) minB = data[i + 2];
-      if (data[i + 2] > maxB) maxB = data[i + 2];
+      histR[data[i]]++;
+      histG[data[i + 1]]++;
+      histB[data[i + 2]]++;
+      total++;
     }
+    if (total === 0) return;
+    const CLIP = 0.001;
+    const minR = histogramLow(histR, total, CLIP), maxR = histogramHigh(histR, total, CLIP);
+    const minG = histogramLow(histG, total, CLIP), maxG = histogramHigh(histG, total, CLIP);
+    const minB = histogramLow(histB, total, CLIP), maxB = histogramHigh(histB, total, CLIP);
 
     const rangeR = maxR - minR || 1;
     const rangeG = maxG - minG || 1;
@@ -679,9 +732,10 @@ export class Adjustments {
     }
 
     const params = adjustment.params || {};
+    const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
     switch (adjustment.type) {
       case 'brightness-contrast':
-        this.applyBrightnessContrast(testImg, params.brightness ?? 0, params.contrast ?? 0);
+        this.applyBrightnessContrast(testImg, num(params.brightness, 0), num(params.contrast, 0));
         break;
       case 'invert':
         this.applyInvert(testImg);
@@ -693,26 +747,32 @@ export class Adjustments {
         this.applySepia(testImg);
         break;
       case 'threshold':
-        this.applyThreshold(testImg, params.threshold ?? 128);
+        this.applyThreshold(testImg, num(params.threshold, 128));
         break;
       case 'posterize':
-        this.applyPosterize(testImg, params.levels ?? 4);
+        this.applyPosterize(testImg, num(params.levels, 4));
         break;
       case 'levels':
         this.applyLevels(
           testImg,
-          params.inBlack ?? 0,
-          params.inGamma ?? 1.0,
-          params.inWhite ?? 255,
-          params.outBlack ?? 0,
-          params.outWhite ?? 255
+          num(params.inBlack, 0),
+          num(params.inGamma, 1.0),
+          num(params.inWhite, 255),
+          num(params.outBlack, 0),
+          num(params.outWhite, 255)
         );
         break;
       case 'curves':
-        if (params.masterLut) {
-          this.applyCurves(testImg, params.masterLut, params.rLut, params.gLut, params.bLut);
+        if (params.masterLut instanceof Uint8Array) {
+          this.applyCurves(
+            testImg,
+            params.masterLut,
+            params.rLut instanceof Uint8Array ? params.rLut : undefined,
+            params.gLut instanceof Uint8Array ? params.gLut : undefined,
+            params.bLut instanceof Uint8Array ? params.bLut : undefined
+          );
         } else if (Array.isArray(params.points) && params.points.length > 0) {
-          this.applyCurves(testImg, this.createCurveLut(params.points));
+          this.applyCurves(testImg, this.createCurveLut(params.points as { x: number; y: number }[]));
         }
         break;
     }
@@ -763,12 +823,13 @@ export class Adjustments {
     }
 
     const params = adjustment.params || {};
+    const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
     switch (adjustment.type) {
       case 'brightness-contrast':
-        this.applyBrightnessContrast(imageData, params.brightness ?? 0, params.contrast ?? 0);
+        this.applyBrightnessContrast(imageData, num(params.brightness, 0), num(params.contrast, 0));
         break;
       case 'hue-saturation':
-        this.applyHueSaturation(imageData, params.hue ?? 0, params.saturation ?? 0);
+        this.applyHueSaturation(imageData, num(params.hue, 0), num(params.saturation, 0));
         break;
       case 'invert':
         this.applyInvert(imageData);
@@ -780,65 +841,69 @@ export class Adjustments {
         this.applySepia(imageData);
         break;
       case 'threshold':
-        this.applyThreshold(imageData, params.threshold ?? 128);
+        this.applyThreshold(imageData, num(params.threshold, 128));
         break;
       case 'posterize':
-        this.applyPosterize(imageData, params.levels ?? 4);
+        this.applyPosterize(imageData, num(params.levels, 4));
         break;
       case 'levels':
         this.applyLevels(
           imageData,
-          params.inBlack ?? 0,
-          params.inGamma ?? 1.0,
-          params.inWhite ?? 255,
-          params.outBlack ?? 0,
-          params.outWhite ?? 255
+          num(params.inBlack, 0),
+          num(params.inGamma, 1.0),
+          num(params.inWhite, 255),
+          num(params.outBlack, 0),
+          num(params.outWhite, 255)
         );
         break;
       case 'curves':
-        if (params.masterLut) {
+        if (params.masterLut instanceof Uint8Array) {
           this.applyCurves(
             imageData,
             params.masterLut,
-            params.rLut,
-            params.gLut,
-            params.bLut
+            params.rLut instanceof Uint8Array ? params.rLut : undefined,
+            params.gLut instanceof Uint8Array ? params.gLut : undefined,
+            params.bLut instanceof Uint8Array ? params.bLut : undefined
           );
         } else if (Array.isArray(params.points) && params.points.length > 0) {
           // Curves imported from a PSD carry control points rather than a LUT.
-          this.applyCurves(imageData, this.createCurveLut(params.points));
+          this.applyCurves(imageData, this.createCurveLut(params.points as { x: number; y: number }[]));
         }
         break;
       case 'color-balance':
         this.applyColorBalance(
           imageData,
-          params.shadows,
-          params.midtones,
-          params.highlights,
-          params.preserveLuminosity ?? true
+          params.shadows as ToneBalance | undefined,
+          params.midtones as ToneBalance | undefined,
+          params.highlights as ToneBalance | undefined,
+          typeof params.preserveLuminosity === 'boolean' ? params.preserveLuminosity : true
         );
         break;
       case 'channel-mixer':
-        this.applyChannelMixer(imageData, params);
+        this.applyChannelMixer(imageData, params as Parameters<typeof Adjustments.applyChannelMixer>[1]);
         break;
       case 'selective-color':
-        this.applySelectiveColor(imageData, params.adjustments || {}, params.relative ?? false);
+        this.applySelectiveColor(
+          imageData,
+          (params.adjustments as Parameters<typeof Adjustments.applySelectiveColor>[1]) || {},
+          typeof params.relative === 'boolean' ? params.relative : false
+        );
         break;
       case 'gradient-map':
         if (Array.isArray(params.stops)) {
-          this.applyGradientMap(imageData, params.stops);
+          this.applyGradientMap(imageData, params.stops as Parameters<typeof Adjustments.applyGradientMap>[1]);
         }
         break;
       case 'lookup':
-        if (params.lut) {
-          this.apply3DLUT(imageData, params.lut);
+        if (params.lut && typeof params.lut === 'object') {
+          this.apply3DLUT(imageData, params.lut as CubeLUT3D);
         }
         break;
     }
   }
 
   /**
-   * Photoshop-standard Color Balance adjustment across Shadows, Midtones, and Highlights.
+   * Color Balance adjustment across Shadows, Midtones, and Highlights.
    * Modifies Cyan/Red, Magenta/Green, and Yellow/Blue balances with optional luminosity preservation.
    */
   public static applyColorBalance(
@@ -959,7 +1024,7 @@ export class Adjustments {
   }
 
   /**
-   * Photoshop-standard Selective Color adjustment: adjusts CMYK values within specific color ranges.
+   * Selective Color adjustment: adjusts CMYK values within specific color ranges.
    */
   public static applySelectiveColor(
     imageData: ImageData,
@@ -973,9 +1038,9 @@ export class Adjustments {
       const a = data[i + 3];
       if (a === 0) continue;
 
-      let r = data[i] / 255;
-      let g = data[i + 1] / 255;
-      let b = data[i + 2] / 255;
+      const r = data[i] / 255;
+      const g = data[i + 1] / 255;
+      const b = data[i + 2] / 255;
 
       const max = Math.max(r, g, b);
       const min = Math.min(r, g, b);

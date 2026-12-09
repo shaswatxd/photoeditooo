@@ -1,72 +1,65 @@
 import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
+import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
+import { RecentFiles } from './RecentFiles';
+import { READY_TEMPLATES, ReadyTemplate } from '../../core/templates';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
-import { DEVELOPER_CREDIT } from '../../config/appInfo';
-import {
-  PlusCircle,
-  FolderOpen,
-  Sparkles,
-  Globe,
-  UploadCloud,
-  Monitor,
-  Share2,
-  Printer,
-  Heart,
-  Image as ImageIcon,
-} from 'lucide-react';
+import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
+  onFileSelect?: (file: File) => void;
   onOpenUrl?: (url: string) => void;
 }
 
-const SUPPORTED_FORMATS = [
-  { name: 'PSD', desc: 'Photoshop' },
-  { name: 'PNG', desc: 'Portable Network' },
-  { name: 'JPG', desc: 'JPEG' },
-  { name: 'WEBP', desc: 'WebP' },
-  { name: 'SVG', desc: 'Vector Graphic' },
-  { name: 'PDF', desc: 'Document' },
-  { name: 'AI', desc: 'Illustrator' },
-  { name: 'XD', desc: 'Adobe XD' },
-  { name: 'SKETCH', desc: 'Sketch App' },
-  { name: 'XCF', desc: 'GIMP' },
-  { name: 'RAW', desc: 'Camera Raw' },
-];
+interface Preset {
+  name: string;
+  width: number;
+  height: number;
+}
 
-const PRESETS = [
+const PRESET_GROUPS: { name: string; items: Preset[] }[] = [
   {
-    category: 'Social Media',
-    icon: Share2,
+    name: 'Social media',
     items: [
-      { name: 'Instagram Post', width: 1080, height: 1080, ratio: '1:1' },
-      { name: 'Instagram Story / Reel', width: 1080, height: 1920, ratio: '9:16' },
-      { name: 'YouTube Thumbnail', width: 1280, height: 720, ratio: '16:9' },
-      { name: 'Twitter / X Banner', width: 1500, height: 500, ratio: '3:1' },
+      { name: 'Instagram post', width: 1080, height: 1080 },
+      { name: 'Instagram story or reel', width: 1080, height: 1920 },
+      { name: 'YouTube thumbnail', width: 1280, height: 720 },
+      { name: 'X (Twitter) banner', width: 1500, height: 500 },
     ],
   },
   {
-    category: 'Screen & Display',
-    icon: Monitor,
+    name: 'Screen',
     items: [
-      { name: 'Full HD 1080p', width: 1920, height: 1080, ratio: '16:9' },
-      { name: '2K Quad HD', width: 2560, height: 1440, ratio: '16:9' },
-      { name: '4K Ultra HD', width: 3840, height: 2160, ratio: '16:9' },
-      { name: 'Mobile Screen', width: 1170, height: 2532, ratio: '19.5:9' },
+      { name: 'Full HD', width: 1920, height: 1080 },
+      { name: '2K QHD', width: 2560, height: 1440 },
+      { name: '4K UHD', width: 3840, height: 2160 },
+      { name: 'Phone screen', width: 1170, height: 2532 },
     ],
   },
   {
-    category: 'Print (300 DPI)',
-    icon: Printer,
+    name: 'Print, 300 DPI',
     items: [
-      { name: 'A4 Paper', width: 2480, height: 3508, ratio: '1:√2' },
-      { name: 'US Letter', width: 2550, height: 3300, ratio: '8.5:11' },
+      { name: 'A4', width: 2480, height: 3508 },
+      { name: 'US Letter', width: 2550, height: 3300 },
     ],
   },
 ];
 
-export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
+const FILE_ACCEPT = 'image/*,.psd,.json,.photoeditooo';
+
+/** Size of a box drawn at the preset's real aspect ratio, fitted inside max × max. */
+const thumbSize = (w: number, h: number, max = 40) => ({
+  width: w >= h ? max : Math.round((max * w) / h),
+  height: h >= w ? max : Math.round((max * h) / w),
+});
+
+const actionClass =
+  'group/act min-h-12 w-full flex items-center gap-3 px-4 rounded-sm border text-left text-[15px] font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.985] cursor-pointer touch-manipulation';
+const secondaryAction = `${actionClass} border-pea-border bg-pea-dark text-pea-bright hover:bg-pea-hover hover:border-pea-active`;
+
+export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFileSelect }) => {
   const {
     openModal,
     initDocument,
@@ -78,6 +71,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
   } = useEditorStore();
   const [isDragging, setIsDragging] = useState(false);
   const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
+  const [groupIdx, setGroupIdx] = useState(0);
+  const { canInstall, promptInstall } = usePwaInstall();
 
   useEffect(() => {
     const handleResize = () => setIsMobile(isMobileOrTouchDevice());
@@ -85,26 +80,22 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  const handleOpenUrlPrompt = () => {
-    openModal('open-url');
-  };
-
   const handleSafeSampleLoad = () => {
     if (hasDocument && isDirty) {
       requestDiscardConfirmation(
         () => loadSampleProject(),
-        `Document "${doc.name}" has unsaved changes. Loading sample artwork will replace your workspace.`,
-        'Load Sample Artwork'
+        `"${doc.name}" has unsaved changes. Opening the sample image replaces it.`,
+        'Open sample image'
       );
     } else {
       loadSampleProject();
     }
   };
 
-  const handleSafePresetSelect = (preset: { name: string; width: number; height: number }) => {
+  const handleSafePresetSelect = (preset: Preset) => {
     const doInit = () => {
       initDocument({
-        name: preset.name.toLowerCase().replace(/[\s/]+/g, '-'),
+        name: preset.name.toLowerCase().replace(/[\s/()]+/g, '-').replace(/-+$/, ''),
         width: preset.width,
         height: preset.height,
         fillWhite: true,
@@ -114,214 +105,336 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile }) => {
     if (hasDocument && isDirty) {
       requestDiscardConfirmation(
         doInit,
-        `Document "${doc.name}" has unsaved changes. Starting a new preset will replace your workspace.`,
-        'New Preset'
+        `"${doc.name}" has unsaved changes. Starting a new canvas replaces it.`,
+        'Start new canvas'
       );
     } else {
       doInit();
     }
   };
 
+  const handleTemplateSelect = (tpl: ReadyTemplate) => {
+    const doLoad = () => {
+      initDocument({
+        name: tpl.name.toLowerCase().replace(/[\s/()"]+/g, '-').replace(/-+$/, ''),
+        width: tpl.width,
+        height: tpl.height,
+        fillWhite: false,
+      });
+      const built = tpl.buildLayers();
+      const topId = built[built.length - 1]?.id || '';
+      const st = useEditorStore.getState();
+      useEditorStore.setState({
+        layers: built,
+        activeLayerId: topId,
+        selectedLayerIds: topId ? [topId] : [],
+      });
+      st.pushHistory(`Template: ${tpl.name}`);
+      st.fitToScreen();
+    };
+
+    if (hasDocument && isDirty) {
+      requestDiscardConfirmation(
+        doLoad,
+        `"${doc.name}" has unsaved changes. Opening "${tpl.name}" replaces it.`,
+        'Open template'
+      );
+    } else {
+      doLoad();
+    }
+  };
+
+  const fileInput = (label: string) => (
+    <input
+      type="file"
+      accept={isMobile ? undefined : FILE_ACCEPT}
+      aria-label={label}
+      tabIndex={-1}
+      onChange={(e) => {
+        const input = e.currentTarget;
+        const file = input.files?.[0];
+        if (!file) return;
+        try {
+          onFileSelect?.(file);
+        } finally {
+          input.value = '';
+        }
+      }}
+      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+    />
+  );
+
+  const openLabel = isMobile ? 'Open from device' : 'Open from computer';
+  const group = PRESET_GROUPS[groupIdx];
+
   return (
-    <div className="flex-1 flex flex-col bg-[#14161b] text-pea-text overflow-y-auto select-none p-4 sm:p-8 custom-scrollbar">
-      <div className="max-w-5xl mx-auto w-full flex flex-col space-y-8 my-auto">
-        
-        {/* 1. Brand Logo Badge */}
-        <div className="text-center pt-2">
-          <div className="inline-flex items-center space-x-3.5 px-6 py-2.5 sm:px-8 sm:py-3.5 bg-pea-darker border border-pea-border rounded-full shadow-2xl shadow-black/40 hover:border-sky-500/50 transition-all group">
-            <PhotoeditoooIcon size={38} className="group-hover:scale-105 transition-transform" />
-            <span className="font-black text-2xl sm:text-3xl tracking-tight select-none flex items-center">
-              <span className="text-pea-bright font-extrabold">Photo</span>
-              <span className="text-sky-400 font-black">Editooo</span>
-            </span>
-          </div>
-          <p className="text-xs sm:text-sm text-pea-muted font-medium tracking-wide mt-2.5">
-            Professional In-Browser Photo &amp; Graphic Workstation
-          </p>
-          <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3">
-            {[
-              '✨ AI Remove BG',
-              '🎯 Select Subject',
-              '🪄 Content-Aware Fill',
-              '🎨 16 Blend Modes',
-              '📐 Vector Shapes',
-              '⚡ Worker Filters',
-              '📁 Full PSD Support',
-            ].map((feature) => (
-              <span
-                key={feature}
-                className="px-2.5 py-0.5 rounded-full border border-sky-500/30 bg-sky-950/40 text-[11px] text-sky-200 font-medium shadow-xs"
+    <div className="flex-1 overflow-y-auto bg-pea-darker text-pea-text select-none custom-scrollbar">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-16 flex flex-col gap-10 sm:gap-14">
+        <div className="flex flex-wrap gap-8 sm:gap-10 items-stretch">
+          {/* Actions */}
+          <section className="animate-welcome-in flex-[1_1_300px] lg:max-w-[380px] flex flex-col gap-6">
+            <div className="flex flex-col gap-3">
+              <PhotoeditoooLogo size="lg" />
+              <h1 className="m-0 text-2xl sm:text-[30px] leading-tight font-semibold tracking-tight text-pea-bright">
+                Open an image or start a new canvas
+              </h1>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => openModal('new-doc')}
+                title="Choose a size and background, then start editing"
+                className={`${actionClass} border-blue-600 bg-blue-600 text-white hover:bg-blue-700 hover:border-blue-700`}
               >
-                {feature}
-              </span>
+                <SquarePlus size={18} aria-hidden="true" />
+                <span className="flex-1">New project</span>
+                {!isMobile && <span className="text-[13px] font-normal text-blue-100">Ctrl+N</span>}
+              </button>
+
+              <label
+                role="button"
+                tabIndex={0}
+                title="Open an image, a PSD or a saved project"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    onOpenFile?.();
+                  }
+                }}
+                className={`${secondaryAction} relative overflow-hidden`}
+              >
+                {fileInput(openLabel)}
+                <FolderOpen size={18} className="text-pea-text pointer-events-none" aria-hidden="true" />
+                <span className="flex-1 pointer-events-none">{openLabel}</span>
+                {!isMobile && (
+                  <span className="text-[13px] font-normal text-pea-muted pointer-events-none">Ctrl+O</span>
+                )}
+              </label>
+
+              <button
+                type="button"
+                onPointerDown={() => void import('../modals/OpenUrlModal')}
+                onClick={() => openModal('open-url')}
+                title="Paste a link to an image on the web"
+                className={secondaryAction}
+              >
+                <Globe size={18} className="text-pea-text" aria-hidden="true" />
+                <span className="flex-1">Open from URL</span>
+              </button>
+
+              <button
+                type="button"
+                onPointerDown={() => void import('../modals/StockPhotosModal')}
+                onClick={() => openModal('stock-photos')}
+                title="Pick a photo from the built-in library"
+                className={secondaryAction}
+              >
+                <ImageIcon size={18} className="text-pea-text" aria-hidden="true" />
+                <span className="flex-1">Browse stock photos</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSafeSampleLoad}
+                title="Try the editor with a ready-made image"
+                className={secondaryAction}
+              >
+                <LayoutTemplate size={18} className="text-pea-text" aria-hidden="true" />
+                <span className="flex-1">Open sample image</span>
+              </button>
+
+              {canInstall && (
+                <button
+                  type="button"
+                  onClick={() => void promptInstall()}
+                  title="Install PhotoEditooo on your device for offline use"
+                  className={secondaryAction}
+                >
+                  <Download size={18} className="text-pea-accent" aria-hidden="true" />
+                  <span className="flex-1">Install app</span>
+                </button>
+              )}
+            </div>
+          </section>
+
+          {/* Drop area, drawn as an empty document on the transparency grid */}
+          {!isMobile && (
+            <div
+              onClick={onOpenFile}
+              onDragEnter={() => setIsDragging(true)}
+              onDragOver={() => !isDragging && setIsDragging(true)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
+              }}
+              onDrop={() => setIsDragging(false)}
+              className={`group animate-welcome-in relative flex-[999_1_480px] min-w-0 min-h-[360px] flex items-center justify-center rounded-xs cursor-pointer [animation-delay:120ms] ${
+                isDragging ? 'drop-active' : ''
+              }`}
+              style={{
+                backgroundColor: '#1f2026',
+                backgroundImage:
+                  'linear-gradient(45deg, #26272e 25%, transparent 25%, transparent 75%, #26272e 75%), linear-gradient(45deg, #26272e 25%, transparent 25%, transparent 75%, #26272e 75%)',
+                backgroundSize: '24px 24px',
+                backgroundPosition: '0 0, 12px 12px',
+              }}
+            >
+              <svg aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible pointer-events-none">
+                <rect x="0.5" y="0.5" fill="none" stroke="#3a3d48" style={{ width: 'calc(100% - 1px)', height: 'calc(100% - 1px)' }} />
+                <rect
+                  className="drop-ants"
+                  x="0.5"
+                  y="0.5"
+                  fill="none"
+                  stroke="#f3f4f6"
+                  strokeDasharray="4 4"
+                  style={{ width: 'calc(100% - 1px)', height: 'calc(100% - 1px)' }}
+                />
+              </svg>
+              {(['-left-1 -top-1', '-right-1 -top-1', '-left-1 -bottom-1', '-right-1 -bottom-1'] as const).map((pos) => (
+                <span
+                  key={pos}
+                  aria-hidden="true"
+                  className={`absolute ${pos} w-[7px] h-[7px] border transition-colors duration-200 ${
+                    isDragging
+                      ? 'bg-blue-400 border-blue-400'
+                      : 'bg-pea-dark border-[#5b5f6d] group-hover:bg-blue-400 group-hover:border-blue-400'
+                  }`}
+                />
+              ))}
+
+              <div className="relative flex flex-col items-center gap-1.5 max-w-[380px] px-8 py-7 text-center bg-pea-darker/95 border border-pea-border rounded-sm pointer-events-none">
+                <Upload size={28} className="text-blue-300 mb-1.5" aria-hidden="true" />
+                {isDragging ? (
+                  <>
+                    <span className="text-[17px] font-semibold text-pea-bright">Release to open</span>
+                    <span className="text-sm text-pea-text">Each file opens in its own tab.</span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[17px] font-semibold text-pea-bright">Drop a file here to open it</span>
+                    <span className="text-sm text-pea-text">
+                      or click to choose one. You can also paste an image or an image link with Ctrl+V.
+                    </span>
+                  </>
+                )}
+                <span className="text-[13px] text-pea-muted mt-2">
+                  Opens PSD, PNG, JPG, WEBP and SVG files, and PhotoEditooo projects.
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <RecentFiles />
+
+        {/* Ready-made editable templates */}
+        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:150ms]">
+          <div className="border-b border-pea-border pb-3.5">
+            <h2 className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">Start from a template</h2>
+            <p className="mt-0.5 text-sm text-pea-muted">
+              Ready-made layouts with editable text and layered backgrounds.
+            </p>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
+            {READY_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => handleTemplateSelect(tpl)}
+                className="group/tpl flex flex-col overflow-hidden rounded-sm border border-pea-border bg-pea-dark text-left transition-colors hover:bg-pea-panel hover:border-pea-active cursor-pointer"
+              >
+                <div
+                  className="h-20 w-full relative flex items-end justify-between px-3 py-2 border-b border-pea-border/70"
+                  style={{ background: tpl.previewGradient }}
+                >
+                  <span className="text-ui-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/45 text-white/95 backdrop-blur-xs">
+                    {tpl.category}
+                  </span>
+                  <span className="text-ui-xs font-mono px-1.5 py-0.5 rounded bg-black/45 text-white/90">
+                    {tpl.previewBadge}
+                  </span>
+                </div>
+                <div className="px-3 py-2.5 flex flex-col gap-0.5">
+                  <span className="text-sm font-medium text-pea-bright leading-snug">{tpl.name}</span>
+                  <span className="text-ui-xs text-pea-muted tabular-nums">
+                    {tpl.width} × {tpl.height} px
+                  </span>
+                </div>
+              </button>
             ))}
           </div>
-        </div>
+        </section>
 
-        {/* 2. Main Action Buttons (Photopea Style) */}
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <button
-            onClick={() => openModal('new-doc')}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white font-medium rounded-xs text-xs sm:text-sm shadow-lg shadow-blue-600/20 transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <PlusCircle size={16} />
-            <span>New Project</span>
-            {!isMobile && (
-              <span className="text-[10px] opacity-75 font-mono ml-1 hidden sm:inline">Ctrl+N</span>
-            )}
-          </button>
-
-          <button
-            onClick={onOpenFile}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright font-medium rounded-xs text-xs sm:text-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <FolderOpen size={16} />
-            <span>{isMobile ? 'Open From Device' : 'Open From Computer'}</span>
-            {!isMobile && (
-              <span className="text-[10px] opacity-60 font-mono ml-1 hidden sm:inline">Ctrl+O</span>
-            )}
-          </button>
-
-          <button
-            onClick={handleSafeSampleLoad}
-            className="flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-purple-900/60 to-indigo-900/60 hover:from-purple-800/80 hover:to-indigo-800/80 border border-purple-500/30 text-purple-200 font-medium rounded-xs text-xs sm:text-sm transition-all cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <Sparkles size={16} className="text-purple-300" />
-            <span>Sample Artwork Template</span>
-          </button>
-
-          <button
-            onClick={handleOpenUrlPrompt}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-text hover:text-white rounded-xs text-xs transition-colors cursor-pointer"
-          >
-            <Globe size={14} />
-            <span>Open from URL</span>
-          </button>
-
-          <button
-            onClick={() => openModal('stock-photos')}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-emerald-950/70 to-teal-950/70 hover:from-emerald-900/90 hover:to-teal-900/90 border border-emerald-500/40 text-emerald-200 hover:text-white rounded-xs text-xs transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <ImageIcon size={14} className="text-emerald-400" />
-            <span>Stock Photos</span>
-          </button>
-
-          <button
-            onClick={() => openModal('elements')}
-            className="flex items-center space-x-1.5 px-4 py-2.5 bg-gradient-to-r from-amber-950/70 to-orange-950/70 hover:from-amber-900/90 hover:to-orange-900/90 border border-amber-500/40 text-amber-200 hover:text-white rounded-xs text-xs transition-all cursor-pointer shadow-sm hover:scale-[1.02] active:scale-[0.98]"
-          >
-            <Sparkles size={14} className="text-amber-400" />
-            <span>Stickers &amp; Badges</span>
-          </button>
-        </div>
-
-        {/* 3. Drop zone on desktop / supported-format reference on touch devices.
-            On mobile the "Open From Device" button above is the single open action. */}
-        {isMobile ? (
-          <div className="border border-pea-border/60 rounded-xs p-3 text-center bg-pea-darkest/40">
-            <div className="text-[11px] font-medium text-pea-bright">Supported files</div>
-            <div className="text-[10px] text-pea-text/60 mt-0.5">
-              Images, PSD and PhotoEditooo projects open as layers
+        {/* Presets */}
+        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:180ms]">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-pea-border">
+            <div className="pb-3.5">
+              <h2 className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">New canvas from a preset</h2>
+              <p className="mt-0.5 text-sm text-pea-muted">
+                Click a size to start a blank canvas. You can change it later in Image &gt; Canvas Size.
+              </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-2 max-w-xl mx-auto">
-              {SUPPORTED_FORMATS.map((fmt) => (
-                <span
-                  key={fmt.name}
-                  title={fmt.desc}
-                  className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-[10px] font-mono text-pea-text/80 rounded-2xs"
+            <div role="tablist" aria-label="Preset groups" className="flex flex-wrap gap-1">
+              {PRESET_GROUPS.map((g, i) => (
+                <button
+                  key={g.name}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === groupIdx}
+                  onClick={() => setGroupIdx(i)}
+                  className={`min-h-11 px-3.5 -mb-px border-b-2 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+                    i === groupIdx
+                      ? 'border-pea-accent text-pea-bright'
+                      : 'border-transparent text-pea-muted hover:text-pea-bright'
+                  }`}
                 >
-                  {fmt.name}
-                </span>
+                  {g.name}
+                </button>
               ))}
             </div>
           </div>
-        ) : (
-          <div
-            onClick={onOpenFile}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={() => {
-              setIsDragging(false);
-            }}
-            className={`border-2 border-dashed rounded-xs p-6 text-center transition-all cursor-pointer ${
-              isDragging
-                ? 'border-blue-500 bg-blue-500/10 scale-[1.01]'
-                : 'border-pea-border/80 bg-pea-darkest/50 hover:border-pea-accent/50'
-            }`}
-          >
-            <div className="flex flex-col items-center space-y-2 pointer-events-none">
-              <UploadCloud
-                size={32}
-                className={isDragging ? 'text-blue-400 animate-bounce' : 'text-pea-text/50'}
-              />
-              <div className="text-xs sm:text-sm font-medium text-pea-bright">
-                Drag &amp; drop files here, or click to browse
-              </div>
-              <div className="text-[11px] text-pea-text/60">
-                Images, PSD and PhotoEditooo projects · paste image or image URL with Ctrl+V
-              </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-3 max-w-xl">
-                {SUPPORTED_FORMATS.map((fmt) => (
-                  <span
-                    key={fmt.name}
-                    title={fmt.desc}
-                    className="px-2 py-0.5 bg-pea-panel border border-pea-border/60 text-[10px] font-mono text-pea-text/80 rounded-2xs"
-                  >
-                    {fmt.name}
+          <div key={group.name} role="tabpanel" aria-label={group.name} className="animate-welcome-in grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5 [animation-duration:300ms]">
+            {group.items.map((preset) => {
+              const t = thumbSize(preset.width, preset.height);
+              return (
+                <button
+                  key={preset.name}
+                  type="button"
+                  onClick={() => handleSafePresetSelect(preset)}
+                  className="group/size min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-sm border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform] duration-150 hover:bg-pea-panel hover:border-pea-active active:scale-[0.985] cursor-pointer"
+                >
+                  <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
+                    <span
+                      className="block box-border rounded-[2px] border-[1.5px] border-[#6b7080] bg-pea-hover transition-colors duration-150 group-hover/size:border-blue-400"
+                      style={t}
+                    />
                   </span>
-                ))}
-              </div>
-            </div>
+                  <span className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-sm font-medium text-pea-bright leading-snug">{preset.name}</span>
+                    <span className="text-[13px] text-pea-muted tabular-nums">
+                      {preset.width} × {preset.height} px
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => openModal('new-doc')}
+              className="min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-sm border border-dashed border-pea-active bg-transparent text-left transition-[background-color,transform] duration-150 hover:bg-pea-panel active:scale-[0.985] cursor-pointer"
+            >
+              <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
+                <Plus size={22} className="text-pea-text" />
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-medium text-pea-bright">Custom size</span>
+                <span className="text-[13px] text-pea-muted">Set width and height</span>
+              </span>
+            </button>
           </div>
-        )}
-
-        {/* 4. One-Click Quick Presets Grid */}
-        <div className="space-y-3">
-          <div className="flex items-center justify-between pb-1 border-b border-pea-border/50 text-xs font-semibold text-pea-bright uppercase tracking-wider">
-            <span>Quick Start Presets</span>
-            <span className="text-[10px] text-pea-text/60 font-normal">Click any preset to begin instantly</span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {PRESETS.map((group) => (
-              <div key={group.category} className="bg-pea-panel/60 border border-pea-border/70 rounded-xs p-3 space-y-2">
-                <div className="flex items-center space-x-1.5 text-pea-bright font-medium text-xs pb-1 border-b border-pea-border/40">
-                  <group.icon size={13} className="text-blue-400" />
-                  <span>{group.category}</span>
-                </div>
-                <div className="space-y-1">
-                  {group.items.map((preset) => (
-                    <button
-                      key={preset.name}
-                      onClick={() => handleSafePresetSelect(preset)}
-                      className="w-full flex items-center justify-between px-2 py-1.5 rounded-xs hover:bg-blue-600/20 hover:text-blue-300 text-left text-xs transition-colors cursor-pointer group"
-                    >
-                      <span className="font-medium text-pea-bright group-hover:text-white truncate">
-                        {preset.name}
-                      </span>
-                      <span className="font-mono text-[10px] text-pea-text/60 group-hover:text-blue-300 shrink-0 ml-2">
-                        {preset.width} × {preset.height}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Footer credit */}
-        <div className="text-center pb-1 text-[11px] text-pea-text/60">
-          <span className="inline-flex items-center space-x-1.5">
-            <Heart size={11} className="text-pink-400" />
-            <span>{DEVELOPER_CREDIT}</span>
-          </span>
-        </div>
-
+        </section>
       </div>
     </div>
   );

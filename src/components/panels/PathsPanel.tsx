@@ -1,7 +1,9 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { VectorPath } from '../../types/editor';
 import { PenTool } from '../../core/tools/PenTool';
+import type { BooleanPathOp } from '../../core/vector/pathBoolean';
+import { notify } from '../common/ToastContainer';
 import {
   Circle,
   SquareDashed,
@@ -62,10 +64,24 @@ export const PathsPanel: React.FC = () => {
     makeWorkPathFromSelection,
     fillPath,
     strokePath,
+    booleanPaths,
     selectionMask,
     activeTool,
     setActiveTool,
   } = useEditorStore();
+
+  const [secondPathId, setSecondPathId] = useState<string>('');
+  const otherPaths = paths.filter((p) => p.id !== activePathId);
+  const resolvedSecondId =
+    otherPaths.some((p) => p.id === secondPathId) ? secondPathId : otherPaths[0]?.id ?? '';
+
+  const runBoolean = (op: BooleanPathOp) => {
+    if (!activePathId || !resolvedSecondId) return;
+    const created = booleanPaths(op, activePathId, resolvedSecondId);
+    if (created.length === 0) {
+      notify('Boolean operation produced an empty path', 'warn');
+    }
+  };
 
   const handleNewPath = () => {
     const newPath: VectorPath = {
@@ -85,8 +101,19 @@ export const PathsPanel: React.FC = () => {
       {/* Paths List */}
       <div className="flex-1 overflow-y-auto divide-y divide-pea-border/40">
         {paths.length === 0 ? (
-          <div className="p-4 text-center text-pea-text/50 italic text-[11px]">
-            No vector paths in document. Use Pen tool (P) or "Make Work Path" from selection.
+          <div className="px-5 py-7 flex flex-col items-center gap-2 text-center animate-panel-in">
+            <span className="text-ui-base font-medium text-pea-bright">No paths yet</span>
+            <span className="text-ui-sm text-pea-text leading-relaxed">
+              Draw one with the Pen tool, or use Select &gt; Turn selection into a path. Paths are handy for exact
+              selections and clean shapes.
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTool('pen')}
+              className="dlg-btn mt-1.5"
+            >
+              Use the Pen tool
+            </button>
           </div>
         ) : (
           paths.map((p) => {
@@ -103,8 +130,8 @@ export const PathsPanel: React.FC = () => {
               >
                 <PathThumbnail path={p} />
                 <div className="flex-1 flex items-center justify-between">
-                  <span className="text-[12px]">{p.name}</span>
-                  <span className="text-[10px] text-pea-text/50">
+                  <span className="text-ui-sm">{p.name}</span>
+                  <span className="text-ui-xs text-pea-text/50">
                     {p.anchors.length} {p.anchors.length === 1 ? 'pt' : 'pts'} {p.closed ? '(closed)' : ''}
                   </span>
                 </div>
@@ -114,7 +141,48 @@ export const PathsPanel: React.FC = () => {
         )}
       </div>
 
-      {/* Photopea-identical Footer Actions */}
+      {/* Boolean Path Operations (visible when 2+ paths exist) */}
+      {paths.length >= 2 && activePathId && (
+        <div className="px-3 py-1.5 bg-pea-darker/80 border-t border-pea-border/70 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-ui-xs text-pea-text/70 shrink-0">Combine with:</span>
+            <select
+              aria-label="Second path for boolean operation"
+              value={resolvedSecondId}
+              onChange={(e) => setSecondPathId(e.target.value)}
+              className="flex-1 min-w-0 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-ui-xs text-pea-bright rounded-2xs"
+            >
+              {otherPaths.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-4 gap-1">
+            {(
+              [
+                ['union', 'Unite'],
+                ['subtract', 'Subtract'],
+                ['intersect', 'Intersect'],
+                ['exclude', 'Exclude'],
+              ] as const
+            ).map(([op, label]) => (
+              <button
+                key={op}
+                type="button"
+                onClick={() => runBoolean(op)}
+                disabled={!resolvedSecondId}
+                className="px-1.5 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-white text-ui-xs rounded-2xs transition-colors cursor-pointer disabled:opacity-40"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Path Footer Actions */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-pea-darker border-t border-pea-border text-pea-text">
         <div className="flex items-center space-x-1">
           {/* Fill Path with Foreground Color */}
@@ -161,7 +229,7 @@ export const PathsPanel: React.FC = () => {
         <div className="flex items-center space-x-1">
           <button
             onClick={handleNewPath}
-            title="Create new path (Pen Tool)"
+            title="Create new path (pen tool)"
             className="p-1 hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
           >
             <Plus size={13} />

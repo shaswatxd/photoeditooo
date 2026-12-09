@@ -9,10 +9,10 @@ workerScope.onmessage = (event: MessageEvent<ImageJobRequest>) => {
     const result = runFilterRequest(request);
     const response: ImageJobResponse = result;
     workerScope.postMessage(response, [result.buffer]);
-  } catch (err: any) {
+  } catch (err: unknown) {
     const response: ImageJobResponse = {
       id: request.id,
-      error: err?.message || 'Image processing failed',
+      error: err instanceof Error && err.message ? err.message : 'Image processing failed',
     };
     workerScope.postMessage(response);
   }

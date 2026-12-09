@@ -124,7 +124,7 @@ export const HistogramPanel: React.FC = () => {
     } catch {
       return null;
     }
-  }, [layers, activeLayerId, documentState.width, documentState.height, hasDocument, scope, activeLayer]);
+  }, [layers, documentState.width, documentState.height, hasDocument, scope, activeLayer]);
 
   // Render histogram curve to canvas
   useEffect(() => {
@@ -221,7 +221,7 @@ export const HistogramPanel: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-pea-panel text-pea-text p-2 select-none overflow-y-auto space-y-2">
       {/* Controls: Channel toggle & Scope toggle */}
-      <div className="flex items-center justify-between text-[11px]">
+      <div className="flex items-center justify-between text-ui-xs">
         {/* Channel selection */}
         <div className="flex items-center space-x-1 bg-pea-darkest p-0.5 rounded border border-pea-border">
           <button
@@ -269,7 +269,7 @@ export const HistogramPanel: React.FC = () => {
         {/* Scope selection */}
         <button
           onClick={() => setScope(scope === 'document' ? 'layer' : 'document')}
-          className="flex items-center space-x-1 text-[10px] px-1.5 py-0.5 rounded bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright"
+          className="flex items-center space-x-1 text-ui-xs px-1.5 py-0.5 rounded bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-bright"
           title="Toggle between full composite and active layer"
         >
           <Layers size={10} />
@@ -288,10 +288,10 @@ export const HistogramPanel: React.FC = () => {
 
         {/* Clipping Alerts overlay */}
         {stats && (
-          <div className="absolute top-1 right-1.5 flex items-center space-x-1 text-[10px]">
+          <div className="absolute top-1 right-1.5 flex items-center space-x-1 text-ui-xs">
             {stats.shadowPercent > 1.0 && (
               <span
-                className="bg-blue-950/80 text-blue-300 border border-blue-800 px-1 rounded text-[9px] flex items-center space-x-0.5"
+                className="bg-blue-950/80 text-blue-300 border border-blue-800 px-1 rounded text-ui-xs flex items-center space-x-0.5"
                 title={`Shadow clipping: ${stats.shadowPercent.toFixed(1)}%`}
               >
                 <span>Clip &#9664;</span>
@@ -299,7 +299,7 @@ export const HistogramPanel: React.FC = () => {
             )}
             {stats.highlightPercent > 1.0 && (
               <span
-                className="bg-red-950/80 text-red-300 border border-red-800 px-1 rounded text-[9px] flex items-center space-x-0.5"
+                className="bg-red-950/80 text-red-300 border border-red-800 px-1 rounded text-ui-xs flex items-center space-x-0.5"
                 title={`Highlight clipping: ${stats.highlightPercent.toFixed(1)}%`}
               >
                 <span>Clip &#9654;</span>
@@ -311,7 +311,7 @@ export const HistogramPanel: React.FC = () => {
 
       {/* Statistics readout */}
       {stats ? (
-        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] bg-pea-darker p-1.5 rounded border border-pea-border/50 font-mono">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-ui-xs bg-pea-darker p-1.5 rounded border border-pea-border/50 font-mono">
           <div className="flex justify-between">
             <span className="text-pea-text/60">Mean:</span>
             <span className="text-pea-bright font-semibold">{stats.mean}</span>
@@ -328,13 +328,13 @@ export const HistogramPanel: React.FC = () => {
             <span className="text-pea-text/60">Pixels:</span>
             <span className="text-pea-bright">{(stats.totalPixels / 1000).toFixed(0)}k</span>
           </div>
-          <div className="flex justify-between col-span-2 pt-0.5 border-t border-pea-border/40 text-[9px]">
+          <div className="flex justify-between col-span-2 pt-0.5 border-t border-pea-border/40 text-ui-xs">
             <span className="text-pea-text/50">Shadows: {stats.shadowPercent.toFixed(1)}%</span>
             <span className="text-pea-text/50">Highlights: {stats.highlightPercent.toFixed(1)}%</span>
           </div>
         </div>
       ) : (
-        <div className="text-[10px] text-pea-text/40 text-center py-2 italic">
+        <div className="text-ui-xs text-pea-text/40 text-center py-2 italic">
           Open an image to inspect tonal distribution
         </div>
       )}

@@ -1,6 +1,10 @@
 import React, { useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { safeHexColor } from '../../utils/canvasHelper';
+import { extractDominantPalette, ExtractedSwatch } from '../../utils/paletteExtractor';
+import { Compositor } from '../../core/Compositor';
+import { notify } from '../common/ToastContainer';
+import { Pipette, Copy, Plus, Check } from 'lucide-react';
 
 const DEFAULT_SWATCHES = [
   '#000000', '#ffffff', '#ef4444', '#f97316', '#f59e0b',
@@ -38,9 +42,15 @@ export const ColorPanel: React.FC = () => {
     swapColors,
     resetColors,
     openColorPicker,
+    layers,
+    activeLayerId,
+    document: doc,
   } = useEditorStore();
 
   const [activeTarget, setActiveTarget] = useState<'foreground' | 'background'>('foreground');
+  const [extractedPalette, setExtractedPalette] = useState<ExtractedSwatch[]>([]);
+  const [customSwatches, setCustomSwatches] = useState<string[]>([]);
+  const [copiedHex, setCopiedHex] = useState<string | null>(null);
 
   const currentColor = activeTarget === 'foreground' ? foregroundColor : backgroundColor;
   const setCurrentColor = activeTarget === 'foreground' ? setForegroundColor : setBackgroundColor;
@@ -52,8 +62,61 @@ export const ColorPanel: React.FC = () => {
     setCurrentColor(rgbToHex(next.r, next.g, next.b));
   };
 
+  const handleExtractPalette = () => {
+    let swatches: ExtractedSwatch[] = [];
+
+    if (layers.length > 0 && doc.width > 0 && doc.height > 0) {
+      const compCanvas = document.createElement('canvas');
+      const sampleW = 160;
+      const sampleH = Math.max(1, Math.round((doc.height / doc.width) * sampleW));
+      compCanvas.width = sampleW;
+      compCanvas.height = sampleH;
+      const cCtx = compCanvas.getContext('2d');
+      if (cCtx) {
+        cCtx.save();
+        cCtx.scale(sampleW / doc.width, sampleH / doc.height);
+        try {
+          Compositor.compositeLayers(layers, cCtx, doc.width, doc.height, false);
+          swatches = extractDominantPalette(compCanvas, 8);
+        } catch {}
+        cCtx.restore();
+      }
+    }
+
+    if (swatches.length === 0) {
+      const activeLayer = layers.find((l) => l.id === activeLayerId);
+      if (activeLayer && activeLayer.canvas && activeLayer.canvas.width > 0) {
+        swatches = extractDominantPalette(activeLayer.canvas, 8);
+      }
+    }
+
+    if (swatches.length > 0) {
+      setExtractedPalette(swatches);
+      notify(`Extracted ${swatches.length} harmonic swatches from artwork`, 'success', 2500);
+    } else {
+      notify('Could not extract colors from blank canvas', 'info', 2000);
+    }
+  };
+
+  const handleCopyHex = (hex: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    navigator.clipboard.writeText(hex).then(() => {
+      setCopiedHex(hex);
+      notify(`Copied ${hex} to clipboard`, 'info', 1500);
+      setTimeout(() => setCopiedHex(null), 1500);
+    });
+  };
+
+  const handleAddCustomSwatch = () => {
+    const cleanHex = safeHexColor(currentColor, '#ffffff');
+    if (!customSwatches.includes(cleanHex) && !DEFAULT_SWATCHES.includes(cleanHex)) {
+      setCustomSwatches((prev) => [...prev, cleanHex]);
+      notify(`Added ${cleanHex} to custom swatches`, 'success', 1800);
+    }
+  };
+
   return (
-    <div className="flex flex-col h-full text-xs text-pea-text p-3 select-none space-y-4 bg-pea-panel overflow-y-auto">
+    <div className="flex flex-col h-full text-xs text-pea-text p-3 select-none space-y-4 bg-pea-panel overflow-y-auto custom-scrollbar">
       {/* Dual Foreground / Background Color Chips with Quick Swap & Reset */}
       <div className="flex items-center justify-between pb-2 border-b border-pea-border/50">
         <div className="relative w-14 h-12">
@@ -91,8 +154,8 @@ export const ColorPanel: React.FC = () => {
             <button
               type="button"
               onClick={swapColors}
-              title="Swap Colors (X)"
-              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-[11px] text-pea-bright rounded-2xs cursor-pointer"
+              title="Swap colors (X)"
+              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-ui-xs text-pea-bright rounded-2xs cursor-pointer"
             >
               ⇄
             </button>
@@ -100,7 +163,7 @@ export const ColorPanel: React.FC = () => {
               type="button"
               onClick={resetColors}
               title="Default B&W Colors (D)"
-              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-[9px] text-pea-bright rounded-2xs cursor-pointer"
+              className="px-1.5 py-0.5 bg-pea-darkest border border-pea-border hover:border-pea-bright text-ui-xs text-pea-bright rounded-2xs cursor-pointer"
             >
               ⬛/⬜
             </button>
@@ -108,15 +171,15 @@ export const ColorPanel: React.FC = () => {
           <button
             type="button"
             onClick={() => openColorPicker(activeTarget)}
-            className="text-[10px] text-pea-accent hover:underline text-left cursor-pointer font-medium"
+            className="text-ui-xs text-pea-accent hover:underline text-left cursor-pointer font-medium"
           >
-            Color Picker...
+            Color picker...
           </button>
         </div>
 
         {/* Active Target Indicator & Hex */}
         <div className="w-24">
-          <span className="block text-[9px] text-pea-text/60 uppercase font-semibold">
+          <span className="block text-ui-xs text-pea-text/60 font-semibold">
             {activeTarget === 'foreground' ? 'Foreground' : 'Background'}
           </span>
           <input
@@ -130,13 +193,13 @@ export const ColorPanel: React.FC = () => {
 
       {/* Real-time RGB Sliders */}
       <div className="space-y-2">
-        <span className="block text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider">
-          RGB Sliders
+        <span className="block text-ui-xs text-pea-text/70 font-semibold">
+          RGB sliders
         </span>
 
         {/* Red Slider */}
         <div className="flex items-center space-x-2">
-          <span className="text-[10px] font-mono text-red-400 w-3">R</span>
+          <span className="text-ui-xs font-mono text-red-400 w-3">R</span>
           <input
             type="range"
             min={0}
@@ -154,13 +217,13 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.r}
             onChange={(e) => handleRgbChange('r', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-[11px] text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
           />
         </div>
 
         {/* Green Slider */}
         <div className="flex items-center space-x-2">
-          <span className="text-[10px] font-mono text-emerald-400 w-3">G</span>
+          <span className="text-ui-xs font-mono text-emerald-400 w-3">G</span>
           <input
             type="range"
             min={0}
@@ -178,13 +241,13 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.g}
             onChange={(e) => handleRgbChange('g', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-[11px] text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
           />
         </div>
 
         {/* Blue Slider */}
         <div className="flex items-center space-x-2">
-          <span className="text-[10px] font-mono text-blue-400 w-3">B</span>
+          <span className="text-ui-xs font-mono text-blue-400 w-3">B</span>
           <input
             type="range"
             min={0}
@@ -202,23 +265,86 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.b}
             onChange={(e) => handleRgbChange('b', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-[11px] text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
           />
         </div>
       </div>
 
-      {/* Preset Swatches Palette */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-[10px] text-pea-text/70 uppercase font-semibold tracking-wider">
-            Preset Swatches
+      {/* Smart Document Palette Extractor */}
+      <div className="space-y-2 pt-2 border-t border-pea-border/50">
+        <div className="flex items-center justify-between">
+          <span className="text-ui-xs text-pea-text/70 font-semibold flex items-center space-x-1">
+            <Pipette size={11} className="text-sky-400" />
+            <span>Document palette</span>
           </span>
-          <span className="text-[9px] text-pea-text/50">
-            Applying to {activeTarget === 'foreground' ? 'FG' : 'BG'}
-          </span>
+          <button
+            type="button"
+            onClick={handleExtractPalette}
+            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-sky-400 border border-pea-border hover:border-sky-400/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
+          >
+            Extract palette
+          </button>
         </div>
+
+        {extractedPalette.length > 0 ? (
+          <div className="space-y-1.5 bg-pea-darkest/60 border border-pea-border/60 rounded-xs p-2">
+            <div className="grid grid-cols-4 gap-1.5">
+              {extractedPalette.map((swatch, idx) => (
+                <div
+                  key={idx}
+                  onClick={() => setCurrentColor(swatch.hex)}
+                  title={`${swatch.label}: ${swatch.hex} (${swatch.percentage ?? ''}%)`}
+                  className="group relative flex flex-col items-center p-1 rounded-2xs hover:bg-pea-hover cursor-pointer transition-colors border border-transparent hover:border-pea-border"
+                >
+                  <div
+                    style={{ backgroundColor: swatch.hex }}
+                    className="w-full h-6 rounded-2xs border border-black/40 shadow-xs relative"
+                  >
+                    <button
+                      type="button"
+                      onClick={(e) => handleCopyHex(swatch.hex, e)}
+                      title="Copy HEX"
+                      className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity rounded-2xs"
+                    >
+                      {copiedHex === swatch.hex ? <Check size={11} /> : <Copy size={11} />}
+                    </button>
+                  </div>
+                  <span className="font-mono text-ui-xs text-pea-bright mt-1 truncate max-w-full">
+                    {swatch.hex}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="text-ui-xs text-pea-text/50 text-center">
+              Click swatch to apply · hover to copy HEX
+            </div>
+          </div>
+        ) : (
+          <div className="text-ui-xs text-pea-text/60 italic bg-pea-darkest/30 p-2 rounded-2xs text-center border border-dashed border-pea-border/60">
+            Click "Extract palette" to grab dominant colors from artwork
+          </div>
+        )}
+      </div>
+
+      {/* Preset & Custom Swatches Palette */}
+      <div className="space-y-2 pt-2 border-t border-pea-border/50">
+        <div className="flex items-center justify-between">
+          <span className="text-ui-xs text-pea-text/70 font-semibold">
+            Preset swatches
+          </span>
+          <button
+            type="button"
+            onClick={handleAddCustomSwatch}
+            title="Save current color as swatch"
+            className="flex items-center space-x-0.5 text-ui-xs text-pea-accent hover:underline cursor-pointer"
+          >
+            <Plus size={10} />
+            <span>Add swatch</span>
+          </button>
+        </div>
+
         <div className="grid grid-cols-5 gap-1.5">
-          {DEFAULT_SWATCHES.map((color, idx) => (
+          {DEFAULT_SWATCHES.concat(customSwatches).map((color, idx) => (
             <button
               key={idx}
               onClick={() => setCurrentColor(color)}

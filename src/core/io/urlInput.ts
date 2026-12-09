@@ -136,19 +136,6 @@ export function unwrapPopularPhotoUrls(value: string): string {
       return value;
     }
 
-    // 7. Google Drive share link -> uc direct export
-    if (/(^|\.)drive\.google\.com$/i.test(host)) {
-      let fileId = url.searchParams.get('id');
-      if (!fileId) {
-        const match = url.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/i);
-        if (match) fileId = match[1];
-      }
-      if (fileId) {
-        return `https://drive.google.com/uc?export=view&id=${fileId}`;
-      }
-      return value;
-    }
-
     // 8. Dropbox share link -> raw=1
     if (/(^|\.)dropbox\.com$/i.test(host)) {
       const copy = new URL(url.href);
@@ -166,6 +153,36 @@ export function unwrapPopularPhotoUrls(value: string): string {
       if (mediaUrl && /^https?:\/\//i.test(mediaUrl)) {
         return unwrapPopularPhotoUrls(decodeURIComponent(mediaUrl));
       }
+    }
+
+    // 10. Pinterest CDN thumbnail -> full resolution original
+    if (host === 'i.pinimg.com') {
+      const upgraded = url.pathname.replace(/^\/(236x|474x|564x|736x)\//i, '/originals/');
+      if (upgraded !== url.pathname) {
+        return `https://i.pinimg.com${upgraded}`;
+      }
+      return value;
+    }
+
+    // 11. Twitter / X media URLs -> ensure format & large resolution
+    if (host === 'pbs.twimg.com' && url.pathname.startsWith('/media/')) {
+      const copy = new URL(url.href);
+      if (!copy.searchParams.has('format') && !/\.(jpe?g|png|webp|gif)$/i.test(copy.pathname)) {
+        copy.searchParams.set('format', 'jpg');
+      }
+      if (!copy.searchParams.has('name')) {
+        copy.searchParams.set('name', 'large');
+      }
+      return copy.href;
+    }
+
+    // 12. Discord media proxy -> remove low-res width/height clamps
+    if (host === 'media.discordapp.net') {
+      const copy = new URL(url.href);
+      copy.hostname = 'cdn.discordapp.com';
+      copy.searchParams.delete('width');
+      copy.searchParams.delete('height');
+      return copy.href;
     }
 
     return value;
@@ -275,7 +292,7 @@ export function detectUrlPlatform(raw: string): DetectedPlatformInfo | null {
     if (isDirectImage) {
       return {
         platform: 'direct',
-        label: 'Direct Image File',
+        label: 'Direct image file',
         isDirectImage: true,
         unwrappedUrl: normalized,
       };
@@ -311,4 +328,18 @@ export function extractKeywordsFromUrl(urlStr: string): string {
     }
   } catch {}
   return '';
+}
+
+/** A readable layer name from the file part of a URL. */
+export function layerNameFromUrl(urlStr: string): string {
+  const fallback = 'Image from URL';
+  try {
+    const url = new URL(urlStr);
+    if (!/^https?:$/.test(url.protocol)) return fallback;
+    const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
+    const name = decodeURIComponent(last).replace(/\.[a-z0-9]{2,5}$/i, '').trim();
+    return name.slice(0, 60) || fallback;
+  } catch {
+    return fallback;
+  }
 }

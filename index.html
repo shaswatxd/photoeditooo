@@ -2,39 +2,43 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="author" content="ShaswatCrafts" />
     <meta name="application-name" content="PhotoEditooo" />
-    <meta name="theme-color" content="#15171c" />
-    <!-- Installed on Android/iOS the editor should open without browser chrome,
-         which is what makes the safe-area padding in index.css matter. -->
+    <meta name="theme-color" content="#101114" />
+    <!-- Installed on Android/iOS the editor opens in standalone mode,
+         using safe-area padding from index.css. -->
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="PhotoEditooo" />
-    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
-    <meta http-equiv="Pragma" content="no-cache" />
-    <meta http-equiv="Expires" content="0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     
-    <title>PhotoEditooo — Professional In-Browser Photo & Graphic Editor</title>
-    <meta name="description" content="PhotoEditooo is a high-performance in-browser photo and layered image workstation supporting PSD, PNG, JPEG, WEBP, layers, filters, and complete drawing tools." />
-    <link rel="canonical" href="https://photoeditooo.pages.dev/" />
+    <title>PhotoEditooo — Browser Photo Editor</title>
+    <meta name="description" content="Edit photos and PSD files in your browser. Layers, masks, filters and export. Files are not uploaded." />
+    <link rel="canonical" href="https://photoeditooo.vercel.app/" />
 
-    <!-- Open Graph / Facebook -->
+    <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://photoeditooo.pages.dev/" />
-    <meta property="og:title" content="PhotoEditooo — In-Browser Photo Editor" />
-    <meta property="og:description" content="Professional client-side raster and vector image workstation with multi-layer compositing, blend modes, filters, and PSD support." />
+    <meta property="og:url" content="https://photoeditooo.vercel.app/" />
+    <meta property="og:title" content="PhotoEditooo — Browser Photo Editor" />
+    <meta property="og:description" content="Edit photos and PSD files in your browser. Layers, masks, filters and export. Files are not uploaded." />
+    <meta property="og:image" content="https://photoeditooo.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://photoeditooo.pages.dev/" />
-    <meta name="twitter:title" content="PhotoEditooo — In-Browser Photo Editor" />
-    <meta name="twitter:description" content="Professional client-side raster and vector image workstation with multi-layer compositing, blend modes, filters, and PSD support." />
+    <meta name="twitter:url" content="https://photoeditooo.vercel.app/" />
+    <meta name="twitter:title" content="PhotoEditooo — Browser Photo Editor" />
+    <meta name="twitter:description" content="Edit photos and PSD files in your browser. Layers, masks, filters and export. Files are not uploaded." />
+    <meta name="twitter:image" content="https://photoeditooo.vercel.app/og-image.png" />
 
-    <!-- Unified brand favicon matching in-app logo exactly -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7.5' fill='%2311141c'/%3E%3Crect x='0.5' y='0.5' width='31' height='31' rx='7' fill='none' stroke='%2338bdf8' stroke-opacity='0.5'/%3E%3Cpath d='M16 6.5L25 15.5L16 24.5L7 15.5Z' fill='none' stroke='%23ec4899' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M10.5 24V9C10.5 7.6 11.6 6.5 13 6.5H18C21 6.5 23.5 8.8 23.5 11.8C23.5 14.8 21 17.1 18 17.1H11' fill='none' stroke='%2338bdf8' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16.5' cy='11.8' r='1.8' fill='%23ffffff'/%3E%3C/svg%3E" />
+    <!-- Unified brand favicon matching in-app monogram -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="shortcut icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   </head>
   <body class="bg-pea-darkest text-pea-text antialiased overflow-hidden select-none">
     <div id="root"></div>

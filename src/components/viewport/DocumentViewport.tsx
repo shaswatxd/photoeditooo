@@ -1,9 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { getBrushTip } from '../../utils/brushTip';
 import { useEditorStore } from '../../store/useEditorStore';
 import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
 import { CanvasRenderer } from './CanvasRenderer';
 import { OverlayCanvas } from './OverlayCanvas';
+import { InlineTextEditor } from './InlineTextEditor';
 import { Point, Rect, ContextMenuItem, SelectionMode } from '../../types/editor';
 import { BrushTool } from '../../core/tools/BrushTool';
 import { EraserTool } from '../../core/tools/EraserTool';
@@ -15,7 +17,11 @@ import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
+import { runWithProgress } from '../../store/useProgressStore';
+import { magicErase } from '../../core/tools/magicErase';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
+import { isConvexQuad, type Quad } from '../../core/transform/perspective';
+import { warpGridBounds } from '../../core/transform/warpGrid';
 import { PatchTool } from '../../core/tools/PatchTool';
 import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { GradientTool } from '../../core/tools/GradientTool';
@@ -25,20 +31,22 @@ import { QuickSelectionTool } from '../../core/tools/QuickSelectionTool';
 import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
+import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
+  onFileSelect?: (file: File) => void;
   onOpenUrl?: (url: string) => void;
 }
 
 /**
- * Stylus/touch pressure for brush dynamics. A mouse reports 0.5 while a button
- * is held (and 0 when not), so it is deliberately ignored: only a pen or a
- * pressure-aware touch device can taper a stroke.
+ * Stylus pressure for brush dynamics. Only `pointerType === 'pen'` supplies
+ * real pen pressure; a mouse reports 0.5 and finger touch often reports low
+ * contact values or synthetic 0.5, which would thin and fade normal finger
+ * strokes. With no pen pressure the brush paints at full size and opacity.
  */
 function stylusPressure(event: React.PointerEvent): number | undefined {
-  const type = event.pointerType;
-  if (type !== 'pen' && type !== 'touch') return undefined;
+  if (event.pointerType !== 'pen') return undefined;
   const pressure = (event as React.PointerEvent & { pressure?: number }).pressure;
   if (typeof pressure !== 'number' || !Number.isFinite(pressure) || pressure <= 0) {
     return undefined;
@@ -46,7 +54,7 @@ function stylusPressure(event: React.PointerEvent): number | undefined {
   return Math.min(1, pressure);
 }
 
-export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, onOpenUrl }) => {
+export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, onFileSelect, onOpenUrl }) => {
   const store = useEditorStore();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -63,6 +71,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [isToolActive, setIsToolActive] = useState(false);
   const [gradientLine, setGradientLine] = useState<{ start: Point; end: Point } | null>(null);
+  const [inlineTextLayerId, setInlineTextLayerId] = useState<string | null>(null);
 
   // Multi-touch gestures for mobile / tablet pinch-to-zoom & two-finger pan
   const activeTouchPointersRef = useRef<Map<number, Point>>(new Map());
@@ -70,6 +79,25 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const touchStartZoomRef = useRef<number>(1);
   const touchStartCenterRef = useRef<Point>({ x: 0, y: 0 });
   const touchStartPanRef = useRef<Point>({ x: 0, y: 0 });
+  const pinchBlockedSingleTouchRef = useRef<boolean>(false);
+  const activeStrokePointerIdRef = useRef<number | null>(null);
+  // Two-finger tap = undo, three-finger tap = redo.
+  const touchTapRef = useRef(new TouchTapGesture());
+
+  const anchorPinchFromActiveTouches = (zoomOverride?: number, panOverride?: Point) => {
+    if (activeTouchPointersRef.current.size < 2) {
+      touchStartDistRef.current = null;
+      return;
+    }
+    const points = Array.from(activeTouchPointersRef.current.values());
+    const p1 = points[0];
+    const p2 = points[1];
+    touchStartDistRef.current = Math.max(1, Math.hypot(p2.x - p1.x, p2.y - p1.y));
+    const currentState = useEditorStore.getState();
+    touchStartZoomRef.current = zoomOverride ?? currentState.zoom;
+    touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+    touchStartPanRef.current = panOverride ? { ...panOverride } : { ...currentState.pan };
+  };
 
   // Tool instances
   const toolsRef = useRef({
@@ -96,6 +124,32 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   const preStrokeTargetRef = useRef<'layer' | 'mask'>('layer');
 
   /**
+   * Rolls the active layer back to its pre-stroke pixels. Used when a stroke is
+   * cancelled, and when a second finger lands mid-stroke: the first finger's
+   * dab was never meant as paint and would otherwise stay on the layer without
+   * a history entry.
+   */
+  const discardInProgressStroke = () => {
+    const { layers, activeLayerId } = useEditorStore.getState();
+    const currentActiveLayer = layers.find((l) => l.id === activeLayerId);
+    if (preStrokeSnapshotRef.current && currentActiveLayer) {
+      const restoreCtx =
+        preStrokeTargetRef.current === 'mask' ? currentActiveLayer.maskCtx : currentActiveLayer.ctx;
+      if (restoreCtx) {
+        restoreCtx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
+        restoreCtx.drawImage(preStrokeSnapshotRef.current, 0, 0);
+      }
+      currentActiveLayer.clearDirtyRegion();
+      try {
+        preStrokeSnapshotRef.current.width = 0;
+        preStrokeSnapshotRef.current.height = 0;
+      } catch {}
+      preStrokeSnapshotRef.current = null;
+      useEditorStore.setState({ layers: [...layers] });
+    }
+  };
+
+  /**
    * Commits a painting step. The pre-stroke snapshot travels with the call so
    * history can store the stroke's bounding box instead of a full layer copy.
    */
@@ -107,7 +161,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     });
   };
 
-  // Auto-fit document on screen when document changes or loads (Adobe Photoshop standard)
+  // Auto-fit document on screen when document changes or loads
   const lastFittedDocIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -118,8 +172,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       if (containerRef.current) {
         const rect = containerRef.current.getBoundingClientRect();
         if (rect.width > 50 && rect.height > 50) {
-          store.fitToScreen(rect.width, rect.height);
-          lastFittedDocIdRef.current = store.document.id;
+          useEditorStore.getState().fitToScreen(rect.width, rect.height);
+          lastFittedDocIdRef.current = useEditorStore.getState().document.id;
         }
       }
     }, 40);
@@ -127,8 +181,24 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     return () => clearTimeout(timer);
   }, [store.document.id, store.hasDocument]);
 
-  // Free Transform interactive drag state
-  type TransformHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'move' | null;
+  // Free Transform / Perspective / Warp interactive drag state
+  type TransformHandle =
+    | 'nw'
+    | 'n'
+    | 'ne'
+    | 'e'
+    | 'se'
+    | 's'
+    | 'sw'
+    | 'w'
+    | 'rotate'
+    | 'move'
+    | 'p0'
+    | 'p1'
+    | 'p2'
+    | 'p3'
+    | `w:${number}`
+    | null;
   const [transformHandle, setTransformHandle] = useState<TransformHandle>(null);
   const [hoveredHandle, setHoveredHandle] = useState<TransformHandle>(null);
   const [transformDragStart, setTransformDragStart] = useState<{
@@ -157,6 +227,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         const r = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
         state.executeCrop(r);
       }
+      if (e.key === 'Enter' && useEditorStore.getState().activeTool === 'lasso') {
+        setLassoPoints((pts) => {
+          if (pts.length >= 3) {
+            const state = useEditorStore.getState();
+            const draft = new SelectionMask();
+            draft.setLasso(pts);
+            state.selectionMask.combine(
+              draft,
+              state.toolOptions.selectionMode ?? 'new',
+              state.document.width,
+              state.document.height
+            );
+            state.commitSelection('Polygonal lasso');
+          }
+          return [];
+        });
+      }
+      if (e.key === 'Escape' && useEditorStore.getState().activeTool === 'lasso') {
+        setLassoPoints([]);
+      }
     };
     const handleKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
@@ -177,7 +267,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (store.activeTool === 'crop') {
       const initialCrop = { x: 0, y: 0, width: store.document.width, height: store.document.height };
       setCropRect(initialCrop);
-      store.setCropRect(initialCrop);
+      useEditorStore.getState().setCropRect(initialCrop);
     } else {
       setCropRect(null);
     }
@@ -186,10 +276,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   // Center document on initial load
   useEffect(() => {
     if (containerRef.current) {
+      const state = useEditorStore.getState();
       const rect = containerRef.current.getBoundingClientRect();
-      const cx = (rect.width - store.document.width * store.zoom) / 2;
-      const cy = (rect.height - store.document.height * store.zoom) / 2;
-      store.setPan({ x: Math.max(20, Math.round(cx)), y: Math.max(20, Math.round(cy)) });
+      const cx = (rect.width - state.document.width * state.zoom) / 2;
+      const cy = (rect.height - state.document.height * state.zoom) / 2;
+      state.setPan({ x: Math.max(20, Math.round(cx)), y: Math.max(20, Math.round(cy)) });
     }
   }, []);
 
@@ -209,11 +300,62 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     [store.pan, store.zoom]
   );
 
-  // Free Transform Handle Hit Testing
+  // Free Transform / Perspective / Warp Handle Hit Testing
   const getTransformHitHandle = useCallback(
     (docPos: Point): TransformHandle => {
       const ts = store.transformState;
       if (!ts.active) return null;
+
+      const tol = 14 / store.zoom;
+
+      if (ts.mode === 'perspective' && ts.quad) {
+        for (let i = 0; i < 4; i++) {
+          if (Math.hypot(docPos.x - ts.quad[i].x, docPos.y - ts.quad[i].y) <= tol) {
+            return `p${i}` as 'p0' | 'p1' | 'p2' | 'p3';
+          }
+        }
+        // Point-in-convex-quad test for dragging whole perspective quad
+        let sign = 0;
+        let inside = true;
+        for (let i = 0; i < 4; i++) {
+          const a = ts.quad[i];
+          const b = ts.quad[(i + 1) % 4];
+          const cross = (b.x - a.x) * (docPos.y - a.y) - (b.y - a.y) * (docPos.x - a.x);
+          if (Math.abs(cross) > 1e-6) {
+            if (sign === 0) sign = Math.sign(cross);
+            else if (Math.sign(cross) !== sign) {
+              inside = false;
+              break;
+            }
+          }
+        }
+        return inside ? 'move' : null;
+      }
+
+      if (ts.mode === 'warp' && ts.warpGrid) {
+        let bestIdx = -1;
+        let bestDist = tol;
+        for (let i = 0; i < ts.warpGrid.points.length; i++) {
+          const pt = ts.warpGrid.points[i];
+          const d = Math.hypot(docPos.x - pt.x, docPos.y - pt.y);
+          if (d <= bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx >= 0) return `w:${bestIdx}`;
+
+        const bounds = warpGridBounds(ts.warpGrid, 2);
+        if (
+          docPos.x >= bounds.x &&
+          docPos.x <= bounds.x + bounds.width &&
+          docPos.y >= bounds.y &&
+          docPos.y <= bounds.y + bounds.height
+        ) {
+          return 'move';
+        }
+        return null;
+      }
 
       const tw = ts.width * ts.scaleX;
       const th = ts.height * ts.scaleY;
@@ -230,7 +372,6 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const unrotX = dx * cos - dy * sin;
       const unrotY = dx * sin + dy * cos;
 
-      const tol = 12 / store.zoom;
       const rotDist = 24 / store.zoom;
 
       // Check rotation pin
@@ -292,20 +433,35 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // Touch only: Track multi-touch for pinch-to-zoom
     if (e.pointerType === 'touch') {
       activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      touchTapRef.current.down(e.pointerId, e.clientX, e.clientY, e.timeStamp);
 
       if (activeTouchPointersRef.current.size >= 2) {
+        pinchBlockedSingleTouchRef.current = true;
+        activeStrokePointerIdRef.current = null;
+        // The snapshot ref, unlike isToolActive state, is current even when both
+        // fingers land within the same frame.
+        if (preStrokeSnapshotRef.current) {
+          discardInProgressStroke();
+          const t = toolsRef.current;
+          [t.brush, t.eraser, t.shape, t.clone, t.healing, t.dodgeBurn, t.blurSharpen].forEach((tool) =>
+            tool.reset?.()
+          );
+        }
+        setIsPanning(false);
         setIsToolActive(false);
-        const points = Array.from(activeTouchPointersRef.current.values());
-        const p1 = points[0];
-        const p2 = points[1];
-        const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        touchStartDistRef.current = dist;
-        touchStartZoomRef.current = store.zoom;
-        touchStartCenterRef.current = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-        touchStartPanRef.current = { ...store.pan };
+        setStartPoint(null);
+        setDragSelectionRect(null);
+        setLassoPoints([]);
+        anchorPinchFromActiveTouches(store.zoom, store.pan);
+        return;
+      }
+
+      if (pinchBlockedSingleTouchRef.current) {
         return;
       }
     }
+
+    activeStrokePointerIdRef.current = e.pointerId;
 
     // Middle click or Spacebar drag initiates pan
     if (e.button === 1 || isSpacePressed || store.activeTool === 'hand') {
@@ -368,18 +524,31 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     if (!activeLayer) return;
-    if (activeLayer.locked) {
+    const selectedMovableLayers =
+      store.activeTool === 'move' && store.selectedLayerIds.length > 1
+        ? store.layers.filter(
+            (l) => store.selectedLayerIds.includes(l.id) && !l.locked && !l.lockPosition
+          )
+        : [];
+    const primaryMoveLayer =
+      selectedMovableLayers.find((l) => l.id === activeLayer.id) ?? selectedMovableLayers[0] ?? activeLayer;
+
+    if (activeLayer.locked && selectedMovableLayers.length === 0) {
       if (store.activeTool === 'move') {
-        // Photoshop standard: If background layer is locked, dragging with Move tool smoothly pans the viewport
+        // If background layer is locked, dragging with Move tool pans the viewport
         setIsPanning(true);
         setPanStart({ x: e.clientX - store.pan.x, y: e.clientY - store.pan.y });
         return;
       }
+      // A refused edit must not leave the tool armed: pointer-up would record
+      // an empty history step for an edit that never happened.
+      setIsToolActive(false);
       showToast('Cannot modify locked layer');
       return;
     }
 
-    if (activeLayer.lockPosition && store.activeTool === 'move') {
+    if (primaryMoveLayer.lockPosition && store.activeTool === 'move') {
+      setIsToolActive(false);
       showToast('Layer position is locked');
       return;
     }
@@ -390,6 +559,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.activeTool
       )
     ) {
+      setIsToolActive(false);
       showToast('Layer image pixels are locked');
       return;
     }
@@ -425,6 +595,73 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     // Magic Wand tool
+    if (store.activeTool === 'remove-object') {
+      if (activeLayer.type !== 'raster') {
+        showToast('Remove object works on image layers. Select the photo layer first.');
+        setIsToolActive(false);
+        return;
+      }
+      if (activeLayer.lockPixels) {
+        showToast('This layer has locked pixels. Unlock it in the Layers panel first.');
+        setIsToolActive(false);
+        return;
+      }
+      setLassoPoints([docPos]);
+      return;
+    }
+
+    if (store.activeTool === 'magic-eraser') {
+      if (activeLayer.type !== 'raster') {
+        showToast('The magic eraser works on image layers. Convert text or shapes to pixels first.');
+        return;
+      }
+      if (activeLayer.lockPixels || activeLayer.lockTransparent) {
+        showToast('This layer has locked pixels or transparency. Unlock it in the Layers panel first.');
+        return;
+      }
+      const lw = activeLayer.width;
+      const lh = activeLayer.height;
+      const lx = Math.floor(docPos.x - activeLayer.x);
+      const ly = Math.floor(docPos.y - activeLayer.y);
+      const img = activeLayer.ctx.getImageData(0, 0, lw, lh);
+      // With a selection, only pixels inside it may be erased (mask is in document space).
+      let allowed: Uint8Array | undefined;
+      if (store.selectionMask.hasSelection()) {
+        const docMask = store.selectionMask.getMaskData(store.document.width, store.document.height);
+        allowed = new Uint8Array(lw * lh);
+        for (let y = 0; y < lh; y++) {
+          const dy = y + activeLayer.y;
+          if (dy < 0 || dy >= store.document.height) continue;
+          for (let x = 0; x < lw; x++) {
+            const dx = x + activeLayer.x;
+            if (dx >= 0 && dx < store.document.width) allowed[y * lw + x] = docMask[dy * store.document.width + dx];
+          }
+        }
+      }
+      const erased = magicErase(
+        img.data,
+        lw,
+        lh,
+        lx,
+        ly,
+        {
+          tolerance: store.toolOptions.magicEraserTolerance ?? 25,
+          contiguous: store.toolOptions.magicEraserContiguous ?? true,
+          smooth: store.toolOptions.magicEraserSmooth ?? true,
+        },
+        allowed
+      );
+      if (erased === 0) {
+        showToast('Nothing to erase there. Click a visible part of this layer.');
+        return;
+      }
+      activeLayer.ctx.putImageData(img, 0, 0);
+      activeLayer.invalidateRenderCache();
+      useEditorStore.setState({ layers: [...store.layers] });
+      store.pushHistory('Magic eraser');
+      return;
+    }
+
     if (store.activeTool === 'magic-wand') {
       toolsRef.current.magicWand.options = {
         tolerance: store.toolOptions.wandTolerance ?? 32,
@@ -444,7 +681,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           store.document.width,
           store.document.height
         );
-        useEditorStore.setState({ selectionMask: store.selectionMask });
+        store.commitSelection('Magic wand');
         showToast(`Selected ${selBox.width}×${selBox.height}px region (Press Del to clear)`);
       } else {
         showToast('No matching color region found');
@@ -534,21 +771,22 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.bucket.setSelectionMask(store.selectionMask);
       toolsRef.current.bucket.fill(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Paint Bucket');
+      store.pushHistory('Paint bucket');
       return;
     }
 
-    // Text tool - creates or edits an editable typography text layer
+    // Text tool - creates or edits an editable typography text layer inline on canvas
     if (store.activeTool === 'text') {
       if (activeLayer && activeLayer.type === 'text') {
-        store.openTextEditor(activeLayer.id);
+        setInlineTextLayerId(activeLayer.id);
       } else {
         store.addTextLayer(
           'PhotoEditooo',
           Math.round(docPos.x),
           Math.round(docPos.y)
         );
-        store.openModal('text-editor');
+        const createdId = useEditorStore.getState().activeLayerId;
+        if (createdId) setInlineTextLayerId(createdId);
       }
       return;
     }
@@ -581,7 +819,14 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         opacity: store.toolOptions.brushOpacity,
         hardness: store.toolOptions.brushHardness,
         spacing: store.toolOptions.brushSpacing ?? 0.25,
+        flow: store.toolOptions.brushFlow ?? 1,
+        smoothing: store.toolOptions.brushSmoothing ?? 0,
         pressureSize: store.toolOptions.brushPressureSize ?? true,
+        symmetry: store.toolOptions.brushSymmetry ?? 'off',
+        preset: store.toolOptions.brushPreset ?? 'round',
+        tip: getBrushTip(),
+        docWidth: store.document.width,
+        docHeight: store.document.height,
       };
       toolsRef.current.brush.setSelectionMask(store.selectionMask);
       toolsRef.current.brush.onPointerDown(
@@ -614,12 +859,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Clone Stamp tool
     if (store.activeTool === 'clone-stamp') {
+      // Neither branch paints, so neither may leave a stroke open: pointer-up
+      // would otherwise record an empty "Clone Stamp" history step.
       if (e.altKey) {
         toolsRef.current.clone.setSource(docPos.x, docPos.y);
+        discardInProgressStroke();
+        setIsToolActive(false);
         showToast(`Clone stamp source set to (${Math.round(docPos.x)}, ${Math.round(docPos.y)})`);
         return;
       }
       if (!toolsRef.current.clone.hasSource()) {
+        discardInProgressStroke();
+        setIsToolActive(false);
         showToast('Hold Alt and click to set a clone stamp source point first.');
         return;
       }
@@ -655,8 +906,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Transform / Move Tool
     if (store.activeTool === 'move') {
+      const selectedSet = new Set(
+        store.selectedLayerIds.length > 1 ? store.selectedLayerIds : [activeLayer.id]
+      );
+      const movableSelected = store.layers.filter(
+        (l) => selectedSet.has(l.id) && !l.locked && !l.lockPosition
+      );
+      const primaryLayer =
+        movableSelected.find((l) => l.id === activeLayer.id) ?? movableSelected[0] ?? activeLayer;
       const siblingLayers = store.layers
-        .filter((l) => l.id !== activeLayer.id && l.visible)
+        .filter((l) => !selectedSet.has(l.id) && l.visible)
         .map((l) => ({ x: l.x, y: l.y, width: l.width, height: l.height }));
 
       toolsRef.current.transform.snapOptions = {
@@ -666,12 +925,36 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         guides: store.guides,
         siblingLayers,
       };
-      toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, activeLayer);
+      toolsRef.current.transform.setAdditionalLayers(movableSelected);
+      toolsRef.current.transform.onPointerDown(docPos.x, docPos.y, primaryLayer);
       return;
     }
 
-    // Lasso Tool
+    // Lasso Tool (supports freehand, polygonal, and magnetic edge-snap)
     if (store.activeTool === 'lasso') {
+      const mode = store.toolOptions.lassoMode ?? 'freehand';
+      if (mode === 'polygonal') {
+        if (lassoPoints.length >= 3) {
+          const first = lassoPoints[0];
+          const distToFirst = Math.hypot(docPos.x - first.x, docPos.y - first.y) * store.zoom;
+          if (distToFirst <= 12 || e.detail >= 2) {
+            const draft = new SelectionMask();
+            draft.setLasso(lassoPoints);
+            store.selectionMask.combine(
+              draft,
+              resolveSelectionMode(e),
+              store.document.width,
+              store.document.height
+            );
+            store.commitSelection('Polygonal lasso');
+            setLassoPoints([]);
+            setIsToolActive(false);
+            return;
+          }
+        }
+        setLassoPoints((prev) => [...prev, docPos]);
+        return;
+      }
       setLassoPoints([docPos]);
       return;
     }
@@ -682,27 +965,45 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // Multi-touch gestures (Pinch-to-zoom & two-finger pan on touch)
     if (e.pointerType === 'touch' && activeTouchPointersRef.current.has(e.pointerId)) {
       activeTouchPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      touchTapRef.current.move(e.pointerId, e.clientX, e.clientY);
 
-      if (activeTouchPointersRef.current.size >= 2 && touchStartDistRef.current && containerRef.current) {
+      if (activeTouchPointersRef.current.size >= 2 && touchStartDistRef.current !== null && containerRef.current) {
         const points = Array.from(activeTouchPointersRef.current.values());
         const p1 = points[0];
         const p2 = points[1];
         const currentDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-        const currentCenter = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
-
-        const scale = currentDist / touchStartDistRef.current;
-        const newZoom = Math.max(0.1, Math.min(10, touchStartZoomRef.current * scale));
-
-        const dx = currentCenter.x - touchStartCenterRef.current.x;
-        const dy = currentCenter.y - touchStartCenterRef.current.y;
-
-        store.setZoom(newZoom);
-        store.setPan({
-          x: touchStartPanRef.current.x + dx,
-          y: touchStartPanRef.current.y + dy,
+        const bounds = containerRef.current.getBoundingClientRect();
+        const next = computePinchViewport({
+          startDist: touchStartDistRef.current,
+          currentDist,
+          startZoom: touchStartZoomRef.current,
+          startPan: touchStartPanRef.current,
+          startCenterLocal: {
+            x: touchStartCenterRef.current.x - bounds.left,
+            y: touchStartCenterRef.current.y - bounds.top,
+          },
+          currentCenterLocal: {
+            x: (p1.x + p2.x) / 2 - bounds.left,
+            y: (p1.y + p2.y) / 2 - bounds.top,
+          },
         });
+
+        store.setZoom(next.zoom);
+        store.setPan(next.pan);
         return;
       }
+
+      if (pinchBlockedSingleTouchRef.current) {
+        return;
+      }
+    }
+
+    if (
+      activeStrokePointerIdRef.current !== null &&
+      e.pointerId !== activeStrokePointerIdRef.current &&
+      (isToolActive || isPanning || transformHandle)
+    ) {
+      return;
     }
 
     const docPos = screenToDoc(e.clientX, e.clientY);
@@ -738,6 +1039,73 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         const { startPos, startTransform: st } = transformDragStart;
         const dx = docPos.x - startPos.x;
         const dy = docPos.y - startPos.y;
+
+        if (st.mode === 'perspective' && st.quad) {
+          if (transformHandle === 'move') {
+            const movedQuad = st.quad.map((p) => ({
+              x: p.x + dx,
+              y: p.y + dy,
+            })) as Quad;
+            store.updateTransform({ quad: movedQuad });
+          } else if (transformHandle.startsWith('p')) {
+            const idx = Number(transformHandle.slice(1));
+            const nextQuad = st.quad.map((p) => ({ ...p })) as Quad;
+            nextQuad[idx] = {
+              x: st.quad[idx].x + dx,
+              y: st.quad[idx].y + dy,
+            };
+            // Shift = symmetric perspective taper along the dominant drag axis
+            if (e.shiftKey) {
+              if (Math.abs(dx) >= Math.abs(dy)) {
+                const pairH = [1, 0, 3, 2][idx];
+                nextQuad[pairH] = {
+                  x: st.quad[pairH].x - dx,
+                  y: st.quad[pairH].y + dy,
+                };
+              } else {
+                const pairV = [3, 2, 1, 0][idx];
+                nextQuad[pairV] = {
+                  x: st.quad[pairV].x + dx,
+                  y: st.quad[pairV].y - dy,
+                };
+              }
+            }
+            if (isConvexQuad(nextQuad)) {
+              store.updateTransform({ quad: nextQuad });
+            }
+          }
+          return;
+        }
+
+        if (st.mode === 'warp' && st.warpGrid) {
+          if (transformHandle === 'move') {
+            store.updateTransform({
+              warpGrid: {
+                cols: st.warpGrid.cols,
+                rows: st.warpGrid.rows,
+                points: st.warpGrid.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+              },
+            });
+          } else if (transformHandle.startsWith('w:')) {
+            const idx = Number(transformHandle.slice(2));
+            const nextPoints = st.warpGrid.points.map((p) => ({ ...p }));
+            if (idx >= 0 && idx < nextPoints.length) {
+              nextPoints[idx] = {
+                x: st.warpGrid.points[idx].x + dx,
+                y: st.warpGrid.points[idx].y + dy,
+              };
+              store.updateTransform({
+                warpGrid: {
+                  cols: st.warpGrid.cols,
+                  rows: st.warpGrid.rows,
+                  points: nextPoints,
+                },
+                warpPreset: 'none',
+              });
+            }
+          }
+          return;
+        }
 
         if (transformHandle === 'move') {
           store.updateTransform({
@@ -878,7 +1246,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'patch') {
       toolsRef.current.patch.onPointerMove(docPos.x, docPos.y, activeLayer);
     } else if (store.activeTool === 'move') {
-      toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, activeLayer);
+      const selectedSet = new Set(
+        store.selectedLayerIds.length > 1 ? store.selectedLayerIds : [activeLayer.id]
+      );
+      const movableSelected = store.layers.filter(
+        (l) => selectedSet.has(l.id) && !l.locked && !l.lockPosition
+      );
+      const primaryLayer =
+        movableSelected.find((l) => l.id === activeLayer.id) ?? movableSelected[0] ?? activeLayer;
+      toolsRef.current.transform.onPointerMove(docPos.x, docPos.y, primaryLayer);
       store.setActiveSmartGuides(toolsRef.current.transform.activeGuides);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'gradient') {
@@ -895,6 +1271,57 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         height: Math.abs(docPos.y - startPoint.y),
       });
     } else if (store.activeTool === 'lasso') {
+      const mode = store.toolOptions.lassoMode ?? 'freehand';
+      if (mode === 'polygonal') {
+        // Polygonal lasso adds vertices on click; rubber-band line uses cursorPos
+        return;
+      }
+      if (mode === 'magnetic') {
+        // Fast O(1) 9x9 local Sobel gradient snap around cursorPos on activeLayer
+        let snapPt = docPos;
+        const lx = Math.round(docPos.x - activeLayer.x);
+        const ly = Math.round(docPos.y - activeLayer.y);
+        const r = 4;
+        if (
+          lx >= r + 1 &&
+          ly >= r + 1 &&
+          lx < activeLayer.width - r - 1 &&
+          ly < activeLayer.height - r - 1
+        ) {
+          try {
+            const winSize = r * 2 + 3;
+            const img = activeLayer.ctx.getImageData(lx - r - 1, ly - r - 1, winSize, winSize).data;
+            let bestGrad = -1;
+            let bestDx = 0;
+            let bestDy = 0;
+            const lum = (px: number, py: number) => {
+              const idx = (py * winSize + px) * 4;
+              return img[idx] * 0.299 + img[idx + 1] * 0.587 + img[idx + 2] * 0.114;
+            };
+            for (let dy = -r; dy <= r; dy++) {
+              for (let dx = -r; dx <= r; dx++) {
+                const cx = dx + r + 1;
+                const cy = dy + r + 1;
+                const gx = Math.abs(lum(cx + 1, cy) - lum(cx - 1, cy));
+                const gy = Math.abs(lum(cx, cy + 1) - lum(cx, cy - 1));
+                const g = gx + gy;
+                if (g > bestGrad && g > 18) {
+                  bestGrad = g;
+                  bestDx = dx;
+                  bestDy = dy;
+                }
+              }
+            }
+            if (bestGrad > 18) {
+              snapPt = { x: docPos.x + bestDx, y: docPos.y + bestDy };
+            }
+          } catch {}
+        }
+        setLassoPoints((prev) => [...prev, snapPt]);
+        return;
+      }
+      setLassoPoints((prev) => [...prev, docPos]);
+    } else if (store.activeTool === 'remove-object') {
       setLassoPoints((prev) => [...prev, docPos]);
     } else if (store.activeTool === 'crop') {
       let rawW = Math.abs(docPos.x - startPoint.x);
@@ -950,6 +1377,37 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       // Ignore
     }
 
+    if (e.pointerType === 'touch') {
+      const tap = touchTapRef.current.up(e.pointerId, e.timeStamp);
+      if (tap === 'undo') store.undo();
+      else if (tap === 'redo') store.redo();
+
+      activeTouchPointersRef.current.delete(e.pointerId);
+      setCursorPos(null);
+
+      if (activeTouchPointersRef.current.size >= 2) {
+        anchorPinchFromActiveTouches();
+        return;
+      }
+      touchStartDistRef.current = null;
+      if (pinchBlockedSingleTouchRef.current) {
+        if (activeTouchPointersRef.current.size === 0) {
+          pinchBlockedSingleTouchRef.current = false;
+        }
+        setTransformHandle(null);
+        setTransformDragStart(null);
+        setIsDraggingSplit(false);
+        setIsPanning(false);
+        setIsToolActive(false);
+        setStartPoint(null);
+        return;
+      }
+    }
+
+    if (activeStrokePointerIdRef.current === e.pointerId) {
+      activeStrokePointerIdRef.current = null;
+    }
+
     if (transformHandle) {
       setTransformHandle(null);
       setTransformDragStart(null);
@@ -958,13 +1416,6 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (isDraggingSplit) {
       setIsDraggingSplit(false);
       return;
-    }
-
-    if (e.pointerType === 'touch') {
-      activeTouchPointersRef.current.delete(e.pointerId);
-      if (activeTouchPointersRef.current.size < 2) {
-        touchStartDistRef.current = null;
-      }
     }
 
     if (isPanning) {
@@ -990,13 +1441,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
-      pushPaintHistory('Brush Tool');
+      pushPaintHistory('Brush tool');
     } else if (store.activeTool === 'eraser') {
       toolsRef.current.eraser.onPointerUp(activeLayer);
-      pushPaintHistory('Eraser Tool');
+      pushPaintHistory('Eraser tool');
     } else if (store.activeTool === 'healing') {
       toolsRef.current.healing.onPointerUp(activeLayer);
-      pushPaintHistory('Spot Healing Brush');
+      pushPaintHistory('Spot healing brush');
     } else if (store.activeTool === 'quick-selection') {
       toolsRef.current.quickSelection.quickSelectUp(
         docPos,
@@ -1005,7 +1456,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.selectionMask
       );
       useEditorStore.setState({ selectionMask: store.selectionMask });
-      store.pushHistory('Quick Selection');
+      store.pushHistory('Quick selection');
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
       const label =
@@ -1026,18 +1477,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       pushPaintHistory(label);
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
-      pushPaintHistory('Clone Stamp');
+      pushPaintHistory('Clone stamp');
     } else if (store.activeTool === 'patch') {
       const committed = toolsRef.current.patch.commitPatch(activeLayer, store.selectionMask, store.document.width, store.document.height);
       if (committed) {
         useEditorStore.setState({ layers: [...store.layers] });
-        store.pushHistory('Patch Tool');
+        store.pushHistory('Patch tool');
       }
     } else if (store.activeTool === 'move') {
       toolsRef.current.transform.onPointerUp(activeLayer);
       store.setActiveSmartGuides([]);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Move Layer');
+      store.pushHistory(store.selectedLayerIds.length > 1 ? 'Move Layers' : 'Move Layer');
     } else if (store.activeTool === 'gradient' && startPoint) {
       toolsRef.current.gradient.render(startPoint, docPos, activeLayer, [
         { offset: 0, color: store.foregroundColor },
@@ -1046,7 +1497,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.gradient.reset();
       setGradientLine(null);
       useEditorStore.setState({ layers: [...store.layers] });
-      store.pushHistory('Gradient Tool');
+      store.pushHistory('Gradient tool');
     } else if (store.activeTool === 'pen') {
       toolsRef.current.pen.onPointerUp(activeLayer);
       store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
@@ -1064,7 +1515,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.commitSelection('Rectangular marquee');
       setDragSelectionRect(null);
     } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
       const draft = new SelectionMask();
@@ -1080,9 +1531,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.commitSelection('Elliptical marquee');
       setDragSelectionRect(null);
-    } else if (store.activeTool === 'lasso' && lassoPoints.length >= 3) {
+    } else if (store.activeTool === 'remove-object' && lassoPoints.length >= 3) {
+      const points = lassoPoints;
+      setLassoPoints([]);
+      void runWithProgress(
+        { label: 'Remove object', detail: 'Finding matching texture…', percent: 25, completeDetail: 'Object removed' },
+        async ({ reportAndYield }) => {
+          await reportAndYield(40, 'Filling the area…');
+          if (!store.removeObjectArea(points)) showToast('Nothing was removed. Draw the loop over this layer.');
+        }
+      );
+    } else if (store.activeTool === 'remove-object') {
+      setLassoPoints([]);
+    } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
       const draft = new SelectionMask();
       draft.setLasso(lassoPoints);
       store.selectionMask.combine(
@@ -1091,7 +1554,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         store.document.width,
         store.document.height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      store.commitSelection('Lasso');
       setLassoPoints([]);
     } else if (store.activeTool.startsWith('shape-') && (dragSelectionRect || startPoint)) {
       const shapeType: ShapeType =
@@ -1177,7 +1640,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     setStartPoint(null);
   };
 
-  const handlePointerLeave = () => {
+  const handlePointerLeave = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    } catch {}
     setIsPanning(false);
     setCursorPos(null);
   };
@@ -1190,25 +1656,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } catch {}
 
     // 1. If active layer was partially drawn on during this stroke, restore clean pre-stroke state
-    const currentActiveLayer = store.layers.find((l) => l.id === store.activeLayerId);
-    if (preStrokeSnapshotRef.current && currentActiveLayer) {
-      const restoreCtx =
-        preStrokeTargetRef.current === 'mask' ? currentActiveLayer.maskCtx : currentActiveLayer.ctx;
-      if (restoreCtx) {
-        restoreCtx.clearRect(0, 0, currentActiveLayer.width, currentActiveLayer.height);
-        restoreCtx.drawImage(preStrokeSnapshotRef.current, 0, 0);
-      }
-      currentActiveLayer.clearDirtyRegion();
-      try {
-        preStrokeSnapshotRef.current.width = 0;
-        preStrokeSnapshotRef.current.height = 0;
-      } catch {}
-      preStrokeSnapshotRef.current = null;
-      useEditorStore.setState({ layers: [...store.layers] });
-    }
+    discardInProgressStroke();
 
     // 2. Reset tool internal stroke states
-    Object.values(toolsRef.current).forEach((tool: any) => {
+    Object.values(toolsRef.current).forEach((tool) => {
       if (typeof tool.reset === 'function') {
         tool.reset();
       }
@@ -1217,6 +1668,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // 3. Reset in-progress interaction states
     activeTouchPointersRef.current.clear();
     touchStartDistRef.current = null;
+    pinchBlockedSingleTouchRef.current = false;
+    activeStrokePointerIdRef.current = null;
+    touchTapRef.current.cancel();
     setIsPanning(false);
     setIsToolActive(false);
     setCursorPos(null);
@@ -1233,18 +1687,22 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     e.preventDefault();
     e.stopPropagation();
 
+    if (activeTouchPointersRef.current.size > 0 || pinchBlockedSingleTouchRef.current || isToolActive) {
+      return;
+    }
+
     const docPos = screenToDoc(e.clientX, e.clientY);
     const state = useEditorStore.getState();
     const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
 
-    // 0. Free Transform Active Context Menu (Photoshop / Photopea 1:1 Match)
+    // 0. Free Transform Active Context Menu
     if (state.transformState.active) {
       state.openContextMenu({
         x: e.clientX,
         y: e.clientY,
         items: [
           {
-            label: 'Apply Transform',
+            label: 'Apply transform',
             shortcut: 'Enter',
             onClick: () => {
               state.commitTransform();
@@ -1252,7 +1710,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Cancel Transform',
+            label: 'Cancel transform',
             shortcut: 'Esc',
             onClick: () => {
               state.cancelTransform();
@@ -1269,7 +1727,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Rotate 90° Clockwise',
+            label: 'Rotate 90° clockwise',
             onClick: () => {
               state.updateTransform({
                 rotation: (state.transformState.rotation || 0) + Math.PI / 2,
@@ -1277,7 +1735,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Rotate 90° Counter-Clockwise',
+            label: 'Rotate 90° counterclockwise',
             onClick: () => {
               state.updateTransform({
                 rotation: (state.transformState.rotation || 0) - Math.PI / 2,
@@ -1286,7 +1744,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Flip Horizontal',
+            label: 'Flip horizontal',
             onClick: () => {
               state.updateTransform({
                 scaleX: -(state.transformState.scaleX || 1),
@@ -1294,7 +1752,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Flip Vertical',
+            label: 'Flip vertical',
             onClick: () => {
               state.updateTransform({
                 scaleY: -(state.transformState.scaleY || 1),
@@ -1306,7 +1764,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // 1. Active Selection Context Menu (Photopea 1:1 Match: Deselect, Inverse, Modify, Layer Via Copy/Cut, Transform, Fill, Stroke)
+    // 1. Active Selection Context Menu (Deselect, Inverse, Modify, Layer Via Copy/Cut, Transform, Fill, Stroke)
     if (
       state.selectionMask.hasSelection() ||
       state.activeTool === 'marquee-rect' ||
@@ -1322,10 +1780,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             label: 'Deselect',
             shortcut: 'Ctrl+D',
             disabled: !hasSel,
-            onClick: () => {
-              state.selectionMask.clear();
-              useEditorStore.setState({ selectionMask: state.selectionMask });
-            },
+            onClick: () => state.deselect(),
           },
           {
             label: 'Inverse',
@@ -1334,7 +1789,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             onClick: () => {
               state.selectionMask.invert(state.document.width, state.document.height);
               useEditorStore.setState({ selectionMask: state.selectionMask, isDirty: true });
-              state.pushHistory('Inverse Selection');
+              state.pushHistory('Inverse selection');
             },
           },
           {
@@ -1343,7 +1798,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !hasSel,
             onClick: () => {
               state.openPromptModal({
-                title: 'Feather Selection',
+                title: 'Feather selection',
                 label: 'Feather radius in pixels (1 - 50):',
                 defaultValue: '5',
                 confirmText: 'Feather',
@@ -1352,17 +1807,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   const cur = useEditorStore.getState();
                   cur.selectionMask.feather(px, cur.document.width, cur.document.height);
                   useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                  cur.pushHistory(`Feather Selection (${px}px)`);
+                  cur.pushHistory(`Feather selection (${px}px)`);
                 },
               });
             },
           },
           {
-            label: 'Expand / Contract...',
+            label: 'Expand or contract…',
             disabled: !hasSel,
             onClick: () => {
               state.openPromptModal({
-                title: 'Expand or Contract Selection',
+                title: 'Expand or contract selection',
                 label: 'Enter pixels (e.g. 5 to Expand, -5 to Contract):',
                 defaultValue: '5',
                 confirmText: 'Apply',
@@ -1373,11 +1828,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   if (px > 0) {
                     const clamped = Math.min(100, px);
                     cur.selectionMask.expand(clamped, cur.document.width, cur.document.height);
-                    cur.pushHistory(`Expand Selection (${clamped}px)`);
+                    cur.pushHistory(`Expand selection (${clamped}px)`);
                   } else {
                     const clamped = Math.min(100, Math.abs(px));
                     cur.selectionMask.contract(clamped, cur.document.width, cur.document.height);
-                    cur.pushHistory(`Contract Selection (${clamped}px)`);
+                    cur.pushHistory(`Contract selection (${clamped}px)`);
                   }
                   useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
                 },
@@ -1392,7 +1847,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Border...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Border Selection',
+                    title: 'Border selection',
                     label: 'Border width in pixels (1 - 50):',
                     defaultValue: '4',
                     confirmText: 'Apply',
@@ -1401,7 +1856,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.border(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Border Selection (${px}px)`);
+                      cur.pushHistory(`Border selection (${px}px)`);
                     },
                   });
                 },
@@ -1410,7 +1865,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Smooth...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Smooth Selection',
+                    title: 'Smooth selection',
                     label: 'Sample radius in pixels (1 - 5):',
                     defaultValue: '2',
                     confirmText: 'Smooth',
@@ -1419,7 +1874,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.smooth(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Smooth Selection (${px}px)`);
+                      cur.pushHistory(`Smooth selection (${px}px)`);
                     },
                   });
                 },
@@ -1428,7 +1883,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Expand...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Expand Selection',
+                    title: 'Expand selection',
                     label: 'Expand by (pixels):',
                     defaultValue: '5',
                     confirmText: 'Expand',
@@ -1437,7 +1892,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.expand(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Expand Selection (${px}px)`);
+                      cur.pushHistory(`Expand selection (${px}px)`);
                     },
                   });
                 },
@@ -1446,7 +1901,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 label: 'Contract...',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Contract Selection',
+                    title: 'Contract selection',
                     label: 'Contract by (pixels):',
                     defaultValue: '5',
                     confirmText: 'Contract',
@@ -1455,7 +1910,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.contract(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Contract Selection (${px}px)`);
+                      cur.pushHistory(`Contract selection (${px}px)`);
                     },
                   });
                 },
@@ -1465,7 +1920,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 shortcut: 'Shift+F6',
                 onClick: () => {
                   state.openPromptModal({
-                    title: 'Feather Selection',
+                    title: 'Feather selection',
                     label: 'Feather radius in pixels (1 - 50):',
                     defaultValue: '5',
                     confirmText: 'Feather',
@@ -1474,7 +1929,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                       const cur = useEditorStore.getState();
                       cur.selectionMask.feather(px, cur.document.width, cur.document.height);
                       useEditorStore.setState({ selectionMask: cur.selectionMask, isDirty: true });
-                      cur.pushHistory(`Feather Selection (${px}px)`);
+                      cur.pushHistory(`Feather selection (${px}px)`);
                     },
                   });
                 },
@@ -1482,7 +1937,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ],
           },
           {
-            label: 'Refine Edge...',
+            label: 'Refine edges…',
             disabled: !hasSel,
             onClick: () => {
               // Real refine pass instead of a placeholder: smooth the outline,
@@ -1490,13 +1945,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               state.selectionMask.smooth(2, state.document.width, state.document.height);
               state.selectionMask.feather(2, state.document.width, state.document.height);
               useEditorStore.setState({ selectionMask: state.selectionMask });
-              state.pushHistory('Refine Edge (smooth 2px + feather 2px)');
+              state.pushHistory('Refine edge (smooth 2px + feather 2px)');
               showToast('Refined selection edges (smooth 2px, feather 2px)');
             },
           },
           { divider: true },
           {
-            label: 'Save Selection',
+            label: 'Save selection',
             disabled: !hasSel,
             onClick: () => {
               const saved = state.saveSelection();
@@ -1522,7 +1977,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           ...(state.savedSelections.length > 0
             ? [
                 {
-                  label: 'Delete Saved Selection',
+                  label: 'Delete saved selection',
                   submenu: state.savedSelections.map((selection) => ({
                     label: selection.name,
                     onClick: () => {
@@ -1534,7 +1989,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               ]
             : []),
           {
-            label: 'Make Work Path',
+            label: 'Turn selection into a path',
             disabled: !hasSel,
             onClick: () => {
               state.makeWorkPathFromSelection();
@@ -1543,7 +1998,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Layer Via Copy',
+            label: 'New layer from copied selection',
             shortcut: 'Ctrl+J',
             disabled: !activeLayer,
             onClick: () => {
@@ -1552,7 +2007,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Layer Via Cut',
+            label: 'New layer from cut selection',
             shortcut: 'Ctrl+Shift+J',
             disabled: !activeLayer || activeLayer.locked || !hasSel,
             onClick: () => {
@@ -1561,7 +2016,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'New Layer',
+            label: 'New layer',
             onClick: () => {
               const layer = state.addLayer();
               showToast(`New Layer added: ${layer.name}`);
@@ -1569,13 +2024,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Free Transform',
+            label: 'Free transform',
             shortcut: 'Ctrl+Alt+T',
             disabled: !activeLayer,
             onClick: () => activeLayer && state.startTransform(),
           },
           {
-            label: 'Transform Selection',
+            label: 'Transform selection',
             disabled: !hasSel,
             onClick: () => {
               state.startTransformSelection();
@@ -1587,7 +2042,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !activeLayer || activeLayer.locked,
             onClick: () => {
               state.openPromptModal({
-                title: 'Fill Selection',
+                title: 'Fill selection',
                 label: 'Enter Hex color (#rrggbb) or "white" / "black":',
                 defaultValue: state.foregroundColor,
                 confirmText: 'Fill',
@@ -1602,7 +2057,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             disabled: !activeLayer || activeLayer.locked || !hasSel,
             onClick: () => {
               state.openPromptModal({
-                title: 'Stroke Selection',
+                title: 'Stroke selection',
                 label: 'Stroke width in pixels (1 - 50):',
                 defaultValue: '3',
                 confirmText: 'Stroke',
@@ -1649,50 +2104,69 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const menuItems: ContextMenuItem[] = [];
 
       if (hitLayers.length > 0) {
-        menuItems.push({ header: true, label: 'Select Layer' });
+        menuItems.push({ header: true, label: 'Select layer' });
         hitLayers.forEach((l) => {
           menuItems.push({
-            label: (l.id === state.activeLayerId ? '✓ ' : '  ') + l.name,
+            label: l.name,
+            checked: l.id === state.activeLayerId,
             onClick: () => state.selectLayer(l.id),
           });
         });
         menuItems.push({ divider: true });
       }
 
+      const isMultiSelected = state.selectedLayerIds.length > 1;
       menuItems.push(
         {
-          label: 'Duplicate Layer',
+          label: isMultiSelected
+            ? `Duplicate ${state.selectedLayerIds.length} Layers`
+            : 'Duplicate layer',
           shortcut: 'Ctrl+J',
           disabled: !activeLayer,
-          onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
+          onClick: () => {
+            if (isMultiSelected) state.duplicateSelectedLayers();
+            else if (activeLayer) state.duplicateLayer(activeLayer.id);
+          },
         },
         {
-          label: 'Delete Layer',
+          label: isMultiSelected
+            ? `Delete ${state.selectedLayerIds.length} Layers`
+            : 'Delete layer',
           shortcut: 'Del',
           disabled: state.layers.length <= 1,
-          onClick: () => activeLayer && state.deleteLayer(activeLayer.id),
+          onClick: () => {
+            if (isMultiSelected) state.deleteSelectedLayers();
+            else if (activeLayer) state.deleteLayer(activeLayer.id);
+          },
         },
         { divider: true },
         {
-          label: 'Merge Down',
+          label: isMultiSelected
+            ? `Merge Selected (${state.selectedLayerIds.length})`
+            : 'Merge down',
           shortcut: 'Ctrl+E',
-          disabled: state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
-          onClick: () => activeLayer && state.mergeDown(activeLayer.id),
+          disabled: isMultiSelected
+            ? state.selectedLayerIds.length < 2
+            : state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
+          onClick: () => {
+            if (isMultiSelected) state.mergeSelectedLayers();
+            else if (activeLayer) state.mergeDown(activeLayer.id);
+          },
         },
         {
-          label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+          label: activeLayer?.locked ? 'Unlock layer' : 'Lock layer',
           disabled: !activeLayer,
           onClick: () => activeLayer && state.setLayerLocked(activeLayer.id, !activeLayer.locked),
         },
         { divider: true },
         {
-          label: 'Clear Layer Content',
+          label: 'Clear layer content',
           disabled: !activeLayer || activeLayer.locked,
           onClick: () => {
             if (activeLayer && !activeLayer.locked) {
               activeLayer.clear();
               useEditorStore.setState({ layers: [...state.layers] });
-              state.pushHistory('Clear Layer');
+              state.pushHistory('Clear layer');
             }
           },
         }
@@ -1712,7 +2186,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       state.openContextMenu({
         x: e.clientX,
         y: e.clientY,
-        title: 'View Navigation',
+        title: 'View navigation',
         items: [
           {
             label: 'Fit to 100%',
@@ -1723,7 +2197,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             },
           },
           {
-            label: 'Fit to Window',
+            label: 'Fit to window',
             shortcut: 'Ctrl+0',
             onClick: () => {
               state.setZoom(0.85);
@@ -1732,12 +2206,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           },
           { divider: true },
           {
-            label: 'Zoom In',
+            label: 'Zoom in',
             shortcut: 'Ctrl++',
             onClick: () => state.setZoom(state.zoom * 1.25),
           },
           {
-            label: 'Zoom Out',
+            label: 'Zoom out',
             shortcut: 'Ctrl+-',
             onClick: () => state.setZoom(state.zoom / 1.25),
           },
@@ -1753,38 +2227,38 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       title: activeLayer ? `Layer: ${activeLayer.name}` : 'Canvas',
       items: [
         {
-          label: 'Duplicate Layer',
+          label: 'Duplicate layer',
           shortcut: 'Ctrl+J',
           disabled: !activeLayer,
           onClick: () => activeLayer && state.duplicateLayer(activeLayer.id),
         },
         {
-          label: 'Delete Layer',
+          label: 'Delete layer',
           shortcut: 'Del',
           disabled: state.layers.length <= 1,
           onClick: () => activeLayer && state.deleteLayer(activeLayer.id),
         },
         { divider: true },
         {
-          label: 'Merge Down',
+          label: 'Merge down',
           shortcut: 'Ctrl+E',
           disabled: state.layers.findIndex((l) => l.id === state.activeLayerId) <= 0,
           onClick: () => activeLayer && state.mergeDown(activeLayer.id),
         },
         {
-          label: activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer',
+          label: activeLayer?.locked ? 'Unlock layer' : 'Lock layer',
           disabled: !activeLayer,
           onClick: () => activeLayer && state.setLayerLocked(activeLayer.id, !activeLayer.locked),
         },
         { divider: true },
         {
-          label: 'Clear Layer Content',
+          label: 'Clear layer content',
           disabled: !activeLayer || activeLayer.locked,
           onClick: () => {
             if (activeLayer && !activeLayer.locked) {
               activeLayer.clear();
               useEditorStore.setState({ layers: [...state.layers] });
-              state.pushHistory('Clear Layer');
+              state.pushHistory('Clear layer');
             }
           },
         },
@@ -1797,7 +2271,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       {store.hasDocument && <DocumentTabs />}
 
       {!store.hasDocument || store.isWelcomeScreen ? (
-        <WelcomeScreen onOpenFile={onOpenFile} onOpenUrl={onOpenUrl} />
+        <WelcomeScreen onOpenFile={onOpenFile} onFileSelect={onFileSelect} onOpenUrl={onOpenUrl} />
       ) : (
         <>
           {/* Floating toast notification banner */}
@@ -1812,7 +2286,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             ref={containerRef}
             onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
-            className={`flex-1 relative overflow-hidden bg-[#24252a] ${
+            onDoubleClick={() => {
+              const active = store.layers.find((l) => l.id === store.activeLayerId);
+              if (active && active.type === 'text' && !active.locked) {
+                setInlineTextLayerId(active.id);
+              }
+            }}
+            className={`flex-1 relative overflow-hidden bg-pea-panel touch-none ${
               splitHover || isDraggingSplit
                 ? 'cursor-ew-resize'
                 : store.transformState.active
@@ -1828,6 +2308,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   ? 'cursor-ew-resize'
                   : (transformHandle || hoveredHandle) === 'move'
                   ? 'cursor-move'
+                  : (transformHandle || hoveredHandle)?.startsWith('p') ||
+                    (transformHandle || hoveredHandle)?.startsWith('w:')
+                  ? transformHandle
+                    ? 'cursor-grabbing'
+                    : 'cursor-grab'
                   : 'cursor-default'
                 : isSpacePressed || store.activeTool === 'hand'
                 ? 'cursor-grab active:cursor-grabbing'
@@ -1870,6 +2355,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               startPoint={startPoint}
               gradientLine={gradientLine}
             />
+
+            {/* Live On-Canvas Inline Text Editor */}
+            {inlineTextLayerId && (
+              <InlineTextEditor
+                layerId={inlineTextLayerId}
+                viewportWidth={containerRef.current?.clientWidth || 1024}
+                viewportHeight={containerRef.current?.clientHeight || 768}
+                onClose={() => setInlineTextLayerId(null)}
+              />
+            )}
           </div>
         </>
       )}

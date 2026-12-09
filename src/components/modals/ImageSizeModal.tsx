@@ -71,10 +71,10 @@ export const ImageSizeModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
+      <div role="dialog" aria-modal="true" aria-label="Image size" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
-          <span className="font-semibold text-pea-bright text-xs">Image Size</span>
+          <span className="font-semibold text-pea-bright text-xs">Image size</span>
           <button
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
@@ -85,8 +85,8 @@ export const ImageSizeModal: React.FC = () => {
 
         {/* Content */}
         <div className="p-4 space-y-4">
-          <div className="text-[11px] text-pea-text/75 bg-pea-darkest px-3 py-2 border border-pea-border flex items-center justify-between">
-            <span>Original Dimensions:</span>
+          <div className="text-ui-xs text-pea-text/75 bg-pea-darkest px-3 py-2 border border-pea-border flex items-center justify-between">
+            <span>Original dimensions:</span>
             <span className="font-mono text-pea-bright font-semibold">
               {doc.width} × {doc.height} px
             </span>
@@ -94,7 +94,7 @@ export const ImageSizeModal: React.FC = () => {
 
           <div className="space-y-3">
             <div className="flex items-center justify-between text-xs">
-              <span className="text-[11px] font-medium text-pea-bright">Units:</span>
+              <span className="text-ui-xs font-medium text-pea-bright">Units:</span>
               <div className="flex rounded border border-pea-border overflow-hidden">
                 <button
                   type="button"
@@ -105,7 +105,7 @@ export const ImageSizeModal: React.FC = () => {
                       setUnit('px');
                     }
                   }}
-                  className={`px-3 py-0.5 text-[11px] cursor-pointer ${
+                  className={`px-3 py-0.5 text-ui-xs cursor-pointer ${
                     unit === 'px' ? 'bg-pea-accent text-white font-medium' : 'bg-pea-darkest text-pea-text'
                   }`}
                 >
@@ -120,7 +120,7 @@ export const ImageSizeModal: React.FC = () => {
                       setUnit('%');
                     }
                   }}
-                  className={`px-3 py-0.5 text-[11px] cursor-pointer ${
+                  className={`px-3 py-0.5 text-ui-xs cursor-pointer ${
                     unit === '%' ? 'bg-pea-accent text-white font-medium' : 'bg-pea-darkest text-pea-text'
                   }`}
                 >
@@ -132,7 +132,7 @@ export const ImageSizeModal: React.FC = () => {
             <div className="flex items-center gap-2">
               <div className="flex-1 space-y-2">
                 <div>
-                  <label className="block text-[11px] text-pea-text mb-1">Width</label>
+                  <label className="block text-ui-xs text-pea-text mb-1">Width</label>
                   <input
                     type="number"
                     min={1}
@@ -142,7 +142,7 @@ export const ImageSizeModal: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] text-pea-text mb-1">Height</label>
+                  <label className="block text-ui-xs text-pea-text mb-1">Height</label>
                   <input
                     type="number"
                     min={1}
@@ -166,14 +166,14 @@ export const ImageSizeModal: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] text-pea-text mb-1">Resample Quality</label>
+              <label className="block text-ui-xs text-pea-text mb-1">Resample quality</label>
               <select
                 value={resampleMethod}
                 onChange={(e) => setResampleMethod(e.target.value as 'bilinear' | 'nearest')}
                 className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
               >
-                <option value="bilinear">Bilinear (High Quality / Smooth)</option>
-                <option value="nearest">Nearest Neighbor (Pixel Art / Hard Edges)</option>
+                <option value="bilinear">Bilinear (high quality / smooth)</option>
+                <option value="nearest">Nearest neighbor (pixel art / hard edges)</option>
               </select>
             </div>
           </div>
@@ -183,15 +183,15 @@ export const ImageSizeModal: React.FC = () => {
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
           <button
             onClick={() => openModal(null)}
-            className="px-3.5 py-1 text-xs text-pea-text hover:bg-pea-hover cursor-pointer"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-1 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer shadow-sm"
+            className="dlg-btn dlg-btn-primary"
           >
-            OK
+            Resize
           </button>
         </div>
       </div>

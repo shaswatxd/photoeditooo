@@ -35,12 +35,6 @@ Thumbs.db
 *.sln
 *.sw?
 
-# Agent caches & temp artifacts
-.gemini/
-.superpowers/
-.planning/
-
-
-
 # Generated at build time by scripts/copy-mediapipe.mjs
 public/mediapipe/
+.vercel

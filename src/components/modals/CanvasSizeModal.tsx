@@ -36,7 +36,7 @@ export const CanvasSizeModal: React.FC = () => {
       },
     }));
 
-    pushHistory(`Canvas Size: ${nw}×${nh}`);
+    pushHistory(`Canvas size: ${nw}×${nh}`);
     openModal(null);
   };
 
@@ -47,10 +47,10 @@ export const CanvasSizeModal: React.FC = () => {
       }}
       className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
-      <div className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
+      <div role="dialog" aria-modal="true" aria-label="Canvas size" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-medium text-pea-bright text-xs">Canvas Size</span>
+          <span className="font-medium text-pea-bright text-xs">Canvas size</span>
           <button
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
@@ -61,12 +61,12 @@ export const CanvasSizeModal: React.FC = () => {
 
         {/* Content */}
         <div className="p-4 space-y-3">
-          <div className="text-[11px] text-pea-text/75 bg-pea-darkest px-2.5 py-1.5 border border-pea-border">
+          <div className="text-ui-xs text-pea-text/75 bg-pea-darkest px-2.5 py-1.5 border border-pea-border">
             Current size: <span className="font-mono text-pea-bright">{doc.width} × {doc.height} px</span>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] text-pea-text mb-1">New Width (px)</label>
+              <label className="block text-ui-xs text-pea-text mb-1">New width (px)</label>
               <input
                 type="number"
                 value={width}
@@ -75,7 +75,7 @@ export const CanvasSizeModal: React.FC = () => {
               />
             </div>
             <div>
-              <label className="block text-[11px] text-pea-text mb-1">New Height (px)</label>
+              <label className="block text-ui-xs text-pea-text mb-1">New height (px)</label>
               <input
                 type="number"
                 value={height}
@@ -90,13 +90,13 @@ export const CanvasSizeModal: React.FC = () => {
         <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
           <button
             onClick={() => openModal(null)}
-            className="px-3 py-1 text-xs text-pea-text hover:bg-pea-hover cursor-pointer"
+            className="dlg-btn"
           >
             Cancel
           </button>
           <button
             onClick={handleApply}
-            className="px-4 py-1 text-xs bg-pea-accent text-white font-medium hover:bg-pea-accentHover cursor-pointer"
+            className="dlg-btn dlg-btn-primary"
           >
             Apply
           </button>

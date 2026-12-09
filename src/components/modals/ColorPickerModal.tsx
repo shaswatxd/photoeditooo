@@ -63,9 +63,9 @@ function hsvToRgb(h: number, s: number, v: number): { r: number; g: number; b: n
   const x = c * (1 - Math.abs(((hn / 60) % 2) - 1));
   const m = vn - c;
 
-  let rn = 0;
-  let gn = 0;
-  let bn = 0;
+  let rn: number;
+  let gn: number;
+  let bn: number;
 
   if (hn >= 0 && hn < 60) {
     rn = c; gn = x; bn = 0;
@@ -255,13 +255,18 @@ export const ColorPickerModal: React.FC = () => {
     applyHsv(newH, sat, val);
   };
 
+  const spectrumPointerRef = useRef(handleSpectrumPointer);
+  const huePointerRef = useRef(handleHuePointer);
+  spectrumPointerRef.current = handleSpectrumPointer;
+  huePointerRef.current = handleHuePointer;
+
   // Global mouse up for continuous dragging
   useEffect(() => {
     const handleGlobalPointerMove = (e: PointerEvent) => {
       if (isDraggingSpectrumRef.current) {
-        handleSpectrumPointer(e.clientX, e.clientY);
+        spectrumPointerRef.current(e.clientX, e.clientY);
       } else if (isDraggingHueRef.current) {
-        handleHuePointer(e.clientY);
+        huePointerRef.current(e.clientY);
       }
     };
     const handleGlobalPointerUp = () => {
@@ -275,7 +280,7 @@ export const ColorPickerModal: React.FC = () => {
       window.removeEventListener('pointermove', handleGlobalPointerMove);
       window.removeEventListener('pointerup', handleGlobalPointerUp);
     };
-  }, [hue, sat, val]);
+  }, []);
 
   // Handle direct Hex input change
   const handleHexChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -319,6 +324,8 @@ export const ColorPickerModal: React.FC = () => {
     if (!colorPickerOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // Keeps a dialog underneath (e.g. Layer Styles) open.
+        e.preventDefault();
         closeColorPicker();
       } else if (e.key === 'Enter') {
         handleCommit();
@@ -339,11 +346,11 @@ export const ColorPickerModal: React.FC = () => {
       }}
       className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 select-none"
     >
-      <div className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-[540px] text-xs text-pea-text animate-fade-in">
+      <div role="dialog" aria-modal="true" aria-label="Color picker" className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-[540px] text-xs text-pea-text animate-fade-in">
         {/* Header */}
         <div className="h-9 bg-pea-darker border-b border-pea-border px-3.5 flex items-center justify-between">
           <span className="font-semibold text-pea-bright">
-            Color Picker ({colorPickerTarget === 'background' ? 'Background Color' : 'Foreground Color'})
+            Color picker ({colorPickerTarget === 'background' ? 'background color' : 'foreground color'})
           </span>
           <button
             onClick={closeColorPicker}
@@ -390,12 +397,12 @@ export const ColorPickerModal: React.FC = () => {
           <div className="flex-1 flex flex-col justify-between space-y-3">
             {/* Current vs New Comparator */}
             <div>
-              <span className="block text-[11px] font-medium text-pea-bright mb-1">Preview</span>
+              <span className="block text-ui-xs font-medium text-pea-bright mb-1">Preview</span>
               <div className="flex h-12 border border-pea-border rounded-xs overflow-hidden shadow-xs">
                 <div
                   style={{ backgroundColor: currentHex }}
-                  title="New Color"
-                  className="flex-1 flex items-center justify-center font-mono text-[10px] text-white/80 shadow-inner"
+                  title="New color"
+                  className="flex-1 flex items-center justify-center font-mono text-ui-xs text-white/80 shadow-inner"
                 >
                   New
                 </div>
@@ -412,7 +419,7 @@ export const ColorPickerModal: React.FC = () => {
                   }}
                   style={{ backgroundColor: originalColor }}
                   title="Click to revert to original"
-                  className="flex-1 flex items-center justify-center font-mono text-[10px] text-white/80 hover:opacity-90"
+                  className="flex-1 flex items-center justify-center font-mono text-ui-xs text-white/80 hover:opacity-90"
                 >
                   Current
                 </button>
@@ -442,7 +449,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.r}
                     onChange={(e) => handleRgbChange('r', e.target.value)}
-                    className="w-full bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
@@ -453,7 +460,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.g}
                     onChange={(e) => handleRgbChange('g', e.target.value)}
-                    className="w-full bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
@@ -464,22 +471,22 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.b}
                     onChange={(e) => handleRgbChange('b', e.target.value)}
-                    className="w-full bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
               </div>
 
               {/* HSB / HSV Inputs */}
               <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-pea-border/40">
-                <div className="flex items-center space-x-1 font-mono text-[11px]">
+                <div className="flex items-center space-x-1 font-mono text-ui-xs">
                   <span className="text-pea-text/70">H:</span>
                   <span className="text-pea-bright">{hue}°</span>
                 </div>
-                <div className="flex items-center space-x-1 font-mono text-[11px]">
+                <div className="flex items-center space-x-1 font-mono text-ui-xs">
                   <span className="text-pea-text/70">S:</span>
                   <span className="text-pea-bright">{sat}%</span>
                 </div>
-                <div className="flex items-center space-x-1 font-mono text-[11px]">
+                <div className="flex items-center space-x-1 font-mono text-ui-xs">
                   <span className="text-pea-text/70">B:</span>
                   <span className="text-pea-bright">{val}%</span>
                 </div>
@@ -488,7 +495,7 @@ export const ColorPickerModal: React.FC = () => {
 
             {/* Quick Swatches Palette */}
             <div>
-              <span className="block text-[10px] text-pea-text/70 mb-1">Preset Swatches</span>
+              <span className="block text-ui-xs text-pea-text/70 mb-1">Preset swatches</span>
               <div className="grid grid-cols-8 gap-1">
                 {PALETTE.map((c, i) => (
                   <button
@@ -518,17 +525,17 @@ export const ColorPickerModal: React.FC = () => {
               <button
                 type="button"
                 onClick={closeColorPicker}
-                className="px-3.5 py-1.5 rounded-xs bg-pea-darkest border border-pea-border text-pea-bright hover:bg-pea-hover transition-colors cursor-pointer"
+                className="dlg-btn"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleCommit}
-                className="px-4 py-1.5 rounded-xs bg-pea-accent hover:bg-pea-accent/90 text-white font-medium flex items-center space-x-1.5 transition-colors cursor-pointer"
+                className="dlg-btn dlg-btn-primary"
               >
                 <Check size={14} />
-                <span>OK</span>
+                <span>Use color</span>
               </button>
             </div>
           </div>

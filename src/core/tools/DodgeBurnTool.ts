@@ -54,7 +54,7 @@ export class DodgeBurnTool extends BaseTool {
     this.lastY = null;
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.lastX = null;
     this.lastY = null;
   }
@@ -113,7 +113,7 @@ export class DodgeBurnTool extends BaseTool {
         const lum = 0.299 * r + 0.587 * g + 0.114 * b;
 
         // Weight response according to chosen range (Shadows, Midtones, Highlights)
-        let rangeWeight = 1.0;
+        let rangeWeight: number;
         if (range === 'shadows') {
           rangeWeight = Math.max(0, (128 - lum) / 128);
         } else if (range === 'highlights') {

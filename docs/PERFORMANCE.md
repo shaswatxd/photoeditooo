@@ -1,137 +1,70 @@
 # PhotoEditooo — Performance
 
-Last updated: 2026-11-07
-
-## What changed in this revision
+## Implemented optimizations
 
 ### 1. Frame-coalesced rendering
+`CanvasRenderer` schedules at most one `requestAnimationFrame` paint per frame and reads the latest store state when painting, preventing redundant composites during high-frequency pointer streams.
 
-Before: every pointer event that mutated a layer called `setState({ layers: [...] })`, which synchronously
-re-ran the whole compositor. A 120 Hz stylus or a fast mouse produced 120+ full composites per second.
+### 2. Cached masked-layer compositing
+Layer masks convert once into a cached alpha canvas keyed on `Layer.contentVersion` and composite via `destination-in` into a reusable per-layer render target (up to 64 MP).
 
-After: `CanvasRenderer` schedules at most one `requestAnimationFrame` paint. The paint reads the latest store
-snapshot, so N mutations inside one frame cost one composite. Verified in the production build: painting and
-slider drags remain responsive, and there is no per-event composite.
-
-### 2. Masked layers no longer round-trip pixels through JavaScript every frame
-
-Before (`Layer.getRenderCanvas`), for **each masked layer, for each composite**:
-
-1. `getImageData` of the mask (W×H),
-2. `getImageData` of the layer copy (W×H),
-3. a JavaScript per-pixel luminance loop,
-4. `putImageData` (W×H).
-
-After:
-
-1. The mask is converted once into an alpha-only canvas and cached, keyed on `Layer.contentVersion`
-   (invalidated by every painting tool, mask operation, crop, resize and text re-render).
-2. The masked result is produced with two GPU-backed draws: `drawImage(layer)` + `destination-in`.
-
-Measured in Chromium on a **3000×2000 (6.0 MP)** layer with a linear-gradient mask:
+Measured in Chromium on a 3000x2000 (6.0 MP) masked layer:
 
 | Path | Time |
 | :--- | ---: |
-| Previous approach (2× getImageData + JS alpha loop + putImageData) | **95 ms** per masked layer per frame |
-| Alpha-mask build (only when the mask changes) | 57 ms |
-| New steady-state apply (2 drawImage calls) | **1 ms** |
-| Output check at (1500, 1000) | identical RGBA `[58,131,247,127]` in both paths |
+| Previous JS `getImageData` + luminance loop + `putImageData` | 95 ms per frame |
+| Alpha-mask cache build (only when mask changes) | 57 ms |
+| Steady-state masked composite | 1 ms |
 
-Memory guard: documents above 64 MP skip the persistent alpha-mask cache (the mask is rebuilt per composite)
-so memory stays bounded. The previous threshold was 16 MP, which meant a 4096×4096 document re-ran the
-luminance pass *and* allocated a canvas on every frame; the threshold now sits above that common case.
-The masked result is also drawn into a per-layer render target that is cleared and reused each composite,
-so masking no longer allocates a full-resolution canvas per frame.
+### 3. Web Worker filter pipeline
+Filter Gallery and Adjustments preview offload pixel processing to `imageFilter.worker.ts` using transferable `ArrayBuffer`s with cancellation support and a synchronous fallback.
 
-### 3. Full-resolution filters off the main thread
+Measured on a 4000x3000 (12 MP) Gaussian Blur in Chromium: median frame gap 7 ms, worst frame gap 71 ms during buffer readback.
 
-`Filter Gallery → Apply` and the Adjustments preview now run as worker jobs with transferable `ArrayBuffer`s.
+### 4. Linear-time selection morphology
+- Border: O(area) using two Euclidean distance transforms.
+- Smooth: O(area) using a summed-area table.
+- Expand/contract: O(1) analytic for primitives, O(area) distance transform for irregular selections.
 
-Measured on a **4000×3000 (12 MP)** document in Chromium, Gaussian Blur through the Filter Gallery:
+### 5. Copy-on-write history and per-stroke pixel patches
+- Property-only edits share pixel buffers (+0 kB).
+- Painting tools record dirty rectangles (`Layer.markPixelsDirty`), storing only the touched region's before/after pixels. On a 1600x1600 layer (10.24 MB), a 60 px brush stroke stores ~684 kB (6.7% of a full layer copy).
+- Byte budgets track distinct buffers and release canvases (`width = 0`) on eviction and swap.
 
-| Metric | Value |
-| :--- | ---: |
-| Worker chunk loaded | `assets/imageFilter.worker-*.js` (13.6 kB) |
-| Median animation frame gap during the operation | **7 ms** |
-| Worst frame gap | **71 ms** (the main-thread `getImageData`/`putImageData` around the job) |
-| Undo entry created | `Filter Gallery (gaussian-blur)` ✅ |
+### 6. Incremental asynchronous autosave
+`ProjectSerializer.serializeAsync` caches per-layer PNG blobs by `contentVersion`, encodes off-thread via `toBlob`, yields between layers, and enforces a 32 MP pixel pre-flight check.
 
-Cancellation terminates the worker and rejects the pending job; the layer is left untouched.
+### 7. Adjustment layer prefix caching
+`Compositor` caches full-document intermediate composites immediately after top-level adjustment layers in a bounded LRU cache (up to 4 entries / 64 MP total budget, keyed on cumulative layer-stack signatures). Editing layers or adjustment parameters above a cached adjustment layer skips recomputing all layers and adjustments below it, and dirty-region composites blit only the affected slice from the highest valid cache hit.
 
-### 4. Selection morphology complexity
+### 8. Dirty-region viewport repaints
+`Layer` tracks a per-frame `viewportDirtyRegion` alongside its stroke-wide history `dirtyRegion`. During painting strokes, `CanvasRenderer` computes the padded document-space union of modified layers and passes `dirtyRect` into `Compositor.compositeLayers` (with integer pixel normalization, group buffer clipping, and layer culling), falling back to a full composite whenever structural properties, smart filters, or untracked pixel writes occur.
 
-| Operation | Before | After |
-| :--- | :--- | :--- |
-| Border (band `w`) | O(area × w²) nested loops | O(area) — two Euclidean distance transforms |
-| Smooth (radius `r`) | O(area × r²) | O(area) — summed-area table |
-| Expand/contract (irregular) | Collapsed the selection to its bounding rectangle (wrong result) | O(area) distance transform on the selection's bounding region only |
-| Expand/contract (rect/ellipse) | O(1) analytic | O(1) analytic, now clamped to document bounds |
+## Bundle size before and after optimization
 
-### 5. Adjustments preview
+Measured from `npm run build` (Vite 6.4.5):
 
-The preview previously recomputed the full-resolution image on **every** slider input event, on the main
-thread. It is now debounced by 60 ms, computed in the worker, and guarded by a render sequence number so a
-stale result can never overwrite a newer one.
+| Asset | Before (raw / gzip) | After (raw / gzip) | Delta |
+| :--- | ---: | ---: | ---: |
+| `dist/assets/index-*.js` (main entry) | 493.75 kB / 131.52 kB | 222.57 kB / 67.79 kB | -55% (-271.18 kB) |
+| `dist/assets/ElementsModal-*.js` | 103.21 kB / 24.52 kB | 56.59 kB / 20.55 kB | -45% (-46.62 kB, includes DOMPurify) |
+| `dist/assets/DocumentViewport-*.js` | bundled in `index` | 96.42 kB / 27.04 kB | lazy-loaded |
+| `dist/assets/RightSidebar-*.js` | bundled in `index` | 64.54 kB / 14.98 kB | lazy-loaded |
+| `dist/assets/ToolOptionsBar-*.js` | bundled in `index` | 40.79 kB / 6.48 kB | lazy-loaded |
+| `dist/assets/MenuBar-*.js` | bundled in `index` | 30.37 kB / 8.19 kB | lazy-loaded |
+| `dist/assets/CommandPalette-*.js` | bundled in `index` | 14.56 kB / 4.01 kB | lazy-loaded |
+| `dist/assets/vendor-psd-*.js` (`ag-psd`) | 364.00 kB / 111.54 kB | 364.00 kB / 111.54 kB | lazy-loaded on PSD IO |
+| `dist/assets/vendor-ai-*.js` (`@mediapipe/tasks-vision`) | 155.61 kB / 46.43 kB | 155.61 kB / 46.43 kB | lazy-loaded on AI use |
+| `dist/assets/vendor-react-*.js` | 145.73 kB / 47.09 kB | 145.73 kB / 47.09 kB | unchanged |
+| `dist/assets/index-*.css` | 57.40 kB / 10.53 kB | 60.88 kB / 11.02 kB | +3.48 kB (tokens/scale) |
 
-### 6. Memory
+### AI segmentation model loading
 
-- History stores copy-on-write layer snapshots and accounts for **distinct** pixel buffers, so the byte budget
-  matches real retained memory (see §7).
-- Layer masks are cropped together with their layer on crop, so no orphan full-document mask remains.
-- The masked-layer, checkerboard and stroke style caches are invalidated deterministically; object URLs in
-  `ImageLoader`/`ImageExporter` are revoked (existing behaviour, re-verified).
+- Default segmentation uses the compact on-device models (`selfie_segmenter.tflite` ~250 kB, `deeplab_v3.tflite` ~1.2 MB).
+- The 16 MB `selfie_multiclass_256x256.tflite` model is opt-in via Settings -> Performance.
+- Models are fetched only when an AI tool is invoked and persisted in Cache Storage (`photoeditooo-models-v1`).
 
-### 7. Undo memory model, composite buffers and autosave (stability pass)
+## Remaining bottlenecks
 
-Measured in Chromium against the real `Layer`/`HistoryManager`/`Compositor` modules (400×400 layer = 640 kB):
-
-| Action | Pixel memory before | Pixel memory after |
-| :--- | ---: | ---: |
-| First snapshot of a 400×400 layer | 640 kB | 640 kB |
-| 10 property edits (opacity, visibility, blend mode) | +6.4 MB (10 full clones) | **+0 kB** (buffers shared) |
-| Painting one layer of the same document | +640 kB (one layer) | +640 kB (one layer) |
-| One brush stroke on a 1600×1600 layer (10.24 MB) | +10.24 MB (full clone) | **+684 kB** (touched rect, 6.7 %) |
-| Six strokes on the same layer | +61 MB (six clones) | **+1.47 MB** (six rects) |
-
-The undo stack now stores **copy-on-write snapshots**: a layer's pixels are copied only when its
-`contentVersion` changed since the previous snapshot, and snapshots are read-only so a shared buffer can
-never be mutated by later painting. Consequences:
-
-- A property-only change (opacity, visibility, blend mode, lock, selection change) costs one small object
-  instead of a full document copy — this also removes the old behaviour where selecting a subject pushed a
-  full layer snapshot.
-- Memory accounting counts **distinct** pixel buffers across the stack, so the byte budget is real. Pressure
-  can now evict down to two entries even when `minEntries` asks for more, and `isOverBudget()` reports the
-  case where even two entries are too large instead of growing silently.
-- Undo/redo/jump release the outgoing live layers' canvases (`width = 0`), which is the only reliable way to
-  make WebKit free them.
-- Eviction frees a snapshot's canvases only when no surviving entry still shares them.
-
-Composite buffers: clipping masks render into one reusable document-sized buffer per composite (was one
-full-document canvas per clipped layer per frame), masked layers draw into a per-layer render target, and the
-inner-shadow style is cached per layer keyed on `contentVersion` + effect parameters. The stroke-style cache
-key now includes `contentVersion`, so painting a layer can no longer serve a stale outline.
-
-Autosave (`AutosaveManager` + `ProjectSerializer.serializeAsync`): per-layer PNG encoding is cached on the
-layer's `contentVersion` and produced asynchronously through `toBlob` + `FileReader` (the encoder runs off the
-main thread), yielding to the browser between layers. Measured in Chromium: 1 encode for the first snapshot,
-**0 re-encodes** when nothing changed, 1 after editing one layer — a 20-layer document now re-encodes one layer
-per autosave instead of all 20. A pixel pre-flight (`AUTOSAVE_MAX_PIXELS`, 32 MP) refuses an oversized document
-*before* any encoding, and the failure is surfaced as a toast plus `getLastError()` instead of `console.warn`.
-Exporting no longer deletes the recovery slot.
-
-## What is still slow (documented, not hidden)
-
-1. **Adjustment layers** apply their kernel to the full document buffer during every composite and are not
-   cached. A document with several adjustment layers composites slower than one without. (Not addressed by
-   the stability pass: only the canvas allocations around them were removed.)
-2. **Group opacity/blend** is not implemented, so no offscreen group pass exists.
-3. **PSD encode/decode** runs on the main thread; a 100 MB PSD will block while `ag-psd` parses.
-4. **No WebGL/WebGPU path.** Large-zoom composites are still CPU rasterised; a 8K document at 100 % zoom is
-   outside the comfortable range.
-5. **No dirty-region rendering.** Each paint redraws the whole viewport. History no longer stores a whole
-   layer per stroke (see §7), but the *repaint* is still full-frame — see
-   `docs/research/2026-11-07-stability-audit.md` §9 and §14.
-6. **No OffscreenCanvas.** Only filter/adjustment maths is off-thread; compositing stays on the UI thread.
-
-These are tracked in `docs/ROADMAP.md` (P1/P4 items).
+- PSD parse/encode (`ag-psd`) runs on the main thread.
+- Compositing uses CPU Canvas 2D rather than WebGL/WebGPU; 8K+ documents at high zoom remain heavy.

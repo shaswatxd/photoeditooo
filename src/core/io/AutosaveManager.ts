@@ -1,5 +1,5 @@
 import { Layer } from '../Layer';
-import { ProjectSerializer } from './ProjectSerializer';
+import { ProjectSerializer, type ProjectSelections } from './ProjectSerializer';
 
 export interface AutosaveSnapshot {
   version: 1;
@@ -14,7 +14,11 @@ export interface AutosaveStorage {
   clear(): Promise<void>;
 }
 
-export interface AutosaveProjectSource {
+export interface AutosaveProjectSource extends ProjectSelections {
+  /** Identifies the document across saves (used by the recent files list). */
+  documentId?: string;
+  /** Makes a small preview image as a data URL, when asked. */
+  makeThumbnail?: () => string;
   name: string;
   width: number;
   height: number;
@@ -112,6 +116,8 @@ export interface AutosaveOptions {
   maxPixels?: number;
   onError?: (error: Error) => void;
   onSaved?: (savedAt: number) => void;
+  /** Called after each snapshot is written, with the source it was made from. */
+  onSnapshot?: (snapshot: AutosaveSnapshot, source: AutosaveProjectSource) => void;
   now?: () => number;
 }
 
@@ -135,7 +141,7 @@ export class AutosaveManager {
     this.storage = storage;
     this.options = {
       intervalMs: options.intervalMs ?? 20_000,
-      maxBytes: options.maxBytes ?? 64 * 1024 * 1024,
+      maxBytes: options.maxBytes ?? 128 * 1024 * 1024,
       ...options,
     };
     this.intervalMs = this.options.intervalMs;
@@ -215,6 +221,8 @@ export class AutosaveManager {
           height: source.height,
           layers: source.layers,
           activeLayerId: source.activeLayerId,
+          selection: source.selection,
+          savedSelections: source.savedSelections,
         },
         { maxPixels: this.options.maxPixels }
       );
@@ -230,19 +238,16 @@ export class AutosaveManager {
       }
 
       const savedAt = (this.options.now ?? Date.now)();
-      await this.storage.write({
-        version: 1,
-        savedAt,
-        name: source.name,
-        projectJson,
-      });
+      const snapshot: AutosaveSnapshot = { version: 1, savedAt, name: source.name, projectJson };
+      await this.storage.write(snapshot);
+      this.options.onSnapshot?.(snapshot, source);
 
       this.lastSavedAt = savedAt;
       this.lastError = null;
       this.dirty = false;
       this.options.onSaved?.(savedAt);
       return true;
-    } catch (err: any) {
+    } catch (err: unknown) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.lastError = error;
       // Too-large documents will not shrink on their own: stop retrying every
@@ -262,7 +267,7 @@ export class AutosaveManager {
       const snapshot = await this.storage.read();
       if (!snapshot || typeof snapshot.projectJson !== 'string') return null;
       return snapshot;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
       return null;
     }
@@ -273,7 +278,7 @@ export class AutosaveManager {
       await this.storage.clear();
       this.lastSavedAt = null;
       this.dirty = false;
-    } catch (err: any) {
+    } catch (err: unknown) {
       this.options.onError?.(err instanceof Error ? err : new Error(String(err)));
     }
   }

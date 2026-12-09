@@ -165,8 +165,9 @@ export function clampDimensions(width: number, height: number): { width: number;
  */
 export function sanitizeFilename(filename: string, defaultName: string = 'export'): string {
   const basename = filename.split(/[/\\]/).pop() || '';
-  const sanitized = basename
-    .replace(/[<>:"/\\|?*\x00-\x1F]/g, '_')
+  const withoutControlChars = Array.from(basename, (ch) => (ch.charCodeAt(0) <= 0x1f ? '_' : ch)).join('');
+  const sanitized = withoutControlChars
+    .replace(/[<>:"/\\|?*]/g, '_')
     .replace(/^\.+/, '')
     .trim();
   return sanitized.slice(0, 100) || defaultName;
@@ -196,7 +197,12 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
 
   // Fallback mock canvas for headless Node/test environments
   const buf = new Uint8ClampedArray(clamped.width * clamped.height * 4);
-  const mockCtx: any = {
+  interface MockCanvasLike {
+    width: number;
+    height: number;
+    _buffer?: Uint8ClampedArray;
+  }
+  const mockCtx: Record<string, unknown> = {
     canvas: null,
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
@@ -258,7 +264,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     createRadialGradient: () => ({
       addColorStop: () => {},
     }),
-    drawImage: (src: any, ...args: any[]) => {
+    drawImage: (src: MockCanvasLike | null | undefined, ...args: number[]) => {
       if (src && src._buffer) {
         let sx = 0;
         let sy = 0;
@@ -331,7 +337,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
         data: copy,
       };
     },
-    putImageData: (imgData: any, dx: number = 0, dy: number = 0) => {
+    putImageData: (imgData: { data?: Uint8ClampedArray; width?: number; height?: number } | null | undefined, dx: number = 0, dy: number = 0) => {
       if (imgData && imgData.data) {
         const srcData = imgData.data;
         const sw = imgData.width || clamped.width;
@@ -361,7 +367,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     clip: () => {},
   };
 
-  const mockCanvas: any = {
+  const mockCanvas: Record<string, unknown> = {
     width: clamped.width,
     height: clamped.height,
     _buffer: buf,
@@ -374,7 +380,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     },
   };
 
-  return mockCanvas as HTMLCanvasElement;
+  return mockCanvas as unknown as HTMLCanvasElement;
 }
 
 /**

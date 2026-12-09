@@ -130,7 +130,7 @@ export function toPsdAdjustment(data: AdjustmentData): PsdAdjustmentConversion {
           input: Math.round(clamp(p.input ?? p.x, 0, 255, 0)),
           output: Math.round(clamp(p.output ?? p.y, 0, 255, 0)),
         }));
-      } else if (params.masterLut && typeof params.masterLut.length === 'number') {
+      } else if (params.masterLut && typeof (params.masterLut as ArrayLike<number>).length === 'number') {
         points = lutToCurvePoints(params.masterLut as ArrayLike<number>);
       }
       if (!points) {

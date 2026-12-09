@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Check, ChevronRight } from 'lucide-react';
+import { SubmenuFlyout } from '../common/SubmenuFlyout';
 
 export interface MenuItem {
   label?: string;
   shortcut?: string;
   disabled?: boolean;
   divider?: boolean;
+  checked?: boolean;
   submenu?: MenuItem[];
   onClick?: () => void;
 }
@@ -17,6 +19,7 @@ interface MenuDropdownProps {
   onToggle: () => void;
   onClose: () => void;
   onMouseEnter?: () => void;
+  onNavigateMenu?: (delta: -1 | 1) => void;
 }
 
 export const MenuDropdown: React.FC<MenuDropdownProps> = ({
@@ -26,37 +29,80 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   onToggle,
   onClose,
   onMouseEnter,
+  onNavigateMenu,
 }) => {
   const isRightAligned = ['Select', 'Filter', 'View', 'Window', 'More'].includes(title);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   const [hoveredSubmenuIdx, setHoveredSubmenuIdx] = useState<number | null>(null);
+
+  const getEnabledMenuItems = (): HTMLButtonElement[] => {
+    const menuEl = dropdownRef.current;
+    if (!menuEl) return [];
+    return Array.from(
+      menuEl.querySelectorAll<HTMLButtonElement>(
+        ':scope > div > button[role="menuitem"]:not([disabled]), :scope > div > button[role="menuitemcheckbox"]:not([disabled])'
+      )
+    );
+  };
 
   React.useEffect(() => {
     if (!isOpen) {
       setHoveredSubmenuIdx(null);
+      return;
     }
+    const raf = requestAnimationFrame(() => {
+      const enabled = getEnabledMenuItems();
+      if (enabled.length > 0 && dropdownRef.current && !dropdownRef.current.contains(document.activeElement)) {
+        enabled[0].focus();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   }, [isOpen]);
 
-  React.useEffect(() => {
-    if (isOpen && dropdownRef.current) {
-      const rect = dropdownRef.current.getBoundingClientRect();
-      const viewportW = window.innerWidth;
-      if (rect.right > viewportW - 8) {
-        const diff = rect.right - (viewportW - 8);
-        dropdownRef.current.style.transform = `translateX(-${diff}px)`;
-      } else if (rect.left < 8) {
-        const diff = 8 - rect.left;
-        dropdownRef.current.style.transform = `translateX(${diff}px)`;
-      }
-    }
-  }, [isOpen]);
+  // Keep the dropdown inside the viewport. Shift it with left/right offsets,
+  // not a transform: a transform would break the fixed-position submenus.
+  React.useLayoutEffect(() => {
+    const el = dropdownRef.current;
+    if (!isOpen || !el) return;
+    el.style.left = el.style.right = '';
+    const rect = el.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    let dx = 0;
+    if (rect.right > viewportW - 8) dx = viewportW - 8 - rect.right;
+    else if (rect.left < 8) dx = 8 - rect.left;
+    if (!dx) return;
+    if (isRightAligned) el.style.right = `${-dx}px`;
+    else el.style.left = `${dx}px`;
+  }, [isOpen, isRightAligned]);
 
   return (
     <div className="relative inline-block text-xs select-none">
       <button
+        ref={triggerRef}
         type="button"
+        role="menuitem"
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
         onClick={onToggle}
-        onMouseEnter={onMouseEnter}
+        onPointerEnter={(e) => {
+          if (e.pointerType === 'mouse') onMouseEnter?.();
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape' && isOpen) {
+            e.preventDefault();
+            onClose();
+          } else if (e.key === 'ArrowDown' && !isOpen) {
+            e.preventDefault();
+            onToggle();
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            onNavigateMenu?.(1);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            onNavigateMenu?.(-1);
+          }
+        }}
         className={`px-2 sm:px-2.5 py-1.5 sm:py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
           isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
@@ -67,7 +113,46 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
       {isOpen && (
         <div
           ref={dropdownRef}
-          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain sm:overflow-visible bg-pea-panel border border-pea-border shadow-2xl z-[100] py-1 text-pea-text rounded-xs`}
+          role="menu"
+          aria-label={title}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              onClose();
+              triggerRef.current?.focus();
+              return;
+            }
+            const enabled = getEnabledMenuItems();
+            const currentIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (enabled.length > 0) {
+                enabled[(currentIdx + 1) % enabled.length].focus();
+              }
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (enabled.length > 0) {
+                enabled[(currentIdx - 1 + enabled.length) % enabled.length].focus();
+              }
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              enabled[0]?.focus();
+            } else if (e.key === 'End') {
+              e.preventDefault();
+              enabled[enabled.length - 1]?.focus();
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              onNavigateMenu?.(1);
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              if (hoveredSubmenuIdx !== null) {
+                setHoveredSubmenuIdx(null);
+              } else {
+                onNavigateMenu?.(-1);
+              }
+            }
+          }}
+          className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain animate-menu-drop bg-pea-panel border border-pea-border shadow-popover z-dropdown py-1 text-pea-text rounded-xs`}
           style={{ minWidth: '14rem' }}
         >
           {items.map((item, idx) => {
@@ -82,11 +167,17 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
               <div
                 key={idx}
                 className="relative"
-                onMouseEnter={() => hasSub && setHoveredSubmenuIdx(idx)}
-                onMouseLeave={() => hasSub && setHoveredSubmenuIdx(null)}
+                onPointerEnter={(e) => {
+                  if (e.pointerType === 'mouse' && hasSub) setHoveredSubmenuIdx(idx);
+                }}
+                onPointerLeave={(e) => {
+                  if (e.pointerType === 'mouse' && hasSub) setHoveredSubmenuIdx(null);
+                }}
               >
                 <button
                   type="button"
+                  role={typeof item.checked === 'boolean' ? 'menuitemcheckbox' : 'menuitem'}
+                  aria-checked={typeof item.checked === 'boolean' ? item.checked : undefined}
                   disabled={item.disabled}
                   onClick={(e) => {
                     e.stopPropagation();
@@ -100,7 +191,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       }
                     }
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
+                  className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubOpen
@@ -108,10 +199,15 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
                   }`}
                 >
-                  <span className="whitespace-nowrap">{item.label}</span>
+                  <span className="whitespace-nowrap inline-flex items-center gap-1.5">
+                    {typeof item.checked === 'boolean' && (
+                      <Check size={12} className={item.checked ? 'opacity-100 shrink-0' : 'opacity-0 shrink-0'} aria-hidden="true" />
+                    )}
+                    <span>{item.label}</span>
+                  </span>
                   <div className="flex items-center space-x-1">
                     {item.shortcut && (
-                      <span className="text-[10px] opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">
+                      <span className="text-ui-xs opacity-60 ml-4 font-mono shrink-0 hidden sm:inline">
                         {item.shortcut}
                       </span>
                     )}
@@ -121,10 +217,12 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
 
                 {/* Nested Submenu Flyout */}
                 {hasSub && isSubOpen && (
+                  <SubmenuFlyout preferLeft={isRightAligned}>
+                  {(openLeft) => (
                   <div
                     className={`static w-full pl-2 sm:absolute ${
-                      isRightAligned ? 'sm:right-full sm:left-auto sm:mr-0.5' : 'sm:left-full sm:right-auto sm:ml-0.5'
-                    } sm:top-0 sm:w-56 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/50 sm:border-l-0 sm:border sm:border-pea-border sm:shadow-2xl z-[110] py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain sm:max-h-[60vh]`}
+                      openLeft ? 'sm:right-full sm:left-auto sm:mr-0.5' : 'sm:left-full sm:right-auto sm:ml-0.5'
+                    } sm:top-0 sm:w-max sm:min-w-56 sm:max-w-[min(24rem,calc(100vw-1rem))] sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/50 sm:border-l-0 sm:border sm:border-pea-border sm:shadow-2xl z-[110] animate-menu-drop py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain sm:max-h-[60vh]`}
                     style={{ minWidth: '13rem' }}
                   >
                     {item.submenu!.map((sub, sIdx) => {
@@ -143,7 +241,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                               onClose();
                             }
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-[13px] sm:text-xs ${
+                          className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             sub.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                               : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer'
@@ -151,7 +249,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                         >
                           <span className="whitespace-nowrap">{sub.label}</span>
                           {sub.shortcut && (
-                            <span className="text-[10px] opacity-60 ml-3 font-mono shrink-0 hidden sm:inline">
+                            <span className="text-ui-xs opacity-60 ml-3 font-mono shrink-0 hidden sm:inline">
                               {sub.shortcut}
                             </span>
                           )}
@@ -159,6 +257,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                       );
                     })}
                   </div>
+                  )}
+                  </SubmenuFlyout>
                 )}
               </div>
             );

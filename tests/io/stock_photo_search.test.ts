@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { normalizeUrlInput } from '../../src/core/io/urlInput';
 import { useEditorStore } from '../../src/store/useEditorStore';
-import { CURATED_STOCK_PHOTOS } from '../../src/components/modals/StockPhotosModal';
+import { CURATED_STOCK_PHOTOS, getPhotoAttribution, toAbsoluteUrl } from '../../src/components/modals/StockPhotosModal';
 
 describe('Stock Photo Catalog & Search Engine', () => {
   beforeEach(() => {
@@ -22,8 +23,8 @@ describe('Stock Photo Catalog & Search Engine', () => {
     for (const photo of CURATED_STOCK_PHOTOS) {
       expect(photo.title.length).toBeGreaterThan(0);
       expect(photo.author.length).toBeGreaterThan(0);
-      expect(photo.thumbUrl).toMatch(/^https:\/\//);
-      expect(photo.fullUrl).toMatch(/^https:\/\//);
+      expect(photo.thumbUrl).toMatch(/^(\/stock\/|https:\/\/)/);
+      expect(photo.fullUrl).toMatch(/^(\/stock\/|https:\/\/)/);
       expect(photo.width).toBeGreaterThanOrEqual(800);
       expect(photo.height).toBeGreaterThanOrEqual(600);
     }
@@ -68,5 +69,41 @@ describe('Stock Photo Catalog & Search Engine', () => {
 
     store.setStockPhotosInitialQuery(null);
     expect(useEditorStore.getState().stockPhotosInitialQuery).toBeNull();
+  });
+
+  it('derives accurate source and license attribution for each stock provider', () => {
+    expect(
+      getPhotoAttribution({
+        thumbUrl: '/stock/alpine-horizon.jpg',
+        fullUrl: '/stock/alpine-horizon.jpg',
+      })
+    ).toEqual({ source: 'Local / PhotoEditooo Starter Pack', license: 'CC0 / Public Domain' });
+
+    expect(
+      getPhotoAttribution({
+        thumbUrl: 'https://images.unsplash.com/photo-1',
+        fullUrl: 'https://images.unsplash.com/photo-1',
+      })
+    ).toEqual({ source: 'Unsplash', license: 'Unsplash License' });
+
+    expect(
+      getPhotoAttribution({
+        thumbUrl: 'https://upload.wikimedia.org/wikipedia/commons/a.jpg',
+        fullUrl: 'https://upload.wikimedia.org/wikipedia/commons/a.jpg',
+      })
+    ).toEqual({ source: 'Wikimedia Commons', license: 'CC / Public Domain' });
+
+    expect(
+      getPhotoAttribution({
+        thumbUrl: 'https://images.pexels.com/photos/1/a.jpg',
+        fullUrl: 'https://images.pexels.com/photos/1/a.jpg',
+      })
+    ).toEqual({ source: 'Pexels', license: 'Pexels License' });
+  });
+
+  it('turns built-in photo paths into URLs the image loader accepts', () => {
+    for (const photo of CURATED_STOCK_PHOTOS) {
+      expect(normalizeUrlInput(toAbsoluteUrl(photo.fullUrl, 'https://example.com/'))).not.toBeNull();
+    }
   });
 });

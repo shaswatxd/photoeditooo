@@ -10,6 +10,8 @@ export interface SettingsValues {
   historySteps: number;
   /** Run filters/adjustments in a Web Worker when the browser supports it. */
   useWorkerForFilters: boolean;
+  /** Opt in to the 16 MB multiclass segmentation model instead of the lightweight default. */
+  highQualitySegmentation: boolean;
   /** Workspace toggles are remembered per device. */
   rulerVisible: boolean;
   gridVisible: boolean;
@@ -21,6 +23,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   autosaveIntervalMs: 20_000,
   historySteps: 25,
   useWorkerForFilters: true,
+  highQualitySegmentation: false,
   rulerVisible: false,
   gridVisible: false,
   snapToGuides: true,
@@ -48,6 +51,7 @@ export function sanitizeSettings(input: Partial<SettingsValues> | undefined): Se
       ? Math.max(HISTORY_STEP_MIN, Math.min(HISTORY_STEP_MAX, Math.round(historySteps)))
       : DEFAULT_SETTINGS.historySteps,
     useWorkerForFilters: Boolean(merged.useWorkerForFilters),
+    highQualitySegmentation: Boolean(merged.highQualitySegmentation),
     rulerVisible: Boolean(merged.rulerVisible),
     gridVisible: Boolean(merged.gridVisible),
     snapToGuides: Boolean(merged.snapToGuides),
@@ -101,6 +105,7 @@ export const useSettingsStore = create<SettingsStore>()(
         autosaveIntervalMs: state.autosaveIntervalMs,
         historySteps: state.historySteps,
         useWorkerForFilters: state.useWorkerForFilters,
+        highQualitySegmentation: state.highQualitySegmentation,
         rulerVisible: state.rulerVisible,
         gridVisible: state.gridVisible,
         snapToGuides: state.snapToGuides,

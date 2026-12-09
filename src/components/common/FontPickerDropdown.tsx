@@ -1,5 +1,12 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { ChevronDown, Search, Check, Sparkles, X } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
+import { ChevronDown, Search, Check, Sparkles, X, Upload } from 'lucide-react';
+import {
+  addCustomFont,
+  getCustomFonts,
+  restoreCustomFonts,
+  subscribeCustomFonts,
+} from '../../utils/customFonts';
+import { notify } from './ToastContainer';
 import {
   FONT_FAMILIES,
   FONT_CATEGORIES,
@@ -28,10 +35,43 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
+  const customFamilies = useSyncExternalStore(subscribeCustomFonts, getCustomFonts);
+  const fonts = useMemo<FontOption[]>(
+    () => [
+      ...customFamilies.map((family) => ({
+        label: family,
+        value: `"${family}", sans-serif`,
+        category: 'sans' as const,
+        sampleText: 'Your uploaded font',
+      })),
+      ...FONT_FAMILIES,
+    ],
+    [customFamilies]
+  );
+
   // Preload top fonts when dropdown mounts
   useEffect(() => {
     preloadPopularFonts();
+    void restoreCustomFonts();
   }, []);
+
+  const handleUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const { family, saved } = await addCustomFont(file);
+      onChange(`"${family}", sans-serif`);
+      setIsOpen(false);
+      notify(
+        saved ? `Font added: ${family}` : `${family} added for this session only`,
+        saved ? 'success' : 'warn'
+      );
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Could not add font', 'error');
+    }
+  };
 
   // When open, focus search input and preload all current category fonts
   useEffect(() => {
@@ -57,22 +97,22 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
 
   // Current selected font item
   const currentFont = useMemo(() => {
-    const match = FONT_FAMILIES.find((f) => f.value.toLowerCase() === value.toLowerCase());
+    const match = fonts.find((f) => f.value.toLowerCase() === value.toLowerCase());
     if (match) return match;
     // Fallback: look for partial match in font family
     const cleanCurrent = value.split(',')[0].replace(/['"]/g, '').toLowerCase().trim();
     return (
-      FONT_FAMILIES.find((f) => f.label.toLowerCase() === cleanCurrent) || {
+      fonts.find((f) => f.label.toLowerCase() === cleanCurrent) || {
         label: value.split(',')[0].replace(/['"]/g, '').trim() || 'Arial',
         value,
         category: 'sans' as const,
       }
     );
-  }, [value]);
+  }, [value, fonts]);
 
   // Filtered fonts based on search & category
   const filteredFonts = useMemo(() => {
-    return FONT_FAMILIES.filter((font) => {
+    return fonts.filter((font) => {
       const matchesCategory = selectedCategory === 'all' || font.category === selectedCategory;
       const q = search.trim().toLowerCase();
       const matchesSearch =
@@ -82,7 +122,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
         (font.sampleText && font.sampleText.toLowerCase().includes(q));
       return matchesCategory && matchesSearch;
     });
-  }, [search, selectedCategory]);
+  }, [search, selectedCategory, fonts]);
 
   const handleSelect = (font: FontOption) => {
     loadGoogleFont(font.value);
@@ -145,7 +185,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
             </div>
 
             {/* Category Filter Pills */}
-            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 custom-scrollbar text-[10px]">
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 custom-scrollbar text-ui-xs">
               {FONT_CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
@@ -162,6 +202,17 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
               ))}
             </div>
           </div>
+
+          <label className="flex items-center justify-center gap-1.5 px-2 py-1.5 border-b border-pea-border text-xs text-sky-300 hover:bg-pea-hover cursor-pointer focus-within:bg-pea-hover">
+            <Upload size={12} />
+            <span>Upload font (.ttf, .otf, .woff)</span>
+            <input
+              type="file"
+              accept=".ttf,.otf,.woff,.woff2"
+              onChange={handleUpload}
+              className="sr-only"
+            />
+          </label>
 
           {/* Fonts List */}
           <div className="overflow-y-auto flex-1 p-1 space-y-0.5 custom-scrollbar">
@@ -197,19 +248,19 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                         </span>
                         {font.popular && (
                           <span
-                            title="Popular Font"
-                            className="inline-flex items-center text-[9px] px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-sans"
+                            title="Popular font"
+                            className="inline-flex items-center text-ui-xs px-1 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 font-sans"
                           >
                             <Sparkles size={8} className="mr-0.5" />
                             Top
                           </span>
                         )}
-                        <span className="text-[9px] text-pea-muted capitalize font-sans ml-auto">
+                        <span className="text-ui-xs text-pea-muted capitalize font-sans ml-auto">
                           {font.category}
                         </span>
                       </div>
                       <div
-                        className="text-[11px] text-pea-muted truncate mt-0.5 opacity-80 group-hover:opacity-100"
+                        className="text-ui-xs text-pea-muted truncate mt-0.5 opacity-80 group-hover:opacity-100"
                         style={{ fontFamily: font.value }}
                       >
                         {font.sampleText || 'The quick brown fox jumps over the lazy dog'}

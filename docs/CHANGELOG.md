@@ -5,9 +5,68 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
-### Added
+### Added (since the previous unreleased batch)
+
+- **Pro Preferences & UI/UX polish:** Redesigned Settings (`SettingsModal`) into a clean Preferences dialog with live cross-section search, grouped cards with icon badges, segmented interval pills (`10s`–`60s`), a live History memory budget meter, privacy guarantees grid, and `EscapeToCancel`. Added smooth entrance animations (`modal-enter`, `backdrop-enter`, `sheet-enter` with `prefers-reduced-motion` support) and refined range slider styling across modals and panels.
+- **Looks presets:** Added 12 curated color/tonal presets (`Vivid`, `B&W`, `Noir`, `Sepia`, `Warm`, `Cool`, `Fade`, `Matte`, `Vintage`, `Cinematic`, `High Contrast`, `Soft`) built on `Adjustments` with 0–100% intensity blending (`src/core/filters/looks.ts`), accessible via `Image > Adjustments > Looks Presets...` and the Command Palette with live thumbnail previews (`LooksModal`).
+- **Mobile bottom toolbar:** Below `768px`, a fixed-slot bottom bar (`MobileBottomToolbar`) replaces the left tool dock with 44px+ tap targets for Move, Brush, Eraser, Marquee, Crop, Text, Undo, Redo, Layers, and a "More" bottom sheet sharing the full tool list, color swatches, and Quick Mask toggle.
+- **Multi-layer selection:** Ctrl/Cmd+click toggles layers, Shift+click selects a contiguous range, and touch long-press toggles a layer into the selection (`LayersPanel`). Bulk Delete, Duplicate, Show/Hide, Merge Selected (keeping the bottom-most selected layer's position), Group, and Move-tool translate each record one undoable history step.
+
+### Fixed (since the previous unreleased batch)
+
+- **Android local browser file picker:** Removed custom unknown extensions (`.photoeditooo`, `.psd`) from `accept` on mobile/touch and placed a direct transparent `<input type="file">` overlay inside the WelcomeScreen "Open From Device" button so Android OEM/local browsers and WebViews open the native file chooser directly on tap.
+- **Android modal tap responsiveness, file picker & menu touch race:** Preloaded WelcomeScreen lazy modals (`ElementsModal`, `StockPhotosModal`, `OpenUrlModal`) on idle and `pointerdown`, added a loading fallback overlay while modal chunks load, enlarged WelcomeScreen buttons to 44px+ tap targets, switched the WelcomeScreen file picker to a native `<label htmlFor>` + `sr-only` `<input type="file">` so Android/WebViews reliably open the device picker, and guarded `MenuDropdown` hover handlers to mouse pointers so Android touch taps never double-toggle menus or submenus.
+
+- **Curves changed the image when untouched:** the curve between control points used cosine easing, so even the default diagonal was an S-curve. OK in an untouched Curves dialog raised contrast across the layer. Curves now use monotone cubic (Fritsch–Carlson) interpolation. A straight line stays straight, and curves with more points never overshoot between them. Existing Curves adjustment layers now render as their points describe, which is slightly less contrasty than before.
+- **Selections are undo steps:** Rectangular and Elliptical Marquee, Lasso (freehand and polygonal) and Magic Wand now record history steps, like Quick Selection already did. Deselect (Ctrl+D, Escape, Select and Edit menus, context menu, command palette) is one undoable step that restores the selection.
+- **No empty steps from untouched dialogs:** OK or Apply in Levels, Curves, Adjustments, Color Grading, Layer Styles and Canvas Size no longer records a step when nothing changed. A step that undo could not tell apart from the current state is skipped (`HistoryManager` `skipIfUnchanged`), and doing so never discards the redo branch.
+- **Trim:** reports "Nothing to trim" instead of claiming success when there are no transparent borders.
 
 ### Added
+
+- **Undo/Redo buttons:** One-tap undo and redo in the tool options bar, enabled only when a step is available. Touch devices previously had to open the Edit menu.
+- **Multi-finger tap gestures:** Two-finger tap undoes and three-finger tap redoes on the canvas. Pinch-zoom, two-finger pan, and a finger joining a stroke late are never treated as taps (`src/core/tools/TouchTapGesture.ts`).
+- **Collapsible panel group:** The History / Color / Info / Histogram group can be collapsed to give the Layers panel the full sidebar height; the choice is remembered.
+
+### Fixed
+
+- **Stale deploys:** A tab opened before a deploy no longer crashes into the generic error screen when it lazy-loads a removed chunk. An empty editor reloads onto the new build; with a document open, an "updated" screen autosaves and reloads, and the work is offered for recovery (`src/utils/staleBuild.ts`).
+- **Missing static files:** `vercel.json` no longer rewrites missing `/assets/`, `/models/`, `/mediapipe/`, `/data/`, `/stock/`, and `/icons/` files to `index.html`, and the service worker never caches HTML under an asset URL.
+- **Stray paint on pinch:** The dab left by the first finger when a second finger starts a pinch is rolled back instead of staying on the layer without a history entry.
+- **Sample image claims:** The sample artwork no longer advertises RAW support or "60 FPS 4K HDR"; it lists features the editor has.
+- **Redo after in-place edits:** Redo restored the old image for 19 of 29 tested menu actions (every Filter menu item, Invert, Desaturate, Sepia, Threshold, Posterize, Auto Contrast, Fill, Clear Selection, Content-Aware Fill, flips). Those edits wrote pixels without bumping `contentVersion`, so history shared the previous step's pixels. `Layer` now counts writes on its 2D contexts and `HistoryManager.pushState` and the autosave serializer settle them first, which also stops autosave from saving stale pixels.
+- **Rotate 180°:** Image → Image Rotation → 180° produced an 800×1200 document with a misplaced layer (both turns read the pre-rotation size). Rotations and flips now read fresh state, record one history step (Rotate 180° / 90° CCW were two or three steps), and turn or mirror layer masks along with the pixels (`src/core/layerGeometry.ts`).
+- **Empty history steps:** Alt-clicking a Clone Stamp source, or painting on a locked layer, no longer records an empty step.
+- **Escape in dialogs:** Escape now cancels Layer Styles, Filter Gallery, Color Range, Color Grading, Select and Mask, Liquify, Stock Photos, Elements, and Social Resizer (previews are reverted), and editor shortcuts no longer run behind an open dialog. Escape used to clear the selection Select and Mask was refining.
+
+## [2.2.0] — 2026-11-24
+
+### Added
+
+- **Selection undo/redo history:** `HistoryManager` now snapshots and restores active rectangular, elliptical, lasso, and raster selections across undo, redo, and history jumps.
+- **PWA support:** Added `manifest.webmanifest`, PNG icons (180/192/512/maskable), and a service worker (`public/sw.js`) that precaches the app shell and caches AI models on first use without interrupting unsaved sessions.
+- **Shared UI primitives and design tokens:** Unified CSS custom properties in `src/index.css` and `tailwind.config.js`, added a readable type scale (11px minimum), focus-trap modal primitives in `src/components/ui`, and app-wide `:focus-visible` indicators.
+- **ESLint, Prettier, and CI:** Added ESLint 9 (`typescript-eslint`, `react-hooks`, `jsx-a11y`), Prettier, and `.github/workflows/ci.yml` running lint, type-check, tests, and build on every PR.
+- **Social metadata:** Added a 1200x630 `public/og-image.png` and aligned `<title>`, Open Graph, and Twitter tags.
+
+### Changed
+
+- **Bundle size and lazy loading:** Lazy-loaded workspace chrome (`DocumentViewport`, `RightSidebar`, `ToolOptionsBar`, `MenuBar`, `CommandPalette`, `ToolDock`, `GlobalContextMenu`) and moved the 88 KB creator elements catalog to `public/data/creator-elements.json`, reducing the main entry bundle from 493.75 kB to 223.88 kB (-55%) and `ElementsModal` from 103.21 kB to 56.59 kB.
+- **AI segmentation defaults:** Subject segmentation now defaults to lightweight on-device models (`selfie_segmenter` / `deeplab_v3`) cached in Cache Storage; the 16 MB multiclass model is opt-in via Settings -> Performance.
+- **Stock photo attribution and fallbacks:** Stock photo cards now display author, source, and license metadata plus a retry control when previews fail to load.
+- **Documentation and repo cleanup:** Removed planning/agent clutter, moved smoke scripts to `tests/e2e/`, sourced `APP_VERSION` directly from `package.json`, and aligned `README.md`, `SECURITY.md`, and `docs/*` with the codebase.
+
+### Security
+
+- **Hardened `/api/proxy`:** Added same-origin/Sec-Fetch-Site validation, pluggable per-IP token-bucket rate limiting (`api/_lib/rateLimit.mjs`), and an honest `PhotoEditooo-ImageRelay` User-Agent (removed hotlink spoofing retries).
+- **SVG sanitization:** Added DOMPurify SVG-profile sanitization (`src/utils/sanitizeSvg.ts`) for custom and catalog SVGs in `ElementsModal`.
+- **CSP hardening:** Added `object-src 'none'` in `vercel.json` and documented `https:` directives in `SECURITY.md`.
+
+### Fixed
+
+- **SVG blend mode export:** Mapped `hue`, `saturation`, `color`, and `luminosity` to CSS `mix-blend-mode` in `SvgExporter.ts`.
+
+## [2.1.0] — 2026-11-10
 
 ### Added
 

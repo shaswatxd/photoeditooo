@@ -91,7 +91,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
   return (
     <>
       {/* Corner box */}
-      <div className="absolute top-0 left-0 w-4 h-4 bg-pea-darkest border-r border-b border-pea-border z-20 text-[8px] text-pea-text/60 flex items-center justify-center font-mono select-none">
+      <div className="absolute top-0 left-0 w-4 h-4 bg-pea-darkest border-r border-b border-pea-border z-20 text-ui-xs text-pea-text/60 flex items-center justify-center font-mono select-none">
         px
       </div>
 
@@ -99,7 +99,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
       <div
         onPointerDown={handleHorizontalPointerDown}
         className="absolute top-0 left-4 right-0 h-4 bg-pea-darker border-b border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ns-resize select-none"
-        title="Drag down to create a Horizontal Guide"
+        title="Drag down to add a horizontal guide"
       >
         <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono pointer-events-none">
           {hTicks.map((t, idx) => (
@@ -126,7 +126,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
       <div
         onPointerDown={handleVerticalPointerDown}
         className="absolute top-4 left-0 bottom-0 w-4 bg-pea-darker border-r border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ew-resize select-none"
-        title="Drag right to create a Vertical Guide"
+        title="Drag right to add a vertical guide"
       >
         <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono pointer-events-none">
           {vTicks.map((t, idx) => (

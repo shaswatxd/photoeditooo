@@ -69,7 +69,7 @@ describe('Layer and Compositor Engine', () => {
     expect(drawCalls[1].img).toBe(layer3.canvas);
   });
 
-  it('should support all 12 Photoshop blend modes', () => {
+  it('should support all 12 standard blend modes', () => {
     const layer = new Layer({ name: 'BlendTest', width: 50, height: 50 });
     const modes = [
       'source-over',

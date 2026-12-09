@@ -1,11 +1,8 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
-import { Guide } from '../../types/editor';
+import { Guide, SmartGuide } from '../../types/editor';
 
-export interface SmartGuideLine {
-  type: 'v' | 'h';
-  pos: number;
-}
+export type SmartGuideLine = SmartGuide;
 
 export interface SnapOptions {
   enabled: boolean;
@@ -25,10 +22,16 @@ export class TransformTool extends BaseTool {
   private startY: number = 0;
   private layerStartX: number = 0;
   private layerStartY: number = 0;
+  private additionalLayers: Layer[] = [];
+  private extraLayerStarts: { layer: Layer; x: number; y: number }[] = [];
 
   constructor(snapOptions?: SnapOptions) {
     super();
     this.snapOptions = snapOptions;
+  }
+
+  public setAdditionalLayers(layers: Layer[]): void {
+    this.additionalLayers = layers;
   }
 
   public onPointerDown(x: number, y: number, layer: Layer): void {
@@ -38,6 +41,9 @@ export class TransformTool extends BaseTool {
     this.startY = y;
     this.layerStartX = layer.x;
     this.layerStartY = layer.y;
+    this.extraLayerStarts = this.additionalLayers
+      .filter((l) => l.id !== layer.id && !l.locked && !l.lockPosition)
+      .map((l) => ({ layer: l, x: l.x, y: l.y }));
     this.activeGuides = [];
   }
 
@@ -109,7 +115,6 @@ export class TransformTool extends BaseTool {
 
       if (snappedXGuide !== null) {
         newX = snapX;
-        currentActiveGuides.push({ type: 'v', pos: Math.round(snappedXGuide) });
       }
 
       // 2. Gather all candidate Y target lines
@@ -166,21 +171,85 @@ export class TransformTool extends BaseTool {
 
       if (snappedYGuide !== null) {
         newY = snapY;
-        currentActiveGuides.push({ type: 'h', pos: Math.round(snappedYGuide) });
+      }
+
+      const finalX = Math.round(newX);
+      const finalY = Math.round(newY);
+      const midY = Math.round(finalY + h / 2);
+
+      if (snappedXGuide !== null) {
+        currentActiveGuides.push({
+          type: 'v',
+          pos: Math.round(snappedXGuide),
+          measureFrom: finalY > 0 ? 0 : undefined,
+          measureTo: finalY > 0 ? finalY : undefined,
+          measureLabel: finalY > 4 ? `${finalY} px` : undefined,
+        });
+      }
+
+      if (snappedYGuide !== null) {
+        currentActiveGuides.push({
+          type: 'h',
+          pos: Math.round(snappedYGuide),
+          measureFrom: finalX > 0 ? 0 : undefined,
+          measureTo: finalX > 0 ? finalX : undefined,
+          measureLabel: finalX > 4 ? `${finalX} px` : undefined,
+        });
+      }
+
+      // Also emit live gap distance to nearest sibling layer if aligned on one axis
+      if (this.snapOptions.siblingLayers) {
+        for (const s of this.snapOptions.siblingLayers) {
+          const vOverlap = finalY < s.y + s.height && finalY + h > s.y;
+          if (vOverlap) {
+            if (finalX > s.x + s.width && finalX - (s.x + s.width) <= 300) {
+              const gap = Math.round(finalX - (s.x + s.width));
+              currentActiveGuides.push({
+                type: 'h',
+                pos: midY,
+                measureFrom: Math.round(s.x + s.width),
+                measureTo: finalX,
+                measureLabel: `${gap} px`,
+              });
+              break;
+            } else if (s.x > finalX + w && s.x - (finalX + w) <= 300) {
+              const gap = Math.round(s.x - (finalX + w));
+              currentActiveGuides.push({
+                type: 'h',
+                pos: midY,
+                measureFrom: Math.round(finalX + w),
+                measureTo: Math.round(s.x),
+                measureLabel: `${gap} px`,
+              });
+              break;
+            }
+          }
+        }
       }
     }
 
     this.activeGuides = currentActiveGuides;
-    layer.setPosition(Math.round(newX), Math.round(newY));
+    const roundedX = Math.round(newX);
+    const roundedY = Math.round(newY);
+    const deltaX = roundedX - this.layerStartX;
+    const deltaY = roundedY - this.layerStartY;
+    layer.setPosition(roundedX, roundedY);
+    for (const extra of this.extraLayerStarts) {
+      extra.layer.setPosition(extra.x + deltaX, extra.y + deltaY);
+    }
   }
 
   public onPointerUp(_layer: Layer): void {
     this.isDragging = false;
+    this.additionalLayers = [];
+    this.extraLayerStarts = [];
     this.activeGuides = [];
   }
 
-  public reset(): void {
+  public override reset(): void {
     this.isDragging = false;
+    this.additionalLayers = [];
+    this.extraLayerStarts = [];
     this.activeGuides = [];
   }
 }

@@ -19,6 +19,10 @@ const BLEND_MODE_CSS: Record<string, string> = {
   'soft-light': 'soft-light',
   difference: 'difference',
   exclusion: 'exclusion',
+  hue: 'hue',
+  saturation: 'saturation',
+  color: 'color',
+  luminosity: 'luminosity',
 };
 
 function escapeXml(value: string): string {
@@ -124,7 +128,7 @@ export class SvgExporter {
 
       const maskId: string | null = (() => {
         if (!layer.maskCanvas || !layer.maskEnabled) return null;
-        let maskDataUrl = '';
+        let maskDataUrl: string;
         try {
           maskDataUrl = SvgExporter.encodeCanvas(layer.maskCanvas);
         } catch {

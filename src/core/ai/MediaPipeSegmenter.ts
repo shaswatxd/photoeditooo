@@ -7,7 +7,18 @@
  * the ~15 MB runtime is only fetched the first time a user runs an AI tool.
  */
 
-export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab';
+import { createDownloadReporter } from './modelDownloadProgress';
+import { MODEL_BYTES } from './modelSizes';
+
+export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab' | 'magic-touch';
+
+export interface DetectedFace {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  score: number;
+}
 
 export interface RawAlphaMask {
   /** Foreground confidence per pixel (0..1), row-major. */
@@ -23,6 +34,7 @@ const MODELS: Record<SegmentEngine, string> = {
   'selfie-multiclass': 'selfie_multiclass_256x256.tflite',
   selfie: 'selfie_segmenter.tflite',
   deeplab: 'deeplab_v3.tflite',
+  'magic-touch': 'magic_touch.tflite',
 };
 
 interface SegMaskLike {
@@ -41,11 +53,21 @@ interface SegmenterLike {
   segment(image: HTMLCanvasElement): SegResultLike;
 }
 
+interface FaceDetectorLike {
+  detect(image: HTMLCanvasElement): {
+    detections: Array<{
+      boundingBox?: { originX: number; originY: number; width: number; height: number };
+      categories?: Array<{ score?: number }>;
+    }>;
+  };
+}
+
 type VisionModule = typeof import('@mediapipe/tasks-vision');
 
 let visionModule: Promise<VisionModule> | null = null;
 let filesetPromise: Promise<unknown> | null = null;
 const segmenterCache = new Map<SegmentEngine, Promise<SegmenterLike>>();
+let faceDetectorPromise: Promise<FaceDetectorLike> | null = null;
 
 /**
  * Absolute URL of the deployed app root. The bundle lives in /assets, so the
@@ -55,7 +77,7 @@ const segmenterCache = new Map<SegmentEngine, Promise<SegmenterLike>>();
 function appBase(): string {
   if (import.meta.env.DEV) return '';
   try {
-    return new URL('../', import.meta.url).href.replace(/\/$/, '');
+    return new URL(/* @vite-ignore */ '../', import.meta.url).href.replace(/\/$/, '');
   } catch {
     return '';
   }
@@ -79,14 +101,89 @@ function getFileset(): Promise<unknown> {
   return filesetPromise;
 }
 
+const MODEL_CACHE_NAME = 'photoeditooo-models-v1';
+
+async function loadCachedModelBuffer(
+  modelUrl: string,
+  onProgress?: (loadedBytes: number, totalBytes: number | null) => void
+): Promise<Uint8Array> {
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(MODEL_CACHE_NAME);
+      const cached = await cache.match(modelUrl);
+      if (cached && cached.ok) {
+        const buf = new Uint8Array(await cached.arrayBuffer());
+        return buf;
+      }
+    } catch {
+      // Cache Storage unavailable (e.g. private browsing) — fetch directly.
+    }
+  }
+
+  const response = await fetch(modelUrl);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch segmentation model (${response.status})`);
+  }
+
+  const totalHeader = Number(response.headers.get('content-length') || 0);
+  // The known size wins: Content-Length is missing or counts compressed bytes.
+  const knownBytes = MODEL_BYTES[modelUrl.slice(modelUrl.lastIndexOf('/') + 1)];
+  const totalBytes = knownBytes ?? (totalHeader > 0 ? totalHeader : null);
+  let bytes: Uint8Array;
+
+  if (response.body) {
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        onProgress?.(loaded, totalBytes);
+      }
+    }
+    bytes = new Uint8Array(loaded);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } else {
+    bytes = new Uint8Array(await response.arrayBuffer());
+    onProgress?.(bytes.byteLength, bytes.byteLength);
+  }
+
+  if (typeof caches !== 'undefined') {
+    try {
+      const cache = await caches.open(MODEL_CACHE_NAME);
+      await cache.put(
+        modelUrl,
+        new Response(bytes.slice().buffer, {
+          headers: { 'Content-Type': 'application/octet-stream' },
+        })
+      );
+    } catch {
+      // Ignore cache write errors (quota/private mode).
+    }
+  }
+
+  return bytes;
+}
+
 async function createSegmenter(engine: SegmentEngine): Promise<SegmenterLike> {
   const vision = await loadVision();
   const fileset = await getFileset();
   const modelAssetPath = `${appBase()}/models/${MODELS[engine]}`;
+  const download = createDownloadReporter();
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
+    download.done
+  );
 
   const build = (delegate: 'GPU' | 'CPU') =>
     vision.ImageSegmenter.createFromOptions(fileset as never, {
-      baseOptions: { modelAssetPath, delegate },
+      baseOptions: { modelAssetBuffer: modelAssetBuffer.slice(), delegate },
       runningMode: 'IMAGE',
       outputCategoryMask: false,
       outputConfidenceMasks: true,
@@ -115,9 +212,12 @@ let queue: Promise<unknown> = Promise.resolve();
 
 async function runSegmentation(
   canvas: HTMLCanvasElement,
-  engine: SegmentEngine
+  engine: SegmentEngine,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<RawAlphaMask | null> {
+  onStage?.('loading-model');
   const segmenter = await getSegmenter(engine);
+  onStage?.('running-inference');
   const result = segmenter.segment(canvas);
 
   try {
@@ -179,11 +279,12 @@ async function runSegmentation(
 /** Runs one segmentation pass, serialised with any other in-flight pass. */
 export function segmentSubject(
   canvas: HTMLCanvasElement,
-  engine: SegmentEngine
+  engine: SegmentEngine,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<RawAlphaMask | null> {
   const task = queue.then(
-    () => runSegmentation(canvas, engine),
-    () => runSegmentation(canvas, engine)
+    () => runSegmentation(canvas, engine, onStage),
+    () => runSegmentation(canvas, engine, onStage)
   );
   queue = task.catch(() => undefined);
   return task;
@@ -192,4 +293,174 @@ export function segmentSubject(
 /** Pre-loads the WASM runtime in the background (best effort). */
 export function warmUpSegmentation(engine: SegmentEngine): void {
   void getSegmenter(engine).catch(() => undefined);
+}
+
+const FACE_MODEL_FILE = 'blaze_face_short_range.tflite';
+
+async function createFaceDetector(): Promise<FaceDetectorLike> {
+  const vision = await loadVision();
+  const fileset = await getFileset();
+  const modelAssetPath = `${appBase()}/models/${FACE_MODEL_FILE}`;
+  const download = createDownloadReporter();
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
+    download.done
+  );
+
+  const build = (delegate: 'GPU' | 'CPU') =>
+    vision.FaceDetector.createFromOptions(fileset as never, {
+      baseOptions: { modelAssetBuffer: modelAssetBuffer.slice(), delegate },
+      runningMode: 'IMAGE',
+      minDetectionConfidence: 0.35,
+    });
+
+  try {
+    return (await build('GPU')) as unknown as FaceDetectorLike;
+  } catch {
+    return (await build('CPU')) as unknown as FaceDetectorLike;
+  }
+}
+
+function getFaceDetector(): Promise<FaceDetectorLike> {
+  if (!faceDetectorPromise) {
+    faceDetectorPromise = createFaceDetector();
+    faceDetectorPromise.catch(() => {
+      faceDetectorPromise = null;
+    });
+  }
+  return faceDetectorPromise;
+}
+
+async function runFaceDetection(
+  canvas: HTMLCanvasElement,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<DetectedFace[]> {
+  onStage?.('loading-model');
+  const detector = await getFaceDetector();
+  onStage?.('running-inference');
+  const result = detector.detect(canvas);
+  const faces: DetectedFace[] = [];
+  for (const det of result.detections ?? []) {
+    const box = det.boundingBox;
+    if (!box || box.width <= 0 || box.height <= 0) continue;
+    faces.push({
+      x: box.originX,
+      y: box.originY,
+      width: box.width,
+      height: box.height,
+      score: det.categories?.[0]?.score ?? 1,
+    });
+  }
+  return faces;
+}
+
+/** Runs MediaPipe BlazeFace detection, serialized on the shared MediaPipe queue. */
+export function detectFaces(
+  canvas: HTMLCanvasElement,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<DetectedFace[]> {
+  const task = queue.then(
+    () => runFaceDetection(canvas, onStage),
+    () => runFaceDetection(canvas, onStage)
+  );
+  queue = task.catch(() => undefined);
+  return task;
+}
+
+/** A point in 0..1 image coordinates. */
+export interface NormalizedPoint {
+  x: number;
+  y: number;
+}
+
+interface InteractiveSegmenterLike {
+  segment(
+    image: HTMLCanvasElement,
+    roi: { keypoint?: NormalizedPoint; scribble?: NormalizedPoint[] }
+  ): SegResultLike;
+}
+
+let interactivePromise: Promise<InteractiveSegmenterLike> | null = null;
+
+async function createInteractiveSegmenter(): Promise<InteractiveSegmenterLike> {
+  const vision = await loadVision();
+  const fileset = await getFileset();
+  const modelAssetPath = `${appBase()}/models/${MODELS['magic-touch']}`;
+  const download = createDownloadReporter();
+  const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
+    download.done
+  );
+
+  const build = (delegate: 'GPU' | 'CPU') =>
+    vision.InteractiveSegmenterLegacy.createFromOptions(fileset as never, {
+      baseOptions: { modelAssetBuffer: modelAssetBuffer.slice(), delegate },
+      outputCategoryMask: false,
+      outputConfidenceMasks: true,
+    });
+
+  try {
+    return (await build('GPU')) as unknown as InteractiveSegmenterLike;
+  } catch {
+    return (await build('CPU')) as unknown as InteractiveSegmenterLike;
+  }
+}
+
+function getInteractiveSegmenter(): Promise<InteractiveSegmenterLike> {
+  if (!interactivePromise) {
+    interactivePromise = createInteractiveSegmenter();
+    interactivePromise.catch(() => {
+      interactivePromise = null;
+    });
+  }
+  return interactivePromise;
+}
+
+async function runInteractive(
+  canvas: HTMLCanvasElement,
+  points: NormalizedPoint[],
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<RawAlphaMask | null> {
+  if (points.length === 0) return null;
+  onStage?.('loading-model');
+  const segmenter = await getInteractiveSegmenter();
+  onStage?.('running-inference');
+  const roi = points.length === 1 ? { keypoint: points[0] } : { scribble: points };
+  const result = segmenter.segment(canvas, roi);
+  try {
+    const mask = result.confidenceMasks?.[0];
+    if (!mask) return null;
+    const raw = mask.getAsFloat32Array();
+    const alpha = new Float32Array(raw.length);
+    let sum = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const v = raw[i] < 0 ? 0 : raw[i] > 1 ? 1 : raw[i];
+      alpha[i] = v;
+      sum += v;
+    }
+    return {
+      alpha,
+      width: mask.width,
+      height: mask.height,
+      engine: 'magic-touch',
+      coverage: raw.length > 0 ? sum / raw.length : 0,
+    };
+  } finally {
+    result.close?.();
+  }
+}
+
+/**
+ * Segments whatever object lies under the given points (any kind of object,
+ * not only people), serialised on the shared MediaPipe queue.
+ */
+export function segmentAtPoints(
+  canvas: HTMLCanvasElement,
+  points: NormalizedPoint[],
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<RawAlphaMask | null> {
+  const task = queue.then(
+    () => runInteractive(canvas, points, onStage),
+    () => runInteractive(canvas, points, onStage)
+  );
+  queue = task.catch(() => undefined);
+  return task;
 }

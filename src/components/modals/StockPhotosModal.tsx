@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ImageLoader } from '../../core/io/ImageLoader';
+import { placeLayerOnCanvas } from '../../core/io/placeLayer';
+import { searchWikimedia } from '../../core/io/stockSearch';
+import { runWithProgress } from '../../store/useProgressStore';
 import {
   X,
   Search,
@@ -8,433 +11,223 @@ import {
   PlusSquare,
   Image as ImageIcon,
   Loader2,
-  Sparkles,
+  CheckCircle2,
   RotateCw,
 } from 'lucide-react';
 
+import { EscapeToCancel } from '../common/EscapeToCancel';
 export interface StockPhoto {
   id: string;
   title: string;
   author: string;
   authorUrl?: string;
-  category: 'All' | 'Nature' | 'Urban' | 'Portraits' | 'Textures' | 'Tech' | 'Studio';
+  source?: string;
+  license?: string;
+  category:
+    | 'All'
+    | 'Nature'
+    | 'Urban'
+    | 'Portraits'
+    | 'Textures'
+    | 'Tech'
+    | 'Studio'
+    | 'Food'
+    | 'Cars'
+    | 'Space'
+    | 'Abstract';
   thumbUrl: string;
   fullUrl: string;
   width: number;
   height: number;
 }
 
+export function getPhotoAttribution(photo: Pick<StockPhoto, 'thumbUrl' | 'fullUrl' | 'source' | 'license'>): {
+  source: string;
+  license: string;
+} {
+  if (photo.source && photo.license) {
+    return { source: photo.source, license: photo.license };
+  }
+  const url = `${photo.fullUrl} ${photo.thumbUrl}`.toLowerCase();
+  if (url.includes('/stock/')) {
+    return { source: photo.source ?? 'Local / PhotoEditooo Starter Pack', license: photo.license ?? 'CC0 / Public Domain' };
+  }
+  if (url.includes('unsplash.com')) {
+    return { source: photo.source ?? 'Unsplash', license: photo.license ?? 'Unsplash License' };
+  }
+  if (url.includes('wikimedia.org')) {
+    return { source: photo.source ?? 'Wikimedia Commons', license: photo.license ?? 'CC / Public Domain' };
+  }
+  if (url.includes('pexels.com')) {
+    return { source: photo.source ?? 'Pexels', license: photo.license ?? 'Pexels License' };
+  }
+  return { source: photo.source ?? 'Openverse', license: photo.license ?? 'Creative Commons' };
+}
+
+/** Built-in photos use site paths, which the image loader only accepts as full URLs. */
+export function toAbsoluteUrl(url: string, base: string = window.location.href): string {
+  return new URL(url, base).href;
+}
+
 export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
   // Nature & Landscapes
   {
     id: 'nature-1',
-    title: 'Alpine Mountain Lake',
-    author: 'Luca Bravo',
+    title: 'Alpine mountain horizon',
+    author: 'PhotoEditooo',
     category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/alpine-horizon.jpg',
+    fullUrl: '/stock/alpine-horizon.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
   {
     id: 'nature-2',
-    title: 'Misty Redwood Forest',
-    author: 'Casey Horner',
+    title: 'Misty pine ridge',
+    author: 'PhotoEditooo',
     category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1448375240586-882707db888b?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/misty-pine-ridge.jpg',
+    fullUrl: '/stock/misty-pine-ridge.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
   {
     id: 'nature-3',
-    title: 'Icelandic Black Sand Sunset',
-    author: 'Robert Lukeman',
+    title: 'Coastal sunset seascape',
+    author: 'PhotoEditooo',
     category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/coastal-sunset.jpg',
+    fullUrl: '/stock/coastal-sunset.jpg',
     width: 1920,
     height: 1280,
-  },
-  {
-    id: 'nature-4',
-    title: 'Northern Lights Aurora',
-    author: 'Vincent Guth',
-    category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
 
   // Urban & Architecture
   {
     id: 'urban-1',
-    title: 'Tokyo Neon Alley Rain',
-    author: 'Aleksandar Pasaric',
+    title: 'Neon skyline twilight',
+    author: 'PhotoEditooo',
     category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/neon-skyline.jpg',
+    fullUrl: '/stock/neon-skyline.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
   {
     id: 'urban-2',
-    title: 'Minimalist Modern Concrete',
-    author: 'Simone Hutsch',
+    title: 'Brutalist concrete arch',
+    author: 'PhotoEditooo',
     category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/brutalist-arch.jpg',
+    fullUrl: '/stock/brutalist-arch.jpg',
     width: 1920,
     height: 1280,
-  },
-  {
-    id: 'urban-3',
-    title: 'New York Skyline Twilight',
-    author: 'Ben O\'Bro',
-    category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1496442226666-8d4d0e62e6e9?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
 
   // Portraits & People
   {
     id: 'portrait-1',
-    title: 'Studio Lighting Portrait',
-    author: 'Aiony Haust',
+    title: 'Studio portrait silhouette backdrop',
+    author: 'PhotoEditooo',
     category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/studio-portrait-backdrop.jpg',
+    fullUrl: '/stock/studio-portrait-backdrop.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
   {
     id: 'portrait-2',
-    title: 'Golden Hour Silhouette',
-    author: 'Warren Wong',
+    title: 'Editorial warm studio lighting',
+    author: 'PhotoEditooo',
     category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/editorial-warm-studio.jpg',
+    fullUrl: '/stock/editorial-warm-studio.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
 
   // Textures & Patterns
   {
     id: 'texture-1',
-    title: 'Dark Liquid Marble Swirl',
-    author: 'Milad Fakurian',
+    title: 'Matte granite stone texture',
+    author: 'PhotoEditooo',
     category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/matte-stone-texture.jpg',
+    fullUrl: '/stock/matte-stone-texture.jpg',
     width: 1920,
     height: 1280,
-  },
-  {
-    id: 'texture-2',
-    title: 'Abstract Fluid Paint Wave',
-    author: 'Lucas Benjamin',
-    category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1541701494587-cb58502866ab?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'texture-3',
-    title: 'Rough Concrete Grayscale',
-    author: 'Scott Webb',
-    category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
 
   // Tech & Cyberpunk
   {
     id: 'tech-1',
-    title: 'Cyberpunk Neon Grid',
-    author: 'Fakurian Design',
+    title: 'Circuit grid microchip tech',
+    author: 'PhotoEditooo',
     category: 'Tech',
-    thumbUrl: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/circuit-grid-tech.jpg',
+    fullUrl: '/stock/circuit-grid-tech.jpg',
     width: 1920,
     height: 1280,
-  },
-  {
-    id: 'tech-2',
-    title: 'Futuristic Server Architecture',
-    author: 'Taylor Vick',
-    category: 'Tech',
-    thumbUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
 
   // Studio & Minimalist
   {
     id: 'studio-1',
-    title: 'Minimalist Botanical Shadow',
-    author: 'Pawel Czerwinski',
+    title: 'Minimal product plinth',
+    author: 'PhotoEditooo',
     category: 'Studio',
-    thumbUrl: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1513836279014-a89f7a76ae86?auto=format&fit=crop&w=1920&q=85',
+    thumbUrl: '/stock/minimal-product-plinth.jpg',
+    fullUrl: '/stock/minimal-product-plinth.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
+
+  // Space & Cosmos
   {
-    id: 'studio-2',
-    title: 'Warm Geometric Sunlight',
-    author: 'Content Pixie',
-    category: 'Studio',
-    thumbUrl: 'https://images.unsplash.com/photo-1508615039623-a25605d2b022?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1508615039623-a25605d2b022?auto=format&fit=crop&w=1920&q=85',
+    id: 'space-1',
+    title: 'Deep Space cosmic nebula',
+    author: 'PhotoEditooo',
+    category: 'Space',
+    thumbUrl: '/stock/deep-space-nebula.jpg',
+    fullUrl: '/stock/deep-space-nebula.jpg',
     width: 1920,
     height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
+
+  // Abstract & 3D Art
   {
-    id: 'nature-5',
-    title: 'Dramatic Misty Mountains',
-    author: 'Kalab Tadesse',
-    category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1920&q=85',
+    id: 'abstract-1',
+    title: 'Fluid gradient holographic mesh',
+    author: 'PhotoEditooo',
+    category: 'Abstract',
+    thumbUrl: '/stock/fluid-gradient-mesh.jpg',
+    fullUrl: '/stock/fluid-gradient-mesh.jpg',
     width: 1920,
     height: 1280,
-  },
-  {
-    id: 'nature-6',
-    title: 'Mountain Lake Reflection',
-    author: 'Bailey Zindel',
-    category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1426604966848-d7adac402bff?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'urban-4',
-    title: 'Tokyo Night Crossing',
-    author: 'Aleksandar Pasaric',
-    category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'urban-5',
-    title: 'Modern Glass Skyscraper',
-    author: 'Sean Pollock',
-    category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'portrait-3',
-    title: 'Outdoor Bokeh Portrait',
-    author: 'Jurica Koletic',
-    category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'portrait-4',
-    title: 'Natural Light Portrait',
-    author: 'Stefan Stefancik',
-    category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'texture-4',
-    title: 'Golden Fluid Wave',
-    author: 'Joel Filipe',
-    category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'tech-3',
-    title: 'Motherboard Silicon Processor',
-    author: 'Alexandre Debiève',
-    category: 'Tech',
-    thumbUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'tech-4',
-    title: 'Global Fiber Optic Network',
-    author: 'NASA',
-    category: 'Tech',
-    thumbUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'studio-3',
-    title: 'Modern Minimalist Architecture',
-    author: 'R ARCHITECTURE',
-    category: 'Studio',
-    thumbUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'nature-7',
-    title: 'Sunlight Through Redwoods',
-    author: 'Luca Bravo',
-    category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1518495973542-4542c06a5843?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'nature-8',
-    title: 'Majestic Snowy Mountain Peak',
-    author: 'Alberto Restifo',
-    category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'nature-9',
-    title: 'Golden Sunrise Green Valley',
-    author: 'Sebastien Gabriel',
-    category: 'Nature',
-    thumbUrl: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'urban-6',
-    title: 'Illuminated Bridge Twilight',
-    author: 'Pedro Lastra',
-    category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1444723121867-7a241cacace9?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1444723121867-7a241cacace9?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'urban-7',
-    title: 'Cyberpunk Neon Wet Street',
-    author: 'Mitch Rosen',
-    category: 'Urban',
-    thumbUrl: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'portrait-5',
-    title: 'Natural Outdoor Portrait',
-    author: 'Christopher Campbell',
-    category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'portrait-6',
-    title: 'Studio Chiaroscuro Portrait',
-    author: 'Albert Dera',
-    category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'portrait-7',
-    title: 'Golden Sunset Face Silhouette',
-    author: 'Valerie Elash',
-    category: 'Portraits',
-    thumbUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'texture-5',
-    title: 'Vibrant Acrylic Color Burst',
-    author: 'Pawel Czerwinski',
-    category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1558591710-4b4a1ae0f04d?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'texture-6',
-    title: 'Minimalist Desert Sand Ripple',
-    author: 'Carles Rabada',
-    category: 'Textures',
-    thumbUrl: 'https://images.unsplash.com/photo-1507499739999-097706ad8914?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1507499739999-097706ad8914?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'tech-5',
-    title: 'Matrix Holographic Code',
-    author: 'Markus Spiske',
-    category: 'Tech',
-    thumbUrl: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'tech-6',
-    title: 'Futuristic VR Interface',
-    author: 'Stephan Henning',
-    category: 'Tech',
-    thumbUrl: 'https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1535223289827-42f1e9919769?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'studio-4',
-    title: 'Scandinavian Ceramic Minimalist',
-    author: 'Kari Shea',
-    category: 'Studio',
-    thumbUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1513519245088-0e12902e5a38?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
-  },
-  {
-    id: 'studio-5',
-    title: 'Velvet Armchair Studio Interior',
-    author: 'Phillip Goldsberry',
-    category: 'Studio',
-    thumbUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=400&q=75',
-    fullUrl: 'https://images.unsplash.com/photo-1586023492125-27b2c045efd7?auto=format&fit=crop&w=1920&q=85',
-    width: 1920,
-    height: 1280,
+    source: 'Local / PhotoEditooo Starter Pack',
+    license: 'CC0 / Public Domain',
   },
 ];
 
@@ -446,7 +239,58 @@ const CATEGORIES: Array<StockPhoto['category']> = [
   'Textures',
   'Tech',
   'Studio',
+  'Food',
+  'Cars',
+  'Space',
+  'Abstract',
 ];
+
+const CATEGORY_PHOTO_SEEDS: Record<StockPhoto['category'], string[]> = {
+  All: ['landscape', 'cityscape', 'architecture', 'sunset', 'ocean', 'forest'],
+  Nature: ['mountain landscape', 'waterfall forest', 'ocean sunset', 'aurora night sky', 'desert dunes', 'autumn forest'],
+  Urban: ['city skyline night', 'tokyo street neon', 'modern architecture', 'bridge city fog', 'street photography'],
+  Portraits: ['portrait photography', 'fashion portrait', 'street portrait', 'silhouette sunset'],
+  Textures: ['marble texture', 'concrete texture', 'wood grain macro', 'water ripples', 'stone texture'],
+  Tech: ['neon cyberpunk', 'computer setup', 'circuit board', 'server room', 'futuristic lights'],
+  Studio: ['minimalist still life', 'botanical shadow', 'pastel interior', 'ceramic minimalist'],
+  Food: ['coffee latte art', 'gourmet burger', 'sushi platter', 'artisan bakery', 'italian pizza'],
+  Cars: ['sports car', 'classic vintage car', 'motorcycle road', 'supercar racing'],
+  Space: ['milky way galaxy', 'nebula space', 'full moon crater', 'planet earth orbit'],
+  Abstract: ['abstract fluid art', 'colorful smoke', 'neon light trails', 'prism rainbow'],
+};
+
+async function fetchPicsumBatch(page: number, limit = 20): Promise<StockPhoto[]> {
+  const res = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=${limit}`);
+  if (!res.ok) throw new Error('Picsum fetch failed');
+  const rows = (await res.json()) as Array<{
+    id: string;
+    author: string;
+    width: number;
+    height: number;
+  }>;
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row) => ({
+    id: `picsum-${row.id}`,
+    title: `Editorial Photo #${row.id}`,
+    author: row.author || 'Picsum Photographer',
+    category: 'All',
+    thumbUrl: `https://picsum.photos/id/${row.id}/480/340`,
+    fullUrl: `https://picsum.photos/id/${row.id}/1920/1280`,
+    width: Math.min(1920, row.width || 1920),
+    height: Math.min(1280, row.height || 1280),
+  }));
+}
+
+async function fetchWikimediaBatch(
+  query: string,
+  offset: number,
+  category: StockPhoto['category'],
+  limit = 20,
+  signal?: AbortSignal
+): Promise<StockPhoto[]> {
+  const photos = await searchWikimedia(query, { offset, limit, signal });
+  return photos.map((photo) => ({ ...photo, category }));
+}
 
 export const StockPhotosModal: React.FC = () => {
   const modalOpen = useEditorStore((state) => state.modalOpen);
@@ -462,6 +306,8 @@ export const StockPhotosModal: React.FC = () => {
   const [liveResults, setLiveResults] = useState<StockPhoto[]>([]);
   const [isSearchingOnline, setIsSearchingOnline] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [livePage, setLivePage] = useState(1);
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
@@ -488,131 +334,127 @@ export const StockPhotosModal: React.FC = () => {
     }
   }, [isOpen, stockPhotosInitialQuery, setStockPhotosInitialQuery]);
 
-  // Online search via Wikimedia Commons public API with CORS origin=*
+  // Online results for a typed search, or for a category with no built-in photos.
   useEffect(() => {
-    const trimmed = searchQuery.trim();
-    if (!trimmed || trimmed.length < 2) {
-      setLiveResults([]);
+    if (!isOpen) return;
+    const typed = searchQuery.trim();
+    const hasBuiltIn =
+      selectedCategory === 'All' || CURATED_STOCK_PHOTOS.some((p) => p.category === selectedCategory);
+    const query = typed.length >= 2 ? typed : hasBuiltIn ? '' : CATEGORY_PHOTO_SEEDS[selectedCategory][0];
+
+    setLiveResults([]);
+    if (!query) {
       setIsSearchingOnline(false);
       return;
     }
 
+    const controller = new AbortController();
+    setIsSearchingOnline(true);
     const timer = setTimeout(async () => {
-      setIsSearchingOnline(true);
       try {
-        const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-          trimmed
-        )}&gsrlimit=18&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
-
-        const res = await fetch(endpoint);
-        if (!res.ok) throw new Error('Search failed');
-        const data = await res.json();
-        const pages = data?.query?.pages;
-
-        if (pages && typeof pages === 'object') {
-          const results: StockPhoto[] = [];
-          for (const key of Object.keys(pages)) {
-            const page = pages[key];
-            const info = page?.imageinfo?.[0];
-            if (info && info.url && info.mime && info.mime.startsWith('image/')) {
-              if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
-              const w = info.width || 1920;
-              const h = info.height || 1080;
-              const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
-              results.push({
-                id: `wiki-${page.pageid}`,
-                title: cleanTitle.length > 30 ? cleanTitle.slice(0, 30) + '...' : cleanTitle,
-                author: 'Wikimedia Commons',
-                category: 'All',
-                thumbUrl: info.thumburl || info.url,
-                fullUrl: info.url,
-                width: w,
-                height: h,
-              });
-            }
-          }
-          setLiveResults(results);
-        }
+        const results = await fetchWikimediaBatch(query, 0, selectedCategory, 20, controller.signal);
+        if (!controller.signal.aborted) setLiveResults(results);
       } catch {
-        // Fallback silently to curated items
+        // Offline: the built-in photos stay usable
       } finally {
-        setIsSearchingOnline(false);
+        if (!controller.signal.aborted) setIsSearchingOnline(false);
       }
-    }, 400);
+    }, typed ? 400 : 0);
 
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isOpen, searchQuery, selectedCategory]);
 
-  // Handle Refresh / Shuffle Photos
+  // Handle Refresh / Fetch Brand-New Batch (works for All, every Category, and Search)
   const handleRefreshPhotos = useCallback(async () => {
     setIsRefreshing(true);
     setFailedImages({});
-    setRefreshCount((c) => c + 1);
+    const nextRefresh = refreshCount + 1;
+    setRefreshCount(nextRefresh);
 
     const query = searchQuery.trim();
-    if (!query) {
-      // Fast, guaranteed-working rotation of the verified curated photo catalog
-      setLiveResults([]);
-      setStatusMessage('✨ Refreshed with new curated high-resolution photos!');
-      setTimeout(() => setStatusMessage(null), 2500);
-      setIsRefreshing(false);
-      return;
-    }
-
-    setStatusMessage(`Searching fresh photos for "${query}"...`);
+    const statusLabel = query || (selectedCategory === 'All' ? 'curated feed' : selectedCategory);
+    setStatusMessage(`Fetching fresh HD photos for "${statusLabel}"...`);
 
     try {
-      // Random offset so each click gets a genuinely different batch of photos
-      const randomOffset = Math.floor(Math.random() * 30);
+      let fresh: StockPhoto[] = [];
+      if (!query && selectedCategory === 'All') {
+        // Picsum has 40+ pages of crisp real photography
+        const randomPage = 1 + Math.floor(Math.random() * 35);
+        fresh = await fetchPicsumBatch(randomPage, 20);
+        setLivePage(randomPage);
+      } else {
+        const seeds = CATEGORY_PHOTO_SEEDS[selectedCategory] || CATEGORY_PHOTO_SEEDS.All;
+        const effectiveQuery = query || seeds[nextRefresh % seeds.length];
+        const randomOffset = Math.floor(Math.random() * 40);
+        fresh = await fetchWikimediaBatch(effectiveQuery, randomOffset, selectedCategory, 20);
+        setLivePage(1);
+      }
 
-      const endpoint = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(
-        query + ' filetype:bitmap'
-      )}&gsroffset=${randomOffset}&gsrlimit=20&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=500&format=json&origin=*`;
-
-      const res = await fetch(endpoint);
-      if (!res.ok) throw new Error('Refresh failed');
-      const data = await res.json();
-      const pages = data?.query?.pages;
-
-      if (pages && typeof pages === 'object') {
-        const fresh: StockPhoto[] = [];
-        for (const key of Object.keys(pages)) {
-          const page = pages[key];
-          const info = page?.imageinfo?.[0];
-          if (info && info.url && info.mime && info.mime.startsWith('image/')) {
-            if (info.mime === 'image/svg+xml' || info.mime === 'image/tiff') continue;
-            const w = info.width || 1920;
-            const h = info.height || 1080;
-            const cleanTitle = (page.title || 'Wikimedia Photo').replace(/^File:/i, '').replace(/\.[^.]+$/, '');
-            fresh.push({
-              id: `refresh-${page.pageid}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              title: cleanTitle.length > 30 ? cleanTitle.slice(0, 30) + '...' : cleanTitle,
-              author: 'Wikimedia Commons',
-              category: selectedCategory,
-              thumbUrl: info.thumburl || info.url,
-              fullUrl: info.url,
-              width: w,
-              height: h,
-            });
-          }
-        }
-        if (fresh.length > 0) {
-          setLiveResults(fresh);
-          setStatusMessage(`✨ Loaded ${fresh.length} fresh photos for "${query}"!`);
-          setTimeout(() => setStatusMessage(null), 3000);
-          return;
-        }
+      if (fresh.length > 0) {
+        setLiveResults(fresh);
+        setStatusMessage(`Loaded ${fresh.length} fresh HD photos`);
+        setTimeout(() => setStatusMessage(null), 2800);
+        return;
       }
       throw new Error('No photos returned');
     } catch {
-      // Fallback: rotate curated photo pool
+      // Offline fallback: rotate curated photo pool
       setLiveResults([]);
-      setStatusMessage('✨ Rotated curated photo catalog');
+      setStatusMessage('Rotated curated high-resolution photo catalog');
       setTimeout(() => setStatusMessage(null), 2500);
     } finally {
       setIsRefreshing(false);
     }
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, refreshCount]);
+
+  // Handle Load More Unlimited Photos (appends fresh unique HD photos)
+  const handleLoadMorePhotos = useCallback(async () => {
+    if (isLoadingMore) return;
+    setIsLoadingMore(true);
+    const nextPage = livePage + 1;
+
+    try {
+      const query = searchQuery.trim();
+      let more: StockPhoto[] = [];
+
+      if (!query && selectedCategory === 'All') {
+        more = await fetchPicsumBatch(nextPage, 20);
+      } else {
+        const seeds = CATEGORY_PHOTO_SEEDS[selectedCategory] || CATEGORY_PHOTO_SEEDS.All;
+        const effectiveQuery = query || seeds[(nextPage + refreshCount) % seeds.length];
+        const offset = ((nextPage - 1) % 5) * 20;
+        more = await fetchWikimediaBatch(effectiveQuery, offset, selectedCategory, 20);
+      }
+
+      if (more.length > 0) {
+        setLiveResults((prev) => {
+          const base =
+            prev.length > 0
+              ? prev
+              : selectedCategory === 'All'
+              ? CURATED_STOCK_PHOTOS
+              : CURATED_STOCK_PHOTOS.filter((p) => p.category === selectedCategory);
+          const seen = new Set(base.map((p) => p.id));
+          const unique = more.filter((p) => !seen.has(p.id));
+          return [...base, ...unique];
+        });
+        setLivePage(nextPage);
+        setStatusMessage(`Loaded ${more.length} more HD photos`);
+        setTimeout(() => setStatusMessage(null), 2200);
+      } else {
+        setStatusMessage('No more photos for this search. Click Refresh to start over.');
+        setTimeout(() => setStatusMessage(null), 2500);
+      }
+    } catch {
+      setStatusMessage('Could not fetch more photos (check internet connection)');
+      setTimeout(() => setStatusMessage(null), 2500);
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, livePage, searchQuery, selectedCategory, refreshCount]);
 
   // Filter curated library & combine with dynamic results
   const displayedPhotos = useMemo(() => {
@@ -652,30 +494,34 @@ export const StockPhotosModal: React.FC = () => {
     try {
       setLoadingPhotoId(photo.id);
       setStatusMessage(`Loading ${photo.title}...`);
-      const layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
-      openDocumentSafe({
-        name: photo.title,
-        width: layer.width,
-        height: layer.height,
-        layers: [layer],
-        activeLayerId: layer.id,
-      });
-      openModal(null);
-    } catch {
-      // If fullUrl fails, fallback to thumbUrl
-      try {
-        const layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
-        openDocumentSafe({
-          name: photo.title,
-          width: layer.width,
-          height: layer.height,
-          layers: [layer],
-          activeLayerId: layer.id,
-        });
-        openModal(null);
-      } catch (err: any) {
-        setStatusMessage(`Could not load image: ${err?.message || 'Network error'}`);
-      }
+      await runWithProgress(
+        {
+          label: 'Downloading stock photo',
+          detail: `Fetching ${photo.title} (HD)…`,
+          percent: 30,
+          completeDetail: 'Photo ready',
+        },
+        async ({ report }) => {
+          let layer;
+          try {
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.fullUrl), photo.title);
+          } catch {
+            report(55, 'Retrying with standard resolution…');
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.thumbUrl), photo.title);
+          }
+          report(92, 'Opening project…');
+          openDocumentSafe({
+            name: photo.title,
+            width: layer.width,
+            height: layer.height,
+            layers: [layer],
+            activeLayerId: layer.id,
+          });
+          openModal(null);
+        }
+      );
+    } catch (err: unknown) {
+      setStatusMessage(`Could not load image: ${err instanceof Error ? err.message : 'Network error'}`);
     } finally {
       setLoadingPhotoId(null);
     }
@@ -689,17 +535,29 @@ export const StockPhotosModal: React.FC = () => {
     try {
       setLoadingPhotoId(photo.id);
       setStatusMessage(`Inserting ${photo.title} as layer...`);
-      const layer = await ImageLoader.loadUrlToLayer(photo.fullUrl, photo.title);
-      addLayer(layer);
-      openModal(null);
-    } catch {
-      try {
-        const layer = await ImageLoader.loadUrlToLayer(photo.thumbUrl, photo.title);
-        addLayer(layer);
-        openModal(null);
-      } catch (err: any) {
-        setStatusMessage(`Could not insert layer: ${err?.message || 'Network error'}`);
-      }
+      await runWithProgress(
+        {
+          label: 'Inserting stock photo',
+          detail: `Downloading ${photo.title}…`,
+          percent: 30,
+          completeDetail: 'Layer inserted',
+        },
+        async ({ report }) => {
+          let layer;
+          try {
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.fullUrl), photo.title);
+          } catch {
+            report(55, 'Retrying with standard resolution…');
+            layer = await ImageLoader.loadUrlToLayer(toAbsoluteUrl(photo.thumbUrl), photo.title);
+          }
+          report(92, 'Adding layer to canvas…');
+          const { document: target } = useEditorStore.getState();
+          addLayer(placeLayerOnCanvas(layer, target.width, target.height));
+          openModal(null);
+        }
+      );
+    } catch (err: unknown) {
+      setStatusMessage(`Could not insert layer: ${err instanceof Error ? err.message : 'Network error'}`);
     } finally {
       setLoadingPhotoId(null);
     }
@@ -709,29 +567,27 @@ export const StockPhotosModal: React.FC = () => {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Stock Photos Search"
+      aria-label="Stock photos search"
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none touch-manipulation"
       onClick={() => openModal(null)}
     >
+      <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-pea-darker border border-pea-border rounded-lg shadow-2xl flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+        className="bg-pea-darker border border-pea-border rounded-[14px] shadow-modal flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-pea-border bg-pea-darkest/60 shrink-0">
-          <div className="flex items-center space-x-2">
-            <div className="w-7 h-7 rounded-md bg-emerald-500/20 text-emerald-400 flex items-center justify-center border border-emerald-500/30">
-              <ImageIcon size={16} />
+        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-pea-border bg-pea-darker shrink-0">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-9 h-9 rounded-[10px] bg-[#243455] text-[#7aa7ff] flex items-center justify-center">
+              <ImageIcon size={15} />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-pea-bright flex items-center space-x-1.5">
-                <span>Free Stock Photos &amp; Textures</span>
-                <span className="text-[10px] font-normal px-2 py-0.5 rounded-full bg-emerald-950/70 text-emerald-300 border border-emerald-500/30">
-                  Royalty-Free
-                </span>
+              <h2 className="text-ui-lg font-semibold text-pea-bright">
+                Stock photos
               </h2>
-              <p className="text-[11px] text-pea-text/70">
-                Search &amp; explore high-resolution photography ready to open as project or insert into layers
+              <p className="text-ui-xs text-pea-text/70">
+                Search royalty-free photos. Open one as a project or add it as a layer.
               </p>
             </div>
           </div>
@@ -739,26 +595,26 @@ export const StockPhotosModal: React.FC = () => {
             onClick={() => openModal(null)}
             title="Close (Esc)"
             aria-label="Close"
-            className="w-8 h-8 rounded-md flex items-center justify-center text-pea-text hover:text-white hover:bg-pea-hover cursor-pointer transition-colors"
+            className="w-9 h-9 rounded-md flex items-center justify-center text-pea-muted hover:text-pea-bright hover:bg-pea-hover cursor-pointer transition-colors"
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
 
         {/* Search & Category Filter Toolbar */}
-        <div className="p-3 border-b border-pea-border bg-pea-darkest/30 space-y-2.5 shrink-0">
+        <div className="p-3 border-b border-pea-border bg-pea-darkest/50 space-y-2.5 shrink-0">
           <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-pea-text/60" />
+            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-pea-text/60" />
             <input
               ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search nature, neon, studio, architecture, textures, sun..."
-              className="w-full pl-9 pr-14 py-2 bg-pea-dark border border-pea-border rounded-md text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-sky-500 transition-colors"
+              placeholder="Search photos..."
+              className="w-full pl-9 pr-14 py-2 bg-pea-darkest border border-pea-border rounded-lg text-xs sm:text-sm text-pea-bright placeholder:text-pea-text/50 focus:outline-hidden focus:border-pea-accent transition-colors"
             />
             {isSearchingOnline && (
-              <Loader2 size={14} className="animate-spin text-sky-400 absolute right-8 top-1/2 -translate-y-1/2" />
+              <Loader2 size={14} className="animate-spin text-pea-accent absolute right-8 top-1/2 -translate-y-1/2" />
             )}
             {searchQuery && (
               <button
@@ -778,14 +634,14 @@ export const StockPhotosModal: React.FC = () => {
                 <button
                   key={cat}
                   onClick={() => {
+                    if (cat !== selectedCategory) setLiveResults([]);
                     setSelectedCategory(cat);
-                    setLiveResults([]);
                     setFailedImages({});
                   }}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors shrink-0 cursor-pointer min-h-[30px] touch-manipulation ${
+                  className={`px-2.5 py-1 rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer touch-manipulation ${
                     selectedCategory === cat
-                      ? 'bg-sky-600 text-white shadow-xs'
-                      : 'bg-pea-dark text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border/60'
+                      ? 'bg-pea-accent text-white font-semibold'
+                      : 'bg-pea-darker text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border'
                   }`}
                 >
                   {cat}
@@ -793,24 +649,24 @@ export const StockPhotosModal: React.FC = () => {
               ))}
             </div>
 
-            {/* Refresh / Shuffle Photos Button */}
+            {/* Refresh Button */}
             <button
               type="button"
               onClick={handleRefreshPhotos}
               disabled={isRefreshing}
-              className="flex items-center space-x-1.5 px-3 py-1 bg-gradient-to-r from-emerald-900/60 to-teal-900/60 hover:from-emerald-800/80 hover:to-teal-800/80 border border-emerald-500/40 text-emerald-200 hover:text-white rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer shadow-xs active:scale-95 disabled:opacity-50"
-              title="Get a fresh batch of photos"
+              className="flex items-center space-x-1.5 px-2.5 py-1 bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+              title="Refresh photos"
             >
-              <RotateCw size={13} className={isRefreshing ? 'animate-spin text-emerald-300' : 'text-emerald-400'} />
-              <span>{isRefreshing ? 'Refreshing...' : 'Refresh Photos'}</span>
+              <RotateCw size={12} className={isRefreshing ? 'animate-spin text-pea-text' : 'text-pea-text'} />
+              <span>{isRefreshing ? 'Loading…' : 'Refresh'}</span>
             </button>
           </div>
         </div>
 
         {/* Status banner if loading or updating */}
         {statusMessage && (
-          <div className="px-4 py-1.5 bg-sky-950/60 border-b border-sky-500/30 text-[11px] text-sky-300 flex items-center space-x-2">
-            <Sparkles size={12} className="text-sky-400" />
+          <div className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-ui-xs text-pea-text flex items-center space-x-2">
+            <CheckCircle2 size={12} className="text-pea-accent" />
             <span>{statusMessage}</span>
           </div>
         )}
@@ -820,13 +676,19 @@ export const StockPhotosModal: React.FC = () => {
           {displayedPhotos.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-center text-pea-text/70 space-y-2">
               <ImageIcon size={32} className="text-pea-text/40" />
-              <p className="text-xs">No photos found matching &quot;{searchQuery}&quot;</p>
+              <p className="text-xs">
+                {isSearchingOnline
+                  ? 'Searching online…'
+                  : searchQuery
+                  ? `No photos found matching "${searchQuery}"`
+                  : 'No photos available. Check your connection, then select Refresh.'}
+              </p>
               <button
                 onClick={() => {
                   setSearchQuery('');
                   setSelectedCategory('All');
                 }}
-                className="text-xs text-sky-400 hover:underline cursor-pointer"
+                className="text-xs text-pea-accent hover:underline cursor-pointer"
               >
                 Reset search filters
               </button>
@@ -838,17 +700,30 @@ export const StockPhotosModal: React.FC = () => {
                 return (
                   <div
                     key={photo.id}
-                    className="group relative bg-pea-dark border border-pea-border/70 rounded-md overflow-hidden flex flex-col shadow-xs hover:border-sky-500/60 transition-all"
+                    className="group relative bg-pea-dark border border-pea-border/70 rounded-xl overflow-hidden flex flex-col hover:border-pea-accent/60 hover:-translate-y-0.5 hover:shadow-popover transition-all duration-200"
                   >
                     {/* Thumbnail Image Container */}
-                    <div className="relative aspect-4/3 w-full bg-gradient-to-br from-slate-900 via-pea-darkest to-slate-950 overflow-hidden flex items-center justify-center">
+                    <div className="relative aspect-4/3 w-full bg-pea-darkest overflow-hidden flex items-center justify-center animate-pulse">
                       {failedImages[photo.id] ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-gradient-to-br from-slate-900 to-indigo-950/70 text-pea-text/80 select-none">
-                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center mb-1 text-sky-400">
+                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-pea-darkest text-pea-text/80 select-none gap-1">
+                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center text-pea-accent">
                             <ImageIcon size={15} />
                           </div>
-                          <span className="text-[10px] text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
-                          <span className="text-[9px] text-pea-text/50">Preview unavailable</span>
+                          <span className="text-ui-xs text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
+                          <span className="text-ui-xs text-pea-muted">Preview unavailable</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFailedImages((prev) => {
+                                const next = { ...prev };
+                                delete next[photo.id];
+                                return next;
+                              })
+                            }
+                            className="mt-0.5 px-2 py-0.5 rounded-xs bg-pea-hover hover:bg-pea-active text-ui-xs text-pea-bright cursor-pointer"
+                          >
+                            Retry
+                          </button>
                         </div>
                       ) : (
                         <img
@@ -863,84 +738,133 @@ export const StockPhotosModal: React.FC = () => {
                               setFailedImages((prev) => ({ ...prev, [photo.id]: true }));
                             }
                           }}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          ref={(el) => {
+                            if (el?.complete && el.naturalWidth > 0) {
+                              el.classList.remove('opacity-0');
+                              el.parentElement?.classList.remove('animate-pulse');
+                            }
+                          }}
+                          onLoad={(e) => {
+                            e.currentTarget.classList.remove('opacity-0');
+                            e.currentTarget.parentElement?.classList.remove('animate-pulse');
+                          }}
+                          className="w-full h-full object-cover opacity-0 transition-[opacity,transform] duration-300 group-hover:scale-105"
                         />
                       )}
 
                       {/* Loading Spinner Overlay */}
                       {isLoading && (
                         <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white space-y-1.5 z-10">
-                          <Loader2 size={24} className="animate-spin text-sky-400" />
-                          <span className="text-[10px] font-medium">Downloading...</span>
+                          <Loader2 size={24} className="animate-spin text-pea-accent" />
+                          <span className="text-ui-xs font-medium">Downloading...</span>
                         </div>
                       )}
 
                       {/* Desktop Hover Quick Action Bar */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="w-full py-1.5 px-2 bg-blue-600 hover:bg-blue-500 text-white rounded text-[11px] font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
-                          <span>Open as Project</span>
+                          <span>Open as project</span>
                         </button>
                         <button
                           disabled={isLoading}
                           onClick={() => handleInsertAsLayer(photo)}
-                          className="w-full py-1.5 px-2 bg-pea-darker/90 hover:bg-pea-hover text-pea-bright border border-pea-border rounded text-[11px] font-medium flex items-center justify-center space-x-1 cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-darker/90 hover:bg-pea-hover text-pea-bright border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <PlusSquare size={12} />
-                          <span>Insert as Layer</span>
+                          <span>Insert as layer</span>
                         </button>
                       </div>
                     </div>
 
-                    {/* Meta info & mobile buttons */}
-                    <div className="p-2 flex flex-col justify-between flex-1 bg-pea-dark">
-                      <div>
-                        <h3 className="text-[11px] font-medium text-pea-bright truncate" title={photo.title}>
-                          {photo.title}
-                        </h3>
-                        <div className="flex items-center justify-between text-[10px] text-pea-text/60 mt-0.5">
-                          <span className="truncate max-w-[100px]">{photo.author}</span>
-                          <span className="font-mono text-[9px] opacity-75">
-                            {photo.width}×{photo.height}
-                          </span>
+                    {/* Meta info & attribution */}
+                    {(() => {
+                      const attr = getPhotoAttribution(photo);
+                      return (
+                        <div className="p-2 flex flex-col justify-between flex-1 bg-pea-dark">
+                          <div>
+                            <h3 className="text-ui-xs font-medium text-pea-bright truncate" title={photo.title}>
+                              {photo.title}
+                            </h3>
+                            <div className="flex items-center justify-between text-ui-xs text-pea-text/75 mt-0.5 gap-1">
+                              {photo.authorUrl ? (
+                                <a
+                                  href={photo.authorUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="truncate max-w-[110px] hover:text-pea-bright hover:underline"
+                                  title={`Photo by ${photo.author} (${attr.source})`}
+                                >
+                                  {photo.author}
+                                </a>
+                              ) : (
+                                <span className="truncate max-w-[110px]" title={`Photo by ${photo.author}`}>
+                                  {photo.author}
+                                </span>
+                              )}
+                              <span className="font-mono text-ui-xs opacity-75 shrink-0">
+                                {photo.width}×{photo.height}
+                              </span>
+                            </div>
+                            <p className="text-ui-xs text-pea-muted truncate mt-0.5" title={`${attr.source} · ${attr.license}`}>
+                              {attr.source} · {attr.license}
+                            </p>
+                          </div>
+
+                          {/* Always-visible compact mobile buttons */}
+                          <div className="flex sm:hidden [@media(hover:none)]:!flex items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
+                            <button
+                              disabled={isLoading}
+                              onClick={() => handleOpenAsProject(photo)}
+                              className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                            >
+                              <Download size={10} />
+                              <span>Open</span>
+                            </button>
+                            <button
+                              disabled={isLoading}
+                              onClick={() => handleInsertAsLayer(photo)}
+                              className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                            >
+                              <PlusSquare size={10} />
+                              <span>Layer</span>
+                            </button>
+                          </div>
                         </div>
-                      </div>
-
-                      {/* Always-visible compact mobile buttons */}
-                      <div className="flex sm:hidden items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
-                        <button
-                          disabled={isLoading}
-                          onClick={() => handleOpenAsProject(photo)}
-                          className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-[10px] font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
-                        >
-                          <Download size={10} />
-                          <span>Open</span>
-                        </button>
-                        <button
-                          disabled={isLoading}
-                          onClick={() => handleInsertAsLayer(photo)}
-                          className="flex-1 py-1 px-1.5 bg-pea-hover text-pea-text border border-pea-border rounded text-[10px] font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
-                        >
-                          <PlusSquare size={10} />
-                          <span>Layer</span>
-                        </button>
-                      </div>
-                    </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
             </div>
           )}
+
+          {/* Load More */}
+          <div className="mt-5 mb-2 flex justify-center">
+            <button
+              type="button"
+              disabled={isLoadingMore}
+              onClick={() => void handleLoadMorePhotos()}
+              className="px-4 py-1.5 rounded-xs bg-pea-darker hover:bg-pea-hover border border-pea-border text-pea-bright text-xs font-medium flex items-center space-x-1.5 transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {isLoadingMore ? (
+                <Loader2 size={13} className="animate-spin text-pea-text" />
+              ) : (
+                <PlusSquare size={13} className="text-pea-text" />
+              )}
+              <span>{isLoadingMore ? 'Loading…' : 'Load More'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Footer */}
         <div className="px-4 py-2.5 bg-pea-darkest border-t border-pea-border flex items-center justify-between text-xs text-pea-text/60 shrink-0">
           <div className="flex items-center space-x-2">
-            <span>High-resolution royalty-free photos curated for PhotoEditooo</span>
+            <span>{displayedPhotos.length} photos</span>
             {isRefreshing && (
               <span className="text-emerald-400 flex items-center space-x-1">
                 <Loader2 size={11} className="animate-spin" />
@@ -950,7 +874,7 @@ export const StockPhotosModal: React.FC = () => {
           </div>
           <button
             onClick={() => openModal(null)}
-            className="px-3 py-1 bg-pea-hover hover:bg-pea-active text-pea-text hover:text-white rounded text-xs transition-colors cursor-pointer"
+            className="dlg-btn"
           >
             Close
           </button>

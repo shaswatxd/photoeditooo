@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { useEditorStore } from '../../src/store/useEditorStore';
 import { Layer } from '../../src/core/Layer';
 
-describe('Auto-Fit on Screen & Canvas Clipping (Photoshop Standard)', () => {
+describe('Auto-Fit on Screen & Canvas Clipping', () => {
   beforeEach(() => {
     useEditorStore.getState().closeDocument();
   });
