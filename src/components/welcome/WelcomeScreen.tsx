@@ -2,7 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { RecentFiles } from './RecentFiles';
-import { READY_TEMPLATES, ReadyTemplate } from '../../core/templates';
+import {
+  READY_TEMPLATES,
+  ReadyTemplate,
+  clearTemplateThumbnailCache,
+  renderTemplateThumbnailDataUrl,
+} from '../../core/templates';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
@@ -72,12 +77,38 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const [isDragging, setIsDragging] = useState(false);
   const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
   const [groupIdx, setGroupIdx] = useState(0);
+  const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
   const { canInstall, promptInstall } = usePwaInstall();
 
   useEffect(() => {
     const handleResize = () => setIsMobile(isMobileOrTouchDevice());
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  useEffect(() => {
+    const buildThumbs = () => {
+      const next: Record<string, string> = {};
+      for (const tpl of READY_TEMPLATES) {
+        const url = renderTemplateThumbnailDataUrl(tpl);
+        if (url) next[tpl.id] = url;
+      }
+      setTemplateThumbs(next);
+    };
+
+    buildThumbs();
+
+    let cancelled = false;
+    if (typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded') {
+      void document.fonts.ready.then(() => {
+        if (cancelled) return;
+        clearTemplateThumbnailCache();
+        buildThumbs();
+      });
+    }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleSafeSampleLoad = () => {
@@ -336,33 +367,49 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
               Ready-made layouts with editable text and layered backgrounds.
             </p>
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5">
-            {READY_TEMPLATES.map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => handleTemplateSelect(tpl)}
-                className="group/tpl flex flex-col overflow-hidden rounded-md border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform,box-shadow] duration-200 hover:bg-pea-panel hover:border-pea-active active:translate-y-0 cursor-pointer"
-              >
-                <div
-                  className="h-24 w-full relative flex items-end justify-between px-3 py-2 border-b border-pea-border/70"
-                  style={{ background: tpl.previewGradient }}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {READY_TEMPLATES.map((tpl) => {
+              const thumbUrl = templateThumbs[tpl.id];
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  onClick={() => handleTemplateSelect(tpl)}
+                  className="group/tpl flex flex-col overflow-hidden rounded-md border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform] duration-200 hover:bg-pea-panel hover:border-pea-active active:scale-[0.99] cursor-pointer"
                 >
-                  <span className="text-ui-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/45 text-white/95 backdrop-blur-xs">
-                    {tpl.category}
-                  </span>
-                  <span className="text-ui-xs font-mono px-1.5 py-0.5 rounded bg-black/45 text-white/90">
-                    {tpl.previewBadge}
-                  </span>
-                </div>
-                <div className="px-3 py-2.5 flex flex-col gap-0.5">
-                  <span className="text-sm font-medium text-pea-bright leading-snug">{tpl.name}</span>
-                  <span className="text-ui-xs text-pea-muted tabular-nums">
-                    {tpl.width} × {tpl.height} px
-                  </span>
-                </div>
-              </button>
-            ))}
+                  <div
+                    className="h-40 w-full flex items-center justify-center p-3.5 bg-pea-darkest border-b border-pea-border/70 overflow-hidden"
+                    style={{
+                      backgroundImage: 'radial-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px)',
+                      backgroundSize: '14px 14px',
+                    }}
+                  >
+                    {thumbUrl ? (
+                      <img
+                        src={thumbUrl}
+                        alt={`${tpl.name} preview`}
+                        draggable={false}
+                        className="max-w-full max-h-full w-auto h-auto object-contain rounded-[2px] border border-white/12 shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-transform duration-200 group-hover/tpl:scale-[1.02]"
+                      />
+                    ) : (
+                      <div
+                        className="w-full h-full rounded-[2px] border border-white/10"
+                        style={{ background: tpl.previewGradient }}
+                      />
+                    )}
+                  </div>
+                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
+                    <div className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-sm font-medium text-pea-bright leading-snug truncate">{tpl.name}</span>
+                      <span className="text-ui-xs text-pea-muted tabular-nums">
+                        {tpl.width} × {tpl.height} px · {tpl.previewBadge}
+                      </span>
+                    </div>
+                    <span className="text-ui-xs text-pea-muted shrink-0">{tpl.category}</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
