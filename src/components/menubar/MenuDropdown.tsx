@@ -19,6 +19,7 @@ interface MenuDropdownProps {
   onToggle: () => void;
   onClose: () => void;
   onMouseEnter?: () => void;
+  onNavigateMenu?: (delta: -1 | 1) => void;
 }
 
 export const MenuDropdown: React.FC<MenuDropdownProps> = ({
@@ -28,15 +29,35 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   onToggle,
   onClose,
   onMouseEnter,
+  onNavigateMenu,
 }) => {
   const isRightAligned = ['Select', 'Filter', 'View', 'Window', 'More'].includes(title);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   const [hoveredSubmenuIdx, setHoveredSubmenuIdx] = useState<number | null>(null);
+
+  const getEnabledMenuItems = (): HTMLButtonElement[] => {
+    const menuEl = dropdownRef.current;
+    if (!menuEl) return [];
+    return Array.from(
+      menuEl.querySelectorAll<HTMLButtonElement>(
+        ':scope > div > button[role="menuitem"]:not([disabled]), :scope > div > button[role="menuitemcheckbox"]:not([disabled])'
+      )
+    );
+  };
 
   React.useEffect(() => {
     if (!isOpen) {
       setHoveredSubmenuIdx(null);
+      return;
     }
+    const raf = requestAnimationFrame(() => {
+      const enabled = getEnabledMenuItems();
+      if (enabled.length > 0 && dropdownRef.current && !dropdownRef.current.contains(document.activeElement)) {
+        enabled[0].focus();
+      }
+    });
+    return () => cancelAnimationFrame(raf);
   }, [isOpen]);
 
   // Keep the dropdown inside the viewport. Shift it with left/right offsets,
@@ -58,6 +79,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   return (
     <div className="relative inline-block text-xs select-none">
       <button
+        ref={triggerRef}
         type="button"
         role="menuitem"
         aria-haspopup="menu"
@@ -73,6 +95,12 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
           } else if (e.key === 'ArrowDown' && !isOpen) {
             e.preventDefault();
             onToggle();
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            onNavigateMenu?.(1);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            onNavigateMenu?.(-1);
           }
         }}
         className={`px-2 sm:px-2.5 py-1.5 sm:py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
@@ -91,6 +119,37 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
             if (e.key === 'Escape') {
               e.preventDefault();
               onClose();
+              triggerRef.current?.focus();
+              return;
+            }
+            const enabled = getEnabledMenuItems();
+            const currentIdx = enabled.indexOf(document.activeElement as HTMLButtonElement);
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (enabled.length > 0) {
+                enabled[(currentIdx + 1) % enabled.length].focus();
+              }
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (enabled.length > 0) {
+                enabled[(currentIdx - 1 + enabled.length) % enabled.length].focus();
+              }
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              enabled[0]?.focus();
+            } else if (e.key === 'End') {
+              e.preventDefault();
+              enabled[enabled.length - 1]?.focus();
+            } else if (e.key === 'ArrowRight') {
+              e.preventDefault();
+              onNavigateMenu?.(1);
+            } else if (e.key === 'ArrowLeft') {
+              e.preventDefault();
+              if (hoveredSubmenuIdx !== null) {
+                setHoveredSubmenuIdx(null);
+              } else {
+                onNavigateMenu?.(-1);
+              }
             }
           }}
           className={`absolute ${isRightAligned ? 'right-0' : 'left-0'} top-full mt-0.5 w-60 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-3rem)] overflow-y-auto overscroll-contain animate-menu-drop bg-pea-panel border border-pea-border shadow-popover z-dropdown py-1 text-pea-text rounded-xs`}

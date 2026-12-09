@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { registerPwaFileLaunchConsumer, usePwaInstall } from './hooks/usePwaInstall';
 import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
@@ -169,6 +170,7 @@ export const App: React.FC = () => {
   const processFileRef = useRef<((file: File) => Promise<void>) | null>(null);
   const settings = useSettingsStore();
   const { isOnline } = usePwaInstall();
+  useActiveDialogFocusTrap();
 
   useEffect(() => {
     registerPwaFileLaunchConsumer((file) => processFileRef.current?.(file));
@@ -636,7 +638,7 @@ export const App: React.FC = () => {
           if (format === 'psd') {
             await reportAndYield(45, 'Encoding PSD layers…');
             const { PsdHandler } = await import('./core/io/PsdHandler');
-            const warnings = PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
+            const warnings = await PsdHandler.exportPsdAsync(baseName, doc.width, doc.height, layers);
             for (const warning of warnings) {
               notify(warning, 'warn', 7000);
             }

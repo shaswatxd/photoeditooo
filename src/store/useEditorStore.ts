@@ -4,7 +4,12 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
-import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
+import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, TransformMode, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
+import { applyPerspectiveToLayer, perspectiveBlocker } from '../core/transform/perspectiveLayer';
+import { applyWarpGridToLayer } from '../core/transform/warpLayer';
+import { createWarpGrid } from '../core/transform/warpGrid';
+import { computeBooleanPaths, type BooleanPathOp } from '../core/vector/pathBoolean';
+import type { Quad } from '../core/transform/perspective';
 import { CropTool } from '../core/tools/CropTool';
 import { straightenLayers } from '../core/straighten';
 import { PenTool } from '../core/tools/PenTool';
@@ -123,8 +128,9 @@ export interface EditorStore {
 
   // Free Transform state
   transformState: TransformState;
-  startTransform: (targetOverride?: TransformTarget) => void;
+  startTransform: (targetOverride?: TransformTarget, modeOverride?: TransformMode) => void;
   startTransformSelection: () => void;
+  setTransformMode: (mode: 'free' | 'perspective' | 'warp') => void;
   updateTransform: (updates: Partial<TransformState>) => void;
   commitTransform: () => void;
   cancelTransform: () => void;
@@ -224,6 +230,7 @@ export interface EditorStore {
   makeWorkPathFromSelection: () => void;
   fillPath: (pathId?: string, color?: string) => void;
   strokePath: (pathId?: string, color?: string, lineWidth?: number) => void;
+  booleanPaths: (op: BooleanPathOp, pathIdA: string, pathIdB: string) => VectorPath[];
 
   // Actions
   initDocument: (params: { name?: string; width: number; height: number; fillWhite?: boolean }) => void;
@@ -977,6 +984,22 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       }));
       get().pushHistory('Delete path');
     },
+    booleanPaths: (op, pathIdA, pathIdB) => {
+      const { paths } = get();
+      const pathA = paths.find((p) => p.id === pathIdA);
+      const pathB = paths.find((p) => p.id === pathIdB);
+      if (!pathA || !pathB || pathA.id === pathB.id) return [];
+
+      const created = computeBooleanPaths(op, pathA, pathB);
+      if (created.length === 0) return [];
+
+      set((s) => ({
+        paths: [...created, ...s.paths],
+        activePathId: created[0].id,
+      }));
+      get().pushHistory(`Boolean ${op} (${pathA.name}, ${pathB.name})`);
+      return created;
+    },
     setActivePath: (id) => set({ activePathId: id }),
     updateActivePathAnchors: (anchors, closed = false) => {
       const { paths, activePathId } = get();
@@ -1111,14 +1134,22 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     // Free Transform
     transformState: defaultTransformState,
 
-    startTransform: (targetOverride?: TransformTarget) => {
+    startTransform: (targetOverride?: TransformTarget, modeOverride?: TransformMode) => {
       const state = get();
       if (!state.hasDocument) return;
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || activeLayer.locked) return;
 
+      const requestedMode: TransformMode = modeOverride ?? 'free';
+      const isMeshMode = requestedMode === 'perspective' || requestedMode === 'warp';
+      if (isMeshMode && perspectiveBlocker(activeLayer)) {
+        return;
+      }
+
       const hasSelection = state.selectionMask && state.selectionMask.hasSelection();
-      const target: TransformTarget = targetOverride || (hasSelection ? 'selection-content' : 'layer');
+      const target: TransformTarget = isMeshMode
+        ? 'layer'
+        : targetOverride || (hasSelection ? 'selection-content' : 'layer');
 
       if (target === 'selection-content' && hasSelection) {
         const bounds = state.selectionMask.getBounds();
@@ -1243,12 +1274,43 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         sCtx.drawImage(activeLayer.canvas, 0, 0);
       }
 
+      const maxPreviewSide = 480;
+      const longest = Math.max(activeLayer.width, activeLayer.height);
+      let previewSnapshot: HTMLCanvasElement = snapshot;
+      if (longest > maxPreviewSide) {
+        const scale = maxPreviewSide / longest;
+        const pw = Math.max(1, Math.round(activeLayer.width * scale));
+        const ph = Math.max(1, Math.round(activeLayer.height * scale));
+        const prev = createCanvas(pw, ph);
+        const pCtx = prev.getContext('2d');
+        if (pCtx) {
+          pCtx.drawImage(snapshot, 0, 0, pw, ph);
+        }
+        previewSnapshot = prev;
+      }
+
+      const initialQuad: Quad = [
+        { x: activeLayer.x, y: activeLayer.y },
+        { x: activeLayer.x + activeLayer.width, y: activeLayer.y },
+        { x: activeLayer.x + activeLayer.width, y: activeLayer.y + activeLayer.height },
+        { x: activeLayer.x, y: activeLayer.y + activeLayer.height },
+      ];
+      const initialWarp = createWarpGrid(
+        activeLayer.width,
+        activeLayer.height,
+        3,
+        3,
+        activeLayer.x,
+        activeLayer.y
+      );
+
       set({
         transformState: {
           active: true,
           target: 'layer',
           layerId: activeLayer.id,
           originalSnapshot: snapshot,
+          previewSnapshot,
           x: activeLayer.x,
           y: activeLayer.y,
           width: activeLayer.width,
@@ -1256,12 +1318,46 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           rotation: 0,
           scaleX: 1,
           scaleY: 1,
+          mode: requestedMode,
+          quad: initialQuad,
+          warpGrid: initialWarp,
+          warpPreset: 'none',
+          warpBend: 0.25,
         },
       });
     },
 
     startTransformSelection: () => {
       get().startTransform('selection-bounds');
+    },
+
+    setTransformMode: (mode: 'free' | 'perspective' | 'warp') => {
+      const state = get();
+      const ts = state.transformState;
+      if (!ts.active || ts.target !== 'layer') return;
+      const layer = state.layers.find((l) => l.id === ts.layerId);
+      if (!layer) return;
+      if ((mode === 'perspective' || mode === 'warp') && perspectiveBlocker(layer)) return;
+
+      const quad: Quad = ts.quad ?? [
+        { x: ts.x, y: ts.y },
+        { x: ts.x + ts.width, y: ts.y },
+        { x: ts.x + ts.width, y: ts.y + ts.height },
+        { x: ts.x, y: ts.y + ts.height },
+      ];
+      const warpGrid =
+        ts.warpGrid ?? createWarpGrid(ts.width, ts.height, 3, 3, ts.x, ts.y);
+
+      set({
+        transformState: {
+          ...ts,
+          mode,
+          quad,
+          warpGrid,
+          warpPreset: ts.warpPreset ?? 'none',
+          warpBend: ts.warpBend ?? 0.25,
+        },
+      });
     },
 
     updateTransform: (updates) => {
@@ -1353,6 +1449,40 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       // Case 3: Transform Whole Layer
       if (!transformState.originalSnapshot) {
         set({ transformState: defaultTransformState });
+        return;
+      }
+
+      // Case 3a: On-canvas Perspective Transform
+      if (transformState.mode === 'perspective' && transformState.quad) {
+        const localQuad = transformState.quad.map((p) => ({
+          x: p.x - layer.x,
+          y: p.y - layer.y,
+        })) as Quad;
+        applyPerspectiveToLayer(layer, localQuad);
+        set({
+          transformState: defaultTransformState,
+          layers: [...state.layers],
+        });
+        state.pushHistory(`Perspective ${layer.name}`);
+        return;
+      }
+
+      // Case 3b: On-canvas Warp Grid Transform
+      if (transformState.mode === 'warp' && transformState.warpGrid) {
+        const localGrid = {
+          cols: transformState.warpGrid.cols,
+          rows: transformState.warpGrid.rows,
+          points: transformState.warpGrid.points.map((p) => ({
+            x: p.x - layer.x,
+            y: p.y - layer.y,
+          })),
+        };
+        applyWarpGridToLayer(layer, localGrid);
+        set({
+          transformState: defaultTransformState,
+          layers: [...state.layers],
+        });
+        state.pushHistory(`Warp ${layer.name}`);
         return;
       }
 

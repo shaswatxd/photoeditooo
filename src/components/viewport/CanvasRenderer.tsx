@@ -2,7 +2,10 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
 import type { Layer } from '../../core/Layer';
+import type { Rect } from '../../types/editor';
 import { createCanvas } from '../../utils/canvasHelper';
+import { isConvexQuad, warpPixels, type Quad } from '../../core/transform/perspective';
+import { warpGridPixels } from '../../core/transform/warpGrid';
 
 interface CanvasRendererProps {
   onPointerDown?: (e: React.PointerEvent<HTMLCanvasElement>) => void;
@@ -51,6 +54,8 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
    */
   const compositeCacheRef = useRef<HTMLCanvasElement | null>(null);
   const compositeCacheKeyRef = useRef<string>('');
+  const lastStructuralKeyRef = useRef<string>('');
+  const lastLayerVersionsRef = useRef<Map<string, number>>(new Map());
   const tempSplitCacheRef = useRef<HTMLCanvasElement | null>(null);
 
   // These selectors only decide *when* to repaint. The paint itself reads the
@@ -162,20 +167,22 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
       l.settlePixelWrites?.();
     }
 
-    const layerStamp = layers
+    const structuralLayerStamp = layers
       .map(
         (l) =>
-          `${l.id}:${l.contentVersion}:${l.visible ? 1 : 0}:${l.opacity}:${l.fillOpacity}:${l.blendMode}:${l.x}:${l.y}:${l.width}x${l.height}:${l.maskEnabled ? 1 : 0}:${l.clippingMask ? 1 : 0}:${l.groupId ?? ''}:${l.type}:${l.filters.length ? l.filters.map((f) => `${f.filter}${f.enabled ? 1 : 0}${JSON.stringify(f.params)}`).join(',') : ''}:${l.adjustment ? JSON.stringify(l.adjustment) : ''}`
+          `${l.id}:${l.visible ? 1 : 0}:${l.opacity}:${l.fillOpacity}:${l.blendMode}:${l.x}:${l.y}:${l.width}x${l.height}:${l.maskEnabled ? 1 : 0}:${l.clippingMask ? 1 : 0}:${l.groupId ?? ''}:${l.type}:${l.filters.length ? l.filters.map((f) => `${f.filter}${f.enabled ? 1 : 0}${JSON.stringify(f.params)}`).join(',') : ''}:${l.styles && Object.keys(l.styles).length ? JSON.stringify(l.styles) : ''}:${l.adjustment ? JSON.stringify(l.adjustment) : ''}`
       )
       .join('|');
+    const versionStamp = layers.map((l) => `${l.id}:${l.contentVersion}`).join('|');
     const transformStamp = isTransforming
-      ? `${transformState.target}:${transformState.layerId}:${transformState.x}:${transformState.y}:${transformState.scaleX}:${transformState.scaleY}:${transformState.rotation}:${Boolean(transformState.originalSnapshot)}:${Boolean(transformState.originalLayerRest)}`
+      ? `${transformState.target}:${transformState.mode ?? 'free'}:${transformState.layerId}:${transformState.x}:${transformState.y}:${transformState.scaleX}:${transformState.scaleY}:${transformState.rotation}:${transformState.skewX ?? 0}:${transformState.skewY ?? 0}:${Boolean(transformState.originalSnapshot)}:${Boolean(transformState.originalLayerRest)}:${transformState.quad ? transformState.quad.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';') : ''}:${transformState.warpGrid ? `${transformState.warpGrid.cols}x${transformState.warpGrid.rows}:${transformState.warpGrid.points.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')}` : ''}`
       : 'none';
     const splitStamp =
       beforeAfterMode === 'split' && beforeSnapshot
         ? `split:${beforeAfterSplit}:${beforeSnapshot.width}x${beforeSnapshot.height}`
         : 'normal';
-    const compositeKey = `${doc.id}:${doc.width}x${doc.height}|${activeChannel}|${transformStamp}|${splitStamp}|${layerStamp}`;
+    const structuralKey = `${doc.id}:${doc.width}x${doc.height}|${activeChannel}|${transformStamp}|${splitStamp}|${structuralLayerStamp}`;
+    const compositeKey = `${structuralKey}|${versionStamp}`;
 
     let compositeCanvas = compositeCacheRef.current;
     if (!compositeCanvas || compositeCanvas.width !== doc.width || compositeCanvas.height !== doc.height) {
@@ -188,14 +195,76 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
       compositeCanvas = createCanvas(doc.width, doc.height);
       compositeCacheRef.current = compositeCanvas;
       compositeCacheKeyRef.current = '';
+      lastStructuralKeyRef.current = '';
+      lastLayerVersionsRef.current.clear();
     }
 
     if (compositeCacheKeyRef.current !== compositeKey) {
       const compCtx = compositeCanvas.getContext('2d');
       if (compCtx) {
-        compCtx.clearRect(0, 0, doc.width, doc.height);
+        let partialDirtyRect: Rect | null = null;
+        const canAttemptPartial =
+          compositeCacheKeyRef.current !== '' &&
+          lastStructuralKeyRef.current === structuralKey &&
+          !isTransforming &&
+          !(beforeAfterMode === 'split' && beforeSnapshot);
 
-        if (isTransforming) {
+        if (canAttemptPartial) {
+          const changedLayers = layers.filter(
+            (l) => l.contentVersion !== lastLayerVersionsRef.current.get(l.id)
+          );
+          if (changedLayers.length > 0) {
+            let valid = true;
+            let minX = doc.width;
+            let minY = doc.height;
+            let maxX = 0;
+            let maxY = 0;
+
+            for (const l of changedLayers) {
+              const hasEnabledFilters = l.filters.some((f) => f.enabled);
+              const hasGlobalAlphaStyle = Boolean(l.styles?.innerShadow?.enabled);
+              const localDirty = l.consumeViewportDirtyRegion?.() ?? null;
+              if (hasEnabledFilters || hasGlobalAlphaStyle || !localDirty) {
+                valid = false;
+                break;
+              }
+
+              const strokePad = l.styles?.stroke?.enabled ? (l.styles.stroke.size || 0) : 0;
+              const shadowPad = l.styles?.dropShadow?.enabled
+                ? (l.styles.dropShadow.blur || 0) * 2 +
+                  Math.abs(l.styles.dropShadow.offsetX || 0) +
+                  Math.abs(l.styles.dropShadow.offsetY || 0)
+                : 0;
+              const glowPad = l.styles?.outerGlow?.enabled ? (l.styles.outerGlow.blur ?? 12) * 2 : 0;
+              const pad = strokePad + shadowPad + glowPad + 2;
+
+              const dx0 = Math.max(0, Math.floor(l.x + localDirty.x - pad));
+              const dy0 = Math.max(0, Math.floor(l.y + localDirty.y - pad));
+              const dx1 = Math.min(doc.width, Math.ceil(l.x + localDirty.x + localDirty.width + pad));
+              const dy1 = Math.min(doc.height, Math.ceil(l.y + localDirty.y + localDirty.height + pad));
+
+              if (dx1 > dx0 && dy1 > dy0) {
+                minX = Math.min(minX, dx0);
+                minY = Math.min(minY, dy0);
+                maxX = Math.max(maxX, dx1);
+                maxY = Math.max(maxY, dy1);
+              }
+            }
+
+            if (valid && maxX > minX && maxY > minY) {
+              const rw = maxX - minX;
+              const rh = maxY - minY;
+              if (rw * rh < doc.width * doc.height * 0.65) {
+                partialDirtyRect = { x: minX, y: minY, width: rw, height: rh };
+              }
+            }
+          }
+        }
+
+        if (partialDirtyRect) {
+          Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, true, partialDirtyRect);
+        } else if (isTransforming) {
+          compCtx.clearRect(0, 0, doc.width, doc.height);
           if (transformState.target === 'selection-content') {
             const activeLayer = layers.find((l) => l.id === transformState.layerId);
             for (const l of layers) {
@@ -234,42 +303,141 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
               compCtx.restore();
             }
           } else if (transformState.target === 'selection-bounds') {
-            Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, false);
+            Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, true);
           } else {
             const layersToDraw = layers.map((l) =>
               l.id === transformState.layerId ? { ...l, visible: false } : l
             );
-            Compositor.compositeLayers(layersToDraw as unknown as Layer[], compCtx, doc.width, doc.height, false);
+            Compositor.compositeLayers(layersToDraw as unknown as Layer[], compCtx, doc.width, doc.height, true);
 
             const activeLayer = layers.find((l) => l.id === transformState.layerId);
             const opacity = activeLayer ? activeLayer.opacity : 1;
             const blendMode = activeLayer ? activeLayer.blendMode : 'source-over';
+            const previewSrc = transformState.previewSnapshot ?? transformState.originalSnapshot;
 
-            compCtx.save();
-            compCtx.globalAlpha = opacity;
-            compCtx.globalCompositeOperation = blendMode;
+            if (
+              transformState.mode === 'perspective' &&
+              transformState.quad &&
+              previewSrc &&
+              isConvexQuad(transformState.quad)
+            ) {
+              try {
+                const pCtx = previewSrc.getContext('2d');
+                if (pCtx) {
+                  const sx = previewSrc.width / Math.max(1, transformState.width);
+                  const sy = previewSrc.height / Math.max(1, transformState.height);
+                  const scaledQuad = transformState.quad.map((p) => ({
+                    x: p.x * sx,
+                    y: p.y * sy,
+                  })) as Quad;
+                  const srcData = pCtx.getImageData(0, 0, previewSrc.width, previewSrc.height).data;
+                  const warped = warpPixels(srcData, previewSrc.width, previewSrc.height, scaledQuad);
+                  const tmp = createCanvas(warped.width, warped.height);
+                  const tmpCtx = tmp.getContext('2d');
+                  if (tmpCtx) {
+                    const img = tmpCtx.createImageData(warped.width, warped.height);
+                    img.data.set(warped.data);
+                    tmpCtx.putImageData(img, 0, 0);
+                    compCtx.save();
+                    compCtx.globalAlpha = opacity;
+                    compCtx.globalCompositeOperation = blendMode;
+                    compCtx.imageSmoothingEnabled = true;
+                    compCtx.imageSmoothingQuality = 'high';
+                    compCtx.drawImage(
+                      tmp,
+                      warped.x / sx,
+                      warped.y / sy,
+                      warped.width / sx,
+                      warped.height / sy
+                    );
+                    compCtx.restore();
+                  }
+                }
+              } catch {
+                // Fallback to unwarped snapshot if canvas is tainted
+              }
+            } else if (
+              transformState.mode === 'warp' &&
+              transformState.warpGrid &&
+              previewSrc
+            ) {
+              try {
+                const pCtx = previewSrc.getContext('2d');
+                if (pCtx) {
+                  const sx = previewSrc.width / Math.max(1, transformState.width);
+                  const sy = previewSrc.height / Math.max(1, transformState.height);
+                  const scaledGrid = {
+                    cols: transformState.warpGrid.cols,
+                    rows: transformState.warpGrid.rows,
+                    points: transformState.warpGrid.points.map((p) => ({
+                      x: p.x * sx,
+                      y: p.y * sy,
+                    })),
+                  };
+                  const srcData = pCtx.getImageData(0, 0, previewSrc.width, previewSrc.height).data;
+                  const warped = warpGridPixels(srcData, previewSrc.width, previewSrc.height, scaledGrid, 10);
+                  const tmp = createCanvas(warped.width, warped.height);
+                  const tmpCtx = tmp.getContext('2d');
+                  if (tmpCtx) {
+                    const img = tmpCtx.createImageData(warped.width, warped.height);
+                    img.data.set(warped.data);
+                    tmpCtx.putImageData(img, 0, 0);
+                    compCtx.save();
+                    compCtx.globalAlpha = opacity;
+                    compCtx.globalCompositeOperation = blendMode;
+                    compCtx.imageSmoothingEnabled = true;
+                    compCtx.imageSmoothingQuality = 'high';
+                    compCtx.drawImage(
+                      tmp,
+                      warped.x / sx,
+                      warped.y / sy,
+                      warped.width / sx,
+                      warped.height / sy
+                    );
+                    compCtx.restore();
+                  }
+                }
+              } catch {
+                // Fallback to unwarped snapshot if canvas is tainted
+              }
+            } else {
+              compCtx.save();
+              compCtx.globalAlpha = opacity;
+              compCtx.globalCompositeOperation = blendMode;
 
-            const tw = transformState.width * transformState.scaleX;
-            const th = transformState.height * transformState.scaleY;
-            const cx = transformState.x + tw / 2;
-            const cy = transformState.y + th / 2;
+              const tw = transformState.width * transformState.scaleX;
+              const th = transformState.height * transformState.scaleY;
+              const cx = transformState.x + tw / 2;
+              const cy = transformState.y + th / 2;
 
-            compCtx.translate(cx, cy);
-            if (transformState.rotation) {
-              compCtx.rotate(transformState.rotation);
+              compCtx.translate(cx, cy);
+              if (transformState.rotation) {
+                compCtx.rotate(transformState.rotation);
+              }
+              if (transformState.skewX || transformState.skewY) {
+                compCtx.transform(
+                  1,
+                  Math.tan(transformState.skewY || 0),
+                  Math.tan(transformState.skewX || 0),
+                  1,
+                  0,
+                  0
+                );
+              }
+              if (transformState.originalSnapshot) {
+                compCtx.drawImage(
+                  transformState.originalSnapshot,
+                  -Math.abs(tw) / 2,
+                  -Math.abs(th) / 2,
+                  Math.abs(tw),
+                  Math.abs(th)
+                );
+              }
+              compCtx.restore();
             }
-            if (transformState.originalSnapshot) {
-              compCtx.drawImage(
-                transformState.originalSnapshot,
-                -Math.abs(tw) / 2,
-                -Math.abs(th) / 2,
-                Math.abs(tw),
-                Math.abs(th)
-              );
-            }
-            compCtx.restore();
           }
         } else if (beforeAfterMode === 'split' && beforeSnapshot) {
+          compCtx.clearRect(0, 0, doc.width, doc.height);
           const splitDocX = Math.round(doc.width * beforeAfterSplit);
           compCtx.save();
           compCtx.beginPath();
@@ -285,8 +453,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
           }
           const tCtx = splitCanvas.getContext('2d');
           if (tCtx) {
-            tCtx.clearRect(0, 0, doc.width, doc.height);
-            Compositor.compositeLayers(layers, tCtx, doc.width, doc.height, false);
+            Compositor.compositeLayers(layers, tCtx, doc.width, doc.height, true);
             compCtx.save();
             compCtx.beginPath();
             compCtx.rect(splitDocX, 0, doc.width - splitDocX, doc.height);
@@ -295,12 +462,16 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
             compCtx.restore();
           }
         } else {
-          Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, false);
+          Compositor.compositeLayers(layers, compCtx, doc.width, doc.height, true);
         }
 
         if (isChannelSolo) {
           try {
-            const imgData = compCtx.getImageData(0, 0, doc.width, doc.height);
+            const rx = partialDirtyRect ? partialDirtyRect.x : 0;
+            const ry = partialDirtyRect ? partialDirtyRect.y : 0;
+            const rw = partialDirtyRect ? partialDirtyRect.width : doc.width;
+            const rh = partialDirtyRect ? partialDirtyRect.height : doc.height;
+            const imgData = compCtx.getImageData(rx, ry, rw, rh);
             const d = imgData.data;
             const chIdx = activeChannel === 'red' ? 0 : activeChannel === 'green' ? 1 : 2;
             for (let i = 0; i < d.length; i += 4) {
@@ -309,13 +480,23 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
               d[i + 1] = val;
               d[i + 2] = val;
             }
-            compCtx.putImageData(imgData, 0, 0);
+            compCtx.putImageData(imgData, rx, ry);
           } catch {
             // Fallback if canvas is tainted
           }
         }
       }
+
+      for (const l of layers) {
+        l.clearViewportDirtyRegion?.();
+      }
       compositeCacheKeyRef.current = compositeKey;
+      lastStructuralKeyRef.current = structuralKey;
+      const nextVersions = new Map<string, number>();
+      for (const l of layers) {
+        nextVersions.set(l.id, l.contentVersion);
+      }
+      lastLayerVersionsRef.current = nextVersions;
     }
 
     ctx.drawImage(compositeCanvas, 0, 0);

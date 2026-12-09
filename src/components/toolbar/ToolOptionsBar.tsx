@@ -1,6 +1,13 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
+  WARP_PRESETS,
+  applyWarpPreset,
+  createWarpGrid,
+  type WarpPreset,
+} from '../../core/transform/warpGrid';
+import type { Quad } from '../../core/transform/perspective';
+import {
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -279,6 +286,7 @@ export const ToolOptionsBar: React.FC = () => {
     strokePath,
     createGradientFillLayer,
     transformState,
+    setTransformMode,
     commitTransform,
     cancelTransform,
     updateTransform,
@@ -300,113 +308,266 @@ export const ToolOptionsBar: React.FC = () => {
   const canRemoveBg = hasDocument && canMutateRasterLayerForAi(activeLayer);
 
   if (transformState.active) {
+    const tMode = transformState.mode ?? 'free';
+    const isLayerTarget = transformState.target === 'layer';
+    const titleLabel =
+      transformState.target === 'selection-bounds'
+        ? 'Transform selection'
+        : tMode === 'perspective'
+        ? 'Perspective'
+        : tMode === 'warp'
+        ? 'Warp grid'
+        : 'Free transform';
+
+    const resetPerspectiveQuad = () => {
+      const resetQuad: Quad = [
+        { x: transformState.x, y: transformState.y },
+        { x: transformState.x + transformState.width, y: transformState.y },
+        { x: transformState.x + transformState.width, y: transformState.y + transformState.height },
+        { x: transformState.x, y: transformState.y + transformState.height },
+      ];
+      updateTransform({ quad: resetQuad });
+    };
+
+    const applyWarpSettings = (preset: WarpPreset, bend: number, gridSize: number) => {
+      const nextGrid = applyWarpPreset(
+        transformState.width,
+        transformState.height,
+        preset,
+        bend,
+        gridSize,
+        gridSize,
+        transformState.x,
+        transformState.y
+      );
+      updateTransform({
+        warpGrid: nextGrid,
+        warpPreset: preset,
+        warpBend: bend,
+      });
+    };
+
+    const currentGridSize = transformState.warpGrid?.cols ?? 3;
+    const currentPreset: WarpPreset = transformState.warpPreset ?? 'none';
+    const currentBend = transformState.warpBend ?? 0.25;
+
     return (
       <div className="tool-options-bar min-h-9 sm:min-h-8 h-auto py-1 sm:py-0.5 bg-pea-darker border-b border-pea-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3 text-xs text-pea-text select-none">
         <span className="order-1 font-semibold text-amber-400 text-ui-base sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none flex items-center space-x-1.5">
-          <span>{transformState.target === 'selection-bounds' ? 'Transform selection' : 'Free transform'}</span>
+          <span>{titleLabel}</span>
         </span>
 
         <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
-            {/* Position X & Y */}
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">X:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.x)}
-                onChange={(e) => updateTransform({ x: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">px</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">Y:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.y)}
-                onChange={(e) => updateTransform({ y: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">px</span>
-            </label>
-
-            {/* Width & Height % */}
-            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
-              <span className="text-pea-text/70">W:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.scaleX * 100)}
-                onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">%</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">H:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.scaleY * 100)}
-                onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">%</span>
-            </label>
-
-            {/* Angle */}
-            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
-              <span className="text-pea-text/70">∠:</span>
-              <input
-                type="number"
-                value={Math.round((transformState.rotation * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">°</span>
-            </label>
-
-            {/* Skew H & V */}
-            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
-              <span className="text-pea-text/70">Skew H</span>
-              <input
-                type="number"
-                value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">°</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">V:</span>
-              <input
-                type="number"
-                value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">°</span>
-            </label>
-
-            {/* Commit and Cancel Buttons */}
-            <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
-              <button
-                onClick={() => commitTransform()}
-                className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
-                title="Apply the transform (Enter)"
-              >
-                <Check size={12} />
-                <span>Apply</span>
-              </button>
-              <button
-                onClick={() => cancelTransform()}
-                className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
-                title="Undo the transform (Esc)"
-              >
-                <X size={12} />
-                <span>Cancel</span>
-              </button>
+          {isLayerTarget && (
+            <div className="flex items-center bg-pea-darkest border border-pea-border rounded-xs p-0.5 space-x-0.5">
+              {(['free', 'perspective', 'warp'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setTransformMode(m)}
+                  className={`px-2 py-0.5 text-ui-xs rounded-xs cursor-pointer transition-colors ${
+                    tMode === m
+                      ? 'bg-pea-accent text-white font-medium'
+                      : 'text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover'
+                  }`}
+                >
+                  {m === 'free' ? 'Free' : m === 'perspective' ? 'Perspective' : 'Warp'}
+                </button>
+              ))}
             </div>
+          )}
+
+          {tMode === 'perspective' ? (
+            <>
+              <span className="text-ui-xs text-pea-text/75">
+                Drag corners on canvas (Shift: symmetric taper)
+              </span>
+              <button
+                type="button"
+                onClick={resetPerspectiveQuad}
+                className="px-2 py-0.5 bg-pea-hover hover:bg-pea-border text-pea-text rounded-xs text-ui-xs cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          ) : tMode === 'warp' ? (
+            <>
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Preset:</span>
+                <select
+                  value={currentPreset}
+                  onChange={(e) =>
+                    applyWarpSettings(e.target.value as WarpPreset, currentBend, currentGridSize)
+                  }
+                  className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs rounded-xs"
+                >
+                  {WARP_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {currentPreset !== 'none' && (
+                <label className="flex items-center space-x-1.5">
+                  <span className="text-pea-text/70">Bend:</span>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={Math.round(currentBend * 100)}
+                    onChange={(e) =>
+                      applyWarpSettings(currentPreset, Number(e.target.value) / 100, currentGridSize)
+                    }
+                    className="w-20 accent-pea-accent cursor-pointer"
+                  />
+                  <span className="w-9 font-mono text-ui-xs text-right">
+                    {Math.round(currentBend * 100)}%
+                  </span>
+                </label>
+              )}
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Grid:</span>
+                <select
+                  value={currentGridSize}
+                  onChange={(e) => {
+                    const size = Number(e.target.value);
+                    applyWarpSettings(currentPreset, currentBend, size);
+                  }}
+                  className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs rounded-xs"
+                >
+                  <option value={2}>2×2</option>
+                  <option value={3}>3×3</option>
+                  <option value={4}>4×4</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateTransform({
+                    warpGrid: createWarpGrid(
+                      transformState.width,
+                      transformState.height,
+                      currentGridSize,
+                      currentGridSize,
+                      transformState.x,
+                      transformState.y
+                    ),
+                    warpPreset: 'none',
+                  })
+                }
+                className="px-2 py-0.5 bg-pea-hover hover:bg-pea-border text-pea-text rounded-xs text-ui-xs cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Position X & Y */}
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">X:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.x)}
+                  onChange={(e) => updateTransform({ x: Number(e.target.value) })}
+                  className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">px</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Y:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.y)}
+                  onChange={(e) => updateTransform({ y: Number(e.target.value) })}
+                  className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">px</span>
+              </label>
+
+              {/* Width & Height % */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">W:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.scaleX * 100)}
+                  onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">%</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">H:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.scaleY * 100)}
+                  onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">%</span>
+              </label>
+
+              {/* Angle */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">∠:</span>
+                <input
+                  type="number"
+                  value={Math.round((transformState.rotation * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+
+              {/* Skew H & V */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">Skew H</span>
+                <input
+                  type="number"
+                  value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">V:</span>
+                <input
+                  type="number"
+                  value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+            </>
+          )}
+
+          {/* Commit and Cancel Buttons */}
+          <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
+            <button
+              onClick={() => commitTransform()}
+              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              title="Apply the transform (Enter)"
+            >
+              <Check size={12} />
+              <span>Apply</span>
+            </button>
+            <button
+              onClick={() => cancelTransform()}
+              className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              title="Undo the transform (Esc)"
+            >
+              <X size={12} />
+              <span>Cancel</span>
+            </button>
+          </div>
         </div>
 
         <ZoomCompareControls zoom={zoom} setZoom={setZoom} setPan={setPan} />

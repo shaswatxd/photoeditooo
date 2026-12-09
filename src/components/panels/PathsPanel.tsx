@@ -1,7 +1,9 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { VectorPath } from '../../types/editor';
 import { PenTool } from '../../core/tools/PenTool';
+import type { BooleanPathOp } from '../../core/vector/pathBoolean';
+import { notify } from '../common/ToastContainer';
 import {
   Circle,
   SquareDashed,
@@ -62,10 +64,24 @@ export const PathsPanel: React.FC = () => {
     makeWorkPathFromSelection,
     fillPath,
     strokePath,
+    booleanPaths,
     selectionMask,
     activeTool,
     setActiveTool,
   } = useEditorStore();
+
+  const [secondPathId, setSecondPathId] = useState<string>('');
+  const otherPaths = paths.filter((p) => p.id !== activePathId);
+  const resolvedSecondId =
+    otherPaths.some((p) => p.id === secondPathId) ? secondPathId : otherPaths[0]?.id ?? '';
+
+  const runBoolean = (op: BooleanPathOp) => {
+    if (!activePathId || !resolvedSecondId) return;
+    const created = booleanPaths(op, activePathId, resolvedSecondId);
+    if (created.length === 0) {
+      notify('Boolean operation produced an empty path', 'warn');
+    }
+  };
 
   const handleNewPath = () => {
     const newPath: VectorPath = {
@@ -124,6 +140,47 @@ export const PathsPanel: React.FC = () => {
           })
         )}
       </div>
+
+      {/* Boolean Path Operations (visible when 2+ paths exist) */}
+      {paths.length >= 2 && activePathId && (
+        <div className="px-3 py-1.5 bg-pea-darker/80 border-t border-pea-border/70 space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-ui-xs text-pea-text/70 shrink-0">Combine with:</span>
+            <select
+              aria-label="Second path for boolean operation"
+              value={resolvedSecondId}
+              onChange={(e) => setSecondPathId(e.target.value)}
+              className="flex-1 min-w-0 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-ui-xs text-pea-bright rounded-2xs"
+            >
+              {otherPaths.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid grid-cols-4 gap-1">
+            {(
+              [
+                ['union', 'Unite'],
+                ['subtract', 'Subtract'],
+                ['intersect', 'Intersect'],
+                ['exclude', 'Exclude'],
+              ] as const
+            ).map(([op, label]) => (
+              <button
+                key={op}
+                type="button"
+                onClick={() => runBoolean(op)}
+                disabled={!resolvedSecondId}
+                className="px-1.5 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-white text-ui-xs rounded-2xs transition-colors cursor-pointer disabled:opacity-40"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Path Footer Actions */}
       <div className="flex items-center justify-between px-3 py-1.5 bg-pea-darker border-t border-pea-border text-pea-text">

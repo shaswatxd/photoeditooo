@@ -324,6 +324,13 @@ export interface ToolOptions {
 }
 
 export type TransformTarget = 'layer' | 'selection-content' | 'selection-bounds';
+export type TransformMode = 'free' | 'skew' | 'distort' | 'perspective' | 'warp';
+
+export interface TransformWarpGrid {
+  cols: number;
+  rows: number;
+  points: Point[];
+}
 
 export interface TransformState {
   active: boolean;
@@ -331,6 +338,7 @@ export interface TransformState {
   layerId: string;
   originalSnapshot: HTMLCanvasElement | null;
   originalLayerRest?: HTMLCanvasElement | null;
+  previewSnapshot?: HTMLCanvasElement | null;
   x: number;
   y: number;
   width: number;
@@ -340,7 +348,13 @@ export interface TransformState {
   scaleY: number;
   skewX?: number;
   skewY?: number;
-  mode?: 'free' | 'skew' | 'distort' | 'perspective';
+  mode?: TransformMode;
+  /** Document-space 4 corners [TL, TR, BR, BL] when mode is 'perspective' or 'distort'. */
+  quad?: [Point, Point, Point, Point];
+  /** Document-space control mesh when mode is 'warp'. */
+  warpGrid?: TransformWarpGrid;
+  warpPreset?: 'none' | 'arc' | 'arch' | 'bulge' | 'flag' | 'wave' | 'twist';
+  warpBend?: number;
 }
 
 export interface DocumentState {

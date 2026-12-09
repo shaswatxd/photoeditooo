@@ -470,8 +470,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           onClick: () => store.startTransform(),
         },
         {
-          label: 'Perspective and distort…',
-          onClick: () => store.openModal('perspective'),
+          label: 'Perspective and distort',
+          onClick: () => store.startTransform('layer', 'perspective'),
+        },
+        {
+          label: 'Warp grid',
+          onClick: () => store.startTransform('layer', 'warp'),
         },
         { divider: true },
         {
@@ -1453,8 +1457,12 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       className="h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
       {/* Menu Items - overflow-visible so dropdowns pop down cleanly */}
-      <div className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5">
-        {menus.map((menu) => (
+      <div
+        role="menubar"
+        aria-label="Main menu"
+        className="flex items-center space-x-0.5 overflow-visible flex-1 min-w-0 py-0.5"
+      >
+        {menus.map((menu, menuIdx) => (
           <MenuDropdown
             key={menu.title}
             title={menu.title}
@@ -1466,6 +1474,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               if (activeMenu !== null && activeMenu !== menu.title) {
                 setActiveMenu(menu.title);
               }
+            }}
+            onNavigateMenu={(delta) => {
+              const next = menus[(menuIdx + delta + menus.length) % menus.length];
+              if (next) setActiveMenu(next.title);
             }}
           />
         ))}
