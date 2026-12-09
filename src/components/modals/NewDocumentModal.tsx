@@ -60,7 +60,7 @@ function fitBox(w: number, h: number, max: number) {
 }
 
 const fieldClass =
-  'w-full h-9 bg-pea-darkest border border-pea-border rounded-xs px-2.5 text-pea-bright text-sm tabular-nums transition-colors hover:border-pea-active focus:outline-none focus:border-pea-accent';
+  'w-full h-9 bg-pea-darkest border border-pea-border rounded-xs px-2.5 text-pea-bright text-sm tabular-nums transition-colors hover:border-pea-active focus:outline-hidden focus:border-pea-accent';
 
 export const NewDocumentModal: React.FC = () => {
   const { modalOpen, openModal, initDocument } = useEditorStore();
@@ -129,7 +129,7 @@ export const NewDocumentModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
     >
       <form
         role="dialog"
@@ -195,14 +195,14 @@ export const NewDocumentModal: React.FC = () => {
                     }}
                     className={`group/p text-left p-2.5 rounded-sm border transition-[background-color,border-color] duration-150 cursor-pointer flex items-center gap-2.5 min-h-[64px] ${
                       isSelected
-                        ? 'border-pea-accent bg-blue-900/50 text-pea-bright'
+                        ? 'border-pea-accent bg-pea-accent/20 text-pea-bright'
                         : 'border-pea-border bg-pea-dark hover:bg-pea-hover hover:border-pea-active text-pea-text'
                     }`}
                   >
                     <span aria-hidden="true" className="w-8 h-8 flex-none flex items-center justify-center">
                       <span
                         className={`block box-border rounded-[2px] border-[1.5px] transition-colors ${
-                          isSelected ? 'border-blue-300' : 'border-[#6b7080] group-hover/p:border-blue-300'
+                          isSelected ? 'border-pea-accent' : 'border-[#6b7080] group-hover/p:border-pea-accent'
                         }`}
                         style={t}
                       />
@@ -281,7 +281,7 @@ export const NewDocumentModal: React.FC = () => {
                       onClick={() => setBgType(id)}
                       className={`flex-1 h-9 rounded-xs border text-sm font-medium cursor-pointer transition-colors duration-150 ${
                         bgType === id
-                          ? 'border-pea-accent bg-blue-900 text-white'
+                          ? 'border-pea-accent bg-pea-accent/35 text-white'
                           : 'border-pea-border bg-pea-panel text-pea-text hover:text-pea-bright hover:bg-pea-hover'
                       }`}
                     >
@@ -295,7 +295,7 @@ export const NewDocumentModal: React.FC = () => {
             {/* Live preview at the real shape and background */}
             <div
               aria-hidden="true"
-              className="order-first sm:order-none basis-full sm:basis-[160px] sm:flex-none flex flex-row sm:flex-col items-center justify-center gap-4 sm:gap-2.5 rounded-xs border border-pea-border bg-pea-darkest py-3 sm:py-4"
+              className="order-first sm:order-0 basis-full sm:basis-[160px] sm:flex-none flex flex-row sm:flex-col items-center justify-center gap-4 sm:gap-2.5 rounded-xs border border-pea-border bg-pea-darkest py-3 sm:py-4"
             >
               <span
                 className="block box-border border border-[#5b5f6d] transition-[width,height,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
@@ -333,7 +333,7 @@ export const NewDocumentModal: React.FC = () => {
           </button>
           <button
             type="submit"
-            className="h-9 px-5 text-sm bg-blue-600 text-white font-medium hover:bg-blue-700 rounded-xs cursor-pointer transition-colors"
+            className="h-9 px-5 text-sm bg-pea-accent text-white font-medium hover:bg-pea-accentHover rounded-xs cursor-pointer transition-colors"
           >
             Create
           </button>

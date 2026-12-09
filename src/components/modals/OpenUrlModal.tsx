@@ -169,7 +169,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 select-none animate-in fade-in duration-150"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 select-none animate-in fade-in duration-150"
       onKeyDown={handleKeyDown}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
@@ -365,7 +365,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   <button
                     type="button"
                     onClick={() => handleSearchKeywordInStock(suggestedKeyword)}
-                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-blue-500 text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
                   >
                     <Search size={11} />
                     <span>Search &ldquo;{suggestedKeyword}&rdquo; in Stock Photos</span>
@@ -374,7 +374,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   <button
                     type="button"
                     onClick={handleSwitchToStock}
-                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-blue-500 text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
                   >
                     <Search size={11} />
                     <span>Browse stock photos</span>

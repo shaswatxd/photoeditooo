@@ -418,7 +418,7 @@ export const TextEditorModal: React.FC = () => {
               onChange={(e) => setText(e.target.value)}
               rows={2}
               placeholder="Type your text here..."
-              className="w-full bg-pea-darkest border border-pea-border rounded px-3 py-2 text-pea-bright text-sm focus:outline-none focus:border-pea-accent resize-none custom-scrollbar font-sans"
+              className="w-full bg-pea-darkest border border-pea-border rounded px-3 py-2 text-pea-bright text-sm focus:outline-hidden focus:border-pea-accent resize-none custom-scrollbar font-sans"
             />
           </div>
 

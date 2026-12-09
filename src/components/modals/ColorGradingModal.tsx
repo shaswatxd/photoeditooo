@@ -234,7 +234,7 @@ export const ColorGradingModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) handleCancel();
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
     >
       <EscapeToCancel onEscape={handleCancel} />
       <div role="dialog" aria-modal="true" aria-label="Color grading" className="bg-pea-panel border border-pea-border w-[94vw] max-w-[480px] max-h-[92vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs">
@@ -665,7 +665,7 @@ export const ColorGradingModal: React.FC = () => {
                         : 'border-pea-border bg-pea-darkest hover:border-pea-text/40'
                     }`}
                   >
-                    <div className={`h-4 w-full rounded-xs bg-gradient-to-r ${item.colors} mb-1.5`} />
+                    <div className={`h-4 w-full rounded-xs bg-linear-to-r ${item.colors} mb-1.5`} />
                     <span className="text-ui-xs font-medium text-pea-bright">{item.label}</span>
                   </button>
                 ))}

@@ -12,6 +12,12 @@ import {
 } from '../../core/watermark';
 import { Button, Modal } from '../ui';
 import { notify } from '../common/ToastContainer';
+import { Compositor } from '../../core/Compositor';
+import { createCanvas } from '../../utils/canvasHelper';
+
+/** Preview box in CSS px; the canvas renders at 2x for sharpness. */
+const PREVIEW_MAX_W = 448;
+const PREVIEW_MAX_H = 180;
 
 const POSITIONS: WatermarkPosition[] = [
   'top-left',
@@ -31,8 +37,22 @@ export const WatermarkModal: React.FC = () => {
   const [logoImg, setLogoImg] = useState<HTMLImageElement | null>(null);
   const [logoName, setLogoName] = useState<string>('');
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
+  const compositeRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Render live miniature preview of watermark over a dark checkerboard
+  // Flatten the document once per open so the preview shows the real image.
+  useEffect(() => {
+    if (modalOpen !== 'watermark' || doc.width <= 0 || doc.height <= 0) {
+      compositeRef.current = null;
+      return;
+    }
+    const flat = createCanvas(doc.width, doc.height);
+    const fctx = flat.getContext('2d');
+    if (fctx) Compositor.compositeLayers(layers, fctx, doc.width, doc.height);
+    compositeRef.current = flat;
+  }, [modalOpen, layers, doc.width, doc.height]);
+
+  // Live preview: the document at its own aspect ratio with the watermark on top.
+  // Watermark sizing is relative to the canvas, so a scaled preview matches the result.
   useEffect(() => {
     if (modalOpen !== 'watermark') return;
     const canvas = previewCanvasRef.current;
@@ -40,19 +60,22 @@ export const WatermarkModal: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const w = canvas.width;
-    const h = canvas.height;
+    const boxW = PREVIEW_MAX_W * 2;
+    const boxH = PREVIEW_MAX_H * 2;
+    const aspect = doc.width > 0 && doc.height > 0 ? doc.width / doc.height : boxW / boxH;
+    const w = Math.max(1, Math.round(aspect >= boxW / boxH ? boxW : boxH * aspect));
+    const h = Math.max(1, Math.round(aspect >= boxW / boxH ? boxW / aspect : boxH));
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+
     ctx.clearRect(0, 0, w, h);
-
-    // Subtle dark gradient backdrop so both light and dark watermarks are visible
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, '#1e222b');
-    grad.addColorStop(1, '#313746');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
-
+    const flat = compositeRef.current;
+    if (flat) {
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(flat, 0, 0, w, h);
+    }
     renderWatermark(ctx, w, h, opts, logoImg);
-  }, [modalOpen, opts, logoImg]);
+  }, [modalOpen, opts, logoImg, layers, doc.width, doc.height]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -106,7 +129,7 @@ export const WatermarkModal: React.FC = () => {
       maxWidthClass="max-w-lg"
       title={
         <span className="inline-flex items-center gap-2">
-          <Stamp size={15} className="text-sky-400" aria-hidden="true" />
+          <Stamp size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Add Watermark</span>
         </span>
       }
@@ -130,12 +153,15 @@ export const WatermarkModal: React.FC = () => {
     >
       <div className="space-y-4 text-xs text-pea-text">
         {/* Live preview */}
-        <div className="rounded-md overflow-hidden border border-pea-border bg-pea-darkest flex items-center justify-center">
+        <div
+          className="rounded-md overflow-hidden border border-pea-border bg-pea-darkest flex items-center justify-center p-2"
+          style={{ height: PREVIEW_MAX_H + 16 }}
+        >
           <canvas
             ref={previewCanvasRef}
-            width={420}
-            height={170}
-            className="w-full h-[145px] object-contain"
+            aria-label="Watermark preview"
+            className="max-w-full max-h-full shadow-popover"
+            style={{ maxHeight: PREVIEW_MAX_H }}
           />
         </div>
 

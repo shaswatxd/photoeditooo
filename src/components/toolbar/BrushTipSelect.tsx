@@ -51,7 +51,7 @@ export const BrushTipSelect: React.FC = () => {
           else if (next === 'custom' && !getBrushTip()) fileInput.current?.click();
           else apply(next as Tip);
         }}
-        className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+        className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-hidden cursor-pointer"
       >
         <option value="round">Round</option>
         <option value="airbrush">Soft airbrush</option>

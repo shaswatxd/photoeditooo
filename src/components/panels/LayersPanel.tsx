@@ -478,7 +478,7 @@ export const LayersPanel: React.FC = () => {
             value={activeLayer?.blendMode || 'source-over'}
             disabled={!activeLayer}
             onChange={(e) => activeLayer && setLayerBlendMode(activeLayer.id, e.target.value as BlendMode)}
-            className="flex-1 bg-pea-darkest border border-pea-border text-pea-bright px-2 py-0.5 text-xs focus:outline-none focus:border-pea-accent"
+            className="flex-1 bg-pea-darkest border border-pea-border text-pea-bright px-2 py-0.5 text-xs focus:outline-hidden focus:border-pea-accent"
           >
             {BLEND_MODES.map((b) => (
               <option key={b.value} value={b.value}>
@@ -559,7 +559,7 @@ export const LayersPanel: React.FC = () => {
           </div>
 
           <div className="flex items-center space-x-1 w-28 justify-end">
-            <span className="text-ui-xs text-pea-text" title="How see-through the layer's pixels are. Shadow and outline styles stay as they are">Fill</span>
+            <span className="text-ui-xs text-pea-text" title="How see-through the layer's pixels are. Shadow and outline-solid styles stay as they are">Fill</span>
             <input
               type="number"
               min="0"
@@ -660,9 +660,9 @@ export const LayersPanel: React.FC = () => {
               aria-selected={isSelected}
               className={`flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors duration-150 touch-manipulation ${
                 isActive
-                  ? 'bg-blue-900 text-white font-medium'
+                  ? 'bg-pea-accent/35 text-white font-medium'
                   : isSelected
-                  ? 'bg-blue-900/45 text-pea-bright'
+                  ? 'bg-pea-accent/20 text-pea-bright'
                   : 'hover:bg-pea-hover/70 text-pea-text'
               } ${colorBorder} ${isChild ? 'pl-6' : ''} ${layer.clippingMask ? 'pl-7' : ''}`}
             >

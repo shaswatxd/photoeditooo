@@ -791,7 +791,7 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => store.fitToScreen()}
                 title="Fit on screen"
-                className="min-w-[3rem] h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
+                className="min-w-12 h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
               >
                 {Math.round(store.zoom * 100)}%
               </button>
@@ -842,7 +842,7 @@ export const App: React.FC = () => {
       <Suspense
         fallback={
           store.modalOpen || store.colorPickerOpen ? (
-            <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto">
+            <div className="fixed inset-0 z-150 flex items-center justify-center bg-black/45 pointer-events-auto">
               <div className="px-4 py-2.5 rounded-lg bg-pea-panel border border-pea-border shadow-modal text-ui-xs text-pea-bright flex items-center gap-2">
                 <span className="w-3.5 h-3.5 rounded-full border-2 border-pea-accent border-t-transparent animate-spin" />
                 <span>Opening…</span>

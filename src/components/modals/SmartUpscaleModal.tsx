@@ -88,7 +88,7 @@ export const SmartUpscaleModal: React.FC = () => {
       titleId="smart-upscale-title"
       title={
         <span className="inline-flex items-center gap-2">
-          <Maximize2 size={15} className="text-sky-400" aria-hidden="true" />
+          <Maximize2 size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Smart Upscale (2× / 4×)</span>
         </span>
       }

@@ -251,7 +251,7 @@ export const HistogramPanel: React.FC = () => {
           <button
             onClick={() => setChannel('b')}
             className={`px-1.5 py-0.5 rounded font-mono ${
-              channel === 'b' ? 'bg-blue-600 text-white font-bold' : 'text-blue-400 hover:text-blue-300'
+              channel === 'b' ? 'bg-pea-accent text-white font-bold' : 'text-blue-400 hover:text-blue-300'
             }`}
           >
             B

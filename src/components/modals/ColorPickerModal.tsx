@@ -365,7 +365,7 @@ export const ColorPickerModal: React.FC = () => {
           {/* Left: 2D Spectrum & Hue Strip */}
           <div className="flex gap-3 shrink-0">
             {/* 256x256 Saturation / Value Canvas */}
-            <div className="relative border border-pea-border shadow-xs">
+            <div className="relative border border-pea-border shadow-2xs">
               <canvas
                 ref={spectrumCanvasRef}
                 width={256}
@@ -379,7 +379,7 @@ export const ColorPickerModal: React.FC = () => {
             </div>
 
             {/* Vertical Hue Rainbow Strip */}
-            <div className="relative border border-pea-border shadow-xs">
+            <div className="relative border border-pea-border shadow-2xs">
               <canvas
                 ref={hueCanvasRef}
                 width={28}
@@ -398,7 +398,7 @@ export const ColorPickerModal: React.FC = () => {
             {/* Current vs New Comparator */}
             <div>
               <span className="block text-ui-xs font-medium text-pea-bright mb-1">Preview</span>
-              <div className="flex h-12 border border-pea-border rounded-xs overflow-hidden shadow-xs">
+              <div className="flex h-12 border border-pea-border rounded-xs overflow-hidden shadow-2xs">
                 <div
                   style={{ backgroundColor: currentHex }}
                   title="New color"
@@ -435,7 +435,7 @@ export const ColorPickerModal: React.FC = () => {
                   type="text"
                   value={hexInput}
                   onChange={handleHexChange}
-                  className="w-24 bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent"
+                  className="w-24 bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent"
                 />
               </div>
 
@@ -449,7 +449,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.r}
                     onChange={(e) => handleRgbChange('r', e.target.value)}
-                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
@@ -460,7 +460,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.g}
                     onChange={(e) => handleRgbChange('g', e.target.value)}
-                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
@@ -471,7 +471,7 @@ export const ColorPickerModal: React.FC = () => {
                     max="255"
                     value={rgb.b}
                     onChange={(e) => handleRgbChange('b', e.target.value)}
-                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-none focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
               </div>

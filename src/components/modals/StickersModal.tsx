@@ -77,7 +77,7 @@ export const StickersModal: React.FC = () => {
       maxWidthClass="max-w-lg"
       title={
         <span className="inline-flex items-center gap-2">
-          <Shapes size={15} className="text-sky-400" aria-hidden="true" />
+          <Shapes size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Stickers, Arrows & Badges</span>
         </span>
       }

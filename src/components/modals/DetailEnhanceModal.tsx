@@ -109,7 +109,7 @@ export const DetailEnhanceModal: React.FC = () => {
       titleId="detail-enhance-title"
       title={
         <span className="inline-flex items-center gap-2">
-          <Sparkles size={15} className="text-sky-400" aria-hidden="true" />
+          <Sparkles size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Detail & Dehaze</span>
         </span>
       }

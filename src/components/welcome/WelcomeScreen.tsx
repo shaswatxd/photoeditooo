@@ -56,7 +56,7 @@ const thumbSize = (w: number, h: number, max = 40) => ({
 });
 
 const actionClass =
-  'group/act min-h-12 w-full flex items-center gap-3 px-4 rounded-sm border text-left text-[15px] font-medium transition-[background-color,border-color,transform] duration-150 active:scale-[0.985] cursor-pointer touch-manipulation';
+  'group/act min-h-12 w-full flex items-center gap-3 px-4 rounded-md border text-left text-[15px] font-medium transition-[background-color,border-color,transform,box-shadow,filter] duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.985] cursor-pointer touch-manipulation';
 const secondaryAction = `${actionClass} border-pea-border bg-pea-dark text-pea-bright hover:bg-pea-hover hover:border-pea-active`;
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFileSelect }) => {
@@ -185,11 +185,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 type="button"
                 onClick={() => openModal('new-doc')}
                 title="Choose a size and background, then start editing"
-                className={`${actionClass} border-blue-600 bg-blue-600 text-white hover:bg-blue-700 hover:border-blue-700`}
+                className={`${actionClass} border-pea-accent bg-pea-accent text-white hover:bg-pea-accentHover hover:border-pea-accentHover`}
               >
                 <SquarePlus size={18} aria-hidden="true" />
                 <span className="flex-1">New project</span>
-                {!isMobile && <span className="text-[13px] font-normal text-blue-100">Ctrl+N</span>}
+                {!isMobile && <span className="text-[13px] font-normal text-white/75">Ctrl+N</span>}
               </button>
 
               <label
@@ -268,19 +268,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
               }}
               onDrop={() => setIsDragging(false)}
-              className={`group animate-welcome-in relative flex-[999_1_480px] min-w-0 min-h-[360px] flex items-center justify-center rounded-xs cursor-pointer [animation-delay:120ms] ${
+              className={`group animate-welcome-in relative flex-[999_1_480px] min-w-0 min-h-[360px] flex items-center justify-center rounded-md cursor-pointer [animation-delay:120ms] transition-shadow duration-300 ${
                 isDragging ? 'drop-active' : ''
               }`}
               style={{
-                backgroundColor: '#1f2026',
+                backgroundColor: '#151722',
                 backgroundImage:
-                  'linear-gradient(45deg, #26272e 25%, transparent 25%, transparent 75%, #26272e 75%), linear-gradient(45deg, #26272e 25%, transparent 25%, transparent 75%, #26272e 75%)',
+                  'linear-gradient(45deg, #1b1d2a 25%, transparent 25%, transparent 75%, #1b1d2a 75%), linear-gradient(45deg, #1b1d2a 25%, transparent 25%, transparent 75%, #1b1d2a 75%)',
                 backgroundSize: '24px 24px',
                 backgroundPosition: '0 0, 12px 12px',
               }}
             >
               <svg aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible pointer-events-none">
-                <rect x="0.5" y="0.5" fill="none" stroke="#3a3d48" style={{ width: 'calc(100% - 1px)', height: 'calc(100% - 1px)' }} />
+                <rect x="0.5" y="0.5" fill="none" stroke="#33364e" style={{ width: 'calc(100% - 1px)', height: 'calc(100% - 1px)' }} />
                 <rect
                   className="drop-ants"
                   x="0.5"
@@ -297,14 +297,14 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   aria-hidden="true"
                   className={`absolute ${pos} w-[7px] h-[7px] border transition-colors duration-200 ${
                     isDragging
-                      ? 'bg-blue-400 border-blue-400'
-                      : 'bg-pea-dark border-[#5b5f6d] group-hover:bg-blue-400 group-hover:border-blue-400'
+                      ? 'bg-pea-accent border-pea-accent'
+                      : 'bg-pea-dark border-[#5b5f7d] group-hover:bg-pea-accent group-hover:border-pea-accent'
                   }`}
                 />
               ))}
 
-              <div className="relative flex flex-col items-center gap-1.5 max-w-[380px] px-8 py-7 text-center bg-pea-darker/95 border border-pea-border rounded-sm pointer-events-none">
-                <Upload size={28} className="text-blue-300 mb-1.5" aria-hidden="true" />
+              <div className="relative flex flex-col items-center gap-1.5 max-w-[380px] px-8 py-7 text-center bg-pea-darker border border-pea-border rounded-md pointer-events-none">
+                <Upload size={28} className="text-pea-accentHover mb-1.5" aria-hidden="true" />
                 {isDragging ? (
                   <>
                     <span className="text-[17px] font-semibold text-pea-bright">Release to open</span>
@@ -342,10 +342,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 key={tpl.id}
                 type="button"
                 onClick={() => handleTemplateSelect(tpl)}
-                className="group/tpl flex flex-col overflow-hidden rounded-sm border border-pea-border bg-pea-dark text-left transition-colors hover:bg-pea-panel hover:border-pea-active cursor-pointer"
+                className="group/tpl flex flex-col overflow-hidden rounded-md border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform,box-shadow] duration-200 hover:bg-pea-panel hover:border-pea-active active:translate-y-0 cursor-pointer"
               >
                 <div
-                  className="h-20 w-full relative flex items-end justify-between px-3 py-2 border-b border-pea-border/70"
+                  className="h-24 w-full relative flex items-end justify-between px-3 py-2 border-b border-pea-border/70"
                   style={{ background: tpl.previewGradient }}
                 >
                   <span className="text-ui-xs font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-black/45 text-white/95 backdrop-blur-xs">
@@ -403,11 +403,11 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   key={preset.name}
                   type="button"
                   onClick={() => handleSafePresetSelect(preset)}
-                  className="group/size min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-sm border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform] duration-150 hover:bg-pea-panel hover:border-pea-active active:scale-[0.985] cursor-pointer"
+                  className="group/size min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform,box-shadow] duration-200 hover:bg-pea-panel hover:border-pea-active hover:-translate-y-0.5 active:scale-[0.985] cursor-pointer"
                 >
                   <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
                     <span
-                      className="block box-border rounded-[2px] border-[1.5px] border-[#6b7080] bg-pea-hover transition-colors duration-150 group-hover/size:border-blue-400"
+                      className="block box-border rounded-[2px] border-[1.5px] border-[#6b7080] bg-pea-hover transition-colors duration-150 group-hover/size:border-pea-accent"
                       style={t}
                     />
                   </span>
@@ -423,7 +423,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             <button
               type="button"
               onClick={() => openModal('new-doc')}
-              className="min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-sm border border-dashed border-pea-active bg-transparent text-left transition-[background-color,transform] duration-150 hover:bg-pea-panel active:scale-[0.985] cursor-pointer"
+              className="min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-dashed border-pea-active bg-transparent text-left transition-[background-color,transform] duration-150 hover:bg-pea-panel active:scale-[0.985] cursor-pointer"
             >
               <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
                 <Plus size={22} className="text-pea-text" />

@@ -195,8 +195,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubOpen
-                      ? 'bg-blue-600 text-white cursor-pointer'
-                      : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                      ? 'bg-pea-accent text-white cursor-pointer'
+                      : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer active:bg-pea-accentHover'
                   }`}
                 >
                   <span className="whitespace-nowrap inline-flex items-center gap-1.5">
@@ -222,7 +222,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                   <div
                     className={`static w-full pl-2 sm:absolute ${
                       openLeft ? 'sm:right-full sm:left-auto sm:mr-0.5' : 'sm:left-full sm:right-auto sm:ml-0.5'
-                    } sm:top-0 sm:w-max sm:min-w-56 sm:max-w-[min(24rem,calc(100vw-1rem))] sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/50 sm:border-l-0 sm:border sm:border-pea-border sm:shadow-2xl z-[110] animate-menu-drop py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain sm:max-h-[60vh]`}
+                    } sm:top-0 sm:w-max sm:min-w-56 sm:max-w-[min(24rem,calc(100vw-1rem))] sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/50 sm:border-l-0 sm:border sm:border-pea-border sm:shadow-2xl z-110 animate-menu-drop py-1 text-pea-text rounded-xs max-h-[40dvh] overflow-y-auto overscroll-contain sm:max-h-[60vh]`}
                     style={{ minWidth: '13rem' }}
                   >
                     {item.submenu!.map((sub, sIdx) => {
@@ -244,7 +244,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                           className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             sub.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
-                              : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer'
+                              : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer'
                           }`}
                         >
                           <span className="whitespace-nowrap">{sub.label}</span>

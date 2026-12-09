@@ -187,14 +187,18 @@ const blend = await evaluate(`(() => {
 })()`);
 check('all 16 blend modes apply', blend.applied?.length === blend.total, `${blend.applied?.length}/${blend.total} on "${blend.layer}"`);
 
+await sleep(800);
 const shotNormal = await canvasScreenshotHash();
 await evaluate(`(() => {
   const store = window.__editorStore;
   const s = store.getState();
-  const scored = s.layers.map((layer) => {
-    const d = layer.ctx.getImageData(0, 0, Math.min(layer.width, 200), Math.min(layer.height, 200)).data;
+  // Blending the bottom-most layer has nothing beneath it to blend with, so the
+  // composite cannot change. Pick the most opaque layer that sits above it.
+  const bottom = s.layers[0]; // layers are stored bottom-first
+  const scored = s.layers.filter((layer) => layer !== bottom && layer.ctx).map((layer) => {
+    const d = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
     let opaque = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i] > 200) opaque++;
+    for (let i = 3; i < d.length; i += 4 * 61) if (d[i] > 200) opaque++;
     return { layer, opaque };
   }).sort((a, b) => b.opaque - a.opaque);
   store.getState().setLayerBlendMode(scored[0].layer.id, 'multiply');
@@ -226,9 +230,9 @@ const filterTarget = await evaluate(`(() => {
 const hashBeforeFilter = await layerHash(filterTarget.id);
 await evaluate(`(() => { window.__editorStore.getState().openModal('filter-gallery'); return true; })()`);
 await sleep(900);
-const pickedFilter = await mouseClickText('Gaussian Blur');
+const pickedFilter = await mouseClickText('Gaussian blur');
 await sleep(500);
-const appliedFilter = await mouseClickText('Apply Filter');
+const appliedFilter = await mouseClickText('Apply filter');
 await sleep(3000);
 const hashAfterFilter = await layerHash(filterTarget.id);
 check('filter gallery: pick filter', pickedFilter === true, `target layer ${filterTarget.name}`);
@@ -253,6 +257,8 @@ async function exportVia(label) {
   await evaluate(`(() => { window.__auditBlobs.length = 0; return true; })()`);
   const opened = await mouseClickText('File');
   await sleep(500);
+  await mouseClickText('Quick export');
+  await sleep(400);
   const clicked = await mouseClickText(label);
   await sleep(2600);
   const info = await evaluate(`(async () => {
@@ -270,15 +276,15 @@ const isWebp = (b) => b?.head?.[0] === 0x52 && b?.head?.[8] === 0x57;
 const isSvg = (b) => Boolean(b?.type?.includes('svg')) || b?.head?.[0] === 0x3c;
 const isPsd = (b) => b?.head?.[0] === 0x38 && b?.head?.[1] === 0x42;
 
-const png = await exportVia('Export as PNG');
+const png = await exportVia('PNG');
 check('export PNG', isPng(png.info), `${png.info?.size ?? 0} bytes (menu ${png.opened}, item ${png.clicked})`);
-const jpeg = await exportVia('Export as JPEG');
+const jpeg = await exportVia('JPEG');
 check('export JPEG', isJpeg(jpeg.info), `${jpeg.info?.size ?? 0} bytes`);
-const webp = await exportVia('Export as WEBP');
+const webp = await exportVia('WebP');
 check('export WEBP', isWebp(webp.info), `${webp.info?.size ?? 0} bytes`);
-const svg = await exportVia('Export as SVG (vector shapes & text)');
+const svg = await exportVia('SVG, keeps shapes and text');
 check('export SVG', isSvg(svg.info), `${svg.info?.size ?? 0} bytes`);
-const psd = await exportVia('Export as PSD');
+const psd = await exportVia('PSD, keeps layers');
 check('export PSD', isPsd(psd.info), `${psd.info?.size ?? 0} bytes`);
 
 // ---- 7. PSD round-trip ----------------------------------------------------
@@ -298,7 +304,8 @@ const psdBase64 = await evaluate(`(async () => {
 
 let roundTrip = { ok: false, reason: 'no psd blob' };
 if (psdBase64) {
-  const { writeFileSync } = await import('node:fs');
+  const { writeFileSync, mkdirSync } = await import('node:fs');
+  mkdirSync('.zwork/probe', { recursive: true });
   const psdPath = '.zwork/probe/audit-roundtrip.psd';
   writeFileSync(psdPath, Buffer.from(psdBase64, 'base64'));
 

@@ -152,7 +152,7 @@ export const BatchProcessModal: React.FC = () => {
       maxWidthClass="max-w-lg"
       title={
         <span className="inline-flex items-center gap-2">
-          <Archive size={15} className="text-sky-400" aria-hidden="true" />
+          <Archive size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Batch Process & ZIP Export</span>
         </span>
       }

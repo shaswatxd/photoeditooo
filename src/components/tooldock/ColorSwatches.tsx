@@ -33,7 +33,7 @@ export const ColorSwatches: React.FC = () => {
           style={{ backgroundColor: safeHexColor(backgroundColor, '#ffffff') }}
           title={`Background color ${backgroundColor}. Click to change it`}
           aria-label={`Background color ${backgroundColor}. Click to change it`}
-          className="absolute right-0 bottom-0 w-[24px] h-[24px] sm:w-[18px] sm:h-[18px] rounded-xs border border-pea-border cursor-pointer shadow-xs hover:border-pea-bright transition-colors touch-manipulation"
+          className="absolute right-0 bottom-0 w-[24px] h-[24px] sm:w-[18px] sm:h-[18px] rounded-xs border border-pea-border cursor-pointer shadow-2xs hover:border-pea-bright transition-colors touch-manipulation"
         />
 
         {/* Foreground Swatch */}

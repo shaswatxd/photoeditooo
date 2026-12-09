@@ -46,7 +46,7 @@ export const BrushPresetMenu: React.FC = () => {
       value=""
       onChange={handleChange}
       aria-label="Brush presets"
-      className="shrink-0 w-24 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+      className="shrink-0 w-24 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-hidden cursor-pointer"
     >
       <option value="" disabled>
         Presets

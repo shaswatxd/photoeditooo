@@ -24,10 +24,12 @@ describe('design system and accessibility invariants', () => {
     expect(html).not.toMatch(/maximum-scale\s*=\s*1/i);
   });
 
-  it('index.css defines CSS custom properties and visible focus-visible styles', () => {
+  it('index.css defines CSS custom properties, z-index utilities, and visible focus-visible styles', () => {
     const css = readFileSync(join(root, 'src/index.css'), 'utf8');
     expect(css).toContain('--color-surface-canvas:');
     expect(css).toContain('--color-accent:');
+    expect(css).toContain('@utility z-dropdown');
+    expect(css).toContain('@utility z-modal');
     expect(css).toContain(':focus-visible');
   });
 

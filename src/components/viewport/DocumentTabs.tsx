@@ -61,7 +61,7 @@ export const DocumentTabs: React.FC = () => {
         title="Start screen (Alt+H)"
         className={`flex items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 rounded-t-xs text-ui-xs font-medium transition-colors cursor-pointer border-r border-l border-pea-border touch-manipulation min-h-[32px] sm:min-h-[24px] ${
           isWelcomeScreen
-            ? 'bg-pea-darker border-t-2 border-t-pea-accent text-pea-bright shadow-xs'
+            ? 'bg-pea-darker border-t-2 border-t-pea-accent text-pea-bright shadow-2xs'
             : 'text-pea-text hover:text-pea-bright hover:bg-pea-darker/60'
         }`}
       >
@@ -91,7 +91,7 @@ export const DocumentTabs: React.FC = () => {
             title={`${tab.name}${tabIsDirty ? ' (unsaved changes)' : ''} - Middle-click to close`}
             className={`group flex items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 border-r border-l border-pea-border font-medium rounded-t-xs cursor-pointer transition-colors min-h-[32px] sm:min-h-[24px] touch-manipulation ${
               isActive
-                ? 'bg-pea-darker border-t-2 border-t-pea-accent text-pea-bright shadow-xs'
+                ? 'bg-pea-darker border-t-2 border-t-pea-accent text-pea-bright shadow-2xs'
                 : 'bg-pea-darkest/70 text-pea-text hover:text-pea-bright hover:bg-pea-darker/50'
             }`}
           >

@@ -293,7 +293,7 @@ export const PropertiesPanel: React.FC = () => {
                 value={shape.strokeWidth}
                 onChange={(e) => updateShape({ strokeWidth: Math.max(0, Number(e.target.value)) })}
                 onBlur={commitShape}
-                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
+                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
               />
             </label>
 
@@ -308,7 +308,7 @@ export const PropertiesPanel: React.FC = () => {
                   value={shape.cornerRadius ?? 0}
                   onChange={(e) => updateShape({ cornerRadius: Math.max(0, Number(e.target.value)) })}
                   onBlur={commitShape}
-                  className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
+                  className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
                 />
               </label>
             )}
@@ -344,7 +344,7 @@ export const PropertiesPanel: React.FC = () => {
               value={textData.text}
               onChange={(e) => updateTextLayer(activeLayer.id, { text: e.target.value })}
               placeholder="Layer text..."
-              className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright rounded-2xs text-xs focus:outline-none"
+              className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright rounded-2xs text-xs focus:outline-hidden"
             />
             <div className="flex items-center justify-between space-x-2">
               <label className="flex items-center space-x-1">
@@ -411,7 +411,7 @@ export const PropertiesPanel: React.FC = () => {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') setLayerPosition(activeLayer.id, posX, posY, true);
                   }}
-                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-none disabled:opacity-50"
+                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-hidden disabled:opacity-50"
                 />
               </label>
               <label className="flex items-center justify-between bg-pea-darkest border border-pea-border rounded-2xs px-1.5 py-0.5">
@@ -429,7 +429,7 @@ export const PropertiesPanel: React.FC = () => {
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') setLayerPosition(activeLayer.id, posX, posY, true);
                   }}
-                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-none disabled:opacity-50"
+                  className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-hidden disabled:opacity-50"
                 />
               </label>
             </div>

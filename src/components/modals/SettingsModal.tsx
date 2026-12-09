@@ -320,7 +320,7 @@ export const SettingsModal: React.FC = () => {
               aria-label="Undo steps"
               className="w-24 accent-pea-accent cursor-pointer"
             />
-            <span className="px-2 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-ui-xs text-pea-bright min-w-[2.5rem] text-center">
+            <span className="px-2 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-ui-xs text-pea-bright min-w-10 text-center">
               {settings.historySteps}
             </span>
           </div>
@@ -373,7 +373,7 @@ export const SettingsModal: React.FC = () => {
                   onClick={() => updateSetting({ autosaveIntervalMs: ms })}
                   className={`px-2 py-1 rounded-xs font-mono text-ui-xs transition-all duration-150 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     selected
-                      ? 'bg-pea-active text-pea-bright font-medium shadow-sm'
+                      ? 'bg-pea-active text-pea-bright font-medium shadow-xs'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/60'
                   }`}
                 >
@@ -396,7 +396,7 @@ export const SettingsModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
       onClick={() => openModal(null)}
       role="presentation"
     >
@@ -438,7 +438,7 @@ export const SettingsModal: React.FC = () => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search settings"
                 aria-label="Search settings"
-                className="w-full pl-8 pr-7 py-1.5 bg-pea-darkest border border-pea-border rounded-sm text-ui-xs text-pea-bright placeholder:text-pea-muted focus:outline-none focus:border-pea-accent transition-colors"
+                className="w-full pl-8 pr-7 py-1.5 bg-pea-darkest border border-pea-border rounded-sm text-ui-xs text-pea-bright placeholder:text-pea-muted focus:outline-hidden focus:border-pea-accent transition-colors"
               />
               {searchQuery && (
                 <button
@@ -497,7 +497,7 @@ export const SettingsModal: React.FC = () => {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
                     active
-                      ? 'bg-blue-900 text-white font-medium border border-blue-700'
+                      ? 'bg-pea-accent/35 text-white font-medium border border-pea-accent/60'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/70 border border-transparent'
                   }`}
                 >

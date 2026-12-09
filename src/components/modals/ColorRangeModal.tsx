@@ -241,7 +241,7 @@ export const ColorRangeModal: React.FC = () => {
             <select
               value={preset}
               onChange={(e) => handlePresetChange(e.target.value)}
-              className="flex-1 bg-pea-darkest border border-pea-border rounded px-2 py-1 text-pea-bright outline-none cursor-pointer text-xs"
+              className="flex-1 bg-pea-darkest border border-pea-border rounded px-2 py-1 text-pea-bright outline-hidden cursor-pointer text-xs"
             >
               <option value="sampled">Sampled colors</option>
               <option value="reds">Reds</option>
@@ -305,7 +305,7 @@ export const ColorRangeModal: React.FC = () => {
                 width={260}
                 height={160}
                 onClick={handlePreviewClick}
-                className="max-w-full max-h-full object-contain cursor-crosshair rounded-xs border border-pea-border/40 shadow-xs"
+                className="max-w-full max-h-full object-contain cursor-crosshair rounded-xs border border-pea-border/40 shadow-2xs"
                 title="Click anywhere to sample color"
               />
             </div>

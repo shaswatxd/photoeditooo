@@ -115,7 +115,7 @@ export const RecentFiles: React.FC = () => {
                 aria-label={`Open ${item.name}, edited ${timeAgo(item.savedAt)}`}
                 className="w-full text-left rounded-sm border border-pea-border bg-pea-dark overflow-hidden transition-[border-color,background-color,transform] duration-150 hover:border-pea-active hover:bg-pea-panel active:scale-[0.985] cursor-pointer disabled:cursor-wait disabled:opacity-70"
               >
-                <span className="block aspect-[4/3] bg-pea-darkest border-b border-pea-border overflow-hidden">
+                <span className="block aspect-4/3 bg-pea-darkest border-b border-pea-border overflow-hidden">
                   {item.thumbnail ? (
                     <img src={item.thumbnail} alt="" className="w-full h-full object-contain" draggable={false} />
                   ) : (

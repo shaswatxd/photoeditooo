@@ -145,7 +145,7 @@ export const ColorMatchLutModal: React.FC = () => {
       titleId="color-match-lut-title"
       title={
         <span className="inline-flex items-center gap-2">
-          <Film size={15} className="text-sky-400" aria-hidden="true" />
+          <Film size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Color Match & .cube LUT</span>
         </span>
       }

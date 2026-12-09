@@ -93,7 +93,7 @@ export const MobileBottomToolbar: React.FC = () => {
     <>
       <nav
         aria-label="Mobile toolbar"
-        className="md:hidden h-14 bg-pea-darker border-t border-pea-border flex items-center px-1.5 shrink-0 select-none z-40"
+        className="md:hidden h-16 bg-pea-darker border-t border-pea-border flex items-center px-1.5 shrink-0 select-none z-40"
       >
         <div className="flex-1 min-w-0 flex items-center gap-0.5 overflow-x-auto no-scrollbar">
           {PRIMARY_TOOLS.map((tool) => {
@@ -106,7 +106,7 @@ export const MobileBottomToolbar: React.FC = () => {
                 aria-label={tool.label}
                 aria-pressed={isActive}
                 title={tool.label}
-                className={`min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer touch-manipulation ${
+                className={`min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-transform transition-colors cursor-pointer touch-manipulation ${
                   isActive
                     ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
                     : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
@@ -125,7 +125,7 @@ export const MobileBottomToolbar: React.FC = () => {
             disabled={!canUndo}
             aria-label="Undo"
             title="Undo"
-            className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
+            className="min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-transform text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
           >
             <Undo2 size={18} />
           </button>
@@ -136,7 +136,7 @@ export const MobileBottomToolbar: React.FC = () => {
             disabled={!canRedo}
             aria-label="Redo"
             title="Redo"
-            className="min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
+            className="min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-transform text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright disabled:opacity-30 cursor-pointer touch-manipulation"
           >
             <Redo2 size={18} />
           </button>
@@ -147,7 +147,7 @@ export const MobileBottomToolbar: React.FC = () => {
             aria-label="More tools"
             aria-expanded={moreOpen}
             title="More tools"
-            className={`min-w-[44px] min-h-[44px] shrink-0 flex items-center justify-center rounded-sm transition-colors cursor-pointer touch-manipulation ${
+            className={`min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-transform transition-colors cursor-pointer touch-manipulation ${
               moreOpen
                 ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
                 : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
@@ -160,7 +160,7 @@ export const MobileBottomToolbar: React.FC = () => {
 
       {/* Bottom sheet with full tool list, ColorSwatches, and Quick Mask */}
       {moreOpen && (
-        <div className="fixed inset-0 z-[155] flex flex-col justify-end md:hidden">
+        <div className="fixed inset-0 z-155 flex flex-col justify-end md:hidden">
           <EscapeToCancel onEscape={() => setMoreOpen(false)} />
           <div
             onClick={() => setMoreOpen(false)}

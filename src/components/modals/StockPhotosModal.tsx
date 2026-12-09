@@ -574,19 +574,17 @@ export const StockPhotosModal: React.FC = () => {
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-pea-darker border border-pea-border rounded-[14px] shadow-modal flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden"
+        className="bg-pea-darker border border-pea-border rounded-sm shadow-modal flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-pea-border bg-pea-darker shrink-0">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-[10px] bg-[#243455] text-[#7aa7ff] flex items-center justify-center">
-              <ImageIcon size={15} />
-            </div>
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-pea-border bg-pea-darker shrink-0">
+          <div className="flex items-center space-x-2">
+            <ImageIcon size={15} className="text-pea-accent shrink-0" aria-hidden="true" />
             <div>
-              <h2 className="text-ui-lg font-semibold text-pea-bright">
+              <h2 className="text-xs font-semibold text-pea-bright">
                 Stock photos
               </h2>
-              <p className="text-ui-xs text-pea-text/70">
+              <p className="text-ui-xs text-pea-muted">
                 Search royalty-free photos. Open one as a project or add it as a layer.
               </p>
             </div>
@@ -595,9 +593,9 @@ export const StockPhotosModal: React.FC = () => {
             onClick={() => openModal(null)}
             title="Close (Esc)"
             aria-label="Close"
-            className="w-9 h-9 rounded-md flex items-center justify-center text-pea-muted hover:text-pea-bright hover:bg-pea-hover cursor-pointer transition-colors"
+            className="text-pea-text hover:text-pea-bright p-1 rounded-xs hover:bg-pea-panel cursor-pointer transition-colors"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
@@ -761,11 +759,11 @@ export const StockPhotosModal: React.FC = () => {
                       )}
 
                       {/* Desktop Hover Quick Action Bar */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
+                      <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-xs cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
                           <span>Open as project</span>
@@ -816,11 +814,11 @@ export const StockPhotosModal: React.FC = () => {
                           </div>
 
                           {/* Always-visible compact mobile buttons */}
-                          <div className="flex sm:hidden [@media(hover:none)]:!flex items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
+                          <div className="flex sm:hidden [@media(hover:none)]:flex! items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
                             <button
                               disabled={isLoading}
                               onClick={() => handleOpenAsProject(photo)}
-                              className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                              className="flex-1 py-1 px-1.5 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                             >
                               <Download size={10} />
                               <span>Open</span>

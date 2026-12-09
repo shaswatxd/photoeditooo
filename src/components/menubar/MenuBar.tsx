@@ -1515,7 +1515,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             aria-label="Toggle Layers & Panels"
             className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-ui-xs cursor-pointer transition-colors ${
               store.isSidebarOpen
-                ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-xs'
+                ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-2xs'
                 : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
             }`}
           >
