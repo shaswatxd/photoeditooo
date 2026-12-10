@@ -14,9 +14,9 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | :--- | :--- | :--- |
 | Layers and compositing | Raster, text, vector shape, adjustment, and nested group layers; 16 blend modes; opacity and fill opacity; layer masks, clipping masks, and group compositing; 6 layer styles | Vector masks, smart objects, WebGL/WebGPU compositing |
 | Selection | Marquee, polygon lasso, magic wand, quick selection, color range, on-device Select Subject and Remove Background, Select and Mask, saved selections, quick mask | Cloud generative fill or object inpainting |
-| Painting and retouching | Brush (pressure dynamics and spacing), eraser, clone stamp, spot healing, patch, dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Custom brush preset import (.abr), puppet warp |
+| Painting and retouching | Brush (pressure dynamics and spacing), eraser, clone stamp, spot healing, patch, remove object (on-device texture fill), dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Custom brush preset import (.abr), puppet warp |
 | Filters and color | Web Worker filter gallery (12 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Non-destructive RAW (.cr2/.nef/.dng) decoding |
-| Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths | Boolean path operations |
+| Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths, boolean path operations | Editable line and custom shapes |
 | Workspace | Multi-document tabs, copy-on-write undo history, rulers, guides, snapping, command palette, IndexedDB autosave and crash recovery, responsive mobile layout | Custom dockable panel layouts |
 
 ## Supported file formats
@@ -26,7 +26,7 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | PNG | Supported | Supported (with alpha) |
 | JPEG | Supported | Supported (quality, matte) |
 | WebP | Supported | Supported (quality) |
-| PSD | Supported (layers, groups, masks, clipping, editable text, adjustment layers) | Supported (layers, groups, masks, clipping, adjustment layers) |
+| PSD | Supported (layers, groups, masks, clipping, editable text, adjustment layers) | Supported (layers, groups, masks, clipping, editable text, layer effects, adjustment layers) |
 | SVG | Supported (rasterized on import) | Supported (vector shapes and text, embedded raster layers) |
 | TIFF | Not supported | Supported (baseline RGBA, 300 DPI) |
 | PDF | Not supported | Supported (single-page flattened image) |
@@ -76,12 +76,11 @@ docs/              Architecture, PSD compatibility, performance, testing, roadma
 
 ## Known limitations
 
-- Active and named selections are saved inside `.photoeditooo` files (format 1.5). Uploaded fonts stay on the device and are not embedded in project files.
-- Adjustment layers recompute on composite and have no tile cache; large documents (8K+) at high zoom are CPU-bound in Canvas 2D.
-- PSD import/export does not preserve layer effects, vector masks, smart objects, or ICC color profiles; unsupported items produce warnings.
-- Text layers imported from PSD use browser font metrics and line breaking rather than original desktop layout engines; PSD export writes text as rasterized pixels.
-- Vector shapes are editable for rectangles and ellipses; lines and custom shapes rasterize on commit, and boolean path operations are not implemented.
-- Free transform supports scale, rotation, and flip only (no perspective or mesh warp).
+- Active and named selections are saved inside `.photoeditooo` files (format 1.5). Uploaded fonts used by text layers are embedded in project files.
+- Compositing is Canvas 2D on the CPU; large documents (8K+) can be slow.
+- PSD import does not read layer effects. Neither direction preserves vector masks, smart objects, or ICC color profiles; unsupported items produce warnings.
+- Text layers imported from PSD use browser font metrics and line breaking rather than original desktop layout engines; PSD export writes straight text as editable type and warped or curved text as pixels.
+- Vector shapes are editable for rectangles and ellipses; lines and custom shapes rasterize on commit.
 - Remote URL import via `/api/proxy` is subject to the host's response limits (4.3 MB on Vercel serverless deployments).
 
 ## Privacy
