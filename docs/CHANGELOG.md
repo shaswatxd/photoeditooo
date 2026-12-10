@@ -5,6 +5,12 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Photos
+
+- Start-screen templates are built from real CC0 photos.
+- The built-in stock library is now 30 CC0 or public-domain photographs, three per category, replacing the generated gradient art. Sources are in `public/stock/CREDITS.md`.
+- The stock photo list loads the next page by itself as you scroll.
+
 ### PSD export
 
 - Text layers export as editable Photoshop text; warped and curved text stays pixels, with a warning.
