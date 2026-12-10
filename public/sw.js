@@ -41,7 +41,8 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/models/') ||
     url.pathname.startsWith('/mediapipe/') ||
-    url.pathname.startsWith('/data/')
+    url.pathname.startsWith('/data/') ||
+    url.pathname.startsWith('/templates/')
   ) {
     const cacheName =
       url.pathname.startsWith('/models/') || url.pathname.startsWith('/mediapipe/')
