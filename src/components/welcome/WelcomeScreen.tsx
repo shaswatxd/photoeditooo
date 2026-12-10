@@ -5,9 +5,10 @@ import { RecentFiles } from './RecentFiles';
 import {
   READY_TEMPLATES,
   ReadyTemplate,
-  clearTemplateThumbnailCache,
   renderTemplateThumbnailDataUrl,
+  loadTemplateAssets,
 } from '../../core/templates';
+import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
@@ -87,24 +88,16 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   }, []);
 
   useEffect(() => {
-    const buildThumbs = () => {
-      const next: Record<string, string> = {};
-      for (const tpl of READY_TEMPLATES) {
-        const url = renderTemplateThumbnailDataUrl(tpl);
-        if (url) next[tpl.id] = url;
-      }
-      setTemplateThumbs(next);
-    };
-
-    buildThumbs();
-
     let cancelled = false;
-    if (typeof document !== 'undefined' && document.fonts && document.fonts.status !== 'loaded') {
-      void document.fonts.ready.then(() => {
-        if (cancelled) return;
-        clearTemplateThumbnailCache();
-        buildThumbs();
-      });
+    // Each preview appears as soon as its own photo and the fonts are ready.
+    for (const tpl of READY_TEMPLATES) {
+      void loadTemplateAssets(tpl)
+        .catch(() => undefined)
+        .then(() => {
+          if (cancelled) return;
+          const url = renderTemplateThumbnailDataUrl(tpl);
+          if (url) setTemplateThumbs((prev) => ({ ...prev, [tpl.id]: url }));
+        });
     }
     return () => {
       cancelled = true;
@@ -145,7 +138,13 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   };
 
   const handleTemplateSelect = (tpl: ReadyTemplate) => {
-    const doLoad = () => {
+    const doLoad = async () => {
+      try {
+        await loadTemplateAssets(tpl);
+      } catch {
+        notify('The template photo could not be loaded. Check your connection and try again.', 'warn');
+        return;
+      }
       initDocument({
         name: tpl.name.toLowerCase().replace(/[\s/()"]+/g, '-').replace(/-+$/, ''),
         width: tpl.width,
@@ -367,46 +366,42 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
               Ready-made layouts with editable text and layered backgrounds.
             </p>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {/* Rows of equal height: each tile is as wide as its template's shape. */}
+          <div className="flex flex-wrap items-start gap-x-4 gap-y-6">
             {READY_TEMPLATES.map((tpl) => {
               const thumbUrl = templateThumbs[tpl.id];
+              const ratio = tpl.width / tpl.height;
               return (
                 <button
                   key={tpl.id}
                   type="button"
                   onClick={() => handleTemplateSelect(tpl)}
-                  className="group/tpl flex flex-col overflow-hidden rounded-md border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform] duration-200 hover:bg-pea-panel hover:border-pea-active active:scale-[0.99] cursor-pointer"
+                  style={{ flex: `${ratio} 1 ${Math.round(ratio * 150)}px`, maxWidth: Math.round(ratio * 340) }}
+                  className="group/tpl flex flex-col gap-2.5 min-w-0 text-left cursor-pointer"
                 >
-                  <div
-                    className="h-40 w-full flex items-center justify-center p-3.5 bg-pea-darkest border-b border-pea-border/70 overflow-hidden"
-                    style={{
-                      backgroundImage: 'radial-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1px)',
-                      backgroundSize: '14px 14px',
-                    }}
+                  <span
+                    className="relative block w-full overflow-hidden rounded-md"
+                    style={{ aspectRatio: `${tpl.width} / ${tpl.height}`, backgroundColor: tpl.tone }}
                   >
-                    {thumbUrl ? (
+                    {thumbUrl && (
                       <img
                         src={thumbUrl}
-                        alt={`${tpl.name} preview`}
+                        alt=""
                         draggable={false}
-                        className="max-w-full max-h-full w-auto h-auto object-contain rounded-[2px] border border-white/12 shadow-[0_6px_18px_rgba(0,0,0,0.45)] transition-transform duration-200 group-hover/tpl:scale-[1.02]"
-                      />
-                    ) : (
-                      <div
-                        className="w-full h-full rounded-[2px] border border-white/10"
-                        style={{ background: tpl.previewGradient }}
+                        className="absolute inset-0 w-full h-full object-cover"
                       />
                     )}
-                  </div>
-                  <div className="px-3.5 py-2.5 flex items-center justify-between gap-2">
-                    <div className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-sm font-medium text-pea-bright leading-snug truncate">{tpl.name}</span>
-                      <span className="text-ui-xs text-pea-muted tabular-nums">
-                        {tpl.width} × {tpl.height} px · {tpl.previewBadge}
-                      </span>
-                    </div>
-                    <span className="text-ui-xs text-pea-muted shrink-0">{tpl.category}</span>
-                  </div>
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/tpl:ring-2 group-hover/tpl:ring-pea-accent"
+                    />
+                  </span>
+                  <span className="flex flex-col gap-0.5 min-w-0">
+                    <span className="text-sm font-medium text-pea-bright leading-snug truncate">{tpl.name}</span>
+                    <span className="text-ui-xs text-pea-muted tabular-nums truncate">
+                      {tpl.width} × {tpl.height} px
+                    </span>
+                  </span>
                 </button>
               );
             })}
