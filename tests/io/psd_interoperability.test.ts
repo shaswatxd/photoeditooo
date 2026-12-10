@@ -237,7 +237,7 @@ describe('Phase 5: PSD Import/Export Interoperability', () => {
     expect(parsed.layers[1].maskCanvas).not.toBeNull();
   });
 
-  it('reports adjustment and styled layers that cannot be represented in PSD', () => {
+  it('reports adjustment layers and writes layer styles without a warning', () => {
     const adjustment = new Layer({
       name: 'Levels 1',
       width: 32,
@@ -250,9 +250,8 @@ describe('Phase 5: PSD Import/Export Interoperability', () => {
 
     const { warnings } = PsdHandler.exportToBlob(32, 32, [styled, adjustment]);
 
-    expect(warnings.length).toBe(2);
+    expect(warnings.length).toBe(1);
     expect(warnings[0]).toContain('adjustment layer');
-    expect(warnings[1]).toContain('layer styles');
   });
 
   it('fills outside a sub-region PSD mask using defaultColor (255 vs 0)', async () => {

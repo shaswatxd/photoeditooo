@@ -5,6 +5,12 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### PSD export
+
+- Text layers export as editable Photoshop text; warped and curved text stays pixels, with a warning.
+- Layer styles export as live Photoshop layer effects.
+- Fixed: smart filters were reported as baked into the PSD but the unfiltered pixels were written.
+
 ### Added (since the previous unreleased batch)
 
 - **Pro Preferences & UI/UX polish:** Redesigned Settings (`SettingsModal`) into a clean Preferences dialog with live cross-section search, grouped cards with icon badges, segmented interval pills (`10s`–`60s`), a live History memory budget meter, privacy guarantees grid, and `EscapeToCancel`. Added smooth entrance animations (`modal-enter`, `backdrop-enter`, `sheet-enter` with `prefers-reduced-motion` support) and refined range slider styling across modals and panels.
