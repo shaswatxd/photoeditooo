@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropAroundHole, holeFingerprint, modelMask } from '../../src/core/ai/AiInpaint';
+import { cropAroundHole, fillColorShift, holeFingerprint, modelMask } from '../../src/core/ai/AiInpaint';
 
 function holeAt(width: number, height: number, x0: number, y0: number, size: number): Uint8Array {
   const hole = new Uint8Array(width * height);
@@ -29,5 +29,25 @@ describe('AI inpaint preparation', () => {
     expect(holeFingerprint(data, hole)).toBe(before);
     data[5 * 4] = 9;
     expect(holeFingerprint(data, hole)).not.toBe(before);
+  });
+
+  it('shifts the fill colour to match the photo around the hole', () => {
+    const w = 20, h = 20;
+    const hole = holeAt(w, h, 8, 8, 4);
+    const original = new Uint8ClampedArray(w * h * 4).fill(100);
+    const fill = new Uint8ClampedArray(w * h * 4).fill(90);
+    expect(fillColorShift(original, fill, hole, w, h)).toEqual([10, 10, 10]);
+    // Only the ring counts: far pixels and the hole itself are ignored.
+    original.fill(0, 0, 4);
+    original.fill(255, (9 * w + 9) * 4, (9 * w + 9) * 4 + 4);
+    expect(fillColorShift(original, fill, hole, w, h)).toEqual([10, 10, 10]);
+  });
+
+  it('limits the colour shift and leaves a hole with no ring alone', () => {
+    const w = 10, h = 10;
+    const original = new Uint8ClampedArray(w * h * 4).fill(250);
+    const fill = new Uint8ClampedArray(w * h * 4).fill(0);
+    expect(fillColorShift(original, fill, holeAt(w, h, 4, 4, 2), w, h)).toEqual([40, 40, 40]);
+    expect(fillColorShift(original, fill, new Uint8Array(w * h).fill(1), w, h)).toEqual([0, 0, 0]);
   });
 });

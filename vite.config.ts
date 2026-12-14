@@ -18,6 +18,8 @@ const devImageRelay = (): Plugin => ({
 export default defineConfig({
   base: './',
   plugins: [react(), devImageRelay()],
+  // Prebundled up front: found later, it makes `vite dev` reload the page mid-task.
+  optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   build: {
     chunkSizeWarningLimit: 650,
     rollupOptions: {

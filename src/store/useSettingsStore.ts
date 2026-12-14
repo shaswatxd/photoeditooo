@@ -12,6 +12,8 @@ export interface SettingsValues {
   useWorkerForFilters: boolean;
   /** Opt in to the 16 MB multiclass segmentation model instead of the lightweight default. */
   highQualitySegmentation: boolean;
+  /** Remove object fills with the AI model straight away instead of texture fill. */
+  aiRemoveObject: boolean;
   /** Workspace toggles are remembered per device. */
   rulerVisible: boolean;
   gridVisible: boolean;
@@ -24,6 +26,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   historySteps: 25,
   useWorkerForFilters: true,
   highQualitySegmentation: false,
+  aiRemoveObject: false,
   rulerVisible: false,
   gridVisible: false,
   snapToGuides: true,
@@ -52,6 +55,7 @@ export function sanitizeSettings(input: Partial<SettingsValues> | undefined): Se
       : DEFAULT_SETTINGS.historySteps,
     useWorkerForFilters: Boolean(merged.useWorkerForFilters),
     highQualitySegmentation: Boolean(merged.highQualitySegmentation),
+    aiRemoveObject: Boolean(merged.aiRemoveObject),
     rulerVisible: Boolean(merged.rulerVisible),
     gridVisible: Boolean(merged.gridVisible),
     snapToGuides: Boolean(merged.snapToGuides),
@@ -106,6 +110,7 @@ export const useSettingsStore = create<SettingsStore>()(
         historySteps: state.historySteps,
         useWorkerForFilters: state.useWorkerForFilters,
         highQualitySegmentation: state.highQualitySegmentation,
+        aiRemoveObject: state.aiRemoveObject,
         rulerVisible: state.rulerVisible,
         gridVisible: state.gridVisible,
         snapToGuides: state.snapToGuides,
