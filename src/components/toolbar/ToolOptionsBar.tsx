@@ -36,6 +36,9 @@ import {
   Redo2,
 } from 'lucide-react';
 import { notify } from '../common/ToastContainer';
+import { useSettingsStore } from '../../store/useSettingsStore';
+import { isAiInpaintWarm } from '../../core/ai/AiInpaint';
+import { retryRemovalWithAiNotified } from './aiRemoval';
 import { BlendMode, SelectionMode, ToolOptions, ToolType } from '../../types/editor';
 import { TOOL_INFO } from '../../config/toolInfo';
 import { safeHexColor } from '../../utils/canvasHelper';
@@ -55,28 +58,35 @@ const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: R
 ];
 
 const RemoveObjectOptions: React.FC = () => {
-  const { lastRemoval, aiBusy, activeLayerId, retryRemovalWithAi } = useEditorStore();
+  const { lastRemoval, aiBusy, activeLayerId } = useEditorStore();
+  const aiAlways = useSettingsStore((s) => s.aiRemoveObject);
+  const updateSettings = useSettingsStore((s) => s.update);
   const ready = !!lastRemoval && lastRemoval.layerId === activeLayerId && !aiBusy;
-  const retry = async () => {
-    try {
-      if (!(await retryRemovalWithAi())) {
-        notify('The layer changed since that removal. Draw around the object again.', 'warn');
-      }
-    } catch {
-      notify('The AI fill could not run. Check your connection and try again.', 'warn');
-    }
-  };
+  const size = isAiInpaintWarm() ? '' : ' (35 MB first time)';
   return (
     <div className="flex items-center space-x-3">
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={() => void retry()}
-        title="Redo the last removal with AI. The first use downloads about 35 MB. Your photo stays on this device."
-        className="px-2.5 py-0.5 border border-pea-border bg-pea-darkest text-pea-bright text-xs hover:bg-pea-hover disabled:opacity-40 disabled:cursor-default cursor-pointer"
+      <label
+        className="flex items-center gap-1.5 text-xs text-pea-text cursor-pointer"
+        title="Fill with AI every time you draw around something. The first use downloads about 35 MB. Your photo stays on this device."
       >
-        Try with AI (35 MB first time)
-      </button>
+        <input
+          type="checkbox"
+          checked={aiAlways}
+          onChange={(e) => updateSettings({ aiRemoveObject: e.target.checked })}
+        />
+        Use AI every time
+      </label>
+      {!aiAlways && (
+        <button
+          type="button"
+          disabled={!ready}
+          onClick={() => void retryRemovalWithAiNotified()}
+          title="Redo the last removal with AI. The first use downloads about 35 MB. Your photo stays on this device."
+          className="px-2.5 py-0.5 border border-pea-border bg-pea-darkest text-pea-bright text-xs hover:bg-pea-hover disabled:opacity-40 disabled:cursor-default cursor-pointer"
+        >
+          Try with AI{size}
+        </button>
+      )}
       <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
         Draw around something to remove it.
       </span>

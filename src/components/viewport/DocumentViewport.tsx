@@ -18,6 +18,8 @@ import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { runWithProgress } from '../../store/useProgressStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
+import { retryRemovalWithAiNotified } from '../toolbar/aiRemoval';
 import { magicErase } from '../../core/tools/magicErase';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
 import { isConvexQuad, type Quad } from '../../core/transform/perspective';
@@ -1536,13 +1538,19 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'remove-object' && lassoPoints.length >= 3) {
       const points = lassoPoints;
       setLassoPoints([]);
-      void runWithProgress(
-        { label: 'Remove object', detail: 'Finding matching texture…', percent: 25, completeDetail: 'Object removed' },
-        async ({ reportAndYield }) => {
-          await reportAndYield(40, 'Filling the area…');
-          if (!store.removeObjectArea(points)) showToast('Nothing was removed. Draw the loop over this layer.');
-        }
-      );
+      void (async () => {
+        const removed = await runWithProgress(
+          { label: 'Remove object', detail: 'Finding matching texture…', percent: 25, completeDetail: 'Object removed' },
+          async ({ reportAndYield }) => {
+            await reportAndYield(40, 'Filling the area…');
+            const ok = store.removeObjectArea(points);
+            if (!ok) showToast('Nothing was removed. Draw the loop over this layer.');
+            return ok;
+          }
+        );
+        // With "Use AI" on, the texture fill is only a quick preview: AI redoes it at once.
+        if (removed && useSettingsStore.getState().aiRemoveObject) await retryRemovalWithAiNotified();
+      })();
     } else if (store.activeTool === 'remove-object') {
       setLassoPoints([]);
     } else if (store.activeTool === 'lasso' && (store.toolOptions.lassoMode ?? 'freehand') !== 'polygonal' && lassoPoints.length >= 3) {
