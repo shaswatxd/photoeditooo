@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode, LayerColorLabel } from '../../types/editor';
 import { Layer } from '../../core/Layer';
@@ -177,6 +177,34 @@ export const LayersPanel: React.FC = () => {
 
   // Reversed for top-down layer stack display (top layer at top of UI list)
   const displayLayers = [...layers].reverse();
+
+  // Rows of deleted layers stay a moment to fade out instead of vanishing.
+  // Not when the whole list changes (another document, a merge of many).
+  const docId = useEditorStore((state) => state.document.id);
+  const [ghosts, setGhosts] = useState<{ layer: Layer; index: number }[]>([]);
+  const lastRowsRef = useRef<{ docId: string; rows: Layer[] }>({ docId, rows: displayLayers });
+  const ghostTimersRef = useRef<number[]>([]);
+  useEffect(() => {
+    const last = lastRowsRef.current;
+    const rows = [...layers].reverse();
+    lastRowsRef.current = { docId, rows };
+    if (last.docId !== docId) return;
+    const ids = new Set(rows.map((l) => l.id));
+    const gone = last.rows.map((layer, index) => ({ layer, index })).filter((r) => !ids.has(r.layer.id));
+    if (gone.length === 0 || gone.length > 6) return;
+    setGhosts((g) => [...g, ...gone]);
+    ghostTimersRef.current.push(
+      window.setTimeout(() => setGhosts((g) => g.filter((x) => !gone.includes(x))), 200)
+    );
+  }, [layers, docId]);
+  useEffect(() => () => ghostTimersRef.current.forEach((t) => window.clearTimeout(t)), []);
+
+  const rowsWithGhosts: { layer: Layer; ghost: boolean }[] = [];
+  displayLayers.forEach((layer, i) => {
+    for (const g of ghosts) if (g.index === i) rowsWithGhosts.push({ layer: g.layer, ghost: true });
+    rowsWithGhosts.push({ layer, ghost: false });
+  });
+  for (const g of ghosts) if (g.index >= displayLayers.length) rowsWithGhosts.push({ layer: g.layer, ghost: true });
 
   const moveLayerUp = () => {
     if (activeIndex < layers.length - 1) {
@@ -614,7 +642,19 @@ export const LayersPanel: React.FC = () => {
             <div className="text-ui-xs">Create a new project or open a file</div>
           </div>
         )}
-        {displayLayers.map((layer) => {
+        {rowsWithGhosts.map(({ layer, ghost }) => {
+          if (ghost) {
+            return (
+              <div
+                key={`gone-${layer.id}`}
+                aria-hidden="true"
+                className="animate-row-out flex items-center gap-2 px-2 py-2 sm:py-1.5 pointer-events-none overflow-hidden text-pea-text"
+              >
+                {layer.type !== 'group' && <LayerThumbnail layer={layer} />}
+                <span className="truncate text-xs">{layer.name}</span>
+              </div>
+            );
+          }
           const isActive = layer.id === activeLayerId;
           const isSelected = selectedLayerIds.includes(layer.id);
           const colorBorder = COLOR_LABEL_BORDER[layer.colorLabel || 'none'];

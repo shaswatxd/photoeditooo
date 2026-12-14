@@ -786,7 +786,28 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   animation: row-in 200ms var(--ease-out) both;
 }
 
+/* A deleted layer's row fades and folds away (kept on screen for 200 ms). */
+@keyframes row-out {
+  from {
+    opacity: 1;
+    max-height: 40px;
+  }
+  to {
+    opacity: 0;
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
+.animate-row-out {
+  animation: row-out 190ms ease-in both;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-row-out {
+    display: none;
+  }
   .animate-row-in,
   .animate-welcome-in,
   .animate-menu-pop,

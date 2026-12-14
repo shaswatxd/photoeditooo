@@ -131,3 +131,39 @@ export function wheelZoomFactor(deltaY: number, deltaMode = 0): number {
   const px = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY;
   return Math.exp(-Math.max(-300, Math.min(300, px)) * 0.0013);
 }
+
+/** Windows that preview on the photo (they open as a bottom sheet on phones). */
+const PREVIEW_SHEETS = new Set(['adjustments', 'looks', 'color-grading', 'levels', 'curves']);
+let beforeSheet: { zoom: number; pan: Point } | null = null;
+
+/**
+ * On phones a preview sheet covers the lower half of the screen, where the
+ * photo sits. While one is open, the photo is fitted into the space above it;
+ * when it closes, the view goes back to where it was.
+ */
+export function followPreviewSheet(modal: string | null): void {
+  if (typeof window === 'undefined') return;
+  const narrow = window.innerWidth < 768;
+  const open = !!modal && PREVIEW_SHEETS.has(modal) && narrow;
+  const st = useEditorStore.getState();
+  if (open && !beforeSheet && st.document.width && st.document.height) {
+    const rect = viewport?.getBoundingClientRect();
+    if (!rect) return;
+    // The sheet's top edge (it is at most half the screen tall), in view coordinates.
+    const free = window.innerHeight * 0.5 - rect.top;
+    const pad = 8;
+    if (free < 80) return;
+    beforeSheet = { zoom: st.zoom, pan: st.pan };
+    const zoom = clampZoom(
+      Math.min((rect.width - pad * 2) / st.document.width, (free - pad * 2) / st.document.height)
+    );
+    animate(zoom, {
+      x: (rect.width - st.document.width * zoom) / 2,
+      y: (free - st.document.height * zoom) / 2,
+    });
+  } else if (!open && beforeSheet) {
+    const back = beforeSheet;
+    beforeSheet = null;
+    animate(back.zoom, back.pan);
+  }
+}

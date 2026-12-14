@@ -59,6 +59,7 @@ import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
 import { isUnloadPromptSuppressed } from './utils/staleBuild';
 import { fitView, zoomViewBy } from './components/viewport/viewAnimation';
+import { startFirstTimeTips } from './components/common/firstTimeTips';
 
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
@@ -179,6 +180,9 @@ export const App: React.FC = () => {
   useEffect(() => {
     registerPwaFileLaunchConsumer((file) => processFileRef.current?.(file));
   }, []);
+
+  // One-time hints about easy-to-miss tool options.
+  useEffect(() => startFirstTimeTips(), []);
 
   const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
