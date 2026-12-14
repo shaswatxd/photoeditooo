@@ -35,7 +35,7 @@ import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
 import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
-import { fitView, registerViewport, stopViewAnimation, targetViewZoom, wheelZoomFactor, zoomViewAt, zoomViewBy, zoomViewTo } from './viewAnimation';
+import { fitView, followPreviewSheet, registerViewport, stopViewAnimation, targetViewZoom, wheelZoomFactor, zoomViewAt, zoomViewBy, zoomViewTo } from './viewAnimation';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
@@ -170,6 +170,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     registerViewport(containerRef.current);
     return () => registerViewport(null);
   }, []);
+
+  // Phones: move the photo above a live-preview sheet while it is open.
+  const modalOpen = useEditorStore((state) => state.modalOpen);
+  useEffect(() => {
+    followPreviewSheet(modalOpen);
+  }, [modalOpen]);
 
   // Auto-fit document on screen when document changes or loads
   const lastFittedDocIdRef = useRef<string | null>(null);
