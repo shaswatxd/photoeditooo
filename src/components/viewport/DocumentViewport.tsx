@@ -166,10 +166,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   };
 
   // Zoom controls elsewhere (menus, keys, status bar) zoom around this view's middle.
+  // The view only exists once a photo is open, so register it again then.
   useEffect(() => {
     registerViewport(containerRef.current);
     return () => registerViewport(null);
-  }, []);
+  }, [store.hasDocument, store.isWelcomeScreen]);
 
   // Phones: move the photo above a live-preview sheet while it is open.
   const modalOpen = useEditorStore((state) => state.modalOpen);

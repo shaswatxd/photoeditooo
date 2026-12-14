@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ToolType } from '../../types/editor';
 import { TOOL_INFO } from '../../config/toolInfo';
@@ -7,7 +7,7 @@ import { ColorSwatches } from './ColorSwatches';
 import { EscapeToCancel } from '../common/EscapeToCancel';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import {
-  useToolItems,
+  getAllToolItems,
   isToolItemActive,
   resolveToolSelection,
 } from './toolDefinitions';
@@ -69,7 +69,8 @@ export const MobileBottomToolbar: React.FC = () => {
   const canRemoveBg = hasDocument && canMutateRasterLayerForAi(activeLayer);
 
   const [moreOpen, setMoreOpen] = useState(false);
-  const allTools = useToolItems(18);
+  // Every tool on its own, as the sheet has no group menu (see getAllToolItems).
+  const allTools = useMemo(() => getAllToolItems(18), []);
 
   const canUndo = hasDocument && history.canUndo();
   const canRedo = hasDocument && history.canRedo();
@@ -229,12 +230,15 @@ export const MobileBottomToolbar: React.FC = () => {
 
             <div className="p-3 overflow-y-auto grid grid-cols-3 gap-2">
               {allTools.map((t) => {
-                const isActive = isToolItemActive(t.id, activeTool);
+                const isActive = activeTool === t.id;
                 return (
                   <button
                     key={t.id}
                     type="button"
-                    onClick={() => handleSelectTool(t.id)}
+                    onClick={() => {
+                      setActiveTool(t.id);
+                      setMoreOpen(false);
+                    }}
                     aria-label={t.label}
                     aria-pressed={isActive}
                     className={`min-h-[48px] px-2.5 py-2 rounded-md border flex items-center gap-2 text-left text-xs transition-colors cursor-pointer touch-manipulation ${
@@ -244,7 +248,7 @@ export const MobileBottomToolbar: React.FC = () => {
                     }`}
                   >
                     <span className="shrink-0">{t.icon}</span>
-                    <span className="truncate">{t.label.replace(/ Tool$/, '')}</span>
+                    <span className="line-clamp-2 leading-tight">{t.label.replace(/ Tool$/, '')}</span>
                   </button>
                 );
               })}
