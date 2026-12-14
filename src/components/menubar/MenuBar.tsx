@@ -13,6 +13,7 @@ import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { Layers, Settings, Search } from 'lucide-react';
+import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -1252,25 +1253,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Zoom in',
       shortcut: 'Ctrl +',
-      onClick: () => store.setZoom(store.zoom * 1.25),
+      onClick: () => zoomViewBy(1.25),
     },
     {
       label: 'Zoom out',
       shortcut: 'Ctrl -',
-      onClick: () => store.setZoom(store.zoom / 1.25),
+      onClick: () => zoomViewBy(1 / 1.25),
     },
     {
       label: 'Fit on screen',
       shortcut: 'Ctrl 0',
-      onClick: () => store.fitToScreen(),
+      onClick: () => fitView(),
     },
     {
       label: 'Actual size (100%)',
       shortcut: 'Ctrl 1',
-      onClick: () => {
-        store.setZoom(1.0);
-        store.setPan({ x: 0, y: 0 });
-      },
+      onClick: () => zoomViewTo(1),
     },
     { divider: true },
     {
@@ -1330,10 +1328,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { divider: true },
     {
       label: 'Reset panels',
-      onClick: () => {
-        store.setZoom(1.0);
-        store.setPan({ x: 40, y: 30 });
-      },
+      onClick: () => fitView(),
     },
   ];
 
@@ -1409,10 +1404,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { divider: true },
 
     // 4. View & Navigation
-    { label: 'Zoom in', shortcut: 'Ctrl +', onClick: () => store.setZoom(store.zoom * 1.25) },
-    { label: 'Zoom out', shortcut: 'Ctrl -', onClick: () => store.setZoom(store.zoom / 1.25) },
-    { label: 'Fit on screen', shortcut: 'Ctrl 0', onClick: () => store.fitToScreen() },
-    { label: 'Actual size (100%)', shortcut: 'Ctrl 1', onClick: () => { store.setZoom(1.0); store.setPan({ x: 0, y: 0 }); } },
+    { label: 'Zoom in', shortcut: 'Ctrl +', onClick: () => zoomViewBy(1.25) },
+    { label: 'Zoom out', shortcut: 'Ctrl -', onClick: () => zoomViewBy(1 / 1.25) },
+    { label: 'Fit on screen', shortcut: 'Ctrl 0', onClick: () => fitView() },
+    { label: 'Actual size (100%)', shortcut: 'Ctrl 1', onClick: () => zoomViewTo(1) },
     { label: store.rulerVisible ? 'Hide rulers' : 'Show rulers', onClick: () => store.toggleRuler() },
     { label: store.gridVisible ? 'Hide grid' : 'Show grid', onClick: () => store.toggleGrid() },
     { label: 'Snap to guides', checked: store.snapToGuides, onClick: () => store.setSnapToGuides(!store.snapToGuides) },
@@ -1420,7 +1415,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { divider: true },
 
     // 5. Workspace
-    { label: 'Reset panels', onClick: () => { store.setZoom(1.0); store.setPan({ x: 40, y: 30 }); } },
+    { label: 'Reset panels', onClick: () => fitView() },
     { divider: true },
 
     // 6. System / App

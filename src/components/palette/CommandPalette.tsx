@@ -7,6 +7,7 @@ import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { autoEnhance } from '../../core/filters/autoEnhance';
 import { limitToSelection } from '../../core/filters/limitToSelection';
+import { fitView, zoomViewTo } from '../viewport/viewAnimation';
 
 interface PaletteCommand {
   id: string;
@@ -233,8 +234,8 @@ export const CommandPalette: React.FC = () => {
     { id: 'layer-viacut', title: 'New layer from cut selection', category: 'Layers', shortcut: 'Ctrl+Shift+J', action: () => store.layerViaCut() },
 
     // View
-    { id: 'view-fit', title: 'Fit on screen', category: 'View', shortcut: 'Ctrl+0', action: () => store.fitToScreen() },
-    { id: 'view-100', title: 'Actual size (100%)', category: 'View', shortcut: 'Ctrl+1', action: () => store.setZoom(1.0) },
+    { id: 'view-fit', title: 'Fit on screen', category: 'View', shortcut: 'Ctrl+0', action: () => fitView() },
+    { id: 'view-100', title: 'Actual size (100%)', category: 'View', shortcut: 'Ctrl+1', action: () => zoomViewTo(1) },
 
     // Image & layer structure — kept here so every command is reachable on touch
     { id: 'image-size', title: 'Image size…', category: 'Image & Filters', action: () => store.openModal('image-size') },

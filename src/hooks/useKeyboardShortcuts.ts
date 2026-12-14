@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 import { Adjustments } from '../core/filters/Adjustments';
 import { notify } from '../components/common/ToastContainer';
+import { fitView, zoomViewBy, zoomViewTo } from '../components/viewport/viewAnimation';
 
 export interface FileCommands {
   save: () => void;
@@ -144,8 +145,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       // Actual Pixels (Ctrl+1)
       if (isCtrl && e.key === '1') {
         e.preventDefault();
-        store.setZoom(1);
-        store.setPan({ x: 0, y: 0 });
+        zoomViewTo(1);
         return;
       }
 
@@ -402,17 +402,17 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       // Zoom In / Out / Reset
       if (isCtrl && (e.key === '=' || e.key === '+')) {
         e.preventDefault();
-        store.setZoom(store.zoom * 1.2);
+        zoomViewBy(1.25);
         return;
       }
       if (isCtrl && (e.key === '-' || e.key === '_')) {
         e.preventDefault();
-        store.setZoom(store.zoom / 1.2);
+        zoomViewBy(1 / 1.25);
         return;
       }
       if (isCtrl && e.key === '0') {
         e.preventDefault();
-        store.fitToScreen();
+        fitView();
         return;
       }
 
