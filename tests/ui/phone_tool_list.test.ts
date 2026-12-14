@@ -7,7 +7,21 @@ describe('phone tool list', () => {
   const ids = items.map((t) => t.id);
 
   it('lists the tools that hide inside dock groups', () => {
-    for (const id of ['remove-object', 'patch', 'marquee-ellipse', 'quick-selection', 'magic-eraser', 'burn', 'sponge', 'sharpen', 'smudge', 'paint-bucket', 'shape-ellipse', 'shape-line', 'shape-custom'] as const) {
+    for (const id of [
+      'remove-object',
+      'patch',
+      'marquee-ellipse',
+      'quick-selection',
+      'magic-eraser',
+      'burn',
+      'sponge',
+      'sharpen',
+      'smudge',
+      'paint-bucket',
+      'shape-ellipse',
+      'shape-line',
+      'shape-custom',
+    ] as const) {
       expect(ids).toContain(id);
     }
   });

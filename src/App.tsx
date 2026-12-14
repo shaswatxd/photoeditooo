@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
@@ -11,27 +11,27 @@ import { ConfirmDiscardModal } from './components/modals/ConfirmDiscardModal';
 import { PromptModal } from './components/modals/PromptModal';
 import { NewDocumentModal } from './components/modals/NewDocumentModal';
 
-const MenuBar = lazy(() =>
+const MenuBar = retryableLazy(() =>
   import('./components/menubar/MenuBar').then((m) => ({ default: m.MenuBar }))
 );
-const ToolOptionsBar = lazy(() =>
+const ToolOptionsBar = retryableLazy(() =>
   import('./components/toolbar/ToolOptionsBar').then((m) => ({ default: m.ToolOptionsBar }))
 );
-const ToolDock = lazy(() =>
+const ToolDock = retryableLazy(() =>
   import('./components/tooldock/ToolDock').then((m) => ({ default: m.ToolDock }))
 );
-const MobileBottomToolbar = lazy(() =>
+const MobileBottomToolbar = retryableLazy(() =>
   import('./components/tooldock/MobileBottomToolbar').then((m) => ({
     default: m.MobileBottomToolbar,
   }))
 );
-const RightSidebar = lazy(() =>
+const RightSidebar = retryableLazy(() =>
   import('./components/panels/RightSidebar').then((m) => ({ default: m.RightSidebar }))
 );
-const DocumentViewport = lazy(() =>
+const DocumentViewport = retryableLazy(() =>
   import('./components/viewport/DocumentViewport').then((m) => ({ default: m.DocumentViewport }))
 );
-const CommandPalette = lazy(() =>
+const CommandPalette = retryableLazy(() =>
   import('./components/palette/CommandPalette').then((m) => ({ default: m.CommandPalette }))
 );
 import { logger, getErrorMessage } from './utils/logger';
@@ -61,96 +61,98 @@ import { isUnloadPromptSuppressed } from './utils/staleBuild';
 import { fitView, zoomViewBy } from './components/viewport/viewAnimation';
 import { startFirstTimeTips } from './components/common/firstTimeTips';
 import { ModalLoading } from './components/common/ModalLoading';
+import { ModalLoadBoundary } from './components/common/ModalLoadBoundary';
+import { retryableLazy, resetPendingLoads } from './utils/retryableLazy';
 
-const AdjustmentsModal = lazy(() =>
+const AdjustmentsModal = retryableLazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
 );
-const DetailEnhanceModal = lazy(() =>
+const DetailEnhanceModal = retryableLazy(() =>
   import('./components/modals/DetailEnhanceModal').then((m) => ({ default: m.DetailEnhanceModal }))
 );
-const WatermarkModal = lazy(() =>
+const WatermarkModal = retryableLazy(() =>
   import('./components/modals/WatermarkModal').then((m) => ({ default: m.WatermarkModal }))
 );
-const TextureModal = lazy(() =>
+const TextureModal = retryableLazy(() =>
   import('./components/modals/TextureModal').then((m) => ({ default: m.TextureModal }))
 );
-const ColorMatchLutModal = lazy(() =>
+const ColorMatchLutModal = retryableLazy(() =>
   import('./components/modals/ColorMatchLutModal').then((m) => ({ default: m.ColorMatchLutModal }))
 );
-const SmartUpscaleModal = lazy(() =>
+const SmartUpscaleModal = retryableLazy(() =>
   import('./components/modals/SmartUpscaleModal').then((m) => ({ default: m.SmartUpscaleModal }))
 );
-const BackgroundStudioModal = lazy(() =>
+const BackgroundStudioModal = retryableLazy(() =>
   import('./components/modals/BackgroundStudioModal').then((m) => ({
     default: m.BackgroundStudioModal,
   }))
 );
-const BatchProcessModal = lazy(() =>
+const BatchProcessModal = retryableLazy(() =>
   import('./components/modals/BatchProcessModal').then((m) => ({ default: m.BatchProcessModal }))
 );
-const StickersModal = lazy(() =>
+const StickersModal = retryableLazy(() =>
   import('./components/modals/StickersModal').then((m) => ({ default: m.StickersModal }))
 );
-const StraightenModal = lazy(() =>
+const StraightenModal = retryableLazy(() =>
   import('./components/modals/StraightenModal').then((m) => ({ default: m.StraightenModal }))
 );
-const PerspectiveModal = lazy(() =>
+const PerspectiveModal = retryableLazy(() =>
   import('./components/modals/PerspectiveModal').then((m) => ({ default: m.PerspectiveModal }))
 );
-const CanvasSizeModal = lazy(() =>
+const CanvasSizeModal = retryableLazy(() =>
   import('./components/modals/CanvasSizeModal').then((m) => ({ default: m.CanvasSizeModal }))
 );
-const ImageSizeModal = lazy(() =>
+const ImageSizeModal = retryableLazy(() =>
   import('./components/modals/ImageSizeModal').then((m) => ({ default: m.ImageSizeModal }))
 );
-const FillModal = lazy(() =>
+const FillModal = retryableLazy(() =>
   import('./components/modals/FillModal').then((m) => ({ default: m.FillModal }))
 );
-const KeyboardShortcutsModal = lazy(() =>
+const KeyboardShortcutsModal = retryableLazy(() =>
   import('./components/modals/KeyboardShortcutsModal').then((m) => ({
     default: m.KeyboardShortcutsModal,
   }))
 );
-const ColorPickerModal = lazy(() =>
+const ColorPickerModal = retryableLazy(() =>
   import('./components/modals/ColorPickerModal').then((m) => ({ default: m.ColorPickerModal }))
 );
-const LevelsModal = lazy(() =>
+const LevelsModal = retryableLazy(() =>
   import('./components/modals/LevelsModal').then((m) => ({ default: m.LevelsModal }))
 );
-const CurvesModal = lazy(() =>
+const CurvesModal = retryableLazy(() =>
   import('./components/modals/CurvesModal').then((m) => ({ default: m.CurvesModal }))
 );
-const LooksModal = lazy(() =>
+const LooksModal = retryableLazy(() =>
   import('./components/modals/LooksModal').then((m) => ({ default: m.LooksModal }))
 );
-const ColorGradingModal = lazy(() =>
+const ColorGradingModal = retryableLazy(() =>
   import('./components/modals/ColorGradingModal').then((m) => ({ default: m.ColorGradingModal }))
 );
-const SelectAndMaskModal = lazy(() =>
+const SelectAndMaskModal = retryableLazy(() =>
   import('./components/modals/SelectAndMaskModal').then((m) => ({ default: m.SelectAndMaskModal }))
 );
-const LiquifyModal = lazy(() =>
+const LiquifyModal = retryableLazy(() =>
   import('./components/modals/LiquifyModal').then((m) => ({ default: m.LiquifyModal }))
 );
-const LayerStylesModal = lazy(() =>
+const LayerStylesModal = retryableLazy(() =>
   import('./components/modals/LayerStylesModal').then((m) => ({ default: m.LayerStylesModal }))
 );
-const FilterGalleryModal = lazy(() =>
+const FilterGalleryModal = retryableLazy(() =>
   import('./components/modals/FilterGalleryModal').then((m) => ({ default: m.FilterGalleryModal }))
 );
-const ColorRangeModal = lazy(() =>
+const ColorRangeModal = retryableLazy(() =>
   import('./components/modals/ColorRangeModal').then((m) => ({ default: m.ColorRangeModal }))
 );
-const TextEditorModal = lazy(() =>
+const TextEditorModal = retryableLazy(() =>
   import('./components/modals/TextEditorModal').then((m) => ({ default: m.TextEditorModal }))
 );
-const RecoveryModal = lazy(() =>
+const RecoveryModal = retryableLazy(() =>
   import('./components/modals/RecoveryModal').then((m) => ({ default: m.RecoveryModal }))
 );
-const SettingsModal = lazy(() =>
+const SettingsModal = retryableLazy(() =>
   import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal }))
 );
-const AboutModal = lazy(() =>
+const AboutModal = retryableLazy(() =>
   import('./components/modals/AboutModal').then((m) => ({ default: m.AboutModal }))
 );
 const loadStockPhotosModal = () =>
@@ -158,12 +160,12 @@ const loadStockPhotosModal = () =>
 const loadOpenUrlModal = () =>
   import('./components/modals/OpenUrlModal').then((m) => ({ default: m.OpenUrlModal }));
 
-const StockPhotosModal = lazy(loadStockPhotosModal);
-const SocialResizerModal = lazy(() =>
+const StockPhotosModal = retryableLazy(loadStockPhotosModal);
+const SocialResizerModal = retryableLazy(() =>
   import('./components/modals/SocialResizerModal').then((m) => ({ default: m.SocialResizerModal }))
 );
-const OpenUrlModal = lazy(loadOpenUrlModal);
-const ExportModal = lazy(() =>
+const OpenUrlModal = retryableLazy(loadOpenUrlModal);
+const ExportModal = retryableLazy(() =>
   import('./components/modals/ExportModal').then((m) => ({ default: m.ExportModal }))
 );
 
@@ -184,6 +186,8 @@ export const App: React.FC = () => {
 
   // Closes whichever window is still downloading (see ModalLoading).
   const cancelLoadingModal = useCallback(() => {
+    // A download still running when cancelled starts over next time.
+    resetPendingLoads();
     const st = useEditorStore.getState();
     if (st.modalOpen) st.openModal(null);
     if (st.colorPickerOpen) st.closeColorPicker();
@@ -855,56 +859,61 @@ export const App: React.FC = () => {
       {store.contextMenu && <GlobalContextMenu />}
 
       {/* Floating Dialog Modals (lazy-loaded on demand) */}
-      <Suspense
-        fallback={
-          store.modalOpen || store.colorPickerOpen ? <ModalLoading onCancel={cancelLoadingModal} /> : null
-        }
+      <ModalLoadBoundary
+        resetKey={`${store.modalOpen ?? ''}|${store.colorPickerOpen ? 'color' : ''}`}
+        onClose={cancelLoadingModal}
       >
-        {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
-        {store.modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
-        {store.modalOpen === 'watermark' && <WatermarkModal />}
-        {store.modalOpen === 'textures' && <TextureModal />}
-        {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
-        {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
-        {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}
-        {store.modalOpen === 'batch-process' && <BatchProcessModal />}
-        {store.modalOpen === 'stickers' && <StickersModal />}
-        {store.modalOpen === 'levels' && <LevelsModal />}
-        {store.modalOpen === 'curves' && <CurvesModal />}
-        {store.modalOpen === 'looks' && <LooksModal />}
-        {store.modalOpen === 'color-grading' && <ColorGradingModal />}
-        {store.modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
-        {store.modalOpen === 'liquify' && <LiquifyModal />}
-        {store.modalOpen === 'canvas-size' && <CanvasSizeModal />}
-        {store.modalOpen === 'perspective' && <PerspectiveModal />}
-        {store.modalOpen === 'straighten' && <StraightenModal />}
-        {store.modalOpen === 'image-size' && <ImageSizeModal />}
-        {store.modalOpen === 'fill' && <FillModal />}
-        {store.modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
-        {store.colorPickerOpen && <ColorPickerModal />}
-        {store.modalOpen === 'layer-styles' && <LayerStylesModal />}
-        {store.modalOpen === 'filter-gallery' && <FilterGalleryModal />}
-        {store.modalOpen === 'color-range' && <ColorRangeModal />}
-        {store.modalOpen === 'text-editor' && <TextEditorModal />}
-        {store.modalOpen === 'about' && <AboutModal />}
-        {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
-        {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
-        {store.modalOpen === 'open-url' && (
-          <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={triggerOpenFile} />
-        )}
-        {recoverySnapshot && (
-          <RecoveryModal
-            snapshot={recoverySnapshot}
-            isRecovering={isRecovering}
-            error={recoveryError}
-            onRecover={() => void handleRecoverSession()}
-            onDiscard={handleDiscardRecovery}
-          />
-        )}
-        {store.modalOpen === 'settings' && <SettingsModal />}
-        {store.modalOpen === 'export-as' && <ExportModal />}
-        <CommandPalette />
-      </Suspense>
+        <Suspense
+          fallback={
+            store.modalOpen || store.colorPickerOpen ? <ModalLoading onCancel={cancelLoadingModal} /> : null
+          }
+        >
+          {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
+          {store.modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
+          {store.modalOpen === 'watermark' && <WatermarkModal />}
+          {store.modalOpen === 'textures' && <TextureModal />}
+          {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
+          {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
+          {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}
+          {store.modalOpen === 'batch-process' && <BatchProcessModal />}
+          {store.modalOpen === 'stickers' && <StickersModal />}
+          {store.modalOpen === 'levels' && <LevelsModal />}
+          {store.modalOpen === 'curves' && <CurvesModal />}
+          {store.modalOpen === 'looks' && <LooksModal />}
+          {store.modalOpen === 'color-grading' && <ColorGradingModal />}
+          {store.modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
+          {store.modalOpen === 'liquify' && <LiquifyModal />}
+          {store.modalOpen === 'canvas-size' && <CanvasSizeModal />}
+          {store.modalOpen === 'perspective' && <PerspectiveModal />}
+          {store.modalOpen === 'straighten' && <StraightenModal />}
+          {store.modalOpen === 'image-size' && <ImageSizeModal />}
+          {store.modalOpen === 'fill' && <FillModal />}
+          {store.modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
+          {store.colorPickerOpen && <ColorPickerModal />}
+          {store.modalOpen === 'layer-styles' && <LayerStylesModal />}
+          {store.modalOpen === 'filter-gallery' && <FilterGalleryModal />}
+          {store.modalOpen === 'color-range' && <ColorRangeModal />}
+          {store.modalOpen === 'text-editor' && <TextEditorModal />}
+          {store.modalOpen === 'about' && <AboutModal />}
+          {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
+          {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
+          {store.modalOpen === 'open-url' && (
+            <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={triggerOpenFile} />
+          )}
+          {recoverySnapshot && (
+            <RecoveryModal
+              snapshot={recoverySnapshot}
+              isRecovering={isRecovering}
+              error={recoveryError}
+              onRecover={() => void handleRecoverSession()}
+              onDiscard={handleDiscardRecovery}
+            />
+          )}
+          {store.modalOpen === 'settings' && <SettingsModal />}
+          {store.modalOpen === 'export-as' && <ExportModal />}
+          <CommandPalette />
+        </Suspense>
+      </ModalLoadBoundary>
       <OperationProgressOverlay />
       <ToastContainer />
       <TooltipLayer />
