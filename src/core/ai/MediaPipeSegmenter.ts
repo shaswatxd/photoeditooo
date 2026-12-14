@@ -103,7 +103,7 @@ function getFileset(): Promise<unknown> {
 
 const MODEL_CACHE_NAME = 'photoeditooo-models-v1';
 
-async function loadCachedModelBuffer(
+export async function loadCachedModelBuffer(
   modelUrl: string,
   onProgress?: (loadedBytes: number, totalBytes: number | null) => void
 ): Promise<Uint8Array> {
@@ -122,7 +122,7 @@ async function loadCachedModelBuffer(
 
   const response = await fetch(modelUrl);
   if (!response.ok) {
-    throw new Error(`Failed to fetch segmentation model (${response.status})`);
+    throw new Error(`Failed to fetch AI model (${response.status})`);
   }
 
   const totalHeader = Number(response.headers.get('content-length') || 0);

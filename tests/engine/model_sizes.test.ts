@@ -8,7 +8,7 @@ describe('model sizes', () => {
     const dir = resolve(__dirname, '../../public/models');
     const actual = Object.fromEntries(
       readdirSync(dir)
-        .filter((name) => name.endsWith('.tflite'))
+        .filter((name) => /\.(tflite|onnx)$/.test(name))
         .map((name) => [name, statSync(resolve(dir, name)).size])
     );
     expect(MODEL_BYTES).toEqual(actual);

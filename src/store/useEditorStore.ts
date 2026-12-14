@@ -27,6 +27,7 @@ import {
   detectSubjectFaces,
 } from '../core/ai/SubjectMatte';
 import { runWithProgress } from './useProgressStore';
+import { aiInpaint, holeFingerprint } from '../core/ai/AiInpaint';
 import {
   DEFAULT_DOCUMENT,
   DEFAULT_TOOL_OPTIONS,
@@ -352,6 +353,9 @@ export interface EditorStore {
   contentAwareFill: () => boolean;
   /** Removes whatever lies inside the loop (document points) from the active image layer. */
   removeObjectArea: (points: Point[]) => boolean;
+  /** The last object removal, kept so it can be redone with AI. */
+  lastRemoval: { layerId: string; hole: Uint8Array; fingerprint: number } | null;
+  retryRemovalWithAi: () => Promise<boolean>;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
@@ -424,6 +428,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     document: defaultDoc,
     hasDocument: false,
     aiBusy: false,
+    lastRemoval: null,
     isWelcomeScreen: true,
     isDirty: false,
     lastSavedAt: null,
@@ -3931,10 +3936,55 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const success = SmartSegmentation.contentAwareFill(layer, grown, W, H);
       if (success) {
         layer.invalidateRenderCache();
-        set({ layers: [...state.layers], isDirty: true });
+        const hole = new Uint8Array(layer.width * layer.height);
+        for (let y = 0; y < layer.height; y++)
+          for (let x = 0; x < layer.width; x++) {
+            const dx = x + layer.x, dy = y + layer.y;
+            if (dx >= 0 && dy >= 0 && dx < W && dy < H && grown[dy * W + dx]) hole[y * layer.width + x] = 1;
+          }
+        const filled = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
+        set({
+          layers: [...state.layers],
+          isDirty: true,
+          lastRemoval: { layerId: layer.id, hole, fingerprint: holeFingerprint(filled, hole) },
+        });
         get().pushHistory('Remove object');
       }
       return success;
+    },
+
+    retryRemovalWithAi: async () => {
+      const last = get().lastRemoval;
+      if (!last || get().aiBusy) return false;
+      // The layer must still hold that removal: undo or later painting changes it.
+      const target = () => {
+        const layer = get().layers.find((l) => l.id === last.layerId);
+        if (!layer || !canMutateRasterLayerForAi(layer)) return null;
+        if (layer.width * layer.height !== last.hole.length) return null;
+        const data = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
+        return holeFingerprint(data, last.hole) === last.fingerprint ? layer : null;
+      };
+      const layer = target();
+      if (!layer) return false;
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          { label: 'Remove object with AI', detail: 'Preparing…', percent: null, completeDetail: 'Object removed' },
+          async ({ reportAndYield }) => {
+            await reportAndYield(5, 'Preparing…');
+            const result = await aiInpaint(layer.canvas, last.hole);
+            const current = target();
+            if (!result || !current) return false;
+            current.ctx.putImageData(result.pixels, result.box.x, result.box.y);
+            current.invalidateRenderCache();
+            set({ layers: [...get().layers], isDirty: true, lastRemoval: null });
+            get().pushHistory('Remove object with AI');
+            return true;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
+      }
     },
 
     blurBackground: (radius = 8) => {

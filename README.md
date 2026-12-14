@@ -13,8 +13,8 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | Area | Supported | Not supported |
 | :--- | :--- | :--- |
 | Layers and compositing | Raster, text, vector shape, adjustment, and nested group layers; 16 blend modes; opacity and fill opacity; layer masks, clipping masks, and group compositing; 6 layer styles | Vector masks, smart objects, WebGL/WebGPU compositing |
-| Selection | Marquee, polygon lasso, magic wand, quick selection, color range, on-device Select Subject and Remove Background, Select and Mask, saved selections, quick mask | Cloud generative fill or object inpainting |
-| Painting and retouching | Brush (pressure dynamics and spacing), eraser, clone stamp, spot healing, patch, remove object (on-device texture fill), dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Custom brush preset import (.abr), puppet warp |
+| Selection | Marquee, polygon lasso, magic wand, quick selection, color range, on-device Select Subject and Remove Background, Select and Mask, saved selections, quick mask | Cloud generative fill |
+| Painting and retouching | Brush (pressure dynamics and spacing), eraser, clone stamp, spot healing, patch, remove object (on-device texture fill, with an optional AI retry), dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Custom brush preset import (.abr), puppet warp |
 | Filters and color | Web Worker filter gallery (12 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Non-destructive RAW (.cr2/.nef/.dng) decoding |
 | Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths, boolean path operations | Editable line and custom shapes |
 | Workspace | Multi-document tabs, copy-on-write undo history, rulers, guides, snapping, command palette, IndexedDB autosave and crash recovery, responsive mobile layout | Custom dockable panel layouts |

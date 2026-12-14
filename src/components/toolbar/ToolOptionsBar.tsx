@@ -54,6 +54,36 @@ const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: R
   { id: 'intersect', label: 'Keep only the overlap', hint: 'or hold Shift+Alt while you drag', icon: <X size={12} /> },
 ];
 
+const RemoveObjectOptions: React.FC = () => {
+  const { lastRemoval, aiBusy, activeLayerId, retryRemovalWithAi } = useEditorStore();
+  const ready = !!lastRemoval && lastRemoval.layerId === activeLayerId && !aiBusy;
+  const retry = async () => {
+    try {
+      if (!(await retryRemovalWithAi())) {
+        notify('The layer changed since that removal. Draw around the object again.', 'warn');
+      }
+    } catch {
+      notify('The AI fill could not run. Check your connection and try again.', 'warn');
+    }
+  };
+  return (
+    <div className="flex items-center space-x-3">
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => void retry()}
+        title="Redo the last removal with AI. The first use downloads about 35 MB. Your photo stays on this device."
+        className="px-2.5 py-0.5 border border-pea-border bg-pea-darkest text-pea-bright text-xs hover:bg-pea-hover disabled:opacity-40 disabled:cursor-default cursor-pointer"
+      >
+        Try with AI (35 MB first time)
+      </button>
+      <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
+        Draw around something to remove it.
+      </span>
+    </div>
+  );
+};
+
 const SelectionModePicker: React.FC<{
   value: SelectionMode;
   onChange: (mode: SelectionMode) => void;
@@ -923,6 +953,9 @@ export const ToolOptionsBar: React.FC = () => {
             </span>
           </div>
         )}
+
+        {/* Remove object: optional AI retry */}
+        {activeTool === 'remove-object' && <RemoveObjectOptions />}
 
         {/* Patch Tool Controls */}
         {activeTool === 'patch' && (

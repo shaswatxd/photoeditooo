@@ -27,6 +27,7 @@
     "ag-psd": "^34.2.5",
     "dompurify": "^3.5.1",
     "lucide-react": "^1.89.0",
+    "onnxruntime-web": "^1.31.1",
     "polygon-clipping": "^0.15.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
