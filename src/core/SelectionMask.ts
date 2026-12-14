@@ -268,14 +268,56 @@ export class SelectionMask {
     const data = new Uint8Array(docWidth * docHeight);
     if (!this.hasSelection()) return data;
 
-    for (let y = 0; y < docHeight; y++) {
-      for (let x = 0; x < docWidth; x++) {
+    // Shapes lie inside their bounding box: skip the rest of the document.
+    let x0 = 0, y0 = 0, x1 = docWidth - 1, y1 = docHeight - 1;
+    if (this.rect && (this.type === 'rect' || this.type === 'ellipse' || this.type === 'lasso')) {
+      x0 = Math.max(0, Math.floor(this.rect.x));
+      y0 = Math.max(0, Math.floor(this.rect.y));
+      x1 = Math.min(docWidth - 1, Math.ceil(this.rect.x + this.rect.width));
+      y1 = Math.min(docHeight - 1, Math.ceil(this.rect.y + this.rect.height));
+    }
+
+    if (this.type === 'lasso' && this.points.length >= 3) {
+      this.fillLassoRows(data, docWidth, x0, y0, x1, y1);
+      return data;
+    }
+
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
         if (this.isInside(x, y)) {
           data[y * docWidth + x] = 255;
         }
       }
     }
     return data;
+  }
+
+  /**
+   * Same result as `isInside` for every pixel of a lasso, one row at a time:
+   * a pixel is inside when an odd number of edge crossings lie to its right.
+   * That is O(edges + width) a row instead of O(edges) a pixel.
+   */
+  private fillLassoRows(data: Uint8Array, docWidth: number, x0: number, y0: number, x1: number, y1: number): void {
+    const pts = this.points;
+    const crossings: number[] = [];
+    for (let y = y0; y <= y1; y++) {
+      crossings.length = 0;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x, yi = pts[i].y;
+        const xj = pts[j].x, yj = pts[j].y;
+        if ((yi > y) !== (yj > y)) crossings.push((xj - xi) * (y - yi) / (yj - yi) + xi);
+      }
+      if (crossings.length === 0) continue;
+      crossings.sort((a, b) => a - b);
+      // `right` = crossings with c > x; the pointer moves past those with c <= x.
+      let k = 0;
+      while (k < crossings.length && crossings[k] <= x0) k++;
+      const row = y * docWidth;
+      for (let x = x0; x <= x1; x++) {
+        while (k < crossings.length && crossings[k] <= x) k++;
+        if ((crossings.length - k) % 2 === 1) data[row + x] = 255;
+      }
+    }
   }
 
   /**

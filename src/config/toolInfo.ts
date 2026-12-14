@@ -68,8 +68,8 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
   },
   'remove-object': {
     name: 'Remove object',
-    description: 'Draw around something to make it disappear',
-    howTo: 'Draw a loose loop around the thing to remove and let go. Leave a little room around it.',
+    description: 'Draw around or paint over something to make it disappear',
+    howTo: 'Draw a loose loop around the thing to remove and let go, or switch to Brush and paint over it. Press [ or ] to change the brush size.',
   },
   brush: {
     name: 'Brush',

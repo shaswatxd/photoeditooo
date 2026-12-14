@@ -1535,9 +1535,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       );
       store.commitSelection('Elliptical marquee');
       setDragSelectionRect(null);
-    } else if (store.activeTool === 'remove-object' && lassoPoints.length >= 3) {
+    } else if (
+      store.activeTool === 'remove-object' &&
+      lassoPoints.length >= (store.toolOptions.removeObjectMode === 'brush' ? 1 : 3)
+    ) {
       const points = lassoPoints;
       setLassoPoints([]);
+      const brush = store.toolOptions.removeObjectMode === 'brush';
+      const shape = {
+        expand: store.toolOptions.removeObjectExpand ?? 4,
+        ...(brush ? { strokeRadius: (store.toolOptions.brushSize || 40) / 2 } : {}),
+      };
       // With "Use AI" on, the texture fill is only a quick preview: AI redoes it at
       // once, and the undo history gets one step for the whole removal.
       const withAi = useSettingsStore.getState().aiRemoveObject;
@@ -1546,10 +1554,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           { label: 'Remove object', detail: 'Finding matching texture…', percent: 25, completeDetail: 'Object removed' },
           async ({ reportAndYield }) => {
             await reportAndYield(40, 'Filling the area…');
-            if (useEditorStore.getState().removeObjectArea(points, { deferHistory: withAi })) {
+            if (useEditorStore.getState().removeObjectArea(points, { ...shape, deferHistory: withAi })) {
               return useEditorStore.getState().lastRemoval;
             }
-            showToast('Nothing was removed. Draw the loop over this layer.');
+            showToast(brush ? 'Nothing was removed. Paint over this layer.' : 'Nothing was removed. Draw the loop over this layer.');
             return null;
           }
         );

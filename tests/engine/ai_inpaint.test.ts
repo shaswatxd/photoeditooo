@@ -50,4 +50,15 @@ describe('AI inpaint preparation', () => {
     expect(fillColorShift(original, fill, holeAt(w, h, 4, 4, 2), w, h)).toEqual([40, 40, 40]);
     expect(fillColorShift(original, fill, new Uint8Array(w * h).fill(1), w, h)).toEqual([0, 0, 0]);
   });
+
+  it('gives the same fingerprint from just the hole box', () => {
+    const w = 9, h = 7;
+    const hole = holeAt(w, h, 2, 3, 3);
+    const data = new Uint8ClampedArray(w * h * 4).map((_, i) => (i * 37) % 251);
+    const box = { x: 2, y: 3, width: 3, height: 3 };
+    const boxData = new Uint8ClampedArray(box.width * box.height * 4);
+    for (let y = 0; y < box.height; y++)
+      boxData.set(data.subarray(((box.y + y) * w + box.x) * 4, ((box.y + y) * w + box.x + box.width) * 4), y * box.width * 4);
+    expect(holeFingerprint(boxData, hole, w, box)).toBe(holeFingerprint(data, hole));
+  });
 });

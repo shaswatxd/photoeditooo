@@ -58,13 +58,62 @@ const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: R
 ];
 
 const RemoveObjectOptions: React.FC = () => {
-  const { lastRemoval, aiBusy, activeLayerId } = useEditorStore();
+  const { lastRemoval, aiBusy, activeLayerId, toolOptions, setToolOptions } = useEditorStore();
+  const brush = toolOptions.removeObjectMode === 'brush';
+  const modeButton = (mode: 'loop' | 'brush', label: string, hint: string) => (
+    <button
+      type="button"
+      aria-pressed={(toolOptions.removeObjectMode ?? 'loop') === mode}
+      title={hint}
+      onClick={() => setToolOptions({ removeObjectMode: mode })}
+      className={`px-2 py-0.5 text-xs border border-pea-border cursor-pointer ${
+        (toolOptions.removeObjectMode ?? 'loop') === mode
+          ? 'bg-pea-accent text-white'
+          : 'bg-pea-darkest text-pea-text hover:bg-pea-hover'
+      }`}
+    >
+      {label}
+    </button>
+  );
   const aiAlways = useSettingsStore((s) => s.aiRemoveObject);
   const updateSettings = useSettingsStore((s) => s.update);
   const ready = !!lastRemoval && lastRemoval.layerId === activeLayerId && !aiBusy;
   const size = isAiInpaintWarm() ? '' : ' (35 MB first time)';
   return (
-    <div className="flex items-center space-x-3">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex" role="group" aria-label="How to mark the object">
+        {modeButton('loop', 'Loop', 'Draw a loop around the object')}
+        {modeButton('brush', 'Brush', 'Paint over the object')}
+      </div>
+      {brush && (
+        <label className="flex items-center space-x-1.5 shrink-0 text-xs">
+          <span>Size</span>
+          <input
+            type="range"
+            min="4"
+            max="300"
+            value={toolOptions.brushSize || 40}
+            onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
+            className="w-14 sm:w-20 accent-pea-accent cursor-pointer"
+          />
+          <span className="font-mono w-9 text-right">{toolOptions.brushSize || 40}px</span>
+        </label>
+      )}
+      <label
+        className="flex items-center space-x-1.5 shrink-0 text-xs"
+        title="How far past what you mark the removal reaches, to take soft edges and shadows too"
+      >
+        <span>Edge</span>
+        <input
+          type="range"
+          min="0"
+          max="20"
+          value={toolOptions.removeObjectExpand ?? 4}
+          onChange={(e) => setToolOptions({ removeObjectExpand: Number(e.target.value) })}
+          className="w-14 sm:w-16 accent-pea-accent cursor-pointer"
+        />
+        <span className="font-mono w-9 text-right">+{toolOptions.removeObjectExpand ?? 4}px</span>
+      </label>
       <label
         className="flex items-center gap-1.5 text-xs text-pea-text cursor-pointer"
         title="Fill with AI every time you draw around something. The first use downloads about 35 MB. Your photo stays on this device."
@@ -88,7 +137,7 @@ const RemoveObjectOptions: React.FC = () => {
         </button>
       )}
       <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
-        Draw around something to remove it.
+        {brush ? 'Paint over something to remove it.' : 'Draw around something to remove it.'}
       </span>
     </div>
   );

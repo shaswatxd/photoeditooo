@@ -184,7 +184,27 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       }
 
       // 2. Draw Live In-progress Selection / Shape Drag
-      if (state.activeTool === 'remove-object' && state.lassoPoints && state.lassoPoints.length >= 2) {
+      if (
+        state.activeTool === 'remove-object' &&
+        state.toolOptions.removeObjectMode === 'brush' &&
+        state.lassoPoints &&
+        state.lassoPoints.length >= 1
+      ) {
+        // Brush mode: the painted area, in the same red as the loop.
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
+        for (let i = 1; i < state.lassoPoints.length; i++) {
+          ctx.lineTo(state.lassoPoints[i].x, state.lassoPoints[i].y);
+        }
+        if (state.lassoPoints.length === 1) ctx.lineTo(state.lassoPoints[0].x + 0.01, state.lassoPoints[0].y);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = state.toolOptions.brushSize || 40;
+        ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+        ctx.stroke();
+        ctx.restore();
+      } else if (state.activeTool === 'remove-object' && state.lassoPoints && state.lassoPoints.length >= 2) {
         // The area to remove: a red tint inside the loop, outlined, so it reads as
         // "this goes" rather than as a selection.
         ctx.save();
@@ -397,7 +417,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           state.activeTool === 'sponge' ||
           state.activeTool === 'blur' ||
           state.activeTool === 'sharpen' ||
-          state.activeTool === 'smudge')
+          state.activeTool === 'smudge' ||
+          (state.activeTool === 'remove-object' && state.toolOptions.removeObjectMode === 'brush'))
       ) {
         const radius =
           state.activeTool === 'eraser'
