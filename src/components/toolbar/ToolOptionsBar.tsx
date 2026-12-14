@@ -955,6 +955,31 @@ export const ToolOptionsBar: React.FC = () => {
               Pressure
             </button>
 
+            <label className="flex items-center space-x-1.5" title="Paint with the grain of paper, canvas or stone">
+              <span>Texture</span>
+              <select
+                value={toolOptions.brushTexture ?? 'none'}
+                onChange={(e) =>
+                  setToolOptions({ brushTexture: e.target.value as NonNullable<ToolOptions['brushTexture']> })
+                }
+                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs cursor-pointer"
+              >
+                <option value="none">None</option>
+                <option value="paper">Paper</option>
+                <option value="canvas">Canvas</option>
+                <option value="grain">Grain</option>
+                <option value="concrete">Stone</option>
+              </select>
+            </label>
+            {(toolOptions.brushTexture ?? 'none') !== 'none' && (
+              <PercentInput
+                label="Depth"
+                value={toolOptions.brushTextureDepth ?? 0.6}
+                min={5}
+                onChange={(brushTextureDepth) => setToolOptions({ brushTextureDepth })}
+              />
+            )}
+
             <BrushTipSelect />
 
             <label className="flex items-center space-x-1">
