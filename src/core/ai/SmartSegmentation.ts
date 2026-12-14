@@ -277,13 +277,9 @@ export class SmartSegmentation {
 
     const lw = layer.width;
     const lh = layer.height;
-    const imgData = layer.ctx.getImageData(0, 0, lw, lh);
-    const d = imgData.data;
 
-    // Identify target inpaint mask inside the layer coordinate frame
-    const holeMask = new Uint8Array(lw * lh);
-    let holeCount = 0;
-
+    // Box of the hole in layer coordinates.
+    let x0 = lw, y0 = lh, x1 = -1, y1 = -1;
     for (let ly = 0; ly < lh; ly++) {
       const dy = ly + layer.y;
       if (dy < 0 || dy >= docHeight) continue;
@@ -291,19 +287,38 @@ export class SmartSegmentation {
       for (let lx = 0; lx < lw; lx++) {
         const dx = lx + layer.x;
         if (dx >= 0 && dx < docWidth && selectionMaskData[yOffset + dx] > 128) {
-          holeMask[ly * lw + lx] = 1;
-          holeCount++;
+          if (lx < x0) x0 = lx;
+          if (lx > x1) x1 = lx;
+          if (ly < y0) y0 = ly;
+          if (ly > y1) y1 = ly;
         }
       }
     }
+    if (x1 < 0) return false;
 
-    if (holeCount === 0) return false;
+    // Only the area inpaint looks at is read and written back (same margin as
+    // inpaint's own), so a small fix on a big photo does not copy the whole layer.
+    const margin = Math.max(24, Math.round(Math.max(x1 - x0, y1 - y0) * 1.2));
+    const rx = Math.max(0, x0 - margin);
+    const ry = Math.max(0, y0 - margin);
+    const rw = Math.min(lw, x1 + margin + 1) - rx;
+    const rh = Math.min(lh, y1 + margin + 1) - ry;
+    const imgData = layer.ctx.getImageData(rx, ry, rw, rh);
+    const holeMask = new Uint8Array(rw * rh);
+    for (let y = 0; y < rh; y++) {
+      const dy = ry + y + layer.y;
+      if (dy < 0 || dy >= docHeight) continue;
+      for (let x = 0; x < rw; x++) {
+        const dx = rx + x + layer.x;
+        if (dx >= 0 && dx < docWidth && selectionMaskData[dy * docWidth + dx] > 128) holeMask[y * rw + x] = 1;
+      }
+    }
 
     // Rebuild the hole from matching texture around it (PatchMatch). The old method
     // blended 32 edge colors into a smooth smudge with added noise.
-    if (!inpaint(d, lw, lh, holeMask)) return false;
+    if (!inpaint(imgData.data, rw, rh, holeMask)) return false;
 
-    layer.ctx.putImageData(imgData, 0, 0);
+    layer.ctx.putImageData(imgData, rx, ry);
     return true;
   }
 

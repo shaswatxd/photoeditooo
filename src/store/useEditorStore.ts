@@ -4,6 +4,7 @@ import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
+import { growMask, strokeMask } from '../core/removalMask';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, TransformMode, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
 import { applyPerspectiveToLayer, perspectiveBlocker } from '../core/transform/perspectiveLayer';
 import { applyWarpGridToLayer } from '../core/transform/warpLayer';
@@ -41,7 +42,10 @@ const createDocumentId = (prefix: string): string => `${prefix}_${Date.now()}_${
 
 export interface ObjectRemoval {
   layerId: string;
+  /** Layer-sized, 1 where pixels were removed. */
   hole: Uint8Array;
+  /** Box of the hole in layer pixels: only this part is read to check the layer. */
+  box: { x: number; y: number; width: number; height: number };
   fingerprint: number;
 }
 
@@ -361,8 +365,13 @@ export interface EditorStore {
   /**
    * With `deferHistory`, no undo step is recorded yet: the caller redoes the
    * removal with AI next, and calls `commitRemovalHistory` if that does not happen.
+   * With `strokeRadius`, the points are a brush stroke painted over the object
+   * rather than a loop around it.
    */
-  removeObjectArea: (points: Point[], options?: { deferHistory?: boolean }) => boolean;
+  removeObjectArea: (
+    points: Point[],
+    options?: { deferHistory?: boolean; strokeRadius?: number; expand?: number }
+  ) => boolean;
   /** The last object removal, kept so it can be redone with AI. */
   lastRemoval: ObjectRemoval | null;
   /** Redoes a removal (default: the last one) with AI. False when the layer changed since. */
@@ -371,14 +380,19 @@ export interface EditorStore {
   commitRemovalHistory: (removal: ObjectRemoval) => void;
 }
 
+/** Fingerprint of a layer's hole pixels, reading only the hole's box. */
+function removalFingerprint(layer: Layer, hole: Uint8Array, box: ObjectRemoval['box']): number {
+  const data = layer.ctx.getImageData(box.x, box.y, box.width, box.height).data;
+  return holeFingerprint(data, hole, layer.width, box);
+}
+
 export const useEditorStore = create<EditorStore>((set, get) => {
   /** The layer, if it still holds the pixels that removal left. */
   const liveRemovalLayer = (removal: ObjectRemoval) => {
     const layer = get().layers.find((l) => l.id === removal.layerId);
     if (!layer || !canMutateRasterLayerForAi(layer)) return null;
     if (layer.width * layer.height !== removal.hole.length) return null;
-    const data = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
-    return holeFingerprint(data, removal.hole) === removal.fingerprint ? layer : null;
+    return removalFingerprint(layer, removal.hole, removal.box) === removal.fingerprint ? layer : null;
   };
 
   let history = new HistoryManager(25);
@@ -3928,47 +3942,41 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     removeObjectArea: (points: Point[], options) => {
       const state = get();
       const layer = state.layers.find((l) => l.id === state.activeLayerId);
-      if (!layer || !canMutateRasterLayerForAi(layer) || points.length < 3) return false;
+      const stroke = options?.strokeRadius !== undefined;
+      if (!layer || !canMutateRasterLayerForAi(layer) || points.length < (stroke ? 1 : 3)) return false;
       const { width: W, height: H } = state.document;
-      const loop = new SelectionMask();
-      loop.setLasso(points);
-      const mask = loop.getMaskData(W, H);
+      let mask: Uint8Array | Uint8ClampedArray;
+      if (stroke) {
+        mask = strokeMask(points, options!.strokeRadius!, W, H);
+      } else {
+        const loop = new SelectionMask();
+        loop.setLasso(points);
+        mask = loop.getMaskData(W, H);
+      }
       // Grow the area a little so the object's soft edge and shadow fringe go too.
-      const GROW = 4;
-      const grown = new Uint8Array(W * H);
-      const rows = new Uint8Array(W * H);
-      for (let y = 0; y < H; y++)
-        for (let x = 0; x < W; x++) {
-          let on = 0;
-          for (let k = -GROW; k <= GROW && !on; k++) {
-            const nx = x + k;
-            if (nx >= 0 && nx < W && mask[y * W + nx] > 128) on = 255;
-          }
-          rows[y * W + x] = on;
-        }
-      for (let y = 0; y < H; y++)
-        for (let x = 0; x < W; x++) {
-          let on = 0;
-          for (let k = -GROW; k <= GROW && !on; k++) {
-            const ny = y + k;
-            if (ny >= 0 && ny < H && rows[ny * W + x]) on = 255;
-          }
-          grown[y * W + x] = on;
-        }
+      const grown = growMask(mask, W, H, Math.max(0, Math.min(40, Math.round(options?.expand ?? 4))));
+      if (!grown) return false;
       const success = SmartSegmentation.contentAwareFill(layer, grown, W, H);
       if (success) {
         layer.invalidateRenderCache();
         const hole = new Uint8Array(layer.width * layer.height);
+        let bx0 = layer.width, by0 = layer.height, bx1 = -1, by1 = -1;
         for (let y = 0; y < layer.height; y++)
           for (let x = 0; x < layer.width; x++) {
             const dx = x + layer.x, dy = y + layer.y;
-            if (dx >= 0 && dy >= 0 && dx < W && dy < H && grown[dy * W + dx]) hole[y * layer.width + x] = 1;
+            if (dx >= 0 && dy >= 0 && dx < W && dy < H && grown[dy * W + dx]) {
+              hole[y * layer.width + x] = 1;
+              if (x < bx0) bx0 = x;
+              if (x > bx1) bx1 = x;
+              if (y < by0) by0 = y;
+              if (y > by1) by1 = y;
+            }
           }
-        const filled = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
+        const box = { x: bx0, y: by0, width: bx1 - bx0 + 1, height: by1 - by0 + 1 };
         set({
           layers: [...state.layers],
           isDirty: true,
-          lastRemoval: { layerId: layer.id, hole, fingerprint: holeFingerprint(filled, hole) },
+          lastRemoval: { layerId: layer.id, hole, box, fingerprint: removalFingerprint(layer, hole, box) },
         });
         if (!options?.deferHistory) get().pushHistory('Remove object');
       }

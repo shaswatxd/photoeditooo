@@ -21,6 +21,8 @@ export const DEFAULT_TOOL_OPTIONS: ToolOptions = {
   brushSymmetry: 'off',
   brushPreset: 'round',
   lassoMode: 'freehand',
+  removeObjectMode: 'loop',
+  removeObjectExpand: 4,
   eraserSize: 25,
   tolerance: 32,
   wandTolerance: 32,

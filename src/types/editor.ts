@@ -272,6 +272,10 @@ export interface ToolOptions {
   brushPreset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter' | 'custom';
   /** Lasso tool interaction mode. */
   lassoMode?: 'freehand' | 'polygonal' | 'magnetic';
+  /** Remove object: draw a loop around the object, or paint over it (uses brushSize). */
+  removeObjectMode?: 'loop' | 'brush';
+  /** Remove object: px the area grows past what was drawn, to take soft edges and shadows too. */
+  removeObjectExpand?: number;
   eraserSize: number;
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand

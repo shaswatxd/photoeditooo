@@ -205,12 +205,29 @@ export async function aiInpaint(
   return { box, pixels };
 }
 
-/** Fingerprint of the hole pixels, to tell whether a fill is still on the layer. */
-export function holeFingerprint(data: Uint8ClampedArray, hole: Uint8Array): number {
+/**
+ * Fingerprint of the hole pixels, to tell whether a fill is still on the layer.
+ * `data` covers the whole layer, or only `box` (in a layer `width` px wide).
+ */
+export function holeFingerprint(
+  data: Uint8ClampedArray,
+  hole: Uint8Array,
+  width?: number,
+  box?: Box
+): number {
   let hash = 0x811c9dc5;
-  for (let p = 0; p < hole.length; p++) {
-    if (!hole[p]) continue;
-    for (let c = 0; c < 4; c++) hash = Math.imul(hash ^ data[p * 4 + c], 0x01000193);
+  if (!box || width === undefined) {
+    for (let p = 0; p < hole.length; p++) {
+      if (!hole[p]) continue;
+      for (let c = 0; c < 4; c++) hash = Math.imul(hash ^ data[p * 4 + c], 0x01000193);
+    }
+    return hash >>> 0;
   }
+  for (let y = 0; y < box.height; y++)
+    for (let x = 0; x < box.width; x++) {
+      if (!hole[(box.y + y) * width + box.x + x]) continue;
+      const i = (y * box.width + x) * 4;
+      for (let c = 0; c < 4; c++) hash = Math.imul(hash ^ data[i + c], 0x01000193);
+    }
   return hash >>> 0;
 }
