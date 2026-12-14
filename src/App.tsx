@@ -68,6 +68,9 @@ const DetailEnhanceModal = lazy(() =>
 const WatermarkModal = lazy(() =>
   import('./components/modals/WatermarkModal').then((m) => ({ default: m.WatermarkModal }))
 );
+const TextureModal = lazy(() =>
+  import('./components/modals/TextureModal').then((m) => ({ default: m.TextureModal }))
+);
 const ColorMatchLutModal = lazy(() =>
   import('./components/modals/ColorMatchLutModal').then((m) => ({ default: m.ColorMatchLutModal }))
 );
@@ -854,6 +857,7 @@ export const App: React.FC = () => {
         {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
         {store.modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
         {store.modalOpen === 'watermark' && <WatermarkModal />}
+        {store.modalOpen === 'textures' && <TextureModal />}
         {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
         {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
         {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}

@@ -717,6 +717,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('watermark'),
     },
     {
+      label: 'Add texture…',
+      disabled: !store.hasDocument,
+      onClick: () => store.openModal('textures'),
+    },
+    {
       label: 'Insert sticker / icon…',
       disabled: !store.hasDocument,
       onClick: () => store.openModal('stickers'),
