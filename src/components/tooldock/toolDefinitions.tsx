@@ -146,6 +146,33 @@ function buildToolItems(activeTool: ToolType, iconSize: number): ToolItem[] {
   ];
 }
 
+/** The other tools in each dock group, after the group's first tool. */
+const SUB_TOOLS: Partial<Record<ToolType, ToolType[]>> = {
+  'marquee-rect': ['marquee-ellipse'],
+  'magic-wand': ['quick-selection'],
+  healing: ['remove-object', 'patch'],
+  eraser: ['magic-eraser'],
+  dodge: ['burn', 'sponge'],
+  blur: ['sharpen', 'smudge'],
+  gradient: ['paint-bucket'],
+  'shape-rect': ['shape-ellipse', 'shape-line', 'shape-custom'],
+};
+
+/**
+ * Every tool as its own item, each group's other tools right after its first.
+ * Phones list tools in a sheet with no group menu, so tools like Remove object
+ * would otherwise be out of reach there.
+ */
+export function getAllToolItems(iconSize = 15): ToolItem[] {
+  return getToolItems('move', iconSize).flatMap((item) => [
+    { ...item, hasSubTools: false },
+    ...(SUB_TOOLS[item.id] ?? []).map((sub) => {
+      const shown = getToolItems(sub, iconSize).find((i) => i.id === sub || isToolItemActive(i.id, sub));
+      return { ...item, icon: shown?.icon ?? item.icon, id: sub, label: TOOL_INFO[sub].name, hasSubTools: false };
+    }),
+  ]);
+}
+
 export function useToolItems(iconSize = 15): ToolItem[] {
   const activeTool = useEditorStore((state) => state.activeTool);
   return getToolItems(activeTool, iconSize);
