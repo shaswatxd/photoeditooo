@@ -20,6 +20,7 @@ import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { runWithProgress } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { retryRemovalWithAiNotified } from '../toolbar/aiRemoval';
+import { canRunAiInpaint } from '../../core/ai/AiInpaint';
 import { magicErase } from '../../core/tools/magicErase';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
 import { isConvexQuad, type Quad } from '../../core/transform/perspective';
@@ -1557,7 +1558,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       };
       // With "Use AI" on, the texture fill is only a quick preview: AI redoes it at
       // once, and the undo history gets one step for the whole removal.
-      const withAi = useSettingsStore.getState().aiRemoveObject;
+      const withAi = useSettingsStore.getState().aiRemoveObject && canRunAiInpaint();
       void (async () => {
         const removal = await runWithProgress(
           { label: 'Remove object', detail: 'Finding matching texture…', percent: 25, completeDetail: 'Object removed' },

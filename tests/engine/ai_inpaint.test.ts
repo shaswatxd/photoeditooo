@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cropAroundHole, fillColorShift, holeFingerprint, modelMask } from '../../src/core/ai/AiInpaint';
+import { canRunAiInpaint, cropAroundHole, fillColorShift, holeFingerprint, modelMask } from '../../src/core/ai/AiInpaint';
 
 function holeAt(width: number, height: number, x0: number, y0: number, size: number): Uint8Array {
   const hole = new Uint8Array(width * height);
@@ -60,5 +60,16 @@ describe('AI inpaint preparation', () => {
     for (let y = 0; y < box.height; y++)
       boxData.set(data.subarray(((box.y + y) * w + box.x) * 4, ((box.y + y) * w + box.x + box.width) * 4), y * box.width * 4);
     expect(holeFingerprint(boxData, hole, w, box)).toBe(holeFingerprint(data, hole));
+  });
+
+  it('offers AI only on devices with enough memory and cores', () => {
+    expect(canRunAiInpaint({ deviceMemory: 8, hardwareConcurrency: 8 })).toBe(true);
+    expect(canRunAiInpaint({ deviceMemory: 4, hardwareConcurrency: 4 })).toBe(true);
+    expect(canRunAiInpaint({ deviceMemory: 2, hardwareConcurrency: 8 })).toBe(false);
+    expect(canRunAiInpaint({ deviceMemory: 8, hardwareConcurrency: 2 })).toBe(false);
+    // Safari and Firefox do not report memory: judged by cores.
+    expect(canRunAiInpaint({ hardwareConcurrency: 6 })).toBe(true);
+    // Nothing reported: allowed.
+    expect(canRunAiInpaint({})).toBe(true);
   });
 });
