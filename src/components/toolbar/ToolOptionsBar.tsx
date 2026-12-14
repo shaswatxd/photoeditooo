@@ -49,6 +49,7 @@ import { FontPickerDropdown } from '../common/FontPickerDropdown';
 import { PercentInput } from './PercentInput';
 import { BrushPresetMenu } from './BrushPresetMenu';
 import { BrushTipSelect } from './BrushTipSelect';
+import { zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -256,8 +257,6 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
 
 interface ZoomCompareControlsProps {
   zoom: number;
-  setZoom: (zoom: number) => void;
-  setPan: (pan: { x: number; y: number }) => void;
   hasDocument?: boolean;
   canUndo?: boolean;
   canRedo?: boolean;
@@ -270,8 +269,6 @@ interface ZoomCompareControlsProps {
 
 const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
   zoom,
-  setZoom,
-  setPan,
   hasDocument = false,
   canUndo = false,
   canRedo = false,
@@ -326,7 +323,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
     )}
     <button
       type="button"
-      onClick={() => setZoom(zoom / 1.2)}
+      onClick={() => zoomViewBy(1 / 1.25)}
       title="Zoom out (Ctrl+-)"
       aria-label="Zoom out"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
@@ -340,7 +337,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
 
     <button
       type="button"
-      onClick={() => setZoom(zoom * 1.2)}
+      onClick={() => zoomViewBy(1.25)}
       title="Zoom in (Ctrl++)"
       aria-label="Zoom in"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
@@ -350,10 +347,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
 
     <button
       type="button"
-      onClick={() => {
-        setZoom(1.0);
-        setPan({ x: 40, y: 30 });
-      }}
+      onClick={() => zoomViewTo(1)}
       title="Actual size, 100% (Ctrl+0)"
       aria-label="Reset view 100%"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
@@ -370,8 +364,6 @@ export const ToolOptionsBar: React.FC = () => {
     toolOptions,
     setToolOptions,
     zoom,
-    setZoom,
-    setPan,
     foregroundColor,
     backgroundColor,
     alignLayer,
@@ -664,7 +656,7 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         </div>
 
-        <ZoomCompareControls zoom={zoom} setZoom={setZoom} setPan={setPan} />
+        <ZoomCompareControls zoom={zoom} />
       </div>
     );
   }
@@ -1813,8 +1805,6 @@ export const ToolOptionsBar: React.FC = () => {
 
       <ZoomCompareControls
         zoom={zoom}
-        setZoom={setZoom}
-        setPan={setPan}
         hasDocument={hasDocument}
         canUndo={history.canUndo()}
         canRedo={history.canRedo()}

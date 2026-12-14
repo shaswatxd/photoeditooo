@@ -58,6 +58,7 @@ import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
 import { isUnloadPromptSuppressed } from './utils/staleBuild';
+import { fitView, zoomViewBy } from './components/viewport/viewAnimation';
 
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
@@ -783,7 +784,7 @@ export const App: React.FC = () => {
             <span className="inline-flex items-center font-sans">
               <button
                 type="button"
-                onClick={() => store.setZoom(store.zoom / 1.2)}
+                onClick={() => zoomViewBy(1 / 1.25)}
                 title="Zoom out (Ctrl+-)"
                 aria-label="Zoom out"
                 className="w-5 h-4 rounded-2xs leading-none hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
@@ -792,7 +793,7 @@ export const App: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => store.fitToScreen()}
+                onClick={() => fitView()}
                 title="Fit on screen"
                 className="min-w-12 h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
               >
@@ -800,7 +801,7 @@ export const App: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => store.setZoom(store.zoom * 1.2)}
+                onClick={() => zoomViewBy(1.25)}
                 title="Zoom in (Ctrl++)"
                 aria-label="Zoom in"
                 className="w-5 h-4 rounded-2xs leading-none hover:bg-pea-hover hover:text-pea-bright cursor-pointer"

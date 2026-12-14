@@ -35,6 +35,7 @@ import { SelectionMask } from '../../core/SelectionMask';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
 import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
+import { fitView, registerViewport, stopViewAnimation, targetViewZoom, wheelZoomFactor, zoomViewAt, zoomViewBy, zoomViewTo } from './viewAnimation';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
@@ -163,6 +164,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       beforeTarget: preStrokeTargetRef.current,
     });
   };
+
+  // Zoom controls elsewhere (menus, keys, status bar) zoom around this view's middle.
+  useEffect(() => {
+    registerViewport(containerRef.current);
+    return () => registerViewport(null);
+  }, []);
 
   // Auto-fit document on screen when document changes or loads
   const lastFittedDocIdRef = useRef<string | null>(null);
@@ -405,20 +412,14 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   // Mouse wheel zoom centered at cursor
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
-    const docPos = screenToDoc(e.clientX, e.clientY);
-    const zoomFactor = e.deltaY < 0 ? 1.15 : 0.85;
-    const newZoom = Math.max(0.05, Math.min(15, store.zoom * zoomFactor));
-
     if (containerRef.current) {
       const bounds = containerRef.current.getBoundingClientRect();
-      const screenX = e.clientX - bounds.left;
-      const screenY = e.clientY - bounds.top;
-
-      const newPanX = screenX - docPos.x * newZoom;
-      const newPanY = screenY - docPos.y * newZoom;
-
-      store.setZoom(newZoom);
-      store.setPan({ x: newPanX, y: newPanY });
+      // Eases toward the new zoom with the point under the pointer held still;
+      // quick turns add up instead of each restarting from where the view is.
+      zoomViewAt(targetViewZoom() * wheelZoomFactor(e.deltaY, e.deltaMode), {
+        x: e.clientX - bounds.left,
+        y: e.clientY - bounds.top,
+      });
     }
   };
 
@@ -426,6 +427,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
   // Handle pointer down
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Grabbing the view (pan, pinch, any tool) ends a zoom that is still easing.
+    stopViewAnimation();
     // Pointer capture guarantees drag events continue outside canvas element
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
@@ -2223,29 +2226,23 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           {
             label: 'Fit to 100%',
             shortcut: 'Ctrl+1',
-            onClick: () => {
-              state.setZoom(1.0);
-              state.setPan({ x: 0, y: 0 });
-            },
+            onClick: () => zoomViewTo(1),
           },
           {
             label: 'Fit to window',
             shortcut: 'Ctrl+0',
-            onClick: () => {
-              state.setZoom(0.85);
-              state.setPan({ x: 40, y: 30 });
-            },
+            onClick: () => fitView(),
           },
           { divider: true },
           {
             label: 'Zoom in',
             shortcut: 'Ctrl++',
-            onClick: () => state.setZoom(state.zoom * 1.25),
+            onClick: () => zoomViewBy(1.25),
           },
           {
             label: 'Zoom out',
             shortcut: 'Ctrl+-',
-            onClick: () => state.setZoom(state.zoom / 1.25),
+            onClick: () => zoomViewBy(1 / 1.25),
           },
         ],
       });
