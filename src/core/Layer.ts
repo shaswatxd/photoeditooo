@@ -340,6 +340,16 @@ export class Layer {
     this.markWritesSettled();
   }
 
+  /**
+   * Like `invalidateRenderCache`, for an edit whose area is reported with
+   * `markStamp` / `markSegment` / `markPixelsDirty`: the viewport then repaints
+   * only that area. Painting tools call this for every dab; the full version
+   * made each brush frame re-composite every layer of the document.
+   */
+  public invalidateRegionEdit(): void {
+    this.invalidateRenderCache(true);
+  }
+
   /** Records that `contentVersion` describes everything written so far. */
   private markWritesSettled(): void {
     this.settledCtx = this._ctx;

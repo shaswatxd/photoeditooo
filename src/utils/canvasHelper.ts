@@ -185,6 +185,73 @@ export function safeHexColor(val: string | undefined | null, fallback = '#000000
   return fallback;
 }
 
+/**
+ * Chrome moves a canvas off the GPU once its pixels have been read back a few
+ * times (getImageData). After that every edit re-uploads the whole canvas to be
+ * shown: a 24 MP layer went from 7 ms to about 100 ms a frame, so painting on a
+ * big photo lagged after almost any undo step, removal or filter.
+ *
+ * Big canvases made here therefore read their pixels through a CPU-side helper
+ * canvas: the region is copied there 1:1 and read from it, which gives the same
+ * pixels while the canvas itself is never read and stays on the GPU.
+ */
+const READ_THROUGH_MIN_PIXELS = 1_000_000;
+let readScratch: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } | null = null;
+
+function readThrough(
+  source: HTMLCanvasElement,
+  sx: number,
+  sy: number,
+  sw: number,
+  sh: number,
+  settings?: ImageDataSettings
+): ImageData | null {
+  if (!readScratch) {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    readScratch = { canvas, ctx };
+  }
+  const { canvas, ctx } = readScratch;
+  // Setting the size also clears it, so areas outside the source read as transparent.
+  canvas.width = sw;
+  canvas.height = sh;
+  ctx.imageSmoothingEnabled = false;
+  ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh);
+  ctx.globalCompositeOperation = 'source-over';
+  const data = settings ? ctx.getImageData(0, 0, sw, sh, settings) : ctx.getImageData(0, 0, sw, sh);
+  // Do not keep a huge buffer around after a whole-layer read.
+  if (sw * sh > 4_000_000) {
+    canvas.width = 1;
+    canvas.height = 1;
+  }
+  return data;
+}
+
+function keepOnGpu(canvas: HTMLCanvasElement): void {
+  if (typeof canvas.getContext !== 'function') return;
+  const getContext = canvas.getContext.bind(canvas) as HTMLCanvasElement['getContext'];
+  const wrapped = new WeakSet<object>();
+  (canvas as { getContext: unknown }).getContext = (type: string, options?: unknown) => {
+    const ctx = (getContext as (t: string, o?: unknown) => RenderingContext | null)(type, options);
+    if (type !== '2d' || !ctx || wrapped.has(ctx)) return ctx;
+    wrapped.add(ctx);
+    const c2d = ctx as CanvasRenderingContext2D;
+    // A canvas asked to stay on the CPU is cheap to read already.
+    if (typeof c2d.getImageData !== 'function' || c2d.getContextAttributes?.().willReadFrequently) return ctx;
+    const direct = c2d.getImageData.bind(c2d);
+    c2d.getImageData = ((sx: number, sy: number, sw: number, sh: number, settings?: ImageDataSettings) => {
+      const small = canvas.width * canvas.height < READ_THROUGH_MIN_PIXELS;
+      if (small || !(sw > 0) || !(sh > 0) || !Number.isInteger(sx) || !Number.isInteger(sy) || !Number.isInteger(sw) || !Number.isInteger(sh)) {
+        return settings ? direct(sx, sy, sw, sh, settings) : direct(sx, sy, sw, sh);
+      }
+      return readThrough(canvas, sx, sy, sw, sh, settings) ?? (settings ? direct(sx, sy, sw, sh, settings) : direct(sx, sy, sw, sh));
+    }) as CanvasRenderingContext2D['getImageData'];
+    return ctx;
+  };
+}
+
 export function createCanvas(width: number, height: number): HTMLCanvasElement {
   const clamped = clampDimensions(width, height);
 
@@ -192,6 +259,7 @@ export function createCanvas(width: number, height: number): HTMLCanvasElement {
     const canvas = document.createElement('canvas');
     canvas.width = clamped.width;
     canvas.height = clamped.height;
+    keepOnGpu(canvas);
     return canvas;
   }
 

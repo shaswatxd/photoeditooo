@@ -77,7 +77,7 @@ export class DodgeBurnTool extends BaseTool {
     if (w <= 0 || h <= 0) return;
 
     const imgData = layer.ctx.getImageData(minX, minY, w, h);
-    layer.invalidateRenderCache();
+    layer.invalidateRegionEdit();
     const data = imgData.data;
 
     const isDodge = this.options.mode === 'dodge';

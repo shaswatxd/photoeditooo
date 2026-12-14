@@ -47,6 +47,9 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number | null>(null);
+  /** When the document's pixels last changed, and the timer for the sharp redraw after. */
+  const lastPixelChangeRef = useRef(0);
+  const sharpTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   /**
    * Cached full-document composite keyed on layer versions & transform/channel state.
    * Panning, zooming, and grid toggles draw from this cache instead of re-running
@@ -200,6 +203,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
     }
 
     if (compositeCacheKeyRef.current !== compositeKey) {
+      lastPixelChangeRef.current = performance.now();
       const compCtx = compositeCanvas.getContext('2d');
       if (compCtx) {
         let partialDirtyRect: Rect | null = null;
@@ -499,7 +503,28 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
       lastLayerVersionsRef.current = nextVersions;
     }
 
+    // Shrinking the document in 'high' quality makes the GPU rebuild smaller
+    // copies (mipmaps) of the whole image after every change: about 90 ms a
+    // frame for a 24 MP photo while painting. While pixels keep changing, shrink
+    // with plain smoothing, then redraw sharp once they have been still a moment.
+    // Panning and zooming change no pixels and stay sharp.
+    const SHARP_AFTER_MS = 200;
+    const settling = zoom < 1 && performance.now() - lastPixelChangeRef.current < SHARP_AFTER_MS;
+    if (settling) {
+      ctx.imageSmoothingQuality = 'low';
+      if (sharpTimerRef.current) clearTimeout(sharpTimerRef.current);
+      sharpTimerRef.current = setTimeout(() => {
+        sharpTimerRef.current = null;
+        if (frameRef.current === null) {
+          frameRef.current = window.requestAnimationFrame(() => {
+            frameRef.current = null;
+            paint();
+          });
+        }
+      }, SHARP_AFTER_MS + 20);
+    }
     ctx.drawImage(compositeCanvas, 0, 0);
+    ctx.imageSmoothingQuality = 'high';
 
     // 5. Optional Grid Overlay
     if (gridVisible) {
@@ -550,6 +575,7 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
 
   useEffect(
     () => () => {
+      if (sharpTimerRef.current) clearTimeout(sharpTimerRef.current);
       if (frameRef.current !== null) {
         window.cancelAnimationFrame(frameRef.current);
         frameRef.current = null;
