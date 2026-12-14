@@ -39,6 +39,12 @@ let documentSequence = 0;
 /** Unique even when two documents are created in the same millisecond. */
 const createDocumentId = (prefix: string): string => `${prefix}_${Date.now()}_${++documentSequence}`;
 
+export interface ObjectRemoval {
+  layerId: string;
+  hole: Uint8Array;
+  fingerprint: number;
+}
+
 export interface HistoryPushOptions {
   /**
    * Pixels of the active layer as they were before this edit. Painting tools
@@ -352,13 +358,29 @@ export interface EditorStore {
   createMaskFromSubject: () => boolean;
   contentAwareFill: () => boolean;
   /** Removes whatever lies inside the loop (document points) from the active image layer. */
-  removeObjectArea: (points: Point[]) => boolean;
+  /**
+   * With `deferHistory`, no undo step is recorded yet: the caller redoes the
+   * removal with AI next, and calls `commitRemovalHistory` if that does not happen.
+   */
+  removeObjectArea: (points: Point[], options?: { deferHistory?: boolean }) => boolean;
   /** The last object removal, kept so it can be redone with AI. */
-  lastRemoval: { layerId: string; hole: Uint8Array; fingerprint: number } | null;
-  retryRemovalWithAi: () => Promise<boolean>;
+  lastRemoval: ObjectRemoval | null;
+  /** Redoes a removal (default: the last one) with AI. False when the layer changed since. */
+  retryRemovalWithAi: (removal?: ObjectRemoval) => Promise<boolean>;
+  /** Records the undo step of a deferred removal, if the layer still holds it. */
+  commitRemovalHistory: (removal: ObjectRemoval) => void;
 }
 
 export const useEditorStore = create<EditorStore>((set, get) => {
+  /** The layer, if it still holds the pixels that removal left. */
+  const liveRemovalLayer = (removal: ObjectRemoval) => {
+    const layer = get().layers.find((l) => l.id === removal.layerId);
+    if (!layer || !canMutateRasterLayerForAi(layer)) return null;
+    if (layer.width * layer.height !== removal.hole.length) return null;
+    const data = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
+    return holeFingerprint(data, removal.hole) === removal.fingerprint ? layer : null;
+  };
+
   let history = new HistoryManager(25);
 
   /** Keeps `selectedLayerIds` valid and guarantees `activeLayerId` is inside it. */
@@ -3903,7 +3925,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       return success;
     },
 
-    removeObjectArea: (points: Point[]) => {
+    removeObjectArea: (points: Point[], options) => {
       const state = get();
       const layer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!layer || !canMutateRasterLayerForAi(layer) || points.length < 3) return false;
@@ -3948,22 +3970,20 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           isDirty: true,
           lastRemoval: { layerId: layer.id, hole, fingerprint: holeFingerprint(filled, hole) },
         });
-        get().pushHistory('Remove object');
+        if (!options?.deferHistory) get().pushHistory('Remove object');
       }
       return success;
     },
 
-    retryRemovalWithAi: async () => {
-      const last = get().lastRemoval;
+    commitRemovalHistory: (removal) => {
+      if (liveRemovalLayer(removal)) get().pushHistory('Remove object');
+    },
+
+    retryRemovalWithAi: async (removal) => {
+      const last = removal ?? get().lastRemoval;
       if (!last || get().aiBusy) return false;
       // The layer must still hold that removal: undo or later painting changes it.
-      const target = () => {
-        const layer = get().layers.find((l) => l.id === last.layerId);
-        if (!layer || !canMutateRasterLayerForAi(layer)) return null;
-        if (layer.width * layer.height !== last.hole.length) return null;
-        const data = layer.ctx.getImageData(0, 0, layer.width, layer.height).data;
-        return holeFingerprint(data, last.hole) === last.fingerprint ? layer : null;
-      };
+      const target = () => liveRemovalLayer(last);
       const layer = target();
       if (!layer) return false;
       set({ aiBusy: true });
@@ -3977,7 +3997,12 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             if (!result || !current) return false;
             current.ctx.putImageData(result.pixels, result.box.x, result.box.y);
             current.invalidateRenderCache();
-            set({ layers: [...get().layers], isDirty: true, lastRemoval: null });
+            // A newer removal may have come in meanwhile: keep that one retryable.
+            set({
+              layers: [...get().layers],
+              isDirty: true,
+              ...(get().lastRemoval === last ? { lastRemoval: null } : {}),
+            });
             get().pushHistory('Remove object with AI');
             return true;
           }
