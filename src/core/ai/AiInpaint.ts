@@ -80,6 +80,23 @@ function stopWorker() {
   workerHasModel = false;
 }
 
+/**
+ * Whether this device should be offered the AI fill. The model needs about
+ * 33 MB of download and a few hundred MB of memory while it runs; on a phone
+ * with little memory that is slow or closes the tab, so such devices keep the
+ * texture fill only. Browsers that do not report memory are judged by cores.
+ */
+export function canRunAiInpaint(
+  nav: { deviceMemory?: number; hardwareConcurrency?: number } | undefined = typeof navigator !== 'undefined'
+    ? (navigator as { deviceMemory?: number; hardwareConcurrency?: number })
+    : undefined
+): boolean {
+  if (typeof WebAssembly === 'undefined' || !nav) return false;
+  if (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 4) return false;
+  if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency < 4) return false;
+  return true;
+}
+
 /** True when the model is loaded, so the next fill starts at once. */
 export function isAiInpaintWarm(): boolean {
   return workerHasModel;
