@@ -5,6 +5,7 @@ import {
   moveCurvePoint,
   nudgeCurvePoint,
 } from '../../core/filters/levelsAndCurvesMath';
+import { previewDocked } from '../ui';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -416,9 +417,9 @@ export const CurvesModal: React.FC = () => {
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleCancel();
+        if (e.target === e.currentTarget && !previewDocked()) handleCancel();
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
+      className="preview-dock fixed inset-0 z-200 flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
     >
       <div
         role="dialog"

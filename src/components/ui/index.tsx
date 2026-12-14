@@ -66,6 +66,17 @@ export interface ModalProps {
   footer?: React.ReactNode;
 }
 
+/**
+ * True when live-preview windows dock beside the canvas (wide screens, see
+ * `.preview-dock`). There the photo is not covered, so a click on it must not
+ * cancel the window: only Cancel, Esc or × do.
+ */
+export function previewDocked(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(min-width: 768px)').matches
+    : false;
+}
+
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 

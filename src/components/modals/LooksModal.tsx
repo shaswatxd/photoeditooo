@@ -192,7 +192,7 @@ export const LooksModal: React.FC = () => {
   if (modalOpen !== 'looks' || !activeLayer) return null;
 
   return (
-    <div className="fixed inset-0 z-150 flex items-center justify-center bg-black/45 pointer-events-auto p-3 animate-backdrop-enter">
+    <div className="preview-dock fixed inset-0 z-150 flex items-center justify-center bg-black/45 pointer-events-auto p-3 animate-backdrop-enter">
       <EscapeToCancel onEscape={handleCancel} />
       <div role="dialog" aria-modal="true" aria-label="Looks" className="w-[460px] max-w-full bg-pea-panel border border-pea-border shadow-modal rounded-xl overflow-hidden flex flex-col text-xs text-pea-text select-none max-h-[88vh] animate-modal-enter">
         {/* Header */}
