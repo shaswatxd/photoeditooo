@@ -41,7 +41,10 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       // An open dialog owns the keyboard. Editor shortcuts used to keep running
       // behind it: Escape cleared the selection Select and Mask was refining,
       // Ctrl+Z undid steps the dialog was previewing on top of.
-      if (store.modalOpen) return;
+      // Some dialogs (session recovery, discard confirmation, the mobile panels
+      // drawer) live outside store.modalOpen, so also respect any modal in the DOM.
+      // Without this, Ctrl+N opened New project on top of the recovery prompt.
+      if (store.modalOpen || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
 
       // Undo / Redo
       if (isCtrl && (e.key === 'z' || e.key === 'Z')) {

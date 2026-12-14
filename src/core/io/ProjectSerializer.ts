@@ -6,6 +6,11 @@ import { FILTER_IDS } from '../workers/filterJob';
 import type { SmartFilter } from '../../types/editor';
 import { encodeMask, decodeMask } from './selectionCodec';
 import { loadGoogleFont } from '../../utils/fontLoader';
+import {
+  exportEmbeddedFonts,
+  importEmbeddedFonts,
+  type EmbeddedFont,
+} from '../../utils/customFonts';
 
 export interface SerializedLayer {
   id?: string;
@@ -56,6 +61,8 @@ export interface SerializedProject {
   selection?: string;
   /** Named selections (project format 1.5+). */
   savedSelections?: Array<{ name: string; mask: string }>;
+  /** User-uploaded custom fonts referenced by text layers (project format 1.6+). */
+  embeddedFonts?: EmbeddedFont[];
 }
 
 /** Selection state carried in and out of a project file. */
@@ -86,7 +93,7 @@ export const SUPPORTED_BLEND_MODES: readonly BlendMode[] = [
   'luminosity',
 ];
 
-export const PROJECT_FORMAT_VERSION = '1.5.0';
+export const PROJECT_FORMAT_VERSION = '1.6.0';
 
 const SAFE_DATA_URL_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 const MAX_PROJECT_LAYERS = 100;
@@ -442,6 +449,16 @@ export class ProjectSerializer {
     return { selection: decodeMask(data.selection, pixels), savedSelections };
   }
 
+  private static collectUsedFontFamilies(layers: Layer[]): string[] {
+    const out: string[] = [];
+    for (const layer of layers) {
+      if (layer.type === 'text' && layer.textData?.fontFamily) {
+        out.push(layer.textData.fontFamily);
+      }
+    }
+    return out;
+  }
+
   public static serialize(project: ProjectSelections & {
     name: string;
     width: number;
@@ -454,6 +471,7 @@ export class ProjectSerializer {
       dataUrl: this.canvasToDataUrl(layer.canvas),
       maskDataUrl: this.canvasToDataUrl(layer.maskCanvas),
     }));
+    const embeddedFonts = exportEmbeddedFonts(this.collectUsedFontFamilies(project.layers));
 
     const data: SerializedProject = {
       name: sanitizeFilename(project.name, 'photoeditooo-canvas'),
@@ -463,6 +481,7 @@ export class ProjectSerializer {
       layers: serializedLayers,
       version: PROJECT_FORMAT_VERSION,
       ...this.serializeSelections(project),
+      embeddedFonts: embeddedFonts.length > 0 ? embeddedFonts : undefined,
     };
 
     return JSON.stringify(data);
@@ -517,6 +536,8 @@ export class ProjectSerializer {
       if (options.yieldToUi !== false) await yieldToMainThread();
     }
 
+    const embeddedFonts = exportEmbeddedFonts(this.collectUsedFontFamilies(project.layers));
+
     const data: SerializedProject = {
       name: sanitizeFilename(project.name, 'photoeditooo-canvas'),
       width: project.width,
@@ -525,6 +546,7 @@ export class ProjectSerializer {
       layers: serializedLayers,
       version: PROJECT_FORMAT_VERSION,
       ...this.serializeSelections(project),
+      embeddedFonts: embeddedFonts.length > 0 ? embeddedFonts : undefined,
     };
 
     return JSON.stringify(data);
@@ -555,6 +577,11 @@ export class ProjectSerializer {
           `Unsupported project version: ${data.version} (maximum supported version: ${SUPPORTED_MAJOR_VERSION}.x)`
         );
       }
+    }
+
+    // Restore embedded custom fonts before creating/rendering text layers
+    if (Array.isArray(data.embeddedFonts) && data.embeddedFonts.length > 0) {
+      await importEmbeddedFonts(data.embeddedFonts);
     }
 
     const { width: docW, height: docH } = clampDimensions(

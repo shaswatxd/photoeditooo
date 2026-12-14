@@ -116,7 +116,7 @@ export const BackgroundStudioModal: React.FC = () => {
       maxWidthClass="max-w-lg"
       title={
         <span className="inline-flex items-center gap-2">
-          <Layers size={15} className="text-sky-400" aria-hidden="true" />
+          <Layers size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Background Studio</span>
         </span>
       }

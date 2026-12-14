@@ -1,4 +1,4 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, TextWarpStyle, ShapeData, SmartFilter } from '../types/editor';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, TextWarpStyle, ShapeData, SmartFilter, Rect } from '../types/editor';
 import { layoutCurvedText, layoutWarpedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 import { applyFilterToPixels, type FilterId } from './workers/filterJob';
@@ -328,11 +328,15 @@ export class Layer {
   }
 
   /** Invalidates cached compositing buffers after any pixel or mask edit. */
-  public invalidateRenderCache(): void {
+  public invalidateRenderCache(fromSettle = false): void {
     this.contentVersion++;
     this.contentCanvas = this.canvas;
     this.maskAlphaCanvas = null;
     this.maskAlphaVersion = -1;
+    if (!fromSettle) {
+      this.viewportDirtyRegion = null;
+      this.viewportDirtyFull = true;
+    }
     this.markWritesSettled();
   }
 
@@ -358,7 +362,7 @@ export class Layer {
     ) {
       return false;
     }
-    this.invalidateRenderCache();
+    this.invalidateRenderCache(true);
     return true;
   }
 
@@ -399,6 +403,29 @@ export class Layer {
     );
   }
 
+  /**
+   * Pixel region touched since the last viewport repaint frame, in layer-local
+   * pixels. Separate from `dirtyRegion` (which spans a whole stroke for undo).
+   */
+  public viewportDirtyRegion: Rect | null = null;
+  private viewportDirtyFull = false;
+
+  /**
+   * Returns and clears the per-frame dirty region. Returns `null` when a full
+   * repaint is required (e.g. non-brush mutation or untracked pixel write).
+   */
+  public consumeViewportDirtyRegion(): Rect | null {
+    const region = this.viewportDirtyFull ? null : this.viewportDirtyRegion;
+    this.viewportDirtyRegion = null;
+    this.viewportDirtyFull = false;
+    return region;
+  }
+
+  public clearViewportDirtyRegion(): void {
+    this.viewportDirtyRegion = null;
+    this.viewportDirtyFull = false;
+  }
+
   /** Adds a rectangle (layer-local, unclamped) to the tracked region. */
   public markPixelsDirty(
     x: number,
@@ -416,6 +443,22 @@ export class Layer {
     const x1 = Math.min(this.width, Math.ceil(Math.max(x, x + width)));
     const y1 = Math.min(this.height, Math.ceil(Math.max(y, y + height)));
     if (x1 <= x0 || y1 <= y0) return;
+
+    if (!this.viewportDirtyFull) {
+      const vp = this.viewportDirtyRegion;
+      if (!vp) {
+        this.viewportDirtyRegion = { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+      } else {
+        const vx0 = Math.min(vp.x, x0);
+        const vy0 = Math.min(vp.y, y0);
+        const vx1 = Math.max(vp.x + vp.width, x1);
+        const vy1 = Math.max(vp.y + vp.height, y1);
+        vp.x = vx0;
+        vp.y = vy0;
+        vp.width = vx1 - vx0;
+        vp.height = vy1 - vy0;
+      }
+    }
 
     const current = this.dirtyRegion;
     if (!current || current.target !== target) {

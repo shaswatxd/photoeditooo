@@ -116,7 +116,7 @@ export const TooltipLayer: React.FC = () => {
     <div
       ref={boxRef}
       role="tooltip"
-      className={`fixed z-[400] pointer-events-none max-w-[18rem] whitespace-pre-line rounded-xs border border-pea-active bg-pea-hover px-2.5 py-1.5 text-ui-sm text-pea-bright shadow-popover ${
+      className={`fixed z-400 pointer-events-none max-w-[18rem] whitespace-pre-line rounded-xs border border-pea-active bg-pea-hover px-2.5 py-1.5 text-ui-sm text-pea-bright shadow-popover ${
         pos ? 'animate-tooltip-in' : 'invisible'
       }`}
       style={pos ?? { left: 0, top: 0 }}

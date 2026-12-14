@@ -127,7 +127,7 @@ export const ColorPanel: React.FC = () => {
             onDoubleClick={() => openColorPicker('background')}
             style={{ backgroundColor: safeHexColor(backgroundColor, '#000000') }}
             title="Background Color (Double-click to open picker)"
-            className={`absolute bottom-0 right-0 w-8 h-8 rounded-xs border shadow-sm transition-all cursor-pointer ${
+            className={`absolute bottom-0 right-0 w-8 h-8 rounded-xs border shadow-xs transition-all cursor-pointer ${
               activeTarget === 'background'
                 ? 'border-pea-accent ring-2 ring-pea-accent z-10'
                 : 'border-pea-border hover:border-pea-bright z-0'
@@ -140,7 +140,7 @@ export const ColorPanel: React.FC = () => {
             onDoubleClick={() => openColorPicker('foreground')}
             style={{ backgroundColor: safeHexColor(foregroundColor, '#ffffff') }}
             title="Foreground Color (Double-click to open picker)"
-            className={`absolute top-0 left-0 w-8 h-8 rounded-xs border shadow-sm transition-all cursor-pointer ${
+            className={`absolute top-0 left-0 w-8 h-8 rounded-xs border shadow-xs transition-all cursor-pointer ${
               activeTarget === 'foreground'
                 ? 'border-pea-accent ring-2 ring-pea-accent z-10'
                 : 'border-pea-border hover:border-pea-bright z-0'
@@ -186,7 +186,7 @@ export const ColorPanel: React.FC = () => {
             type="text"
             value={currentColor}
             onChange={(e) => setCurrentColor(e.target.value)}
-            className="w-full bg-pea-darkest border border-pea-border px-1.5 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent rounded-2xs"
+            className="w-full bg-pea-darkest border border-pea-border px-1.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent rounded-2xs"
           />
         </div>
       </div>
@@ -217,7 +217,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.r}
             onChange={(e) => handleRgbChange('r', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-hidden focus:border-pea-accent"
           />
         </div>
 
@@ -241,7 +241,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.g}
             onChange={(e) => handleRgbChange('g', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-hidden focus:border-pea-accent"
           />
         </div>
 
@@ -265,7 +265,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.b}
             onChange={(e) => handleRgbChange('b', Number(e.target.value))}
-            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-none focus:border-pea-accent"
+            className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-hidden focus:border-pea-accent"
           />
         </div>
       </div>
@@ -298,7 +298,7 @@ export const ColorPanel: React.FC = () => {
                 >
                   <div
                     style={{ backgroundColor: swatch.hex }}
-                    className="w-full h-6 rounded-2xs border border-black/40 shadow-xs relative"
+                    className="w-full h-6 rounded-2xs border border-black/40 shadow-2xs relative"
                   >
                     <button
                       type="button"

@@ -18,7 +18,7 @@ export const OperationProgressOverlay: React.FC = () => {
 
   return (
     <div
-      className="fixed top-[74px] sm:top-[68px] left-1/2 -translate-x-1/2 z-[60] w-[340px] max-w-[calc(100vw-24px)] pointer-events-auto select-none"
+      className="fixed top-[74px] sm:top-[68px] left-1/2 -translate-x-1/2 z-60 w-[340px] max-w-[calc(100vw-24px)] pointer-events-auto select-none"
       role="status"
       aria-live="polite"
     >
@@ -71,16 +71,16 @@ export const OperationProgressOverlay: React.FC = () => {
               className={`h-full rounded-full relative overflow-hidden transition-[width,background-color] duration-200 ease-out ${
                 isCompleting
                   ? 'bg-emerald-500'
-                  : 'bg-gradient-to-r from-pea-accent via-sky-400 to-blue-400'
+                  : 'bg-linear-to-r from-pea-accent via-sky-400 to-blue-400'
               }`}
               style={{ width: `${clampedPercent}%` }}
             >
               {!isCompleting && (
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent progress-bar-shimmer" />
+                <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/30 to-transparent progress-bar-shimmer" />
               )}
             </div>
           ) : (
-            <div className="h-full rounded-full bg-gradient-to-r from-pea-accent via-sky-400 to-pea-accent progress-bar-indeterminate" />
+            <div className="h-full rounded-full bg-linear-to-r from-pea-accent via-sky-400 to-pea-accent progress-bar-indeterminate" />
           )}
         </div>
 

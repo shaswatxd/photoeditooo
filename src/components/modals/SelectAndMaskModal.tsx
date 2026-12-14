@@ -481,7 +481,7 @@ export const SelectAndMaskModal: React.FC = () => {
                   <select
                     value={outputMode}
                     onChange={(e) => setOutputMode(e.target.value as OutputMode)}
-                    className="bg-pea-darker border border-pea-border rounded px-2 py-1 text-xs text-pea-bright focus:outline-none focus:border-pea-accent"
+                    className="bg-pea-darker border border-pea-border rounded px-2 py-1 text-xs text-pea-bright focus:outline-hidden focus:border-pea-accent"
                   >
                     <option value="selection">Selection</option>
                     <option value="layer-mask">Layer mask</option>

@@ -20,16 +20,19 @@ const SECONDARY_TABS: [SecondaryTab, string][] = [
 ];
 
 /** A panel tab: the selected one gets a blue underline that fades in. */
-const PanelTab: React.FC<{ selected: boolean; onSelect: () => void; children: React.ReactNode }> = ({
-  selected,
-  onSelect,
-  children,
-}) => (
+const PanelTab: React.FC<{
+  selected: boolean;
+  onSelect: () => void;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
+  children: React.ReactNode;
+}> = ({ selected, onSelect, onKeyDown, children }) => (
   <button
     type="button"
     role="tab"
     aria-selected={selected}
+    tabIndex={selected ? 0 : -1}
     onClick={onSelect}
+    onKeyDown={onKeyDown}
     className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-200 ${
       selected
         ? 'bg-pea-panel text-pea-bright shadow-[inset_0_-2px_0_rgb(var(--color-accent))]'
@@ -83,6 +86,31 @@ export const RightSidebar: React.FC = () => {
     }
   }, [activeLayerId, activeLayerType]);
 
+  const handleTabKeyDown = <T extends string>(
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    ids: readonly T[],
+    current: T,
+    select: (next: T) => void
+  ) => {
+    const idx = ids.indexOf(current);
+    if (idx < 0) return;
+    let nextIdx: number;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % ids.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + ids.length) % ids.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = ids.length - 1;
+    else return;
+
+    e.preventDefault();
+    select(ids[nextIdx]);
+    const tablist = e.currentTarget.closest('[role="tablist"]');
+    const tabs = tablist?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    tabs?.[nextIdx]?.focus();
+  };
+
+  const primaryTabs = ['layers', 'channels', 'paths'] as const;
+  const secondaryTabIds = SECONDARY_TABS.map(([id]) => id);
+
   const sidebarContent = (
     <div className="flex flex-col h-full bg-pea-panel select-none">
       {/* Mobile Drawer Header with Close Button */}
@@ -92,6 +120,8 @@ export const RightSidebar: React.FC = () => {
           <span className="font-semibold text-pea-bright text-xs">Panels</span>
         </div>
         <button
+          type="button"
+          aria-label="Close panels"
           onClick={() => setSidebarOpen(false)}
           className="p-1 text-pea-text hover:text-pea-bright cursor-pointer"
         >
@@ -110,6 +140,7 @@ export const RightSidebar: React.FC = () => {
               key={id}
               selected={!secondaryCollapsed && secondaryTab === id}
               onSelect={() => setSecondaryTab(id)}
+              onKeyDown={(e) => handleTabKeyDown(e, secondaryTabIds, secondaryTab, setSecondaryTab)}
             >
               {label}
             </PanelTab>
@@ -150,15 +181,27 @@ export const RightSidebar: React.FC = () => {
       <div className="flex-1 flex flex-col min-h-0">
         {/* Tabs header */}
         <div role="tablist" aria-label="Layers, channels and paths" className="flex bg-pea-darker border-b border-pea-border text-ui-sm">
-          <PanelTab selected={rightSidebarTab === 'layers'} onSelect={() => setRightSidebarTab('layers')}>
+          <PanelTab
+            selected={rightSidebarTab === 'layers'}
+            onSelect={() => setRightSidebarTab('layers')}
+            onKeyDown={(e) => handleTabKeyDown(e, primaryTabs, rightSidebarTab, setRightSidebarTab)}
+          >
             <Layers size={13} aria-hidden="true" />
             <span>Layers</span>
           </PanelTab>
-          <PanelTab selected={rightSidebarTab === 'channels'} onSelect={() => setRightSidebarTab('channels')}>
+          <PanelTab
+            selected={rightSidebarTab === 'channels'}
+            onSelect={() => setRightSidebarTab('channels')}
+            onKeyDown={(e) => handleTabKeyDown(e, primaryTabs, rightSidebarTab, setRightSidebarTab)}
+          >
             <Eye size={13} aria-hidden="true" />
             <span>Channels</span>
           </PanelTab>
-          <PanelTab selected={rightSidebarTab === 'paths'} onSelect={() => setRightSidebarTab('paths')}>
+          <PanelTab
+            selected={rightSidebarTab === 'paths'}
+            onSelect={() => setRightSidebarTab('paths')}
+            onKeyDown={(e) => handleTabKeyDown(e, primaryTabs, rightSidebarTab, setRightSidebarTab)}
+          >
             <Spline size={13} aria-hidden="true" />
             <span>Paths</span>
           </PanelTab>
@@ -187,7 +230,7 @@ export const RightSidebar: React.FC = () => {
 
       {/* Mobile slide-out drawer overlay */}
       {isSidebarOpen && (
-        <div className="fixed inset-0 z-[150] flex md:hidden">
+        <div className="fixed inset-0 z-150 flex md:hidden">
           {/* Backdrop */}
           <div
             onClick={() => setSidebarOpen(false)}
@@ -195,7 +238,18 @@ export const RightSidebar: React.FC = () => {
           />
 
           {/* Drawer container */}
-          <div className="relative ml-auto w-72 max-w-[85vw] h-full pb-[env(safe-area-inset-bottom)] shadow-modal border-l border-pea-border z-10">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Panels"
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                setSidebarOpen(false);
+              }
+            }}
+            className="relative ml-auto w-72 max-w-[85vw] h-full pb-[env(safe-area-inset-bottom)] shadow-modal border-l border-pea-border z-10"
+          >
             {sidebarContent}
           </div>
         </div>

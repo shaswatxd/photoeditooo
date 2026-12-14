@@ -86,7 +86,8 @@ export const CommandPalette: React.FC = () => {
     { id: 'edit-undo', title: 'Undo', category: 'Edit', shortcut: 'Ctrl+Z', action: () => store.undo() },
     { id: 'edit-redo', title: 'Redo', category: 'Edit', shortcut: 'Ctrl+Y', action: () => store.redo() },
     { id: 'edit-free-transform', title: 'Free transform', category: 'Edit', shortcut: 'Ctrl+T', action: () => store.startTransform() },
-    { id: 'edit-perspective', title: 'Perspective and distort', category: 'Edit', action: () => store.openModal('perspective') },
+    { id: 'edit-perspective', title: 'Perspective and distort', category: 'Edit', action: () => store.startTransform('layer', 'perspective') },
+    { id: 'edit-warp', title: 'Warp grid transform', category: 'Edit', action: () => store.startTransform('layer', 'warp') },
     { id: 'edit-transform-selection', title: 'Transform selection', category: 'Edit', action: () => store.startTransformSelection() },
     { id: 'edit-clear-sel', title: 'Delete selected pixels', category: 'Edit', shortcut: 'Del', action: () => store.clearSelectionContent() },
     { id: 'edit-fill-fg', title: 'Fill with foreground color', category: 'Edit', shortcut: 'Alt+Backspace', action: () => store.fillSelectionContent(store.foregroundColor) },
@@ -326,7 +327,7 @@ export const CommandPalette: React.FC = () => {
   return (
     <div
       onClick={() => setIsOpen(false)}
-      className="fixed inset-0 z-[120] bg-black/60 backdrop-blur-xs flex items-start justify-center pt-4 sm:pt-24 px-3 sm:px-4 select-none"
+      className="fixed inset-0 z-120 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-4 sm:pt-24 px-3 sm:px-4 select-none"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -345,7 +346,7 @@ export const CommandPalette: React.FC = () => {
             }}
             onKeyDown={handleInputKeyDown}
             placeholder="Type a command or tool... (e.g. Brush, Filter, Levels, Mask)"
-            className="w-full bg-transparent text-sm text-pea-bright placeholder:text-pea-text/40 focus:outline-none"
+            className="w-full bg-transparent text-sm text-pea-bright placeholder:text-pea-text/40 focus:outline-hidden"
           />
           <kbd className="text-ui-xs font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
             ESC

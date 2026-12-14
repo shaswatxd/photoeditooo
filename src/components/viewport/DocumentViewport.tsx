@@ -20,6 +20,8 @@ import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { runWithProgress } from '../../store/useProgressStore';
 import { magicErase } from '../../core/tools/magicErase';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
+import { isConvexQuad, type Quad } from '../../core/transform/perspective';
+import { warpGridBounds } from '../../core/transform/warpGrid';
 import { PatchTool } from '../../core/tools/PatchTool';
 import { DodgeBurnTool } from '../../core/tools/DodgeBurnTool';
 import { GradientTool } from '../../core/tools/GradientTool';
@@ -179,8 +181,24 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     return () => clearTimeout(timer);
   }, [store.document.id, store.hasDocument]);
 
-  // Free Transform interactive drag state
-  type TransformHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'move' | null;
+  // Free Transform / Perspective / Warp interactive drag state
+  type TransformHandle =
+    | 'nw'
+    | 'n'
+    | 'ne'
+    | 'e'
+    | 'se'
+    | 's'
+    | 'sw'
+    | 'w'
+    | 'rotate'
+    | 'move'
+    | 'p0'
+    | 'p1'
+    | 'p2'
+    | 'p3'
+    | `w:${number}`
+    | null;
   const [transformHandle, setTransformHandle] = useState<TransformHandle>(null);
   const [hoveredHandle, setHoveredHandle] = useState<TransformHandle>(null);
   const [transformDragStart, setTransformDragStart] = useState<{
@@ -282,11 +300,62 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     [store.pan, store.zoom]
   );
 
-  // Free Transform Handle Hit Testing
+  // Free Transform / Perspective / Warp Handle Hit Testing
   const getTransformHitHandle = useCallback(
     (docPos: Point): TransformHandle => {
       const ts = store.transformState;
       if (!ts.active) return null;
+
+      const tol = 14 / store.zoom;
+
+      if (ts.mode === 'perspective' && ts.quad) {
+        for (let i = 0; i < 4; i++) {
+          if (Math.hypot(docPos.x - ts.quad[i].x, docPos.y - ts.quad[i].y) <= tol) {
+            return `p${i}` as 'p0' | 'p1' | 'p2' | 'p3';
+          }
+        }
+        // Point-in-convex-quad test for dragging whole perspective quad
+        let sign = 0;
+        let inside = true;
+        for (let i = 0; i < 4; i++) {
+          const a = ts.quad[i];
+          const b = ts.quad[(i + 1) % 4];
+          const cross = (b.x - a.x) * (docPos.y - a.y) - (b.y - a.y) * (docPos.x - a.x);
+          if (Math.abs(cross) > 1e-6) {
+            if (sign === 0) sign = Math.sign(cross);
+            else if (Math.sign(cross) !== sign) {
+              inside = false;
+              break;
+            }
+          }
+        }
+        return inside ? 'move' : null;
+      }
+
+      if (ts.mode === 'warp' && ts.warpGrid) {
+        let bestIdx = -1;
+        let bestDist = tol;
+        for (let i = 0; i < ts.warpGrid.points.length; i++) {
+          const pt = ts.warpGrid.points[i];
+          const d = Math.hypot(docPos.x - pt.x, docPos.y - pt.y);
+          if (d <= bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx >= 0) return `w:${bestIdx}`;
+
+        const bounds = warpGridBounds(ts.warpGrid, 2);
+        if (
+          docPos.x >= bounds.x &&
+          docPos.x <= bounds.x + bounds.width &&
+          docPos.y >= bounds.y &&
+          docPos.y <= bounds.y + bounds.height
+        ) {
+          return 'move';
+        }
+        return null;
+      }
 
       const tw = ts.width * ts.scaleX;
       const th = ts.height * ts.scaleY;
@@ -303,7 +372,6 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const unrotX = dx * cos - dy * sin;
       const unrotY = dx * sin + dy * cos;
 
-      const tol = 12 / store.zoom;
       const rotDist = 24 / store.zoom;
 
       // Check rotation pin
@@ -971,6 +1039,73 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         const { startPos, startTransform: st } = transformDragStart;
         const dx = docPos.x - startPos.x;
         const dy = docPos.y - startPos.y;
+
+        if (st.mode === 'perspective' && st.quad) {
+          if (transformHandle === 'move') {
+            const movedQuad = st.quad.map((p) => ({
+              x: p.x + dx,
+              y: p.y + dy,
+            })) as Quad;
+            store.updateTransform({ quad: movedQuad });
+          } else if (transformHandle.startsWith('p')) {
+            const idx = Number(transformHandle.slice(1));
+            const nextQuad = st.quad.map((p) => ({ ...p })) as Quad;
+            nextQuad[idx] = {
+              x: st.quad[idx].x + dx,
+              y: st.quad[idx].y + dy,
+            };
+            // Shift = symmetric perspective taper along the dominant drag axis
+            if (e.shiftKey) {
+              if (Math.abs(dx) >= Math.abs(dy)) {
+                const pairH = [1, 0, 3, 2][idx];
+                nextQuad[pairH] = {
+                  x: st.quad[pairH].x - dx,
+                  y: st.quad[pairH].y + dy,
+                };
+              } else {
+                const pairV = [3, 2, 1, 0][idx];
+                nextQuad[pairV] = {
+                  x: st.quad[pairV].x + dx,
+                  y: st.quad[pairV].y - dy,
+                };
+              }
+            }
+            if (isConvexQuad(nextQuad)) {
+              store.updateTransform({ quad: nextQuad });
+            }
+          }
+          return;
+        }
+
+        if (st.mode === 'warp' && st.warpGrid) {
+          if (transformHandle === 'move') {
+            store.updateTransform({
+              warpGrid: {
+                cols: st.warpGrid.cols,
+                rows: st.warpGrid.rows,
+                points: st.warpGrid.points.map((p) => ({ x: p.x + dx, y: p.y + dy })),
+              },
+            });
+          } else if (transformHandle.startsWith('w:')) {
+            const idx = Number(transformHandle.slice(2));
+            const nextPoints = st.warpGrid.points.map((p) => ({ ...p }));
+            if (idx >= 0 && idx < nextPoints.length) {
+              nextPoints[idx] = {
+                x: st.warpGrid.points[idx].x + dx,
+                y: st.warpGrid.points[idx].y + dy,
+              };
+              store.updateTransform({
+                warpGrid: {
+                  cols: st.warpGrid.cols,
+                  rows: st.warpGrid.rows,
+                  points: nextPoints,
+                },
+                warpPreset: 'none',
+              });
+            }
+          }
+          return;
+        }
 
         if (transformHandle === 'move') {
           store.updateTransform({
@@ -2173,6 +2308,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                   ? 'cursor-ew-resize'
                   : (transformHandle || hoveredHandle) === 'move'
                   ? 'cursor-move'
+                  : (transformHandle || hoveredHandle)?.startsWith('p') ||
+                    (transformHandle || hoveredHandle)?.startsWith('w:')
+                  ? transformHandle
+                    ? 'cursor-grabbing'
+                    : 'cursor-grab'
                   : 'cursor-default'
                 : isSpacePressed || store.activeTool === 'hand'
                 ? 'cursor-grab active:cursor-grabbing'

@@ -1,5 +1,7 @@
 import { Layer } from './Layer';
+import { Compositor } from './Compositor';
 import { TextData } from '../types/editor';
+import { createCanvas } from '../utils/canvasHelper';
 
 export interface ReadyTemplate {
   id: string;
@@ -7,9 +9,75 @@ export interface ReadyTemplate {
   category: string;
   width: number;
   height: number;
-  previewGradient: string;
   previewBadge: string;
+  /** CC0 photo in public/templates; see CREDITS.md there. */
+  photo?: string;
+  /** Shown behind the photo until it has loaded. */
+  tone: string;
   buildLayers: () => Layer[];
+}
+
+const thumbnailCache = new Map<string, string>();
+const photoCache = new Map<string, HTMLImageElement>();
+
+/** Loads a template's photo and fonts; call before `buildLayers`. */
+export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.load) {
+    await Promise.all([
+      document.fonts.load('400 32px "IBM Plex Sans"'),
+      document.fonts.load('700 32px "IBM Plex Sans"'),
+    ]).catch(() => undefined);
+  }
+  if (!tpl.photo || photoCache.has(tpl.photo)) return;
+  const img = new Image();
+  img.src = tpl.photo;
+  await img.decode();
+  photoCache.set(tpl.photo, img);
+}
+
+function makeLayer(
+  name: string,
+  width: number,
+  height: number,
+  draw: (ctx: CanvasRenderingContext2D) => void
+): Layer {
+  const layer = new Layer({ name, width, height });
+  draw(layer.ctx);
+  return layer;
+}
+
+function drawCropMarks(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  len: number,
+  color: string,
+  lineWidth = 2
+): void {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  // Top-left
+  ctx.moveTo(x, y + len);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + len, y);
+  // Top-right
+  ctx.moveTo(x + w - len, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + len);
+  // Bottom-left
+  ctx.moveTo(x, y + h - len);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x + len, y + h);
+  // Bottom-right
+  ctx.moveTo(x + w - len, y + h);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w, y + h - len);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function makeGradientBg(
@@ -19,28 +87,28 @@ function makeGradientBg(
   to: string,
   accentCircle?: { x: number; y: number; r: number; color: string }
 ): Layer {
-  const bg = new Layer({ name: 'Background', width, height });
-  const grad = bg.ctx.createLinearGradient(0, 0, width, height);
-  grad.addColorStop(0, from);
-  grad.addColorStop(1, to);
-  bg.ctx.fillStyle = grad;
-  bg.ctx.fillRect(0, 0, width, height);
+  return makeLayer('Background', width, height, (ctx) => {
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, from);
+    grad.addColorStop(1, to);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
 
-  if (accentCircle) {
-    const rad = bg.ctx.createRadialGradient(
-      accentCircle.x,
-      accentCircle.y,
-      0,
-      accentCircle.x,
-      accentCircle.y,
-      accentCircle.r
-    );
-    rad.addColorStop(0, accentCircle.color);
-    rad.addColorStop(1, 'rgba(0,0,0,0)');
-    bg.ctx.fillStyle = rad;
-    bg.ctx.fillRect(0, 0, width, height);
-  }
-  return bg;
+    if (accentCircle) {
+      const rad = ctx.createRadialGradient(
+        accentCircle.x,
+        accentCircle.y,
+        0,
+        accentCircle.x,
+        accentCircle.y,
+        accentCircle.r
+      );
+      rad.addColorStop(0, accentCircle.color);
+      rad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rad;
+      ctx.fillRect(0, 0, width, height);
+    }
+  });
 }
 
 function makeTextLayer(
@@ -49,12 +117,14 @@ function makeTextLayer(
   name: string,
   textData: TextData,
   x: number,
-  y: number
+  y: number,
+  boxW = docW,
+  boxH = docH
 ): Layer {
   const layer = new Layer({
     name,
-    width: docW,
-    height: docH,
+    width: boxW,
+    height: boxH,
     type: 'text',
     textData,
   });
@@ -64,34 +134,60 @@ function makeTextLayer(
   return layer;
 }
 
-function makeAccentPill(
-  docW: number,
-  docH: number,
-  name: string,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  fill: string,
-  radius = 12
+/** The photo, cropped to fill the box. `focusX`/`focusY` pick what survives the crop. */
+function makePhotoLayer(
+  src: string,
+  tone: string,
+  width: number,
+  height: number,
+  box: { x: number; y: number; w: number; h: number },
+  focusX = 0.5,
+  focusY = 0.5,
+  name = 'Background'
 ): Layer {
-  const layer = new Layer({ name, width: docW, height: docH });
-  const ctx = layer.ctx;
-  ctx.fillStyle = fill;
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
-  ctx.fill();
-  return layer;
+  return makeLayer(name, width, height, (ctx) => {
+    ctx.fillStyle = tone;
+    ctx.fillRect(0, 0, width, height);
+    const img = photoCache.get(src);
+    if (!img) return;
+    const scale = Math.max(box.w / img.naturalWidth, box.h / img.naturalHeight);
+    const sw = box.w / scale;
+    const sh = box.h / scale;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(
+      img,
+      (img.naturalWidth - sw) * focusX,
+      (img.naturalHeight - sh) * focusY,
+      sw,
+      sh,
+      box.x,
+      box.y,
+      box.w,
+      box.h
+    );
+  });
 }
+
+/** A soft darkening so type stays readable over a photo. */
+function makeShade(
+  width: number,
+  height: number,
+  from: [number, number],
+  to: [number, number],
+  strength: number
+): Layer {
+  return makeLayer('Shade', width, height, (ctx) => {
+    const grad = ctx.createLinearGradient(from[0], from[1], to[0], to[1]);
+    grad.addColorStop(0, `rgba(8, 9, 12, ${strength})`);
+    grad.addColorStop(0.5, `rgba(8, 9, 12, ${strength * 0.55})`);
+    grad.addColorStop(1, 'rgba(8, 9, 12, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+  });
+}
+
+const SANS = 'IBM Plex Sans, sans-serif';
+const SERIF = 'Georgia, "Times New Roman", serif';
 
 export const READY_TEMPLATES: ReadyTemplate[] = [
   {
@@ -100,66 +196,22 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     category: 'Video',
     width: 1280,
     height: 720,
-    previewGradient: 'linear-gradient(135deg, #0f172a 0%, #1e3a8a 55%, #ec4899 100%)',
     previewBadge: '16:9',
+    photo: '/templates/camera.jpg',
+    tone: '#2a2320',
     buildLayers: () => {
       const w = 1280;
       const h = 720;
-      const bg = makeGradientBg(w, h, '#0f172a', '#1e1b4b', {
-        x: 980,
-        y: 360,
-        r: 460,
-        color: 'rgba(236, 72, 153, 0.38)',
+      const photo = makePhotoLayer('/templates/camera.jpg', '#2a2320', w, h, { x: 0, y: 0, w, h }, 0.5, 0.45);
+      const shade = makeShade(w, h, [0, 0], [900, 0], 0.88);
+      const marker = makeLayer('Highlight', w, h, (ctx) => {
+        ctx.fillStyle = '#ffd43b';
+        ctx.fillRect(56, 394, 574, 172);
       });
-      const badge = makeAccentPill(w, h, 'Badge Pill', 72, 120, 220, 52, '#f59e0b', 10);
-      const badgeText = makeTextLayer(
-        w,
-        h,
-        'Badge Label',
-        {
-          text: 'NEW VIDEO',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 28,
-          bold: true,
-          color: '#0f172a',
-          align: 'left',
-        },
-        96,
-        130
-      );
-      const headline = makeTextLayer(
-        w,
-        h,
-        'Headline',
-        {
-          text: 'HOW TO EDIT\nLIKE A PRO',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 108,
-          bold: true,
-          color: '#ffffff',
-          align: 'left',
-          strokeColor: '#000000',
-          strokeWidth: 4,
-        },
-        72,
-        215
-      );
-      const subtitle = makeTextLayer(
-        w,
-        h,
-        'Subtitle',
-        {
-          text: 'Drop your portrait or cutout photo on the right ->',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 32,
-          bold: false,
-          color: '#cbd5e1',
-          align: 'left',
-        },
-        76,
-        525
-      );
-      return [bg, badge, badgeText, headline, subtitle];
+      const lead = makeTextLayer(w, h, 'Headline', { text: 'FIX YOUR', fontFamily: SANS, fontSize: 134, bold: true, color: '#ffffff' }, 72, 226, 700, 170);
+      const punch = makeTextLayer(w, h, 'Highlighted Word', { text: 'COLORS', fontFamily: SANS, fontSize: 134, bold: true, color: '#16130a' }, 78, 400, 560, 170);
+      const sub = makeTextLayer(w, h, 'Subtitle', { text: 'in 5 simple steps', fontFamily: SANS, fontSize: 44, color: '#ffffff' }, 74, 598, 600, 70);
+      return [photo, shade, marker, lead, punch, sub];
     },
   },
   {
@@ -168,49 +220,16 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     category: 'Social',
     width: 1080,
     height: 1080,
-    previewGradient: 'linear-gradient(135deg, #f97316 0%, #ec4899 100%)',
     previewBadge: '1:1',
+    photo: '/templates/arched-door.jpg',
+    tone: '#1f2b26',
     buildLayers: () => {
       const w = 1080;
       const h = 1080;
-      const bg = makeGradientBg(w, h, '#18181b', '#27272a', {
-        x: 540,
-        y: 260,
-        r: 520,
-        color: 'rgba(249, 115, 22, 0.35)',
-      });
-      const card = makeAccentPill(w, h, 'Card Frame', 90, 140, 900, 800, 'rgba(255,255,255,0.06)', 32);
-      const title = makeTextLayer(
-        w,
-        h,
-        'Title',
-        {
-          text: 'CREATE SOMETHING\nWORTH SHARING.',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 76,
-          bold: true,
-          color: '#f8fafc',
-          align: 'left',
-        },
-        150,
-        360
-      );
-      const handle = makeTextLayer(
-        w,
-        h,
-        'Handle',
-        {
-          text: '@yourhandle',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 34,
-          bold: false,
-          color: '#fb923c',
-          align: 'left',
-        },
-        150,
-        820
-      );
-      return [bg, card, title, handle];
+      const photo = makePhotoLayer('/templates/arched-door.jpg', '#1f2b26', w, h, { x: 0, y: 0, w, h: 800 }, 0.4, 0.5);
+      const title = makeTextLayer(w, h, 'Title', { text: 'The green door\non Kerkstraat', fontFamily: SERIF, fontSize: 70, lineHeight: 82, color: '#f4f6f2' }, 72, 852, 700, 180);
+      const handle = makeTextLayer(w, h, 'Handle', { text: '@yourname', fontFamily: SANS, fontSize: 30, color: '#a9bcb1', align: 'right' }, 708, 976, 300, 50);
+      return [photo, title, handle];
     },
   },
   {
@@ -219,49 +238,17 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     category: 'Social',
     width: 1080,
     height: 1920,
-    previewGradient: 'linear-gradient(160deg, #7c3aed 0%, #06b6d4 100%)',
     previewBadge: '9:16',
+    photo: '/templates/torii-gates.jpg',
+    tone: '#3a1712',
     buildLayers: () => {
       const w = 1080;
       const h = 1920;
-      const bg = makeGradientBg(w, h, '#0f172a', '#1e1b4b', {
-        x: 540,
-        y: 650,
-        r: 680,
-        color: 'rgba(6, 182, 212, 0.35)',
-      });
-      const pill = makeAccentPill(w, h, 'CTA Button', 240, 1520, 600, 110, '#3b82f6', 55);
-      const title = makeTextLayer(
-        w,
-        h,
-        'Story Headline',
-        {
-          text: 'WEEKEND\nDROP',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 132,
-          bold: true,
-          color: '#ffffff',
-          align: 'left',
-        },
-        130,
-        660
-      );
-      const cta = makeTextLayer(
-        w,
-        h,
-        'CTA Label',
-        {
-          text: 'TAP TO EXPLORE',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 40,
-          bold: true,
-          color: '#ffffff',
-          align: 'left',
-        },
-        365,
-        1552
-      );
-      return [bg, pill, title, cta];
+      const photo = makePhotoLayer('/templates/torii-gates.jpg', '#3a1712', w, h, { x: 0, y: 0, w, h }, 0.5, 0.5);
+      const shade = makeShade(w, h, [0, h], [0, 960], 0.9);
+      const title = makeTextLayer(w, h, 'Title', { text: 'Kyoto', fontFamily: SERIF, fontSize: 250, italic: true, color: '#ffffff', align: 'center' }, 0, 1390, w, 300);
+      const caption = makeTextLayer(w, h, 'Caption', { text: 'a walk before the crowds', fontFamily: SANS, fontSize: 46, color: '#ffffff', align: 'center' }, 0, 1680, w, 70);
+      return [photo, shade, title, caption];
     },
   },
   {
@@ -270,49 +257,18 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     category: 'Profile',
     width: 1584,
     height: 396,
-    previewGradient: 'linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%)',
     previewBadge: '4:1',
+    photo: '/templates/fog-forest.jpg',
+    tone: '#232b27',
     buildLayers: () => {
       const w = 1584;
       const h = 396;
-      const bg = makeGradientBg(w, h, '#0b1120', '#1e3a8a', {
-        x: 1320,
-        y: 198,
-        r: 420,
-        color: 'rgba(56, 189, 248, 0.3)',
-      });
-      const accent = makeAccentPill(w, h, 'Accent Bar', 520, 118, 8, 160, '#38bdf8', 4);
-      const nameLayer = makeTextLayer(
-        w,
-        h,
-        'Your Name',
-        {
-          text: 'YOUR NAME',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 64,
-          bold: true,
-          color: '#f8fafc',
-          align: 'left',
-        },
-        560,
-        122
-      );
-      const roleLayer = makeTextLayer(
-        w,
-        h,
-        'Role & Tagline',
-        {
-          text: 'Product Designer · Creative Technologist · yoursite.com',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 30,
-          bold: false,
-          color: '#93c5fd',
-          align: 'left',
-        },
-        560,
-        214
-      );
-      return [bg, accent, nameLayer, roleLayer];
+      const photo = makePhotoLayer('/templates/fog-forest.jpg', '#232b27', w, h, { x: 0, y: 0, w, h }, 0.5, 0.62);
+      // Text sits on the right: the profile picture covers the lower left.
+      const shade = makeShade(w, h, [w, 0], [520, 0], 0.82);
+      const name = makeTextLayer(w, h, 'Your Name', { text: 'Alexa Mercer', fontFamily: SANS, fontSize: 76, bold: true, color: '#ffffff', align: 'right' }, 784, 118, 720, 100);
+      const role = makeTextLayer(w, h, 'Role', { text: 'Product designer, design systems', fontFamily: SANS, fontSize: 32, color: '#e4e9e6', align: 'right' }, 784, 224, 720, 50);
+      return [photo, shade, name, role];
     },
   },
   {
@@ -321,44 +277,18 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     category: 'Commerce',
     width: 1200,
     height: 1200,
-    previewGradient: 'linear-gradient(145deg, #f8fafc 0%, #cbd5e1 100%)',
     previewBadge: '1:1',
+    photo: '/templates/boots.jpg',
+    tone: '#241a15',
     buildLayers: () => {
       const w = 1200;
       const h = 1200;
-      const bg = makeGradientBg(w, h, '#f8fafc', '#e2e8f0');
-      const tag = makeAccentPill(w, h, 'Price Tag', 80, 80, 240, 68, '#111827', 34);
-      const tagText = makeTextLayer(
-        w,
-        h,
-        'Price Text',
-        {
-          text: '50% OFF',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 34,
-          bold: true,
-          color: '#ffffff',
-          align: 'left',
-        },
-        126,
-        96
-      );
-      const title = makeTextLayer(
-        w,
-        h,
-        'Product Name',
-        {
-          text: 'STUDIO EDITION',
-          fontFamily: 'IBM Plex Sans, sans-serif',
-          fontSize: 68,
-          bold: true,
-          color: '#0f172a',
-          align: 'left',
-        },
-        80,
-        1020
-      );
-      return [bg, tag, tagText, title];
+      const photo = makePhotoLayer('/templates/boots.jpg', '#241a15', w, h, { x: 0, y: 0, w, h }, 0.2, 0.5);
+      const shade = makeShade(w, h, [0, h], [0, 700], 0.92);
+      const title = makeTextLayer(w, h, 'Product Name', { text: 'The Chukka Boot', fontFamily: SERIF, fontSize: 82, color: '#ffffff' }, 72, 988, 760, 110);
+      const note = makeTextLayer(w, h, 'Note', { text: 'Full-grain leather, hand stitched', fontFamily: SANS, fontSize: 32, color: '#d8cfc8' }, 74, 1098, 700, 50);
+      const price = makeTextLayer(w, h, 'Price', { text: '$180', fontFamily: SANS, fontSize: 64, bold: true, color: '#ffffff', align: 'right' }, 828, 1074, 300, 90);
+      return [photo, shade, title, note, price];
     },
   },
   {
@@ -367,30 +297,107 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     category: 'Print',
     width: 600,
     height: 600,
-    previewGradient: 'linear-gradient(180deg, #ffffff 0%, #e5e7eb 100%)',
     previewBadge: '300 DPI',
+    tone: '#ffffff',
     buildLayers: () => {
       const w = 600;
       const h = 600;
       const bg = makeGradientBg(w, h, '#ffffff', '#f8fafc');
-      // Toggleable alignment guide layer (user hides it before export)
-      const guide = new Layer({ name: 'Alignment Guide (Hide before export)', width: w, height: h });
-      const ctx = guide.ctx;
-      ctx.strokeStyle = 'rgba(59, 130, 246, 0.55)';
-      ctx.lineWidth = 2;
-      if (typeof ctx.setLineDash === 'function') ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      if (typeof ctx.ellipse === 'function') {
-        ctx.ellipse(300, 275, 130, 175, 0, 0, Math.PI * 2);
-      } else {
-        ctx.arc(300, 275, 150, 0, Math.PI * 2);
-      }
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(60, 250);
-      ctx.lineTo(540, 250);
-      ctx.stroke();
+
+      const guide = makeLayer('Alignment Guide (Hide before export)', w, h, (ctx) => {
+        // Outer print crop marks
+        drawCropMarks(ctx, 36, 36, w - 72, h - 72, 24, 'rgba(37, 99, 235, 0.72)', 2.5);
+
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.7)';
+        ctx.lineWidth = 2.5;
+
+        // Head oval
+        ctx.beginPath();
+        if (typeof ctx.ellipse === 'function') {
+          ctx.ellipse(300, 250, 114, 155, 0, 0, Math.PI * 2);
+        } else {
+          ctx.arc(300, 250, 130, 0, Math.PI * 2);
+        }
+        ctx.stroke();
+
+        // Shoulders arc
+        ctx.beginPath();
+        if (typeof ctx.ellipse === 'function') {
+          ctx.ellipse(300, 560, 196, 135, 0, Math.PI, Math.PI * 2);
+        } else {
+          ctx.arc(300, 560, 170, Math.PI, Math.PI * 2);
+        }
+        ctx.stroke();
+
+        // Eye-level zone lines
+        ctx.strokeStyle = 'rgba(37, 99, 235, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(56, 224);
+        ctx.lineTo(544, 224);
+        ctx.moveTo(56, 276);
+        ctx.lineTo(544, 276);
+        ctx.stroke();
+        if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.8)';
+        ctx.font = '600 18px IBM Plex Sans, sans-serif';
+        ctx.fillText('2×2 IN  ·  300 DPI', 52, 548);
+      });
+
       return [bg, guide];
     },
   },
 ];
+
+/**
+ * Renders and caches a real pixel thumbnail of a template's multi-layer composition
+ * at its true aspect ratio, freeing temporary full-resolution layer canvases right away.
+ */
+export function renderTemplateThumbnailDataUrl(
+  tpl: ReadyTemplate,
+  maxW = 900,
+  maxH = 640
+): string {
+  const loaded = !tpl.photo || photoCache.has(tpl.photo);
+  const key = `${tpl.id}:${maxW}x${maxH}:${loaded}`;
+  const cached = thumbnailCache.get(key);
+  if (cached) return cached;
+
+  const scale = Math.min(maxW / Math.max(1, tpl.width), maxH / Math.max(1, tpl.height));
+  const outW = Math.max(24, Math.round(tpl.width * scale));
+  const outH = Math.max(24, Math.round(tpl.height * scale));
+  const thumb = createCanvas(outW, outH);
+  const tctx = thumb.getContext('2d');
+  if (!tctx) return '';
+
+  const layers = tpl.buildLayers();
+  try {
+    tctx.save();
+    tctx.scale(scale, scale);
+    Compositor.compositeLayers(layers, tctx, tpl.width, tpl.height, false);
+    tctx.restore();
+
+    const htmlCanvas = thumb as unknown as HTMLCanvasElement;
+    if (typeof htmlCanvas.toDataURL === 'function') {
+      const url = htmlCanvas.toDataURL('image/jpeg', 0.9);
+      if (url && url !== 'data:,') {
+        thumbnailCache.set(key, url);
+        return url;
+      }
+    }
+    return '';
+  } finally {
+    for (const l of layers) {
+      l.canvas.width = 0;
+      l.canvas.height = 0;
+    }
+    thumb.width = 0;
+    thumb.height = 0;
+  }
+}
+
+export function clearTemplateThumbnailCache(): void {
+  thumbnailCache.clear();
+}

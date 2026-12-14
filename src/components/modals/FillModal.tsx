@@ -79,7 +79,7 @@ export const FillModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
       <div role="dialog" aria-modal="true" aria-label="Fill" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
@@ -100,7 +100,7 @@ export const FillModal: React.FC = () => {
             <select
               value={contents}
               onChange={(e) => setContents(e.target.value as 'fg' | 'bg' | 'white' | 'black' | 'gray' | 'custom')}
-              className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
+              className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent cursor-pointer"
             >
               <option value="fg">Foreground color</option>
               <option value="bg">Background color</option>
@@ -132,7 +132,7 @@ export const FillModal: React.FC = () => {
                 <select
                   value={blendMode}
                   onChange={(e) => setBlendMode(e.target.value as BlendMode)}
-                  className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
+                  className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent cursor-pointer"
                 >
                   <option value="source-over">Normal</option>
                   <option value="multiply">Multiply</option>
@@ -156,7 +156,7 @@ export const FillModal: React.FC = () => {
                   max={100}
                   value={opacity}
                   onChange={(e) => setOpacity(Math.max(0, Math.min(100, Number(e.target.value))))}
-                  className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent"
+                  className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
                 />
               </div>
             </div>

@@ -1,9 +1,51 @@
-import { readPsd, writePsd, Psd, Layer as AgPsdLayer, BlendMode as AgBlendMode, initializeCanvas } from 'ag-psd';
+import { writePsd, Psd, Layer as AgPsdLayer, BlendMode as AgBlendMode, initializeCanvas } from 'ag-psd';
 import { Layer } from '../Layer';
 import { BlendMode } from '../../types/editor';
 import { clampDimensions, sanitizeFilename, createCanvas, MAX_PSD_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { toPsdAdjustment, fromPsdAdjustment } from './psdAdjustments';
 import { textDataFromPsd, measureTextBlock } from './psdText';
+import { toPsdEffects, toPsdText, isPlainText, textStylesAsEffects } from './psdExportMeta';
+import { psdWorkerRunner } from '../workers/PsdWorkerRunner';
+
+function putImageDataOntoContext(
+  ctx: CanvasRenderingContext2D,
+  imageData: { width: number; height: number; data: Uint8ClampedArray | Uint8Array },
+  dx = 0,
+  dy = 0
+): void {
+  const rgba =
+    imageData.data instanceof Uint8ClampedArray
+      ? imageData.data
+      : new Uint8ClampedArray(imageData.data.buffer, imageData.data.byteOffset, imageData.data.byteLength);
+  if (typeof ctx.createImageData === 'function') {
+    const target = ctx.createImageData(imageData.width, imageData.height);
+    target.data.set(rgba);
+    ctx.putImageData(target, dx, dy);
+  } else {
+    ctx.putImageData(
+      { width: imageData.width, height: imageData.height, data: rgba } as unknown as ImageData,
+      dx,
+      dy
+    );
+  }
+}
+
+function extractCanvasImageData(
+  canvas: HTMLCanvasElement
+): { width: number; height: number; data: Uint8ClampedArray } | null {
+  try {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    const raw = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return {
+      width: raw.width,
+      height: raw.height,
+      data: new Uint8ClampedArray(raw.data),
+    };
+  } catch {
+    return null;
+  }
+}
 
 // Initialize ag-psd canvas factory for headless environments
 try {
@@ -97,7 +139,7 @@ export function psdToCanvasBlendMode(mode?: string): BlendMode {
  */
 function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name: string): void {
   const mask = child.mask;
-  if (mask?.canvas && !mask.fromVectorData) {
+  if ((mask?.canvas || mask?.imageData) && !mask.fromVectorData) {
     try {
       // Preserve Photoshop's defaultColor (0 = reveal-none / black, 255 = reveal-all / white)
       // outside the mask sub-rectangle so sub-region white-default masks don't clip the layer.
@@ -105,13 +147,22 @@ function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name:
       if (layer.maskCtx) {
         const maskOffsetX = (mask.left ?? child.left ?? 0) - (child.left ?? 0);
         const maskOffsetY = (mask.top ?? child.top ?? 0) - (child.top ?? 0);
-        layer.maskCtx.drawImage(
-          mask.canvas as unknown as CanvasImageSource,
-          maskOffsetX,
-          maskOffsetY,
-          mask.canvas.width,
-          mask.canvas.height
-        );
+        if (mask.canvas) {
+          layer.maskCtx.drawImage(
+            mask.canvas as unknown as CanvasImageSource,
+            maskOffsetX,
+            maskOffsetY,
+            mask.canvas.width,
+            mask.canvas.height
+          );
+        } else if (mask.imageData) {
+          putImageDataOntoContext(
+            layer.maskCtx,
+            mask.imageData as { width: number; height: number; data: Uint8ClampedArray },
+            maskOffsetX,
+            maskOffsetY
+          );
+        }
         layer.maskEnabled = !mask.disabled;
         layer.editingTarget = 'layer';
         layer.invalidateRenderCache();
@@ -301,6 +352,15 @@ function extractLayersRecursive(
       } catch {
         // Fallback in headless environments
       }
+    } else if (child.imageData) {
+      try {
+        putImageDataOntoContext(
+          layer.ctx,
+          child.imageData as { width: number; height: number; data: Uint8ClampedArray }
+        );
+      } catch {
+        // Fallback in headless environments
+      }
     }
 
     // Layer mask (raster user mask)
@@ -349,7 +409,8 @@ export class PsdHandler {
 
     let psd: Psd;
     try {
-      psd = readPsd(buffer, { skipThumbnail: true });
+      const parsed = await psdWorkerRunner.parse(buffer);
+      psd = parsed.psd;
     } catch (err: unknown) {
       throw new Error(`Failed to parse PSD document: ${err instanceof Error ? err.message : 'Corrupted binary data'}`, {
         cause: err,
@@ -362,7 +423,7 @@ export class PsdHandler {
 
     if (psd.children && psd.children.length > 0) {
       layers = extractLayersRecursive(psd.children, width, height, null, warnings);
-    } else if (psd.canvas) {
+    } else if (psd.canvas || psd.imageData) {
       // Single flattened composite layer fallback
       const layer = new Layer({
         name: 'Background',
@@ -370,7 +431,14 @@ export class PsdHandler {
         height,
       });
       try {
-        layer.ctx.drawImage(psd.canvas as unknown as CanvasImageSource, 0, 0);
+        if (psd.canvas) {
+          layer.ctx.drawImage(psd.canvas as unknown as CanvasImageSource, 0, 0);
+        } else if (psd.imageData) {
+          putImageDataOntoContext(
+            layer.ctx,
+            psd.imageData as { width: number; height: number; data: Uint8ClampedArray }
+          );
+        }
       } catch {}
       layers.push(layer);
     }
@@ -400,8 +468,7 @@ export class PsdHandler {
 
     let adjustmentCount = 0;
     let unsupportedAdjustmentCount = 0;
-    let styledCount = 0;
-    let textCount = 0;
+    let rasterTextCount = 0;
     let smartFilterLayers = 0;
     const smartFilterNames = new Set<string>();
 
@@ -421,11 +488,6 @@ export class PsdHandler {
         }
       }
 
-      const hasStyles =
-        layer.styles &&
-        Object.values(layer.styles).some((style) => Boolean(style && typeof style === 'object' && 'enabled' in style && style.enabled));
-      if (hasStyles) styledCount++;
-      if (layer.type === 'text') textCount++;
       if (!layer.isGroup && layer.filters && layer.filters.length > 0) {
         smartFilterLayers++;
         for (const filter of layer.filters) smartFilterNames.add(filter.name || filter.filter);
@@ -451,10 +513,48 @@ export class PsdHandler {
             blendMode: canvasToPsdBlendMode(layer.blendMode),
             // An adjustment layer has no pixels of its own; ag-psd writes it
             // with empty channels and the "pixel data irrelevant" flag.
-            canvas: psdAdjustment ? undefined : (layer.canvas as unknown as HTMLCanvasElement),
+            canvas: psdAdjustment
+              ? undefined
+              : (layer.getFilteredCanvas() as unknown as HTMLCanvasElement),
             adjustment: psdAdjustment?.adjustment ?? undefined,
             clipping: layer.clippingMask || undefined,
           };
+
+      // Text and layer styles are written as live Photoshop text and effects. The
+      // pixels stay alongside, so the file looks the same before anything is edited.
+      let styles = layer.styles;
+      if (layer.type === 'text' && layer.textData) {
+        if (isPlainText(layer.textData)) {
+          node.text = toPsdText(layer.textData, layer);
+          const { shadowColor, strokeWidth } = layer.textData;
+          // Smart filters are baked into these pixels, so leave them as they are.
+          if ((shadowColor || strokeWidth) && !layer.filters.some((f) => f.enabled)) {
+            styles = textStylesAsEffects(layer.textData, styles);
+            // Redraw without them, or Photoshop would apply the effect twice.
+            const plain = new Layer({
+              name: layer.name,
+              width: layer.width,
+              height: layer.height,
+              type: 'text',
+              textData: {
+                ...layer.textData,
+                shadowColor: undefined,
+                shadowBlur: 0,
+                shadowOffsetX: 0,
+                shadowOffsetY: 0,
+                strokeWidth: 0,
+              },
+            });
+            node.canvas = plain.canvas as unknown as HTMLCanvasElement;
+          }
+        } else {
+          rasterTextCount++;
+        }
+      }
+      node.effects = toPsdEffects(styles);
+      if (!layer.isGroup && layer.fillOpacity !== undefined && layer.fillOpacity < 1) {
+        node.fillOpacity = layer.fillOpacity;
+      }
 
       if (layer.maskCanvas) {
         node.mask = {
@@ -493,14 +593,11 @@ export class PsdHandler {
         } could not be written to the PSD (see the per-layer messages).`
       );
     }
-    if (styledCount > 0) {
+    if (rasterTextCount > 0) {
       warnings.push(
-        `${styledCount} layer${styledCount === 1 ? '' : 's'} with layer styles exported without live effects (pixels only).`
-      );
-    }
-    if (textCount > 0) {
-      warnings.push(
-        `${textCount} text layer${textCount === 1 ? '' : 's'} exported as raster pixels; editable type is not preserved.`
+        `${rasterTextCount} warped or curved text layer${
+          rasterTextCount === 1 ? '' : 's'
+        } exported as pixels; editable type is not preserved.`
       );
     }
     if (smartFilterLayers > 0) {
@@ -535,6 +632,75 @@ export class PsdHandler {
     const buffer = writePsd(psd);
     const blob = new Blob([buffer], { type: 'image/vnd.adobe.photoshop' });
     return { blob, warnings };
+  }
+
+  /**
+   * Serializes the document to a PSD Blob off the main thread using `psd.worker.ts`
+   * with zero-copy Transferable pixel buffers (falling back synchronously if needed).
+   */
+  public static async exportToBlobAsync(
+    width: number,
+    height: number,
+    layers: Layer[]
+  ): Promise<PsdExportResult> {
+    const { children, warnings } = this.buildPsdLayerTree(layers);
+
+    // Replace HTMLCanvasElement references with raw ImageData so the tree can be
+    // transferred zero-copy to the PSD Web Worker.
+    const toWorkerNodes = (nodes: AgPsdLayer[]): AgPsdLayer[] =>
+      nodes.map((node) => {
+        const clone: AgPsdLayer = { ...node };
+        if (clone.canvas) {
+          const img = extractCanvasImageData(clone.canvas as unknown as HTMLCanvasElement);
+          if (img) {
+            clone.imageData = img as unknown as ImageData;
+            delete clone.canvas;
+          }
+        }
+        if (clone.mask?.canvas) {
+          const maskImg = extractCanvasImageData(clone.mask.canvas as unknown as HTMLCanvasElement);
+          if (maskImg) {
+            clone.mask = { ...clone.mask, imageData: maskImg as unknown as ImageData };
+            delete clone.mask.canvas;
+          }
+        }
+        if (clone.children) {
+          clone.children = toWorkerNodes(clone.children);
+        }
+        return clone;
+      });
+
+    const psd: Psd = {
+      width,
+      height,
+      children: toWorkerNodes(children),
+    };
+
+    const { buffer } = await psdWorkerRunner.encode(psd);
+    const blob = new Blob([buffer], { type: 'image/vnd.adobe.photoshop' });
+    return { blob, warnings };
+  }
+
+  /**
+   * Exports document layers to a PSD file off the main thread and initiates download.
+   */
+  public static async exportPsdAsync(
+    name: string,
+    width: number,
+    height: number,
+    layers: Layer[]
+  ): Promise<string[]> {
+    const { blob, warnings } = await this.exportToBlobAsync(width, height, layers);
+    const url = URL.createObjectURL(blob);
+    const safeName = sanitizeFilename(name, 'photoeditooo-export');
+    const link = document.createElement('a');
+    link.download = `${safeName}.psd`;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    return warnings;
   }
 
   /**

@@ -136,7 +136,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
       <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="bg-pea-panel border border-pea-border w-[94vw] max-w-[620px] max-h-[85vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs overflow-hidden">
         {/* Header */}
@@ -162,7 +162,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
               placeholder="Search shortcuts (e.g. brush, merge, zoom, layer)..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-pea-panel border border-pea-border pl-8 pr-3 py-1.5 text-xs text-pea-bright placeholder-pea-text/40 focus:outline-none focus:border-pea-accent rounded-xs"
+              className="w-full bg-pea-panel border border-pea-border pl-8 pr-3 py-1.5 text-xs text-pea-bright placeholder-pea-text/40 focus:outline-hidden focus:border-pea-accent rounded-xs"
               autoFocus
             />
           </div>
@@ -187,7 +187,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
                       className="flex items-center justify-between px-3 py-1.5 hover:bg-pea-panel/50 text-ui-xs"
                     >
                       <span className="text-pea-text">{s.desc}</span>
-                      <kbd className="px-2 py-0.5 bg-pea-panel border border-pea-border rounded font-mono text-ui-xs text-pea-bright font-medium shadow-xs">
+                      <kbd className="px-2 py-0.5 bg-pea-panel border border-pea-border rounded font-mono text-ui-xs text-pea-bright font-medium shadow-2xs">
                         {s.keys}
                       </kbd>
                     </div>

@@ -45,7 +45,7 @@ export const CanvasSizeModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
       <div role="dialog" aria-modal="true" aria-label="Canvas size" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
         {/* Header */}
@@ -71,7 +71,7 @@ export const CanvasSizeModal: React.FC = () => {
                 type="number"
                 value={width}
                 onChange={(e) => setWidth(Number(e.target.value))}
-                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent"
+                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
               />
             </div>
             <div>
@@ -80,7 +80,7 @@ export const CanvasSizeModal: React.FC = () => {
                 type="number"
                 value={height}
                 onChange={(e) => setHeight(Number(e.target.value))}
-                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent"
+                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
               />
             </div>
           </div>

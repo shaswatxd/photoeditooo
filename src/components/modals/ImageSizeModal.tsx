@@ -69,7 +69,7 @@ export const ImageSizeModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
       <div role="dialog" aria-modal="true" aria-label="Image size" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[380px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
@@ -138,7 +138,7 @@ export const ImageSizeModal: React.FC = () => {
                     min={1}
                     value={width}
                     onChange={(e) => handleWidthChange(Number(e.target.value))}
-                    className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent"
+                    className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
                   />
                 </div>
                 <div>
@@ -148,7 +148,7 @@ export const ImageSizeModal: React.FC = () => {
                     min={1}
                     value={height}
                     onChange={(e) => handleHeightChange(Number(e.target.value))}
-                    className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-none focus:border-pea-accent"
+                    className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
                   />
                 </div>
               </div>
@@ -170,7 +170,7 @@ export const ImageSizeModal: React.FC = () => {
               <select
                 value={resampleMethod}
                 onChange={(e) => setResampleMethod(e.target.value as 'bilinear' | 'nearest')}
-                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent cursor-pointer"
+                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent cursor-pointer"
               >
                 <option value="bilinear">Bilinear (high quality / smooth)</option>
                 <option value="nearest">Nearest neighbor (pixel art / hard edges)</option>

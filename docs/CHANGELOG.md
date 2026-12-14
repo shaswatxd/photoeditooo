@@ -5,6 +5,18 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Photos
+
+- Start-screen templates are built from real CC0 photos.
+- The built-in stock library is now 30 CC0 or public-domain photographs, three per category, replacing the generated gradient art. Sources are in `public/stock/CREDITS.md`.
+- The stock photo list loads the next page by itself as you scroll.
+
+### PSD export
+
+- Text layers export as editable Photoshop text; warped and curved text stays pixels, with a warning.
+- Layer styles export as live Photoshop layer effects.
+- Fixed: smart filters were reported as baked into the PSD but the unfiltered pixels were written.
+
 ### Added (since the previous unreleased batch)
 
 - **Pro Preferences & UI/UX polish:** Redesigned Settings (`SettingsModal`) into a clean Preferences dialog with live cross-section search, grouped cards with icon badges, segmented interval pills (`10s`–`60s`), a live History memory budget meter, privacy guarantees grid, and `EscapeToCancel`. Added smooth entrance animations (`modal-enter`, `backdrop-enter`, `sheet-enter` with `prefers-reduced-motion` support) and refined range slider styling across modals and panels.

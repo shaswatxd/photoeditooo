@@ -1,6 +1,13 @@
 import React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
+  WARP_PRESETS,
+  applyWarpPreset,
+  createWarpGrid,
+  type WarpPreset,
+} from '../../core/transform/warpGrid';
+import type { Quad } from '../../core/transform/perspective';
+import {
   ZoomIn,
   ZoomOut,
   Maximize2,
@@ -46,6 +53,36 @@ const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: R
   { id: 'subtract', label: 'Remove from selection', hint: 'or hold Alt while you drag', icon: <Minus size={12} /> },
   { id: 'intersect', label: 'Keep only the overlap', hint: 'or hold Shift+Alt while you drag', icon: <X size={12} /> },
 ];
+
+const RemoveObjectOptions: React.FC = () => {
+  const { lastRemoval, aiBusy, activeLayerId, retryRemovalWithAi } = useEditorStore();
+  const ready = !!lastRemoval && lastRemoval.layerId === activeLayerId && !aiBusy;
+  const retry = async () => {
+    try {
+      if (!(await retryRemovalWithAi())) {
+        notify('The layer changed since that removal. Draw around the object again.', 'warn');
+      }
+    } catch {
+      notify('The AI fill could not run. Check your connection and try again.', 'warn');
+    }
+  };
+  return (
+    <div className="flex items-center space-x-3">
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => void retry()}
+        title="Redo the last removal with AI. The first use downloads about 35 MB. Your photo stays on this device."
+        className="px-2.5 py-0.5 border border-pea-border bg-pea-darkest text-pea-bright text-xs hover:bg-pea-hover disabled:opacity-40 disabled:cursor-default cursor-pointer"
+      >
+        Try with AI (35 MB first time)
+      </button>
+      <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
+        Draw around something to remove it.
+      </span>
+    </div>
+  );
+};
 
 const SelectionModePicker: React.FC<{
   value: SelectionMode;
@@ -279,6 +316,7 @@ export const ToolOptionsBar: React.FC = () => {
     strokePath,
     createGradientFillLayer,
     transformState,
+    setTransformMode,
     commitTransform,
     cancelTransform,
     updateTransform,
@@ -300,113 +338,266 @@ export const ToolOptionsBar: React.FC = () => {
   const canRemoveBg = hasDocument && canMutateRasterLayerForAi(activeLayer);
 
   if (transformState.active) {
+    const tMode = transformState.mode ?? 'free';
+    const isLayerTarget = transformState.target === 'layer';
+    const titleLabel =
+      transformState.target === 'selection-bounds'
+        ? 'Transform selection'
+        : tMode === 'perspective'
+        ? 'Perspective'
+        : tMode === 'warp'
+        ? 'Warp grid'
+        : 'Free transform';
+
+    const resetPerspectiveQuad = () => {
+      const resetQuad: Quad = [
+        { x: transformState.x, y: transformState.y },
+        { x: transformState.x + transformState.width, y: transformState.y },
+        { x: transformState.x + transformState.width, y: transformState.y + transformState.height },
+        { x: transformState.x, y: transformState.y + transformState.height },
+      ];
+      updateTransform({ quad: resetQuad });
+    };
+
+    const applyWarpSettings = (preset: WarpPreset, bend: number, gridSize: number) => {
+      const nextGrid = applyWarpPreset(
+        transformState.width,
+        transformState.height,
+        preset,
+        bend,
+        gridSize,
+        gridSize,
+        transformState.x,
+        transformState.y
+      );
+      updateTransform({
+        warpGrid: nextGrid,
+        warpPreset: preset,
+        warpBend: bend,
+      });
+    };
+
+    const currentGridSize = transformState.warpGrid?.cols ?? 3;
+    const currentPreset: WarpPreset = transformState.warpPreset ?? 'none';
+    const currentBend = transformState.warpBend ?? 0.25;
+
     return (
       <div className="tool-options-bar min-h-9 sm:min-h-8 h-auto py-1 sm:py-0.5 bg-pea-darker border-b border-pea-border flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-3 text-xs text-pea-text select-none">
         <span className="order-1 font-semibold text-amber-400 text-ui-base sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none flex items-center space-x-1.5">
-          <span>{transformState.target === 'selection-bounds' ? 'Transform selection' : 'Free transform'}</span>
+          <span>{titleLabel}</span>
         </span>
 
-        <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
-            {/* Position X & Y */}
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">X:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.x)}
-                onChange={(e) => updateTransform({ x: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">px</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">Y:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.y)}
-                onChange={(e) => updateTransform({ y: Number(e.target.value) })}
-                className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">px</span>
-            </label>
-
-            {/* Width & Height % */}
-            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
-              <span className="text-pea-text/70">W:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.scaleX * 100)}
-                onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">%</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">H:</span>
-              <input
-                type="number"
-                value={Math.round(transformState.scaleY * 100)}
-                onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">%</span>
-            </label>
-
-            {/* Angle */}
-            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
-              <span className="text-pea-text/70">∠:</span>
-              <input
-                type="number"
-                value={Math.round((transformState.rotation * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">°</span>
-            </label>
-
-            {/* Skew H & V */}
-            <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
-              <span className="text-pea-text/70">Skew H</span>
-              <input
-                type="number"
-                value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">°</span>
-            </label>
-
-            <label className="flex items-center space-x-1">
-              <span className="text-pea-text/70">V:</span>
-              <input
-                type="number"
-                value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
-                onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
-              />
-              <span className="text-ui-xs text-pea-text/50">°</span>
-            </label>
-
-            {/* Commit and Cancel Buttons */}
-            <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
-              <button
-                onClick={() => commitTransform()}
-                className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
-                title="Apply the transform (Enter)"
-              >
-                <Check size={12} />
-                <span>Apply</span>
-              </button>
-              <button
-                onClick={() => cancelTransform()}
-                className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
-                title="Undo the transform (Esc)"
-              >
-                <X size={12} />
-                <span>Cancel</span>
-              </button>
+        <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-sm:[&_.flex-wrap]:flex-nowrap max-sm:[&_*]:shrink-0 gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
+          {isLayerTarget && (
+            <div className="flex items-center bg-pea-darkest border border-pea-border rounded-xs p-0.5 space-x-0.5">
+              {(['free', 'perspective', 'warp'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setTransformMode(m)}
+                  className={`px-2 py-0.5 text-ui-xs rounded-xs cursor-pointer transition-colors ${
+                    tMode === m
+                      ? 'bg-pea-accent text-white font-medium'
+                      : 'text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover'
+                  }`}
+                >
+                  {m === 'free' ? 'Free' : m === 'perspective' ? 'Perspective' : 'Warp'}
+                </button>
+              ))}
             </div>
+          )}
+
+          {tMode === 'perspective' ? (
+            <>
+              <span className="text-ui-xs text-pea-text/75">
+                Drag corners on canvas (Shift: symmetric taper)
+              </span>
+              <button
+                type="button"
+                onClick={resetPerspectiveQuad}
+                className="px-2 py-0.5 bg-pea-hover hover:bg-pea-border text-pea-text rounded-xs text-ui-xs cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          ) : tMode === 'warp' ? (
+            <>
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Preset:</span>
+                <select
+                  value={currentPreset}
+                  onChange={(e) =>
+                    applyWarpSettings(e.target.value as WarpPreset, currentBend, currentGridSize)
+                  }
+                  className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs rounded-xs"
+                >
+                  {WARP_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {currentPreset !== 'none' && (
+                <label className="flex items-center space-x-1.5">
+                  <span className="text-pea-text/70">Bend:</span>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={100}
+                    value={Math.round(currentBend * 100)}
+                    onChange={(e) =>
+                      applyWarpSettings(currentPreset, Number(e.target.value) / 100, currentGridSize)
+                    }
+                    className="w-20 accent-pea-accent cursor-pointer"
+                  />
+                  <span className="w-9 font-mono text-ui-xs text-right">
+                    {Math.round(currentBend * 100)}%
+                  </span>
+                </label>
+              )}
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Grid:</span>
+                <select
+                  value={currentGridSize}
+                  onChange={(e) => {
+                    const size = Number(e.target.value);
+                    applyWarpSettings(currentPreset, currentBend, size);
+                  }}
+                  className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs rounded-xs"
+                >
+                  <option value={2}>2×2</option>
+                  <option value={3}>3×3</option>
+                  <option value={4}>4×4</option>
+                </select>
+              </label>
+
+              <button
+                type="button"
+                onClick={() =>
+                  updateTransform({
+                    warpGrid: createWarpGrid(
+                      transformState.width,
+                      transformState.height,
+                      currentGridSize,
+                      currentGridSize,
+                      transformState.x,
+                      transformState.y
+                    ),
+                    warpPreset: 'none',
+                  })
+                }
+                className="px-2 py-0.5 bg-pea-hover hover:bg-pea-border text-pea-text rounded-xs text-ui-xs cursor-pointer"
+              >
+                Reset
+              </button>
+            </>
+          ) : (
+            <>
+              {/* Position X & Y */}
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">X:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.x)}
+                  onChange={(e) => updateTransform({ x: Number(e.target.value) })}
+                  className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">px</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">Y:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.y)}
+                  onChange={(e) => updateTransform({ y: Number(e.target.value) })}
+                  className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">px</span>
+              </label>
+
+              {/* Width & Height % */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">W:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.scaleX * 100)}
+                  onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">%</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">H:</span>
+                <input
+                  type="number"
+                  value={Math.round(transformState.scaleY * 100)}
+                  onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">%</span>
+              </label>
+
+              {/* Angle */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">∠:</span>
+                <input
+                  type="number"
+                  value={Math.round((transformState.rotation * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+
+              {/* Skew H & V */}
+              <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
+                <span className="text-pea-text/70">Skew H</span>
+                <input
+                  type="number"
+                  value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+
+              <label className="flex items-center space-x-1">
+                <span className="text-pea-text/70">V:</span>
+                <input
+                  type="number"
+                  value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
+                  onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
+                  className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                />
+                <span className="text-ui-xs text-pea-text/50">°</span>
+              </label>
+            </>
+          )}
+
+          {/* Commit and Cancel Buttons */}
+          <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
+            <button
+              onClick={() => commitTransform()}
+              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              title="Apply the transform (Enter)"
+            >
+              <Check size={12} />
+              <span>Apply</span>
+            </button>
+            <button
+              onClick={() => cancelTransform()}
+              className="px-2.5 py-0.5 bg-pea-hover hover:bg-red-500/30 hover:text-red-300 text-pea-text rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              title="Undo the transform (Esc)"
+            >
+              <X size={12} />
+              <span>Cancel</span>
+            </button>
+          </div>
         </div>
 
         <ZoomCompareControls zoom={zoom} setZoom={setZoom} setPan={setPan} />
@@ -424,7 +615,7 @@ export const ToolOptionsBar: React.FC = () => {
       </span>
 
       {/* Left tool options (wraps full-width below the header row on narrow mobile screens so no control clips) */}
-      <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 sm:gap-y-1 empty:hidden">
+      <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-sm:[&_.flex-wrap]:flex-nowrap max-sm:[&_*]:shrink-0 gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 sm:gap-y-1 empty:hidden">
 
         {/* Move Tool Controls */}
         {activeTool === 'move' && (
@@ -532,7 +723,7 @@ export const ToolOptionsBar: React.FC = () => {
                 <select
                   value={toolOptions.lassoMode ?? 'freehand'}
                   onChange={(e) => setToolOptions({ lassoMode: e.target.value as ToolOptions['lassoMode'] })}
-                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden cursor-pointer"
                 >
                   <option value="freehand">Freehand: drag around the area</option>
                   <option value="polygonal">Straight edges: click points</option>
@@ -560,7 +751,7 @@ export const ToolOptionsBar: React.FC = () => {
               aiBusy={aiBusy}
               selectSubject={selectSubject}
               removeBackground={removeBackground}
-              className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-none sm:ml-1 sm:pl-2 sm:border-l sm:border-pea-border"
+              className="flex items-center space-x-1.5 order-first border-l-0 pl-0 ml-0 sm:order-0 sm:ml-1 sm:pl-2 sm:border-l sm:border-pea-border"
             />
           </div>
         )}
@@ -572,7 +763,7 @@ export const ToolOptionsBar: React.FC = () => {
             <select
               value={activeTool}
               onChange={(e) => setActiveTool(e.target.value as ToolType)}
-              className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
             >
               <option value="marquee-rect">Rectangle</option>
               <option value="marquee-ellipse">Ellipse</option>
@@ -646,7 +837,7 @@ export const ToolOptionsBar: React.FC = () => {
                   <select
                     value={toolOptions.cloneSample ?? 'current'}
                     onChange={(e) => setToolOptions({ cloneSample: e.target.value as ToolOptions['cloneSample'] })}
-                    className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none"
+                    className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-hidden"
                   >
                     <option value="current">Current layer</option>
                     <option value="all">All layers</option>
@@ -712,7 +903,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={toolOptions.brushSymmetry ?? 'off'}
                 onChange={(e) => setToolOptions({ brushSymmetry: e.target.value as ToolOptions['brushSymmetry'] })}
-                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+                className="bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright text-xs focus:outline-hidden cursor-pointer"
               >
                 <option value="off">Off</option>
                 <option value="vertical">Mirror left and right</option>
@@ -763,6 +954,9 @@ export const ToolOptionsBar: React.FC = () => {
           </div>
         )}
 
+        {/* Remove object: optional AI retry */}
+        {activeTool === 'remove-object' && <RemoveObjectOptions />}
+
         {/* Patch Tool Controls */}
         {activeTool === 'patch' && (
           <div className="flex items-center space-x-3">
@@ -771,7 +965,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={toolOptions.patchMode ?? 'source'}
                 onChange={(e) => setToolOptions({ patchMode: e.target.value as ToolOptions['patchMode'] })}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="source">Fix the selection with the spot you drag to</option>
                 <option value="destination">Copy the selection to the spot you drag to</option>
@@ -803,7 +997,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={activeTool}
                 onChange={(e) => setActiveTool(e.target.value as ToolType)}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="dodge">Dodge: lighten</option>
                 <option value="burn">Burn: darken</option>
@@ -818,7 +1012,7 @@ export const ToolOptionsBar: React.FC = () => {
                   <select
                     value={toolOptions.spongeMode ?? 'desaturate'}
                     onChange={(e) => setToolOptions({ spongeMode: e.target.value as ToolOptions['spongeMode'] })}
-                    className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                    className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
                   >
                     <option value="desaturate">Weaker colors</option>
                     <option value="saturate">Stronger colors</option>
@@ -848,7 +1042,7 @@ export const ToolOptionsBar: React.FC = () => {
                   <select
                     value={toolOptions.dodgeBurnRange ?? 'midtones'}
                     onChange={(e) => setToolOptions({ dodgeBurnRange: e.target.value as ToolOptions['dodgeBurnRange'] })}
-                    className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                    className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
                   >
                     <option value="shadows">Shadows</option>
                     <option value="midtones">Midtones</option>
@@ -897,7 +1091,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={activeTool}
                 onChange={(e) => setActiveTool(e.target.value as ToolType)}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="blur">Blur</option>
                 <option value="sharpen">Sharpen</option>
@@ -946,7 +1140,7 @@ export const ToolOptionsBar: React.FC = () => {
               max="255"
               value={toolOptions.tolerance}
               onChange={(e) => setToolOptions({ tolerance: Number(e.target.value) })}
-              className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+              className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
             />
           </div>
         )}
@@ -964,7 +1158,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) =>
                   setToolOptions({ wandTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
                 }
-                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
               />
             </label>
 
@@ -994,7 +1188,7 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) =>
                   setToolOptions({ magicEraserTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
                 }
-                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+                className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
               />
             </label>
             <label className="flex items-center space-x-1.5 cursor-pointer">
@@ -1030,7 +1224,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={activeTool}
                 onChange={(e) => setActiveTool(e.target.value as ToolType)}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="shape-rect">Rectangle</option>
                 <option value="shape-ellipse">Ellipse</option>
@@ -1045,7 +1239,7 @@ export const ToolOptionsBar: React.FC = () => {
                 <select
                   value={toolOptions.customShapeId || 'heart'}
                   onChange={(e) => setToolOptions({ customShapeId: e.target.value })}
-                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none cursor-pointer"
+                  className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden cursor-pointer"
                 >
                   {CUSTOM_SHAPES.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -1084,7 +1278,7 @@ export const ToolOptionsBar: React.FC = () => {
                 max="50"
                 value={toolOptions.shapeStrokeWidth}
                 onChange={(e) => setToolOptions({ shapeStrokeWidth: Number(e.target.value) })}
-                className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
+                className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
               />
             </label>
 
@@ -1113,7 +1307,7 @@ export const ToolOptionsBar: React.FC = () => {
                   onChange={(e) =>
                     setToolOptions({ shapeCornerRadius: Math.max(0, Number(e.target.value)) })
                   }
-                  className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-none"
+                  className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
                 />
               </label>
             )}
@@ -1141,7 +1335,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={toolOptions.gradientType || 'linear'}
                 onChange={(e) => setToolOptions({ gradientType: e.target.value as ToolOptions['gradientType'] })}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="linear">Linear</option>
                 <option value="radial">Radial</option>
@@ -1157,7 +1351,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={toolOptions.gradientBlendMode || 'source-over'}
                 onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as BlendMode })}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="source-over">Normal</option>
                 <option value="multiply">Multiply</option>
@@ -1230,7 +1424,7 @@ export const ToolOptionsBar: React.FC = () => {
               <select
                 value={toolOptions.penMode ?? 'path'}
                 onChange={(e) => setToolOptions({ penMode: e.target.value as ToolOptions['penMode'] })}
-                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+                className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
                 <option value="path">Path</option>
                 <option value="shape">Shape</option>
@@ -1307,7 +1501,7 @@ export const ToolOptionsBar: React.FC = () => {
                     state.updateTextLayer(active.id, { fontSize: sz, lineHeight: Math.round(sz * 1.25) });
                   }
                 }}
-                className="w-13 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+                className="w-13 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
               />
               <span className="text-ui-xs">px</span>
             </label>
@@ -1462,7 +1656,7 @@ export const ToolOptionsBar: React.FC = () => {
                   }
                 }}
                 title="Outline width. 0 means no outline"
-                className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-none"
+                className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
               />
             </div>
 
@@ -1488,7 +1682,7 @@ export const ToolOptionsBar: React.FC = () => {
             <select
               value={toolOptions.cropAspect}
               onChange={(e) => setToolOptions({ cropAspect: e.target.value as ToolOptions['cropAspect'] })}
-              className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-none"
+              className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
             >
               <option value="free">Free</option>
               <option value="1:1">1:1 square</option>

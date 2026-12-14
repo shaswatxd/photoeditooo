@@ -107,7 +107,7 @@ export const StraightenModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-modal flex items-center justify-center bg-black/70 backdrop-blur-sm p-3 select-none"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/70 backdrop-blur-xs p-3 select-none"
       onClick={close}
       role="presentation"
     >
@@ -125,17 +125,17 @@ export const StraightenModal: React.FC = () => {
         }}
         className="animate-modal-enter w-full max-w-[600px] bg-pea-panel border border-pea-border rounded-sm shadow-modal flex flex-col text-pea-text text-sm"
       >
-        <div className="flex items-center justify-between px-4 py-3 border-b border-pea-border">
-          <h2 id="straighten-title" className="m-0 text-base font-semibold text-pea-bright">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border">
+          <h2 id="straighten-title" className="m-0 text-xs font-semibold text-pea-bright">
             Straighten
           </h2>
           <button
             type="button"
             onClick={close}
             aria-label="Close"
-            className="w-8 h-8 flex items-center justify-center rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover cursor-pointer"
+            className="text-pea-text hover:text-pea-bright p-1 rounded-xs hover:bg-pea-panel cursor-pointer transition-colors"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 

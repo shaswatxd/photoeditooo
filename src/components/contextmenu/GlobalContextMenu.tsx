@@ -92,7 +92,7 @@ export const GlobalContextMenu: React.FC = () => {
     <div
       ref={menuRef}
       style={{ left: `${pos.x}px`, top: `${pos.y}px` }}
-      className="fixed z-[300] bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-menu-drop text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
+      className="fixed z-300 bg-pea-panel border border-pea-border shadow-2xl rounded-xs select-none animate-menu-drop text-xs max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain"
     >
       {/* 1. Quick Brush Dynamics Picker */}
       {contextMenu.isBrushPicker ? (
@@ -159,7 +159,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushHardness: 0.2 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               Soft
             </button>
@@ -168,7 +168,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushHardness: 1.0 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               Hard
             </button>
@@ -177,7 +177,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 5 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               5px
             </button>
@@ -186,7 +186,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 25 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               25px
             </button>
@@ -195,7 +195,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 60 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-blue-600 hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               60px
             </button>
@@ -203,7 +203,7 @@ export const GlobalContextMenu: React.FC = () => {
         </div>
       ) : (
         /* 2. Standard Context Menu */
-        <div role="menu" aria-label={contextMenu.title ?? 'Context menu'} className="w-56 py-1 min-w-[13rem]">
+        <div role="menu" aria-label={contextMenu.title ?? 'Context menu'} className="w-56 py-1 min-w-52">
           {contextMenu.title && (
             <div className="px-3 py-1.5 font-semibold text-ui-sm text-pea-muted border-b border-pea-border/50 mb-0.5">
               {contextMenu.title}
@@ -252,8 +252,8 @@ export const GlobalContextMenu: React.FC = () => {
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubmenuOpen
-                      ? 'bg-blue-600 text-white'
-                      : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                      ? 'bg-pea-accent text-white'
+                      : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer active:bg-pea-accentHover'
                   }`}
                 >
                   <span className="truncate inline-flex items-center gap-2">
@@ -289,7 +289,7 @@ export const GlobalContextMenu: React.FC = () => {
                       openLeft
                         ? 'sm:right-full sm:left-auto sm:-mr-1'
                         : 'sm:left-full sm:right-auto sm:-ml-1'
-                    } sm:top-0 sm:bottom-auto sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-[310] animate-menu-drop max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
+                    } sm:top-0 sm:bottom-auto sm:w-48 sm:pl-0 bg-pea-darker sm:bg-pea-panel border-l border-pea-border/60 sm:border sm:border-pea-border shadow-2xl rounded-xs py-1 z-310 animate-menu-drop max-h-[min(380px,calc(100dvh-2rem))] overflow-y-auto overscroll-contain`}
                   >
                     {/* Hover Bridge to ensure zero mouse drop between item and submenu */}
                     <div
@@ -316,7 +316,7 @@ export const GlobalContextMenu: React.FC = () => {
                           className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             subItem.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
-                              : 'hover:bg-blue-600 hover:text-white text-pea-bright cursor-pointer active:bg-blue-700'
+                              : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer active:bg-pea-accentHover'
                           }`}
                         >
                           <span className="truncate inline-flex items-center gap-2">

@@ -1,6 +1,6 @@
 # PSD Compatibility Matrix
 
-Engine: `ag-psd` 34.1.0 | Color mode: RGB / 8-bit
+Engine: `ag-psd` 34.2.5 | Color mode: RGB / 8-bit
 
 Anything not listed as preserved produces an import or export warning rather than being dropped silently.
 
@@ -35,8 +35,9 @@ Anything not listed as preserved produces an import or export warning rather tha
 | Clipping mask | `clipping: true` | Preserved |
 | Adjustment layers (8 of 9 core types; Sepia omitted with warning) | Native PSD adjustment layers | Preserved (except Sepia) |
 | Smart filters | Baked into exported pixels with warning naming each filter | Baked |
-| Layer styles | Not written as PSD effects; base pixels exported with warning | Not exported |
-| Text layers | Exported as rasterized pixels with warning | Rasterized |
+| Layer styles (drop shadow, inner shadow, outer glow, stroke, color and gradient overlay) | Live PSD layer effects; blur and softness may render slightly differently in Photoshop | Preserved (export only) |
+| Text layers | Editable PSD text with the rendered pixels alongside; text outline and shadow become layer effects. Photoshop uses its own font metrics once the text is edited | Editable |
+| Warped or curved text | Exported as rasterized pixels with warning | Rasterized |
 | Work paths, layer color labels, ICC profiles | Not written (sRGB assumed) | Not exported |
 
 ## Limits
@@ -48,4 +49,4 @@ Anything not listed as preserved produces an import or export warning rather tha
 | Maximum canvas edge | 16384 px (desktop/Android), 4096 px (iOS/iPadOS) |
 | Maximum canvas area | 67 MP (desktop/Android), 16.7 MP (iOS/iPadOS) |
 
-Verification tests: `tests/io/psd_interoperability.test.ts`, `tests/io/psd_adjustment_layers.test.ts`, and `tests/io/psd_text_layers.test.ts`.
+Verification tests: `tests/io/psd_interoperability.test.ts`, `tests/io/psd_adjustment_layers.test.ts`, `tests/io/psd_text_layers.test.ts`, and `tests/io/psd_text_effects_export.test.ts`.

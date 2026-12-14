@@ -3,6 +3,12 @@ import { createCanvas } from '../utils/canvasHelper';
 import { Adjustments } from './filters/Adjustments';
 import { Rect } from '../types/editor';
 
+interface AdjustmentCacheEntry {
+  canvas: HTMLCanvasElement;
+  key: string;
+  pixels: number;
+}
+
 export class Compositor {
   private static strokeCache = new WeakMap<
     Layer,
@@ -20,11 +26,154 @@ export class Compositor {
     }
   >();
 
+  /** Bounded LRU cache of intermediate full-document composites immediately after adjustment layers. */
+  private static adjustmentCache = new Map<string, AdjustmentCacheEntry>();
+  private static readonly MAX_ADJUSTMENT_CACHE_ENTRIES = 4;
+  private static readonly MAX_ADJUSTMENT_CACHE_PIXELS = 64_000_000;
+
   /** One reusable document-sized buffer for clipping masks, per composite. */
   private static clipBuffer: HTMLCanvasElement | null = null;
   private static clipBufferKey = '';
   /** One reusable offscreen buffer per nesting level for group compositing. */
   private static groupBuffers: HTMLCanvasElement[] = [];
+
+  private static releaseCanvas(canvas: HTMLCanvasElement): void {
+    try {
+      canvas.width = 0;
+      canvas.height = 0;
+    } catch {
+      // Ignore mock canvases in headless tests
+    }
+  }
+
+  /**
+   * Clears cached intermediate adjustment layer composites.
+   * Pass a layer id to clear one entry, or omit to clear all cached entries.
+   */
+  public static clearAdjustmentCache(layerId?: string): void {
+    if (layerId !== undefined) {
+      const existing = this.adjustmentCache.get(layerId);
+      if (existing) {
+        this.releaseCanvas(existing.canvas);
+        this.adjustmentCache.delete(layerId);
+      }
+      return;
+    }
+    for (const entry of this.adjustmentCache.values()) {
+      this.releaseCanvas(entry.canvas);
+    }
+    this.adjustmentCache.clear();
+  }
+
+  /** Returns current adjustment cache occupancy (entry count and total cached pixels). */
+  public static getAdjustmentCacheStats(): { entries: number; pixels: number } {
+    let pixels = 0;
+    for (const entry of this.adjustmentCache.values()) {
+      pixels += entry.pixels;
+    }
+    return { entries: this.adjustmentCache.size, pixels };
+  }
+
+  private static evictAdjustmentCacheIfNeeded(incomingPixels: number, preserveLayerId?: string): void {
+    let totalPixels = 0;
+    for (const [id, entry] of this.adjustmentCache.entries()) {
+      if (id !== preserveLayerId) {
+        totalPixels += entry.pixels;
+      }
+    }
+
+    for (const [id, entry] of this.adjustmentCache.entries()) {
+      if (id === preserveLayerId) continue;
+      const countExcludingPreserved = this.adjustmentCache.has(preserveLayerId ?? '')
+        ? this.adjustmentCache.size - 1
+        : this.adjustmentCache.size;
+      if (
+        countExcludingPreserved < this.MAX_ADJUSTMENT_CACHE_ENTRIES &&
+        totalPixels + incomingPixels <= this.MAX_ADJUSTMENT_CACHE_PIXELS
+      ) {
+        break;
+      }
+      this.releaseCanvas(entry.canvas);
+      this.adjustmentCache.delete(id);
+      totalPixels -= entry.pixels;
+    }
+  }
+
+  private static storeAdjustmentCache(
+    layerId: string,
+    key: string,
+    sourceCanvas: HTMLCanvasElement,
+    docWidth: number,
+    docHeight: number
+  ): void {
+    const pixels = docWidth * docHeight;
+    if (pixels <= 0 || pixels > this.MAX_ADJUSTMENT_CACHE_PIXELS) return;
+
+    this.evictAdjustmentCacheIfNeeded(pixels, layerId);
+
+    const existing = this.adjustmentCache.get(layerId);
+    let cacheCanvas = existing?.canvas;
+    if (!cacheCanvas || cacheCanvas.width !== docWidth || cacheCanvas.height !== docHeight) {
+      if (cacheCanvas) {
+        this.releaseCanvas(cacheCanvas);
+      }
+      cacheCanvas = createCanvas(docWidth, docHeight);
+    }
+
+    const cacheCtx = cacheCanvas.getContext('2d');
+    if (!cacheCtx) return;
+
+    try {
+      cacheCtx.clearRect(0, 0, docWidth, docHeight);
+      cacheCtx.drawImage(sourceCanvas, 0, 0);
+    } catch {
+      return;
+    }
+
+    this.adjustmentCache.delete(layerId);
+    this.adjustmentCache.set(layerId, { canvas: cacheCanvas, key, pixels });
+  }
+
+  /** Normalizes a floating-point dirty rect into integer document pixel bounds. */
+  public static normalizeDirtyRect(
+    dirtyRect: Rect | null | undefined,
+    docWidth: number,
+    docHeight: number
+  ): Rect | null {
+    if (!dirtyRect) return null;
+    const x0 = Math.max(0, Math.floor(dirtyRect.x));
+    const y0 = Math.max(0, Math.floor(dirtyRect.y));
+    const x1 = Math.min(docWidth, Math.ceil(dirtyRect.x + dirtyRect.width));
+    const y1 = Math.min(docHeight, Math.ceil(dirtyRect.y + dirtyRect.height));
+    const width = Math.max(0, x1 - x0);
+    const height = Math.max(0, y1 - y0);
+    return { x: x0, y: y0, width, height };
+  }
+
+  private static layerSignature(
+    layer: Layer,
+    allLayers: Layer[],
+    layersById: Map<string, Layer>
+  ): string {
+    layer.settlePixelWrites?.();
+    const filterPart = layer.filters?.length
+      ? layer.filters.map((f) => `${f.filter}:${f.enabled ? 1 : 0}:${JSON.stringify(f.params)}`).join(',')
+      : '';
+    const stylePart = layer.styles && Object.keys(layer.styles).length > 0 ? JSON.stringify(layer.styles) : '';
+    const adjPart = layer.adjustment ? JSON.stringify(layer.adjustment) : '';
+    let sig = `${layer.id}:${layer.contentVersion}:${layer.opacity}:${layer.fillOpacity}:${layer.blendMode}:${layer.x}:${layer.y}:${layer.width}x${layer.height}:${layer.maskEnabled ? 1 : 0}:${layer.clippingMask ? 1 : 0}:${layer.groupId ?? ''}:${layer.type}:${filterPart}:${stylePart}:${adjPart}`;
+
+    if (layer.isGroup || layer.type === 'group') {
+      const childSigs: string[] = [];
+      for (const child of allLayers) {
+        if (child.groupId === layer.id && child.visible && !this.isHiddenByParent(child, layersById)) {
+          childSigs.push(this.layerSignature(child, allLayers, layersById));
+        }
+      }
+      sig += `:[${childSigs.join(';')}]`;
+    }
+    return sig;
+  }
 
   private static getGroupBuffer(depth: number, width: number, height: number): HTMLCanvasElement {
     let buffer = this.groupBuffers[depth];
@@ -115,24 +264,23 @@ export class Compositor {
     clearFirst: boolean = true,
     dirtyRect?: Rect | null
   ): void {
+    const normDirty = this.normalizeDirtyRect(dirtyRect, docWidth, docHeight);
+    if (normDirty && (normDirty.width <= 0 || normDirty.height <= 0)) {
+      return;
+    }
+
     targetCtx.save();
     if (clearFirst) {
-      if (dirtyRect) {
-        const rx = Math.max(0, Math.floor(dirtyRect.x));
-        const ry = Math.max(0, Math.floor(dirtyRect.y));
-        const rw = Math.min(docWidth - rx, Math.ceil(dirtyRect.width));
-        const rh = Math.min(docHeight - ry, Math.ceil(dirtyRect.height));
-        if (rw > 0 && rh > 0) {
-          targetCtx.clearRect(rx, ry, rw, rh);
-        }
+      if (normDirty) {
+        targetCtx.clearRect(normDirty.x, normDirty.y, normDirty.width, normDirty.height);
       } else {
         targetCtx.clearRect(0, 0, docWidth, docHeight);
       }
     }
 
-    if (dirtyRect) {
+    if (normDirty) {
       targetCtx.beginPath();
-      targetCtx.rect(dirtyRect.x, dirtyRect.y, dirtyRect.width, dirtyRect.height);
+      targetCtx.rect(normDirty.x, normDirty.y, normDirty.width, normDirty.height);
       targetCtx.clip();
     }
 
@@ -141,7 +289,17 @@ export class Compositor {
       layersById.set(l.id, l);
     }
 
-    this.renderSequence(layers, layers, layersById, targetCtx, docWidth, docHeight, 0, dirtyRect);
+    this.renderSequence(
+      layers,
+      layers,
+      layersById,
+      targetCtx,
+      docWidth,
+      docHeight,
+      0,
+      normDirty,
+      clearFirst
+    );
 
     targetCtx.restore();
   }
@@ -171,13 +329,91 @@ export class Compositor {
     docWidth: number,
     docHeight: number,
     depth: number,
-    dirtyRect?: Rect | null
+    dirtyRect?: Rect | null,
+    useAdjustmentCache: boolean = false
   ): void {
     let baseLayer: Layer | null = null;
     let baseRenderCanvas: HTMLCanvasElement | null = null;
     const idsInList = new Set(list.map((layer) => layer.id));
 
-    for (const layer of list) {
+    let startIndex = 0;
+    let prefixKeys: Map<number, string> | null = null;
+
+    // Top-level adjustment prefix cache: when stacked adjustment layers are unchanged
+    // along with everything below them, blit the highest cached intermediate composite
+    // and skip recomputing all layers and adjustments at or below that index.
+    if (depth === 0 && useAdjustmentCache) {
+      let lastAdjIdx = -1;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const l = list[i];
+        if (!l.visible || this.isHiddenByParent(l, layersById)) continue;
+        if (l.groupId && idsInList.has(l.groupId)) continue;
+        if (l.type === 'adjustment' && l.adjustment) {
+          lastAdjIdx = i;
+          break;
+        }
+      }
+
+      if (lastAdjIdx >= 0) {
+        prefixKeys = new Map<number, string>();
+        let runningKey = `${docWidth}x${docHeight}`;
+        let hitIndex = -1;
+        let hitEntry: AdjustmentCacheEntry | null = null;
+        let hitLayerId = '';
+
+        for (let i = 0; i <= lastAdjIdx; i++) {
+          const l = list[i];
+          if (!l.visible || this.isHiddenByParent(l, layersById)) continue;
+          if (l.groupId && idsInList.has(l.groupId)) continue;
+
+          runningKey += '|' + this.layerSignature(l, allLayers, layersById);
+          if (l.type === 'adjustment' && l.adjustment) {
+            prefixKeys.set(i, runningKey);
+            const cached = this.adjustmentCache.get(l.id);
+            if (
+              cached &&
+              cached.key === runningKey &&
+              cached.canvas.width === docWidth &&
+              cached.canvas.height === docHeight
+            ) {
+              hitIndex = i;
+              hitEntry = cached;
+              hitLayerId = l.id;
+            }
+          }
+        }
+
+        if (hitIndex >= 0 && hitEntry) {
+          // Promote hit entry to MRU
+          this.adjustmentCache.delete(hitLayerId);
+          this.adjustmentCache.set(hitLayerId, hitEntry);
+
+          ctx.save();
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+          if (dirtyRect) {
+            ctx.drawImage(
+              hitEntry.canvas,
+              dirtyRect.x,
+              dirtyRect.y,
+              dirtyRect.width,
+              dirtyRect.height,
+              dirtyRect.x,
+              dirtyRect.y,
+              dirtyRect.width,
+              dirtyRect.height
+            );
+          } else {
+            ctx.drawImage(hitEntry.canvas, 0, 0);
+          }
+          ctx.restore();
+          startIndex = hitIndex + 1;
+        }
+      }
+    }
+
+    for (let i = startIndex; i < list.length; i++) {
+      const layer = list[i];
       if (!layer.visible || this.isHiddenByParent(layer, layersById)) continue;
 
       // A layer is skipped only when its parent group is part of *this* list:
@@ -199,7 +435,8 @@ export class Compositor {
         const shadowPad = layer.styles?.dropShadow?.enabled
           ? ((layer.styles.dropShadow.blur || 0) * 2 + Math.abs(layer.styles.dropShadow.offsetX || 0) + Math.abs(layer.styles.dropShadow.offsetY || 0))
           : 0;
-        const pad = strokePad + shadowPad;
+        const glowPad = layer.styles?.outerGlow?.enabled ? (layer.styles.outerGlow.blur ?? 12) * 2 : 0;
+        const pad = strokePad + shadowPad + glowPad;
         const lx1 = layer.x - pad;
         const ly1 = layer.y - pad;
         const lx2 = layer.x + layer.width + pad;
@@ -220,10 +457,10 @@ export class Compositor {
       // 1. Non-destructive Adjustment Layer Execution
       if (layer.type === 'adjustment' && layer.adjustment) {
         try {
-          const rx = dirtyRect ? Math.max(0, Math.floor(dirtyRect.x)) : 0;
-          const ry = dirtyRect ? Math.max(0, Math.floor(dirtyRect.y)) : 0;
-          const rw = dirtyRect ? Math.min(docWidth - rx, Math.ceil(dirtyRect.width)) : docWidth;
-          const rh = dirtyRect ? Math.min(docHeight - ry, Math.ceil(dirtyRect.height)) : docHeight;
+          const rx = dirtyRect ? dirtyRect.x : 0;
+          const ry = dirtyRect ? dirtyRect.y : 0;
+          const rw = dirtyRect ? dirtyRect.width : docWidth;
+          const rh = dirtyRect ? dirtyRect.height : docHeight;
 
           if (rw <= 0 || rh <= 0) continue;
 
@@ -239,11 +476,11 @@ export class Compositor {
           const d = imgData.data;
           const op = layer.opacity;
 
-          for (let i = 0; i < d.length; i += 4) {
+          for (let p = 0; p < d.length; p += 4) {
             let blendFactor = op;
             if (maskData) {
-              const localX = (i / 4) % rw;
-              const localY = Math.floor(i / 4 / rw);
+              const localX = (p / 4) % rw;
+              const localY = Math.floor(p / 4 / rw);
               const px = rx + localX;
               const py = ry + localY;
               const lx = px - layer.x;
@@ -259,13 +496,29 @@ export class Compositor {
             }
 
             if (blendFactor < 1) {
-              d[i] = Math.round(originalData[i] + (d[i] - originalData[i]) * blendFactor);
-              d[i + 1] = Math.round(originalData[i + 1] + (d[i + 1] - originalData[i + 1]) * blendFactor);
-              d[i + 2] = Math.round(originalData[i + 2] + (d[i + 2] - originalData[i + 2]) * blendFactor);
+              d[p] = Math.round(originalData[p] + (d[p] - originalData[p]) * blendFactor);
+              d[p + 1] = Math.round(originalData[p + 1] + (d[p + 1] - originalData[p + 1]) * blendFactor);
+              d[p + 2] = Math.round(originalData[p + 2] + (d[p + 2] - originalData[p + 2]) * blendFactor);
             }
           }
 
           ctx.putImageData(imgData, rx, ry);
+
+          // Store full-document intermediate result in adjustment cache
+          if (
+            depth === 0 &&
+            useAdjustmentCache &&
+            !dirtyRect &&
+            prefixKeys &&
+            ctx.canvas &&
+            ctx.canvas.width === docWidth &&
+            ctx.canvas.height === docHeight
+          ) {
+            const pKey = prefixKeys.get(i);
+            if (pKey) {
+              this.storeAdjustmentCache(layer.id, pKey, ctx.canvas, docWidth, docHeight);
+            }
+          }
         } catch {
           // Fallback if cross-origin tainted
         }
@@ -275,13 +528,20 @@ export class Compositor {
       // 2. Standard or Masked Pixel Layer Rendering
       const renderCanvas = layer.getRenderCanvas();
 
-      if (layer.clippingMask && baseLayer && baseRenderCanvas) {
+      if (layer.clippingMask && baseLayer) {
+        if (!baseRenderCanvas) {
+          baseRenderCanvas = baseLayer.getRenderCanvas();
+        }
         // Render into the shared clipping buffer instead of allocating a
         // document-sized canvas per clipped layer per frame.
         const clipCanvas = this.getClipBuffer(docWidth, docHeight);
         const clipCtx = clipCanvas.getContext('2d');
         if (clipCtx) {
-          clipCtx.clearRect(0, 0, docWidth, docHeight);
+          if (dirtyRect) {
+            clipCtx.clearRect(dirtyRect.x, dirtyRect.y, dirtyRect.width, dirtyRect.height);
+          } else {
+            clipCtx.clearRect(0, 0, docWidth, docHeight);
+          }
           this.renderSingleLayer(layer, renderCanvas, clipCtx);
 
           // Clip to base layer's alpha contour
@@ -294,7 +554,21 @@ export class Compositor {
           ctx.save();
           ctx.globalAlpha = layer.opacity;
           ctx.globalCompositeOperation = layer.blendMode;
-          ctx.drawImage(clipCanvas, 0, 0);
+          if (dirtyRect) {
+            ctx.drawImage(
+              clipCanvas,
+              dirtyRect.x,
+              dirtyRect.y,
+              dirtyRect.width,
+              dirtyRect.height,
+              dirtyRect.x,
+              dirtyRect.y,
+              dirtyRect.width,
+              dirtyRect.height
+            );
+          } else {
+            ctx.drawImage(clipCanvas, 0, 0);
+          }
           ctx.restore();
         }
       } else {
@@ -340,7 +614,15 @@ export class Compositor {
     const bufferCtx = buffer.getContext('2d');
     if (!bufferCtx) return;
 
-    bufferCtx.clearRect(0, 0, docWidth, docHeight);
+    bufferCtx.save();
+    if (dirtyRect) {
+      bufferCtx.clearRect(dirtyRect.x, dirtyRect.y, dirtyRect.width, dirtyRect.height);
+      bufferCtx.beginPath();
+      bufferCtx.rect(dirtyRect.x, dirtyRect.y, dirtyRect.width, dirtyRect.height);
+      bufferCtx.clip();
+    } else {
+      bufferCtx.clearRect(0, 0, docWidth, docHeight);
+    }
     this.renderSequence(children, allLayers, layersById, bufferCtx, docWidth, docHeight, depth + 1, dirtyRect);
 
     const mask = group.getMaskAlphaMask();
@@ -350,11 +632,26 @@ export class Compositor {
       bufferCtx.drawImage(mask, 0, 0);
       bufferCtx.restore();
     }
+    bufferCtx.restore();
 
     ctx.save();
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = group.blendMode;
-    ctx.drawImage(buffer, 0, 0);
+    if (dirtyRect) {
+      ctx.drawImage(
+        buffer,
+        dirtyRect.x,
+        dirtyRect.y,
+        dirtyRect.width,
+        dirtyRect.height,
+        dirtyRect.x,
+        dirtyRect.y,
+        dirtyRect.width,
+        dirtyRect.height
+      );
+    } else {
+      ctx.drawImage(buffer, 0, 0);
+    }
     ctx.restore();
   }
 

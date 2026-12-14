@@ -324,7 +324,7 @@ export const AdjustmentsModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) handleCancel();
       }}
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
       <div role="dialog" aria-modal="true" aria-label="Adjustments" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[420px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
@@ -570,7 +570,7 @@ export const AdjustmentsModal: React.FC = () => {
                       onClick={() => applyCinematicPreset(preset)}
                       className={`flex items-center space-x-2 p-2 rounded border text-left cursor-pointer transition-all ${
                         isSelected
-                          ? 'bg-pea-accent/20 border-pea-accent text-pea-bright shadow-xs'
+                          ? 'bg-pea-accent/20 border-pea-accent text-pea-bright shadow-2xs'
                           : 'bg-pea-darkest/80 border-pea-border hover:border-pea-text/40 text-pea-text hover:text-pea-bright'
                       }`}
                     >

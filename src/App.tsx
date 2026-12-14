@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { registerPwaFileLaunchConsumer, usePwaInstall } from './hooks/usePwaInstall';
 import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
@@ -169,6 +170,7 @@ export const App: React.FC = () => {
   const processFileRef = useRef<((file: File) => Promise<void>) | null>(null);
   const settings = useSettingsStore();
   const { isOnline } = usePwaInstall();
+  useActiveDialogFocusTrap();
 
   useEffect(() => {
     registerPwaFileLaunchConsumer((file) => processFileRef.current?.(file));
@@ -636,7 +638,7 @@ export const App: React.FC = () => {
           if (format === 'psd') {
             await reportAndYield(45, 'Encoding PSD layers…');
             const { PsdHandler } = await import('./core/io/PsdHandler');
-            const warnings = PsdHandler.exportPsd(baseName, doc.width, doc.height, layers);
+            const warnings = await PsdHandler.exportPsdAsync(baseName, doc.width, doc.height, layers);
             for (const warning of warnings) {
               notify(warning, 'warn', 7000);
             }
@@ -789,7 +791,7 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => store.fitToScreen()}
                 title="Fit on screen"
-                className="min-w-[3rem] h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
+                className="min-w-12 h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
               >
                 {Math.round(store.zoom * 100)}%
               </button>
@@ -840,7 +842,7 @@ export const App: React.FC = () => {
       <Suspense
         fallback={
           store.modalOpen || store.colorPickerOpen ? (
-            <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto">
+            <div className="fixed inset-0 z-150 flex items-center justify-center bg-black/45 pointer-events-auto">
               <div className="px-4 py-2.5 rounded-lg bg-pea-panel border border-pea-border shadow-modal text-ui-xs text-pea-bright flex items-center gap-2">
                 <span className="w-3.5 h-3.5 rounded-full border-2 border-pea-accent border-t-transparent animate-spin" />
                 <span>Opening…</span>

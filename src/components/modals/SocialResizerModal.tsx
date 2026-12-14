@@ -241,7 +241,7 @@ export const SocialResizerModal: React.FC = () => {
                     onClick={() => setSelectedPreset(preset)}
                     className={`w-full flex items-center justify-between p-2.5 rounded-xs border text-left transition-all cursor-pointer ${
                       isSelected
-                        ? 'bg-pea-accent/15 border-pea-accent text-pea-bright shadow-xs'
+                        ? 'bg-pea-accent/15 border-pea-accent text-pea-bright shadow-2xs'
                         : 'bg-pea-darkest/70 border-pea-border/70 hover:border-pea-border hover:bg-pea-hover/60 text-pea-text'
                     }`}
                   >

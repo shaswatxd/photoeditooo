@@ -69,166 +69,63 @@ export function toAbsoluteUrl(url: string, base: string = window.location.href):
   return new URL(url, base).href;
 }
 
+/** A photo shipped with the app, in public/stock with a small copy in public/stock/thumbs. */
+function builtIn(
+  id: string,
+  category: StockPhoto['category'],
+  file: string,
+  title: string,
+  author: string,
+  width: number,
+  height: number,
+  license = 'CC0'
+): StockPhoto {
+  return {
+    id,
+    title,
+    author,
+    category,
+    thumbUrl: `/stock/thumbs/${file}.jpg`,
+    fullUrl: `/stock/${file}.jpg`,
+    width,
+    height,
+    source: 'Wikimedia Commons',
+    license,
+  };
+}
+
+/** Sources are listed in public/stock/CREDITS.md. */
 export const CURATED_STOCK_PHOTOS: StockPhoto[] = [
-  // Nature & Landscapes
-  {
-    id: 'nature-1',
-    title: 'Alpine mountain horizon',
-    author: 'PhotoEditooo',
-    category: 'Nature',
-    thumbUrl: '/stock/alpine-horizon.jpg',
-    fullUrl: '/stock/alpine-horizon.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-  {
-    id: 'nature-2',
-    title: 'Misty pine ridge',
-    author: 'PhotoEditooo',
-    category: 'Nature',
-    thumbUrl: '/stock/misty-pine-ridge.jpg',
-    fullUrl: '/stock/misty-pine-ridge.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-  {
-    id: 'nature-3',
-    title: 'Coastal sunset seascape',
-    author: 'PhotoEditooo',
-    category: 'Nature',
-    thumbUrl: '/stock/coastal-sunset.jpg',
-    fullUrl: '/stock/coastal-sunset.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Urban & Architecture
-  {
-    id: 'urban-1',
-    title: 'Neon skyline twilight',
-    author: 'PhotoEditooo',
-    category: 'Urban',
-    thumbUrl: '/stock/neon-skyline.jpg',
-    fullUrl: '/stock/neon-skyline.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-  {
-    id: 'urban-2',
-    title: 'Brutalist concrete arch',
-    author: 'PhotoEditooo',
-    category: 'Urban',
-    thumbUrl: '/stock/brutalist-arch.jpg',
-    fullUrl: '/stock/brutalist-arch.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Portraits & People
-  {
-    id: 'portrait-1',
-    title: 'Studio portrait silhouette backdrop',
-    author: 'PhotoEditooo',
-    category: 'Portraits',
-    thumbUrl: '/stock/studio-portrait-backdrop.jpg',
-    fullUrl: '/stock/studio-portrait-backdrop.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-  {
-    id: 'portrait-2',
-    title: 'Editorial warm studio lighting',
-    author: 'PhotoEditooo',
-    category: 'Portraits',
-    thumbUrl: '/stock/editorial-warm-studio.jpg',
-    fullUrl: '/stock/editorial-warm-studio.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Textures & Patterns
-  {
-    id: 'texture-1',
-    title: 'Matte granite stone texture',
-    author: 'PhotoEditooo',
-    category: 'Textures',
-    thumbUrl: '/stock/matte-stone-texture.jpg',
-    fullUrl: '/stock/matte-stone-texture.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Tech & Cyberpunk
-  {
-    id: 'tech-1',
-    title: 'Circuit grid microchip tech',
-    author: 'PhotoEditooo',
-    category: 'Tech',
-    thumbUrl: '/stock/circuit-grid-tech.jpg',
-    fullUrl: '/stock/circuit-grid-tech.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Studio & Minimalist
-  {
-    id: 'studio-1',
-    title: 'Minimal product plinth',
-    author: 'PhotoEditooo',
-    category: 'Studio',
-    thumbUrl: '/stock/minimal-product-plinth.jpg',
-    fullUrl: '/stock/minimal-product-plinth.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Space & Cosmos
-  {
-    id: 'space-1',
-    title: 'Deep Space cosmic nebula',
-    author: 'PhotoEditooo',
-    category: 'Space',
-    thumbUrl: '/stock/deep-space-nebula.jpg',
-    fullUrl: '/stock/deep-space-nebula.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
-
-  // Abstract & 3D Art
-  {
-    id: 'abstract-1',
-    title: 'Fluid gradient holographic mesh',
-    author: 'PhotoEditooo',
-    category: 'Abstract',
-    thumbUrl: '/stock/fluid-gradient-mesh.jpg',
-    fullUrl: '/stock/fluid-gradient-mesh.jpg',
-    width: 1920,
-    height: 1280,
-    source: 'Local / PhotoEditooo Starter Pack',
-    license: 'CC0 / Public Domain',
-  },
+  builtIn('nature-1', 'Nature', 'moraine-lake', 'Mountains mirrored in a lake', 'Braxton Stuntz', 1920, 1277),
+  builtIn('urban-1', 'Urban', 'bridge-night', 'Lit bridge at night', 'Will Langenberg', 1920, 1272),
+  builtIn('portraits-1', 'Portraits', 'flower-crown', 'Flower crown portrait', 'Autumn Goodman', 1920, 1280),
+  builtIn('textures-1', 'Textures', 'pale-stone', 'Pale stone surface', 'Jebulon', 1920, 1280),
+  builtIn('tech-1', 'Tech', 'circuit-board', 'Circuit board close-up', 'Profpcde', 1920, 1440),
+  builtIn('studio-1', 'Studio', 'rubber-plant', 'Rubber plant on white', 'Scott Webb', 1920, 1280),
+  builtIn('food-1', 'Food', 'pouring-coffee', 'Pouring coffee', 'Nina Strehl', 1920, 1280),
+  builtIn('cars-1', 'Cars', 'yellow-classic', 'Yellow classic sedan', 'Wolf Schram', 1920, 903),
+  builtIn('space-1', 'Space', 'orion-nebula', 'Orion Nebula', 'NASA, ESA, M. Robberto', 1920, 1920, 'Public domain'),
+  builtIn('abstract-1', 'Abstract', 'steel-wave', 'Rippled metal facade', 'Samuel Zeller', 1920, 1280),
+  builtIn('nature-2', 'Nature', 'fern-waterfall', 'Waterfall through ferns', 'Steve Bittinger', 1920, 1280),
+  builtIn('urban-2', 'Urban', 'harbour-skyline', 'Harbour skyline in cloud', 'Alex Wong', 1920, 1280),
+  builtIn('portraits-2', 'Portraits', 'natural-light-face', 'Close portrait in daylight', 'William Stitt', 1920, 1281),
+  builtIn('textures-2', 'Textures', 'cut-logs', 'Stacked cut logs', 'Sven Scheuermeier', 1920, 1280),
+  builtIn('tech-2', 'Tech', 'white-desk', 'Laptop and lamp on a desk', 'Freddie Marriage', 1920, 1280),
+  builtIn('studio-2', 'Studio', 'framed-print', 'Framed print on a shelf', 'Sylwia Pietruszka', 1920, 1282),
+  builtIn('food-2', 'Food', 'rocket-pizza', 'Pizza with rocket leaves', 'Brenan Greene', 1920, 1280),
+  builtIn('cars-2', 'Cars', 'pink-coupe', 'Pink coupe on grass', 'Demi Kwant', 1920, 1440),
+  builtIn('space-2', 'Space', 'milky-way', 'Milky Way', 'Thom Schneider', 1920, 1280),
+  builtIn('abstract-2', 'Abstract', 'paint-shapes', 'Painted shapes', 'Chris Barbalis', 1920, 1277),
+  builtIn('nature-3', 'Nature', 'sea-sunset', 'Swimmer at sunset', 'Asaf R', 1920, 1394),
+  builtIn('urban-3', 'Urban', 'curved-tower', 'Curved tower facade', 'Katherine McCormack', 1920, 1280),
+  builtIn('portraits-3', 'Portraits', 'studio-man', 'Man on a grey backdrop', 'Foto Sushi', 1920, 1280),
+  builtIn('textures-3', 'Textures', 'concrete-shadow', 'Concrete wall and shadow', 'Lindie Botes', 1920, 1280),
+  builtIn('tech-3', 'Tech', 'laptop-plants', 'Laptop among plants', 'Farrel Nobel', 1920, 1200),
+  builtIn('studio-3', 'Studio', 'flower-wall', 'Flowering vines on a wall', 'Judson Moore', 1920, 1280),
+  builtIn('food-3', 'Food', 'cherry-bowl', 'Bowl of cherries', 'Iwona Łach', 1920, 1280),
+  builtIn('cars-3', 'Cars', 'white-supercar', 'White sports car', 'Hans M', 1920, 1145),
+  builtIn('space-3', 'Space', 'carina-nebula', 'Carina Nebula', 'NASA, ESA, N. Smith', 1920, 930, 'Public domain'),
+  builtIn('abstract-3', 'Abstract', 'light-trails', 'Traffic light trails', 'Rula Sibai', 1920, 1134),
 ];
 
 const CATEGORIES: Array<StockPhoto['category']> = [
@@ -314,6 +211,12 @@ export const StockPhotosModal: React.FC = () => {
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
 
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  /** Changes with the search or category, so a late response for the old list is dropped. */
+  const feedRef = useRef(0);
+  const emptyLoadsRef = useRef(0);
+  const [autoStopped, setAutoStopped] = useState(false);
 
   const isOpen = modalOpen === 'stock-photos';
 
@@ -333,6 +236,16 @@ export const StockPhotosModal: React.FC = () => {
       setLoadingPhotoId(null);
     }
   }, [isOpen, stockPhotosInitialQuery, setStockPhotosInitialQuery]);
+
+  // A new search or category starts its own endless list from the top.
+  useEffect(() => {
+    feedRef.current += 1;
+    emptyLoadsRef.current = 0;
+    setAutoStopped(false);
+    setIsLoadingMore(false);
+    setLivePage(1);
+    scrollRef.current?.scrollTo?.(0, 0);
+  }, [isOpen, searchQuery, selectedCategory]);
 
   // Online results for a typed search, or for a category with no built-in photos.
   useEffect(() => {
@@ -371,6 +284,10 @@ export const StockPhotosModal: React.FC = () => {
   const handleRefreshPhotos = useCallback(async () => {
     setIsRefreshing(true);
     setFailedImages({});
+    feedRef.current += 1;
+    emptyLoadsRef.current = 0;
+    setAutoStopped(false);
+    setIsLoadingMore(false);
     const nextRefresh = refreshCount + 1;
     setRefreshCount(nextRefresh);
 
@@ -410,52 +327,6 @@ export const StockPhotosModal: React.FC = () => {
     }
   }, [selectedCategory, searchQuery, refreshCount]);
 
-  // Handle Load More Unlimited Photos (appends fresh unique HD photos)
-  const handleLoadMorePhotos = useCallback(async () => {
-    if (isLoadingMore) return;
-    setIsLoadingMore(true);
-    const nextPage = livePage + 1;
-
-    try {
-      const query = searchQuery.trim();
-      let more: StockPhoto[] = [];
-
-      if (!query && selectedCategory === 'All') {
-        more = await fetchPicsumBatch(nextPage, 20);
-      } else {
-        const seeds = CATEGORY_PHOTO_SEEDS[selectedCategory] || CATEGORY_PHOTO_SEEDS.All;
-        const effectiveQuery = query || seeds[(nextPage + refreshCount) % seeds.length];
-        const offset = ((nextPage - 1) % 5) * 20;
-        more = await fetchWikimediaBatch(effectiveQuery, offset, selectedCategory, 20);
-      }
-
-      if (more.length > 0) {
-        setLiveResults((prev) => {
-          const base =
-            prev.length > 0
-              ? prev
-              : selectedCategory === 'All'
-              ? CURATED_STOCK_PHOTOS
-              : CURATED_STOCK_PHOTOS.filter((p) => p.category === selectedCategory);
-          const seen = new Set(base.map((p) => p.id));
-          const unique = more.filter((p) => !seen.has(p.id));
-          return [...base, ...unique];
-        });
-        setLivePage(nextPage);
-        setStatusMessage(`Loaded ${more.length} more HD photos`);
-        setTimeout(() => setStatusMessage(null), 2200);
-      } else {
-        setStatusMessage('No more photos for this search. Click Refresh to start over.');
-        setTimeout(() => setStatusMessage(null), 2500);
-      }
-    } catch {
-      setStatusMessage('Could not fetch more photos (check internet connection)');
-      setTimeout(() => setStatusMessage(null), 2500);
-    } finally {
-      setIsLoadingMore(false);
-    }
-  }, [isLoadingMore, livePage, searchQuery, selectedCategory, refreshCount]);
-
   // Filter curated library & combine with dynamic results
   const displayedPhotos = useMemo(() => {
     // If we have dynamic refreshed or searched results, prioritize them
@@ -487,6 +358,70 @@ export const StockPhotosModal: React.FC = () => {
     }
     return pool;
   }, [selectedCategory, searchQuery, liveResults, refreshCount]);
+
+  // Appends the next page. Runs as the list is scrolled, and from the button below it.
+  const handleLoadMorePhotos = useCallback(async () => {
+    if (isLoadingMore) return;
+    setIsLoadingMore(true);
+    const feed = feedRef.current;
+    const nextPage = livePage + 1;
+    const showStatus = (message: string) => {
+      setStatusMessage(message);
+      setTimeout(() => setStatusMessage(null), 2500);
+    };
+
+    try {
+      const query = searchQuery.trim();
+      let more: StockPhoto[] = [];
+
+      if (!query && selectedCategory === 'All') {
+        more = await fetchPicsumBatch(nextPage, 20);
+      } else if (query) {
+        more = await fetchWikimediaBatch(query, (nextPage - 1) * 20, selectedCategory, 20);
+      } else {
+        // Walk through the category's topics, then go a page deeper into each.
+        const seeds = CATEGORY_PHOTO_SEEDS[selectedCategory] || CATEGORY_PHOTO_SEEDS.All;
+        const step = nextPage - 2 + refreshCount;
+        const offset = Math.floor(step / seeds.length) * 20;
+        more = await fetchWikimediaBatch(seeds[step % seeds.length], offset, selectedCategory, 20);
+      }
+      if (feed !== feedRef.current) return;
+
+      const seen = new Set(displayedPhotos.map((p) => p.id));
+      const unique = more.filter((p) => !seen.has(p.id));
+      if (unique.length > 0) setLiveResults([...displayedPhotos, ...unique]);
+      setLivePage(nextPage);
+
+      // Stop asking by itself once the source keeps coming back empty.
+      emptyLoadsRef.current = unique.length > 0 ? 0 : emptyLoadsRef.current + 1;
+      if (emptyLoadsRef.current >= 3) {
+        setAutoStopped(true);
+        showStatus('No more photos for this search. Click Refresh to start over.');
+      }
+    } catch {
+      if (feed !== feedRef.current) return;
+      setAutoStopped(true);
+      showStatus('Could not fetch more photos (check internet connection)');
+    } finally {
+      if (feed === feedRef.current) setIsLoadingMore(false);
+    }
+  }, [isLoadingMore, livePage, searchQuery, selectedCategory, refreshCount, displayedPhotos]);
+
+  useEffect(() => {
+    if (!isOpen || autoStopped || isLoadingMore || isSearchingOnline || isRefreshing) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        void handleLoadMorePhotos();
+      },
+      { root: scrollRef.current, rootMargin: '600px' }
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [isOpen, autoStopped, isLoadingMore, isSearchingOnline, isRefreshing, handleLoadMorePhotos]);
 
   if (!isOpen) return null;
 
@@ -574,19 +509,17 @@ export const StockPhotosModal: React.FC = () => {
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-pea-darker border border-pea-border rounded-[14px] shadow-modal flex flex-col w-full max-w-4xl max-h-[90vh] sm:max-h-[85vh] overflow-hidden"
+        className="bg-pea-darker border border-pea-border rounded-sm shadow-modal flex flex-col w-full max-w-5xl h-[90vh] sm:h-[85vh] overflow-hidden"
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-pea-border bg-pea-darker shrink-0">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-[10px] bg-[#243455] text-[#7aa7ff] flex items-center justify-center">
-              <ImageIcon size={15} />
-            </div>
+        <div className="flex items-center justify-between px-4 py-2.5 border-b border-pea-border bg-pea-darker shrink-0">
+          <div className="flex items-center space-x-2">
+            <ImageIcon size={15} className="text-pea-accent shrink-0" aria-hidden="true" />
             <div>
-              <h2 className="text-ui-lg font-semibold text-pea-bright">
+              <h2 className="text-xs font-semibold text-pea-bright">
                 Stock photos
               </h2>
-              <p className="text-ui-xs text-pea-text/70">
+              <p className="text-ui-xs text-pea-muted">
                 Search royalty-free photos. Open one as a project or add it as a layer.
               </p>
             </div>
@@ -595,9 +528,9 @@ export const StockPhotosModal: React.FC = () => {
             onClick={() => openModal(null)}
             title="Close (Esc)"
             aria-label="Close"
-            className="w-9 h-9 rounded-md flex items-center justify-center text-pea-muted hover:text-pea-bright hover:bg-pea-hover cursor-pointer transition-colors"
+            className="text-pea-text hover:text-pea-bright p-1 rounded-xs hover:bg-pea-panel cursor-pointer transition-colors"
           >
-            <X size={16} />
+            <X size={15} />
           </button>
         </div>
 
@@ -672,7 +605,7 @@ export const StockPhotosModal: React.FC = () => {
         )}
 
         {/* Photo Grid View */}
-        <div className="p-3 sm:p-4 overflow-y-auto flex-1 custom-scrollbar min-h-[300px]">
+        <div ref={scrollRef} className="p-3 sm:p-4 overflow-y-auto flex-1 custom-scrollbar min-h-[300px]">
           {displayedPhotos.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-48 text-center text-pea-text/70 space-y-2">
               <ImageIcon size={32} className="text-pea-text/40" />
@@ -694,16 +627,16 @@ export const StockPhotosModal: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-4">
               {displayedPhotos.map((photo) => {
                 const isLoading = loadingPhotoId === photo.id;
                 return (
                   <div
                     key={photo.id}
-                    className="group relative bg-pea-dark border border-pea-border/70 rounded-xl overflow-hidden flex flex-col hover:border-pea-accent/60 hover:-translate-y-0.5 hover:shadow-popover transition-all duration-200"
+                    className="group relative flex flex-col min-w-0"
                   >
                     {/* Thumbnail Image Container */}
-                    <div className="relative aspect-4/3 w-full bg-pea-darkest overflow-hidden flex items-center justify-center animate-pulse">
+                    <div className="relative aspect-3/2 w-full rounded-md bg-pea-dark overflow-hidden flex items-center justify-center animate-pulse">
                       {failedImages[photo.id] ? (
                         <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-pea-darkest text-pea-text/80 select-none gap-1">
                           <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center text-pea-accent">
@@ -732,7 +665,7 @@ export const StockPhotosModal: React.FC = () => {
                           decoding="async"
                           onError={(e) => {
                             const target = e.currentTarget;
-                            if (target.src !== photo.fullUrl && !photo.fullUrl.includes('wikimedia.org')) {
+                            if (target.src !== toAbsoluteUrl(photo.fullUrl) && !photo.fullUrl.includes('wikimedia.org')) {
                               target.src = photo.fullUrl;
                             } else {
                               setFailedImages((prev) => ({ ...prev, [photo.id]: true }));
@@ -748,7 +681,8 @@ export const StockPhotosModal: React.FC = () => {
                             e.currentTarget.classList.remove('opacity-0');
                             e.currentTarget.parentElement?.classList.remove('animate-pulse');
                           }}
-                          className="w-full h-full object-cover opacity-0 transition-[opacity,transform] duration-300 group-hover:scale-105"
+                          loading="lazy"
+                          className="w-full h-full object-cover opacity-0 transition-opacity duration-300"
                         />
                       )}
 
@@ -761,11 +695,11 @@ export const StockPhotosModal: React.FC = () => {
                       )}
 
                       {/* Desktop Hover Quick Action Bar */}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
+                      <div className="absolute inset-0 bg-linear-to-t from-black/85 via-black/30 to-transparent opacity-0 group-hover:opacity-100 [@media(hover:none)]:hidden transition-opacity flex flex-col justify-end p-2 gap-1.5 z-5">
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-sm cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-xs cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
                           <span>Open as project</span>
@@ -785,42 +719,35 @@ export const StockPhotosModal: React.FC = () => {
                     {(() => {
                       const attr = getPhotoAttribution(photo);
                       return (
-                        <div className="p-2 flex flex-col justify-between flex-1 bg-pea-dark">
-                          <div>
-                            <h3 className="text-ui-xs font-medium text-pea-bright truncate" title={photo.title}>
-                              {photo.title}
-                            </h3>
-                            <div className="flex items-center justify-between text-ui-xs text-pea-text/75 mt-0.5 gap-1">
-                              {photo.authorUrl ? (
-                                <a
-                                  href={photo.authorUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="truncate max-w-[110px] hover:text-pea-bright hover:underline"
-                                  title={`Photo by ${photo.author} (${attr.source})`}
-                                >
-                                  {photo.author}
-                                </a>
-                              ) : (
-                                <span className="truncate max-w-[110px]" title={`Photo by ${photo.author}`}>
-                                  {photo.author}
-                                </span>
-                              )}
-                              <span className="font-mono text-ui-xs opacity-75 shrink-0">
-                                {photo.width}×{photo.height}
-                              </span>
-                            </div>
-                            <p className="text-ui-xs text-pea-muted truncate mt-0.5" title={`${attr.source} · ${attr.license}`}>
-                              {attr.source} · {attr.license}
-                            </p>
-                          </div>
+                        <div className="pt-1.5 flex flex-col min-w-0">
+                          <h3
+                            className="text-xs font-medium text-pea-bright truncate"
+                            title={`${photo.title}, ${photo.width} × ${photo.height} px`}
+                          >
+                            {photo.title}
+                          </h3>
+                          <p className="text-ui-xs text-pea-muted truncate" title={`${attr.source}, ${attr.license}`}>
+                            {photo.authorUrl ? (
+                              <a
+                                href={photo.authorUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="hover:text-pea-bright hover:underline"
+                              >
+                                {photo.author}
+                              </a>
+                            ) : (
+                              photo.author
+                            )}
+                            , {attr.license}
+                          </p>
 
                           {/* Always-visible compact mobile buttons */}
-                          <div className="flex sm:hidden [@media(hover:none)]:!flex items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
+                          <div className="flex sm:hidden [@media(hover:none)]:flex! items-center space-x-1 pt-2 mt-1 border-t border-pea-border/40">
                             <button
                               disabled={isLoading}
                               onClick={() => handleOpenAsProject(photo)}
-                              className="flex-1 py-1 px-1.5 bg-blue-600 text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                              className="flex-1 py-1 px-1.5 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                             >
                               <Download size={10} />
                               <span>Open</span>
@@ -844,7 +771,7 @@ export const StockPhotosModal: React.FC = () => {
           )}
 
           {/* Load More */}
-          <div className="mt-5 mb-2 flex justify-center">
+          <div ref={sentinelRef} className="mt-5 mb-2 flex justify-center">
             <button
               type="button"
               disabled={isLoadingMore}

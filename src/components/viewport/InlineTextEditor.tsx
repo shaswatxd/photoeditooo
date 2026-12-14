@@ -243,7 +243,7 @@ export const InlineTextEditor: React.FC<InlineTextEditorProps> = ({
             handleCommit();
           }
         }}
-        className="min-w-[180px] max-w-[70vw] px-2 py-1 rounded-xs bg-black/55 backdrop-blur-[2px] border border-pea-accent outline-none resize shadow-popover leading-tight"
+        className="min-w-[180px] max-w-[70vw] px-2 py-1 rounded-xs bg-black/55 backdrop-blur-[2px] border border-pea-accent outline-hidden resize shadow-popover leading-tight"
         style={{
           fontFamily: layer.textData.fontFamily,
           fontSize: `${pos.fontSizePx}px`,

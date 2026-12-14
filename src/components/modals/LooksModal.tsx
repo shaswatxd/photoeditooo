@@ -42,7 +42,7 @@ const LookThumbnail: React.FC<LookThumbnailProps> = React.memo(
             : 'border-pea-border bg-pea-darker/60 hover:border-pea-text/60 hover:bg-pea-hover/60'
         }`}
       >
-        <div className="w-full aspect-[4/3] bg-pea-darkest flex items-center justify-center overflow-hidden">
+        <div className="w-full aspect-4/3 bg-pea-darkest flex items-center justify-center overflow-hidden">
           {baseThumb ? (
             <canvas
               ref={canvasRef}
@@ -192,7 +192,7 @@ export const LooksModal: React.FC = () => {
   if (modalOpen !== 'looks' || !activeLayer) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center bg-black/45 pointer-events-auto p-3 animate-backdrop-enter">
+    <div className="fixed inset-0 z-150 flex items-center justify-center bg-black/45 pointer-events-auto p-3 animate-backdrop-enter">
       <EscapeToCancel onEscape={handleCancel} />
       <div role="dialog" aria-modal="true" aria-label="Looks" className="w-[460px] max-w-full bg-pea-panel border border-pea-border shadow-modal rounded-xl overflow-hidden flex flex-col text-xs text-pea-text select-none max-h-[88vh] animate-modal-enter">
         {/* Header */}

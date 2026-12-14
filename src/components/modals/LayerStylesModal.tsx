@@ -691,7 +691,7 @@ export const LayerStylesModal: React.FC = () => {
                         key={p.label}
                         type="button"
                         onClick={() => setGoColors(p.colors)}
-                        className="h-6 rounded border border-pea-border cursor-pointer shadow-xs transition-transform hover:scale-105"
+                        className="h-6 rounded border border-pea-border cursor-pointer shadow-2xs transition-transform hover:scale-105"
                         style={{
                           background: `linear-gradient(to right, ${p.colors[0]}, ${p.colors[1]})`,
                         }}

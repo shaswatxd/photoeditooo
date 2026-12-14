@@ -10,9 +10,9 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'secondary', size = 'md', className = '', type = 'button', ...rest }, ref) => {
     const variantClasses = {
       primary:
-        'bg-gradient-to-b from-[#4a8dff] to-[#3a78f0] hover:from-[#5a98ff] hover:to-[#4585f5] text-white border border-[#2f66d6] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_1px_2px_rgba(0,0,0,0.4)]',
-      secondary: 'bg-[#2a2c35] hover:bg-[#343742] text-pea-bright border border-[#3b3e4a] hover:border-[#4a4e5c]',
-      ghost: 'bg-transparent hover:bg-[#2a2c35] text-pea-text hover:text-pea-bright border border-transparent',
+        'bg-pea-accent hover:bg-pea-accentHover text-white border border-pea-accentHover shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_1px_2px_rgba(0,0,0,0.4)]',
+      secondary: 'bg-pea-hover hover:bg-pea-active text-pea-bright border border-pea-border hover:border-pea-active',
+      ghost: 'bg-transparent hover:bg-pea-hover text-pea-text hover:text-pea-bright border border-transparent',
       danger: 'bg-[#3a1d22] hover:bg-pea-danger text-[#ff9a9a] hover:text-white border border-[#5c2a31] hover:border-[#c93232]',
     }[variant];
 
@@ -138,7 +138,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-modal p-4 select-none ${
+      className={`fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-modal p-4 select-none ${
         exiting ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
       }`}
       onClick={onClose}
@@ -149,18 +149,24 @@ export const Modal: React.FC<ModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`bg-pea-panel border border-pea-border rounded-[14px] shadow-modal w-full ${maxWidthClass} max-h-[90dvh] flex flex-col overflow-hidden text-pea-bright ${
+        className={`bg-pea-panel border border-pea-border rounded-sm shadow-modal w-full ${maxWidthClass} max-h-[90dvh] flex flex-col overflow-hidden text-pea-bright ${
           exiting ? 'animate-modal-exit' : 'animate-modal-enter'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 pt-4 pb-3 shrink-0">
-          <div id={titleId} className="text-ui-lg font-semibold text-pea-bright flex items-center gap-2">
+        {/* Same header as the editor's hand-built dialogs (Export, Filter gallery, Curves…) */}
+        <div className="flex items-center justify-between px-4 py-2.5 bg-pea-darker border-b border-pea-border shrink-0">
+          <div id={titleId} className="text-xs font-semibold text-pea-bright flex items-center gap-2">
             {title}
           </div>
-          <IconButton label="Close dialog" onClick={onClose}>
-            <X size={16} />
-          </IconButton>
+          <button
+            type="button"
+            aria-label="Close dialog"
+            onClick={onClose}
+            className="text-pea-text hover:text-pea-bright p-1 rounded-xs hover:bg-pea-panel cursor-pointer transition-colors"
+          >
+            <X size={15} />
+          </button>
         </div>
 
         <div className="px-5 py-4 overflow-y-auto flex-1 min-h-0">{children}</div>
@@ -238,7 +244,7 @@ export const Select: React.FC<SelectProps> = ({ label, className = '', children,
 
 export interface TooltipProps {
   content: string;
-  children: React.ReactElement;
+  children: React.ReactElement<React.HTMLAttributes<HTMLElement>>;
 }
 
 export const Tooltip: React.FC<TooltipProps> = ({ content, children }) =>

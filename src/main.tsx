@@ -8,6 +8,7 @@ import { installStaleBuildRecovery } from './utils/staleBuild';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-sans/700.css';
 import './index.css';
 
 // After a deploy, an old tab may request a lazy chunk that no longer exists.

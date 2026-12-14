@@ -59,7 +59,7 @@ export const ToolDock: React.FC = () => {
   };
 
   return (
-    <div className="hidden md:flex w-10 bg-pea-darker border-r border-pea-border flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div className="hidden md:flex w-10 bg-pea-darker border-r border-pea-border flex-col items-center py-1 select-none z-30 overflow-y-auto overflow-x-hidden shrink-0 scrollbar-none [&::-webkit-scrollbar]:hidden">
       <div className="flex flex-col items-center gap-0.5" role="toolbar" aria-label="Tools" aria-orientation="vertical">
         {tools.map((t, i) => {
           const isActive = isToolItemActive(t.id, activeTool);
@@ -99,7 +99,7 @@ export const ToolDock: React.FC = () => {
                 onClickCapture={longPress.onClickCapture}
                 className={`w-9 h-9 sm:w-8 sm:h-8 relative flex items-center justify-center rounded-xs transition-[background-color,color,box-shadow] duration-150 cursor-pointer touch-manipulation ${
                   isActive
-                    ? 'bg-blue-900 text-white shadow-[inset_0_0_0_1px_rgb(59_130_246)]'
+                    ? 'bg-pea-accent/35 text-white shadow-[inset_0_0_0_1px_rgb(var(--color-accent))]'
                     : 'text-pea-text hover:bg-pea-hover hover:text-pea-bright'
                 }`}
               >
@@ -128,7 +128,7 @@ export const ToolDock: React.FC = () => {
           }
           className={`w-9 h-9 sm:w-8 sm:h-8 flex items-center justify-center rounded-xs transition-colors duration-150 cursor-pointer touch-manipulation ${
             quickMaskMode
-              ? 'bg-red-500/20 text-red-400 border border-red-500/40 shadow-xs'
+              ? 'bg-red-500/20 text-red-400 border border-red-500/40 shadow-2xs'
               : 'text-pea-text hover:bg-pea-hover hover:text-pea-bright'
           }`}
         >
@@ -142,7 +142,7 @@ export const ToolDock: React.FC = () => {
       {tip && (
         <div
           role="tooltip"
-          className="fixed z-[200] pointer-events-none -translate-y-1/2 max-w-64 rounded-xs border border-pea-active bg-pea-hover px-2.5 py-1.5 shadow-popover animate-menu-pop"
+          className="fixed z-200 pointer-events-none -translate-y-1/2 max-w-64 rounded-xs border border-pea-active bg-pea-hover px-2.5 py-1.5 shadow-popover animate-menu-pop"
           style={{ top: tip.top, left: tip.left }}
         >
           <div className="flex items-center gap-2 text-ui-base text-pea-bright font-medium">

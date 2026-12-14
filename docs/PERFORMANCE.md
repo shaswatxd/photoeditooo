@@ -34,6 +34,12 @@ Measured on a 4000x3000 (12 MP) Gaussian Blur in Chromium: median frame gap 7 ms
 ### 6. Incremental asynchronous autosave
 `ProjectSerializer.serializeAsync` caches per-layer PNG blobs by `contentVersion`, encodes off-thread via `toBlob`, yields between layers, and enforces a 32 MP pixel pre-flight check.
 
+### 7. Adjustment layer prefix caching
+`Compositor` caches full-document intermediate composites immediately after top-level adjustment layers in a bounded LRU cache (up to 4 entries / 64 MP total budget, keyed on cumulative layer-stack signatures). Editing layers or adjustment parameters above a cached adjustment layer skips recomputing all layers and adjustments below it, and dirty-region composites blit only the affected slice from the highest valid cache hit.
+
+### 8. Dirty-region viewport repaints
+`Layer` tracks a per-frame `viewportDirtyRegion` alongside its stroke-wide history `dirtyRegion`. During painting strokes, `CanvasRenderer` computes the padded document-space union of modified layers and passes `dirtyRect` into `Compositor.compositeLayers` (with integer pixel normalization, group buffer clipping, and layer culling), falling back to a full composite whenever structural properties, smart filters, or untracked pixel writes occur.
+
 ## Bundle size before and after optimization
 
 Measured from `npm run build` (Vite 6.4.5):
@@ -60,6 +66,5 @@ Measured from `npm run build` (Vite 6.4.5):
 
 ## Remaining bottlenecks
 
-- Adjustment layers recompute across the composite region without a tile cache.
 - PSD parse/encode (`ag-psd`) runs on the main thread.
 - Compositing uses CPU Canvas 2D rather than WebGL/WebGPU; 8K+ documents at high zoom remain heavy.

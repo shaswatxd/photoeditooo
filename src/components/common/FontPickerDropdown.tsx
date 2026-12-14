@@ -171,7 +171,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search 35+ web fonts..."
-                className="w-full bg-pea-darkest border border-pea-border rounded pl-7 pr-7 py-1 text-pea-bright text-xs focus:outline-none focus:border-pea-accent"
+                className="w-full bg-pea-darkest border border-pea-border rounded pl-7 pr-7 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent"
               />
               {search && (
                 <button
@@ -193,7 +193,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                     selectedCategory === cat.id
-                      ? 'bg-pea-accent text-white font-medium shadow-xs'
+                      ? 'bg-pea-accent text-white font-medium shadow-2xs'
                       : 'bg-pea-darkest text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
                   }`}
                 >
