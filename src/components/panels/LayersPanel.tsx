@@ -658,7 +658,7 @@ export const LayersPanel: React.FC = () => {
               onPointerCancel={longPress.onPointerCancel}
               onClickCapture={longPress.onClickCapture}
               aria-selected={isSelected}
-              className={`flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors duration-150 touch-manipulation ${
+              className={`animate-row-in flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors duration-150 touch-manipulation ${
                 isActive
                   ? 'bg-pea-accent/35 text-white font-medium'
                   : isSelected
