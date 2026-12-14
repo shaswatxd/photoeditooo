@@ -827,6 +827,15 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         symmetry: store.toolOptions.brushSymmetry ?? 'off',
         preset: store.toolOptions.brushPreset ?? 'round',
         tip: getBrushTip(),
+        texture:
+          (store.toolOptions.brushTexture ?? 'none') === 'none'
+            ? null
+            : {
+                kind: store.toolOptions.brushTexture as 'paper' | 'canvas' | 'grain' | 'concrete',
+                depth: store.toolOptions.brushTextureDepth ?? 0.6,
+                // Brush grain reads best a little coarser than the overlay textures.
+                scale: store.toolOptions.brushTexture === 'grain' ? 1.5 : 1,
+              },
         docWidth: store.document.width,
         docHeight: store.document.height,
       };

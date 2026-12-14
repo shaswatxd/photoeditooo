@@ -272,6 +272,10 @@ export interface ToolOptions {
   brushPreset?: 'round' | 'airbrush' | 'calligraphy' | 'chalk' | 'splatter' | 'custom';
   /** Lasso tool interaction mode. */
   lassoMode?: 'freehand' | 'polygonal' | 'magnetic';
+  /** Paper-like grain in brush paint; 'none' paints smooth. */
+  brushTexture?: 'none' | 'paper' | 'canvas' | 'grain' | 'concrete';
+  /** How strongly the texture breaks up the paint, 0…1. */
+  brushTextureDepth?: number;
   /** Remove object: draw a loop around the object, or paint over it (uses brushSize). */
   removeObjectMode?: 'loop' | 'brush';
   /** Remove object: px the area grows past what was drawn, to take soft edges and shadows too. */
