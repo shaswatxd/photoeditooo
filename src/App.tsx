@@ -60,6 +60,7 @@ import { APP_VERSION } from './config/appInfo';
 import { isUnloadPromptSuppressed } from './utils/staleBuild';
 import { fitView, zoomViewBy } from './components/viewport/viewAnimation';
 import { startFirstTimeTips } from './components/common/firstTimeTips';
+import { ModalLoading } from './components/common/ModalLoading';
 
 const AdjustmentsModal = lazy(() =>
   import('./components/modals/AdjustmentsModal').then((m) => ({ default: m.AdjustmentsModal }))
@@ -179,6 +180,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     registerPwaFileLaunchConsumer((file) => processFileRef.current?.(file));
+  }, []);
+
+  // Closes whichever window is still downloading (see ModalLoading).
+  const cancelLoadingModal = useCallback(() => {
+    const st = useEditorStore.getState();
+    if (st.modalOpen) st.openModal(null);
+    if (st.colorPickerOpen) st.closeColorPicker();
   }, []);
 
   // One-time hints about easy-to-miss tool options.
@@ -849,14 +857,7 @@ export const App: React.FC = () => {
       {/* Floating Dialog Modals (lazy-loaded on demand) */}
       <Suspense
         fallback={
-          store.modalOpen || store.colorPickerOpen ? (
-            <div className="fixed inset-0 z-150 flex items-center justify-center bg-black/45 pointer-events-auto">
-              <div className="px-4 py-2.5 rounded-lg bg-pea-panel border border-pea-border shadow-modal text-ui-xs text-pea-bright flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-full border-2 border-pea-accent border-t-transparent animate-spin" />
-                <span>Opening…</span>
-              </div>
-            </div>
-          ) : null
+          store.modalOpen || store.colorPickerOpen ? <ModalLoading onCancel={cancelLoadingModal} /> : null
         }
       >
         {store.modalOpen === 'adjustments' && <AdjustmentsModal />}

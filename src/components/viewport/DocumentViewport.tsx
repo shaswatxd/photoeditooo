@@ -416,18 +416,25 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   );
 
   // Mouse wheel zoom centered at cursor
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    if (containerRef.current) {
-      const bounds = containerRef.current.getBoundingClientRect();
+  // Wheel / trackpad zoom. Attached natively and not passive: React's onWheel
+  // is passive, so preventDefault was ignored and a pinch or Ctrl+wheel also
+  // zoomed the whole page.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const bounds = el.getBoundingClientRect();
       // Eases toward the new zoom with the point under the pointer held still;
       // quick turns add up instead of each restarting from where the view is.
       zoomViewAt(targetViewZoom() * wheelZoomFactor(e.deltaY, e.deltaMode), {
         x: e.clientX - bounds.left,
         y: e.clientY - bounds.top,
       });
-    }
-  };
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, [store.hasDocument, store.isWelcomeScreen]);
 
   const activeLayer = store.layers.find((l) => l.id === store.activeLayerId);
 
@@ -2319,7 +2326,6 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
           <div
             ref={containerRef}
-            onWheel={handleWheel}
             onContextMenu={handleCanvasContextMenu}
             onDoubleClick={() => {
               const active = store.layers.find((l) => l.id === store.activeLayerId);
