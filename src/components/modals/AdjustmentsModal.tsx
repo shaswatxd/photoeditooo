@@ -1,4 +1,5 @@
 import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { previewDocked } from '../ui';
 import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -322,9 +323,9 @@ export const AdjustmentsModal: React.FC = () => {
   return (
     <div
       onClick={(e) => {
-        if (e.target === e.currentTarget) handleCancel();
+        if (e.target === e.currentTarget && !previewDocked()) handleCancel();
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="preview-dock fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
     >
       <div role="dialog" aria-modal="true" aria-label="Adjustments" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[420px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
@@ -685,7 +686,7 @@ export const AdjustmentsModal: React.FC = () => {
 
           {/* Preview Toggle Checkbox */}
           <div className="pt-2 border-t border-pea-border flex items-center justify-between">
-            <label className="flex items-center space-x-2 cursor-pointer select-none">
+            <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={preview}
