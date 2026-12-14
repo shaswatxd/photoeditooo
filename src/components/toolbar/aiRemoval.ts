@@ -1,13 +1,32 @@
-import { useEditorStore } from '../../store/useEditorStore';
+import { useEditorStore, type ObjectRemoval } from '../../store/useEditorStore';
 import { notify } from '../common/ToastContainer';
 
-/** Redoes the last object removal with AI and tells the user when it cannot. */
-export async function retryRemovalWithAiNotified(): Promise<void> {
+/** Resolves once no AI task is running. */
+function aiIdle(): Promise<void> {
+  if (!useEditorStore.getState().aiBusy) return Promise.resolve();
+  return new Promise((resolve) => {
+    const stop = useEditorStore.subscribe((state) => {
+      if (state.aiBusy) return;
+      stop();
+      resolve();
+    });
+  });
+}
+
+/**
+ * Redoes an object removal (default: the last one) with AI and tells the user
+ * when it cannot. Waits for a fill already running, so quick loops queue up.
+ */
+export async function retryRemovalWithAiNotified(removal?: ObjectRemoval): Promise<boolean> {
   try {
-    if (!(await useEditorStore.getState().retryRemovalWithAi())) {
-      notify('The layer changed since that removal. Draw around the object again.', 'warn');
-    }
+    // Another waiter can start first when the engine frees up: wait again then.
+    do await aiIdle();
+    while (useEditorStore.getState().aiBusy);
+    const done = await useEditorStore.getState().retryRemovalWithAi(removal);
+    if (!done) notify('The layer changed since that removal. Draw around the object again.', 'warn');
+    return done;
   } catch {
     notify('The AI fill could not run. Check your connection and try again.', 'warn');
+    return false;
   }
 }
