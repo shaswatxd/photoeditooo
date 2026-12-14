@@ -25,7 +25,7 @@ export class EraserTool extends BaseTool {
   }
 
   private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; isMask: boolean } {
-    layer.invalidateRenderCache();
+    layer.invalidateRegionEdit();
     if (layer.editingTarget === 'mask' && layer.maskCtx) {
       return { ctx: layer.maskCtx, isMask: true };
     }

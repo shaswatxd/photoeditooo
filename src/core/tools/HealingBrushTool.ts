@@ -97,7 +97,7 @@ export class HealingBrushTool extends BaseTool {
       }
     if (!any || !inpaint(img.data, w, h, hole)) return;
 
-    layer.invalidateRenderCache();
+    layer.invalidateRegionEdit();
     layer.ctx.putImageData(img, x0, y0);
     layer.markPixelsDirty(x0, y0, w, h);
   }

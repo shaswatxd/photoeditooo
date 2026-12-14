@@ -122,7 +122,7 @@ export class CloneStampTool extends BaseTool {
     const dstLayerY = targetY - layer.y;
 
     const ctx = layer.ctx;
-    layer.invalidateRenderCache();
+    layer.invalidateRegionEdit();
     ctx.save();
     if (this.selectionMask?.hasSelection()) {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
