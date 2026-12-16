@@ -28,7 +28,7 @@ The relay exists solely to fetch public images from hosts that do not send CORS 
 - **Same-origin guard (`api/_lib/originGuard.mjs`):** Requests are verified against `Origin`, `Sec-Fetch-Site`, and `Host` headers so only this deployment (or local development) can use the endpoint; cross-origin requests receive HTTP 403.
 - **Per-IP rate limiting (`api/_lib/rateLimit.mjs`):** Each client IP is throttled to 30 requests per 60 seconds. When `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` (or Vercel KV `KV_REST_API_URL` / `KV_REST_API_TOKEN`) are configured, rate limiting runs globally via the Upstash REST pipeline; otherwise it falls back to an in-memory token bucket per isolate. Excess requests receive HTTP 429 with `Retry-After`.
 - **Honest User-Agent:** Upstream requests identify themselves as `PhotoEditooo-ImageRelay/2.1 (+https://photoeditooo.vercel.app)` without spoofing referers or browser headers to bypass hotlink protection.
-- **SSRF protection (`api/_lib/target.mjs`):** Only `http:` and `https:` URLs are accepted. Private, loopback, link-local, multicast, and reserved IPv4/IPv6 ranges are blocked both before the initial request and after DNS resolution on every redirect hop (up to 5 redirects).
+- **SSRF protection (`api/_lib/target.mjs`, `api/_lib/pinnedFetch.mjs`):** Only `http:` and `https:` URLs are accepted. Private, loopback, link-local, multicast, and reserved IPv4/IPv6 ranges are blocked, including IPv6 forms that embed or translate to an IPv4 address (IPv4-mapped, IPv4-compatible, NAT64, 6to4, Teredo). Every connection, including each redirect hop (up to 5), is opened through a DNS lookup that only returns addresses that passed this check, so a DNS answer that changes between the check and the request (DNS rebinding) cannot reach an internal address.
 - **Content sniffing (`api/_lib/sniff.mjs`):** Response bytes are checked for image magic headers rather than trusting upstream `Content-Type`. Responses are served with `X-Content-Type-Options: nosniff` and `Content-Security-Policy: default-src 'none'; sandbox`.
 - **Size and time limits:** Responses are capped at 4.3 MB on Vercel (30 MB locally) with a 20-second timeout.
 
@@ -70,6 +70,6 @@ Production responses are configured in `vercel.json` with:
 Report security issues privately before public disclosure:
 
 - Open a private security advisory on the repository, or
-- Contact `security@photoeditooo.com`.
+- Email `shaswatcrafts@gmail.com`.
 
 Include reproduction steps, browser/runtime version, and a minimal synthetic test file rather than personal photos.

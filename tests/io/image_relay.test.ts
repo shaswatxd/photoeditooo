@@ -59,9 +59,37 @@ describe('private address detection', () => {
     'fc00::1',
     'fd12:3456::1',
     '::ffff:127.0.0.1',
+    '192.88.99.1',
+    // Non-canonical spellings of loopback and IPv4-mapped addresses.
+    '0:0:0:0:0:0:0:1',
+    '::ffff:7f00:1',
+    '0:0:0:0:0:ffff:a9fe:a9fe',
+    '::127.0.0.1',
+    // IPv6 forms that embed or translate to a private IPv4 address.
+    '64:ff9b::7f00:1',
+    '64:ff9b::169.254.169.254',
+    '64:ff9b:1::1',
+    '2002:7f00:1::1',
+    '2002:c0a8:101::1',
+    '2001:0:4136:e378::1',
+    // Other non-public IPv6 ranges.
+    'fe80::1%eth0',
+    'fec0::1',
+    'ff02::1',
+    '100::1',
+    '2001:db8::1',
   ];
 
-  const publicIps = ['8.8.8.8', '1.1.1.1', '93.184.216.34', '2606:4700:4700::1111'];
+  const publicIps = [
+    '8.8.8.8',
+    '1.1.1.1',
+    '93.184.216.34',
+    '2606:4700:4700::1111',
+    '::ffff:8.8.8.8',
+    '64:ff9b::808:808',
+    '2002:808:808::1',
+    '2a00:1450:4001:81c::200e',
+  ];
 
   it.each(privateIps)('blocks %s', (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);

@@ -23,6 +23,8 @@ export const BOT_WALL_MESSAGE: string;
 export const USER_AGENT: string;
 
 export function setRateLimiter(limiter: RateLimiter): void;
+/** Replaces the upstream fetch; pass null to restore the DNS-pinned default. */
+export function setUpstreamFetch(fetchImpl: ((input: string | URL, init?: RequestInit) => Promise<Response>) | null): void;
 export function createMemoryTokenBucket(options?: {
   capacity?: number;
   refillPerSecond?: number;

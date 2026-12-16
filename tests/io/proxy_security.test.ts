@@ -5,6 +5,7 @@ import handler, {
   createMemoryTokenBucket,
   createUpstashRateLimiter,
   setRateLimiter,
+  setUpstreamFetch,
   VERCEL_MAX_BYTES,
 } from '../../api/proxy.mjs';
 
@@ -192,7 +193,6 @@ describe('proxy per-IP token bucket rate limiter', () => {
 });
 
 describe('proxy handler security hardening', () => {
-  const originalFetch = globalThis.fetch;
   const originalVercel = process.env.VERCEL;
 
   beforeEach(() => {
@@ -200,7 +200,7 @@ describe('proxy handler security hardening', () => {
   });
 
   afterEach(() => {
-    globalThis.fetch = originalFetch;
+    setUpstreamFetch(null);
     if (originalVercel === undefined) delete process.env.VERCEL;
     else process.env.VERCEL = originalVercel;
     vi.restoreAllMocks();
@@ -251,12 +251,12 @@ describe('proxy handler security hardening', () => {
   });
 
   it('blocks redirects to private IP addresses', async () => {
-    globalThis.fetch = vi.fn().mockResolvedValue(
+    setUpstreamFetch(vi.fn().mockResolvedValue(
       new Response(null, {
         status: 302,
         headers: { location: 'http://169.254.169.254/latest/meta-data/' },
       })
-    ) as unknown as typeof fetch;
+    ) as unknown as typeof fetch);
 
     const res = createMockRes();
     await handler(
@@ -273,7 +273,7 @@ describe('proxy handler security hardening', () => {
 
   it('enforces Vercel 4.3 MB limit and reports the real limit in the error message', async () => {
     process.env.VERCEL = '1';
-    globalThis.fetch = vi.fn().mockResolvedValue(
+    setUpstreamFetch(vi.fn().mockResolvedValue(
       new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
         status: 200,
         headers: {
@@ -281,7 +281,7 @@ describe('proxy handler security hardening', () => {
           'content-length': String(VERCEL_MAX_BYTES + 1024),
         },
       })
-    ) as unknown as typeof fetch;
+    ) as unknown as typeof fetch);
 
     const res = createMockRes();
     await handler(
@@ -301,7 +301,7 @@ describe('proxy handler security hardening', () => {
 
   it('returns actionable 403 when upstream refuses access without spoofing retries', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response('Forbidden', { status: 403 }));
-    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    setUpstreamFetch(fetchMock as unknown as typeof fetch);
 
     const res = createMockRes();
     await handler(
@@ -320,7 +320,7 @@ describe('proxy handler security hardening', () => {
   it('returns 504 on upstream timeout (AbortError)', async () => {
     const abortErr = new Error('The operation was aborted');
     abortErr.name = 'AbortError';
-    globalThis.fetch = vi.fn().mockRejectedValue(abortErr) as unknown as typeof fetch;
+    setUpstreamFetch(vi.fn().mockRejectedValue(abortErr) as unknown as typeof fetch);
 
     const res = createMockRes();
     await handler(
