@@ -4,6 +4,8 @@ import { App } from './App';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 import { useEditorStore } from './store/useEditorStore';
 import { installStaleBuildRecovery } from './utils/staleBuild';
+import { registerServiceWorker } from './pwa/serviceWorkerClient';
+import { notify } from './components/common/ToastContainer';
 // Bundled with the app (no request to Google Fonts): regular, medium and semibold.
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
@@ -25,6 +27,6 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    registerServiceWorker(() => notify('PhotoEditooo is ready to work offline', 'success', 4000));
   });
 }

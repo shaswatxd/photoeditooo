@@ -10,13 +10,15 @@ import {
 } from '../../core/templates';
 import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
-import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
+import { useUpdateWaiting } from '../../pwa/useUpdateWaiting';
+import { applyUpdate } from '../../pwa/serviceWorkerClient';
 import { aspectLabel } from '../../utils/aspectLabel';
 import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
 import { openSampleProject } from './openSample';
 import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
 import { TOOL_LINKS } from '../../seo/toolLinks';
-import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
+import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, RefreshCw, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
@@ -79,7 +81,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
   const [sampleThumbs, setSampleThumbs] = useState<Record<string, string>>({});
   const [openingSampleId, setOpeningSampleId] = useState<string | null>(null);
-  const { canInstall, promptInstall } = usePwaInstall();
+  const { canInstall, showIosHint, promptInstall } = usePwaInstall();
+  const updateWaiting = useUpdateWaiting();
 
   useEffect(() => {
     const handleResize = () => setIsMobile(isMobileOrTouchDevice());
@@ -288,6 +291,30 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 >
                   <Download size={18} className="text-pea-accent" aria-hidden="true" />
                   <span className="flex-1">Install app</span>
+                </button>
+              )}
+
+              {showIosHint && (
+                <button
+                  type="button"
+                  onClick={() => notify(IOS_INSTALL_HINT, 'info', 7000)}
+                  title="Add PhotoEditooo to your Home Screen for offline use"
+                  className={secondaryAction}
+                >
+                  <Download size={18} className="text-pea-accent" aria-hidden="true" />
+                  <span className="flex-1">Add to Home Screen</span>
+                </button>
+              )}
+
+              {updateWaiting && (
+                <button
+                  type="button"
+                  onClick={() => applyUpdate()}
+                  title="A newer version of PhotoEditooo has downloaded. Reload to use it."
+                  className={secondaryAction}
+                >
+                  <RefreshCw size={18} className="text-pea-accent" aria-hidden="true" />
+                  <span className="flex-1">Update to the new version</span>
                 </button>
               )}
             </div>

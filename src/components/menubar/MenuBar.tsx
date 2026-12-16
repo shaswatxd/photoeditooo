@@ -16,6 +16,7 @@ import { runWithProgress } from '../../store/useProgressStore';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { Layers, Settings, Search } from 'lucide-react';
 import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
+import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
 
 interface MenuBarProps {
   onOpenFile?: () => void;
@@ -29,6 +30,7 @@ const PLATFORM_ORDER = ['instagram', 'tiktok', 'youtube', 'twitter', 'facebook',
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
+  const { canInstall, showIosHint, promptInstall } = usePwaInstall();
   const [viewportWidth, setViewportWidth] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth : 1024
   );
@@ -1363,6 +1365,17 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         store.openModal('about');
       },
     },
+    ...(canInstall || showIosHint
+      ? [
+          {
+            label: 'Install as an app…',
+            onClick: () => {
+              if (canInstall) void promptInstall();
+              else notify(IOS_INSTALL_HINT, 'info', 7000);
+            },
+          },
+        ]
+      : []),
     {
       label: 'Full screen',
       shortcut: 'F11',

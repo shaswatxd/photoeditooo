@@ -8,6 +8,7 @@ import { Adjustments } from '../../core/filters/Adjustments';
 import { autoEnhance } from '../../core/filters/autoEnhance';
 import { limitToSelection } from '../../core/filters/limitToSelection';
 import { fitView, zoomViewTo } from '../viewport/viewAnimation';
+import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
 
 interface PaletteCommand {
   id: string;
@@ -44,6 +45,7 @@ export const CommandPalette: React.FC = () => {
   const listRef = useRef<HTMLDivElement>(null);
 
   const store = useEditorStore();
+  const { canInstall, showIosHint, promptInstall } = usePwaInstall();
 
   const commands: PaletteCommand[] = useMemo(() => [
     // Tools
@@ -255,7 +257,10 @@ export const CommandPalette: React.FC = () => {
     // Settings & credits
     { id: 'app-settings', title: 'Settings (autosave, performance, privacy)…', category: 'Settings', shortcut: 'Ctrl+,', action: () => store.openModal('settings') },
     { id: 'app-about', title: 'About PhotoEditooo', category: 'Settings', action: () => store.openModal('about') },
-  ], [store]);
+    ...(canInstall || showIosHint
+      ? [{ id: 'app-install', title: 'Install PhotoEditooo as an app (works offline)', category: 'Settings' as const, action: () => (canInstall ? void promptInstall() : notify(IOS_INSTALL_HINT, 'info', 7000)) }]
+      : []),
+  ], [store, canInstall, showIosHint, promptInstall]);
 
   const filteredCommands = useMemo(() => {
     if (!query.trim()) return commands;
