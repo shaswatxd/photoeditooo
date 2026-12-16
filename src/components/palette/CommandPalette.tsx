@@ -75,7 +75,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'file-open-url', title: 'Open image from URL…', category: 'File', action: () => store.openModal('open-url') },
     { id: 'file-stock-photos', title: 'Browse stock photos…', category: 'File', action: () => store.openModal('stock-photos') },
     { id: 'file-canvas-size', title: 'Canvas size…', category: 'File', action: () => store.openModal('canvas-size') },
-    { id: 'file-social-resizer', title: 'Resize for social media (Instagram, YouTube, X, TikTok, LinkedIn)…', category: 'File', action: () => store.openModal('social-resizer') },
+    { id: 'file-social-resizer', title: 'Resize for social media (Instagram, YouTube, WhatsApp, X, Pinterest and more)…', category: 'File', action: () => store.openModal('social-resizer') },
 
     // Edit
     { id: 'edit-remove-bg', title: 'Remove background', category: 'Edit', action: () => {
