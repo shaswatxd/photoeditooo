@@ -1,6 +1,7 @@
 import { Layer } from '../Layer';
 import { clampDimensions, MAX_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { normalizeUrlInput } from './urlInput';
+import { convertHeicToPng, decodeTiff, sniffExtraFormat, type ExtraImageFormat } from './imageFormats';
 
 /**
  * Loads a remote image without ever forwarding its URL to a third party.
@@ -65,6 +66,9 @@ export class ImageLoader {
     const layerName =
       name || (file instanceof File ? file.name.replace(/\.[^/.]+$/, '') : 'Imported Image');
 
+    const extraFormat = await sniffExtraFormat(file);
+    if (extraFormat) return this.loadExtraFormat(file, extraFormat, layerName);
+
     // Fast path: use createImageBitmap if available in the browser environment
     if (typeof createImageBitmap === 'function') {
       let bitmap: ImageBitmap | null = null;
@@ -109,6 +113,66 @@ export class ImageLoader {
       reader.onerror = () => reject(new Error('Failed to read image file'));
       reader.readAsDataURL(file);
     });
+  }
+
+  /**
+   * HEIC and TIFF: Safari decodes both itself, so the browser gets the first try.
+   * Elsewhere the matching decoder is downloaded on first use.
+   */
+  private static async loadExtraFormat(
+    file: File | Blob,
+    format: ExtraImageFormat,
+    layerName: string
+  ): Promise<Layer> {
+    if (typeof createImageBitmap === 'function') {
+      let bitmap: ImageBitmap | null = null;
+      try {
+        bitmap = await createImageBitmap(file);
+        return this.layerFromSource(bitmap, bitmap.width, bitmap.height, layerName);
+      } catch {
+        // Not supported natively; use the decoder below.
+      } finally {
+        bitmap?.close?.();
+      }
+    }
+
+    const label = format === 'heic' ? 'HEIC' : 'TIFF';
+    try {
+      if (format === 'heic') {
+        const { png } = await convertHeicToPng(file);
+        return await this.loadFileToLayer(png, layerName);
+      }
+      const pixels = await decodeTiff(await file.arrayBuffer());
+      const imageData = new ImageData(pixels.rgba, pixels.width, pixels.height);
+      const clamped = clampDimensions(pixels.width, pixels.height);
+      if (clamped.width === pixels.width && clamped.height === pixels.height) {
+        const layer = new Layer({ name: layerName, width: pixels.width, height: pixels.height });
+        layer.ctx.putImageData(imageData, 0, 0);
+        return layer;
+      }
+      const bitmap = await createImageBitmap(imageData);
+      try {
+        return this.layerFromSource(bitmap, pixels.width, pixels.height, layerName);
+      } finally {
+        bitmap.close?.();
+      }
+    } catch (error) {
+      const reason = error instanceof Error && error.message ? ` ${error.message}` : '';
+      throw new Error(`Could not open this ${label} file.${reason}`.trim(), { cause: error });
+    }
+  }
+
+  /** Draws a decoded image into a new layer, scaled down to the canvas limit. */
+  private static layerFromSource(
+    source: CanvasImageSource,
+    width: number,
+    height: number,
+    name: string
+  ): Layer {
+    const clamped = clampDimensions(width, height);
+    const layer = new Layer({ name, width: clamped.width, height: clamped.height });
+    layer.ctx.drawImage(source, 0, 0, clamped.width, clamped.height);
+    return layer;
   }
 
   /**

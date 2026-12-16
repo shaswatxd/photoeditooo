@@ -41,6 +41,7 @@ import {
 } from './components/common/OperationProgressOverlay';
 import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
+import { EXTRA_IMAGE_EXTENSION, IMAGE_FILE_ACCEPT } from './core/io/imageFormats';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
 import { makeThumbnail } from './utils/thumbnail';
@@ -434,8 +435,11 @@ export const App: React.FC = () => {
 
       let handledImage = false;
       for (let i = 0; i < items.length; i++) {
-        if (items[i].type.startsWith('image/')) {
-          const file = items[i].getAsFile();
+        const item = items[i];
+        if (item.kind !== 'file') continue;
+        const file = item.getAsFile();
+        // Copied HEIC and TIFF files often arrive with no image type, only a name.
+        if (item.type.startsWith('image/') || (file && EXTRA_IMAGE_EXTENSION.test(file.name))) {
           if (file) {
             e.preventDefault();
             await processFileRef.current?.(file);
@@ -544,7 +548,7 @@ export const App: React.FC = () => {
               return;
             }
 
-            // 3. Standard Raster Image (PNG, JPG, WEBP, SVG)
+            // 3. Standard Raster Image (PNG, JPG, WEBP, SVG, HEIC, TIFF)
             report(45, 'Decoding image pixels…');
             const layer = await ImageLoader.loadFileToLayer(file);
             report(90, 'Loading workspace…');
@@ -759,7 +763,7 @@ export const App: React.FC = () => {
         type="file"
         ref={fileInputRef}
         onChange={handleFileChange}
-        accept={isMobileOrTouchDevice() ? undefined : 'image/*,.psd,.json,.photoeditooo'}
+        accept={isMobileOrTouchDevice() ? undefined : IMAGE_FILE_ACCEPT}
         tabIndex={-1}
         aria-hidden="true"
         className="sr-only"

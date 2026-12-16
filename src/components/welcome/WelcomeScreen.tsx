@@ -14,6 +14,7 @@ import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { aspectLabel } from '../../utils/aspectLabel';
 import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
 import { openSampleProject } from './openSample';
+import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -56,7 +57,7 @@ const PRESET_GROUPS: { name: string; items: Preset[] }[] = [
   },
 ];
 
-const FILE_ACCEPT = 'image/*,.psd,.json,.photoeditooo';
+const FILE_ACCEPT = IMAGE_FILE_ACCEPT;
 
 /** Size of a box drawn at the preset's real aspect ratio, fitted inside max × max. */
 const thumbSize = (w: number, h: number, max = 40) => ({
@@ -379,7 +380,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   </>
                 )}
                 <span className="text-[13px] text-pea-muted mt-2">
-                  Opens PSD, PNG, JPG, WEBP and SVG files, and PhotoEditooo projects.
+                  Opens PSD, PNG, JPG, WEBP, SVG, HEIC and TIFF files, and PhotoEditooo projects.
                 </span>
               </div>
             </div>
