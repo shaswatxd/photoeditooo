@@ -56,6 +56,22 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     return result;
   };
 
+  /**
+   * Selection after undo, redo or a history jump. When the restored active layer
+   * was already selected the selection stays; when undo moves to another layer,
+   * only that layer is selected, so the old pick does not linger beside it.
+   */
+  const selectionAfterHistoryStep = (
+    layers: Layer[],
+    activeLayerId: string,
+    currentIds: string[]
+  ): string[] =>
+    normalizeSelectedLayerIds(
+      layers,
+      activeLayerId,
+      currentIds.includes(activeLayerId) ? currentIds : [activeLayerId]
+    );
+
   const syncCurrentSession = (state: EditorStore): DocumentSession[] => {
     if (!state.hasDocument || !state.document?.id) {
       return state.documents || [];
@@ -2932,7 +2948,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             },
             layers: snapshot.layers,
             activeLayerId: snapshot.activeLayerId,
-            selectedLayerIds: normalizeSelectedLayerIds(
+            selectedLayerIds: selectionAfterHistoryStep(
               snapshot.layers,
               snapshot.activeLayerId,
               state.selectedLayerIds
@@ -2964,7 +2980,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             },
             layers: snapshot.layers,
             activeLayerId: snapshot.activeLayerId,
-            selectedLayerIds: normalizeSelectedLayerIds(
+            selectedLayerIds: selectionAfterHistoryStep(
               snapshot.layers,
               snapshot.activeLayerId,
               state.selectedLayerIds
@@ -2994,7 +3010,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
             },
             layers: snapshot.layers,
             activeLayerId: snapshot.activeLayerId,
-            selectedLayerIds: normalizeSelectedLayerIds(
+            selectedLayerIds: selectionAfterHistoryStep(
               snapshot.layers,
               snapshot.activeLayerId,
               state.selectedLayerIds
