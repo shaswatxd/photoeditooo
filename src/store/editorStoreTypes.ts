@@ -378,6 +378,12 @@ export interface EditorStore {
   /** Turns photo layers by `angleDeg` and, when `crop` is on, removes the empty corners. */
   straightenDocument: (angleDeg: number, crop: boolean) => void;
   resampleDocument: (newWidth: number, newHeight: number, quality?: 'bilinear' | 'nearest') => void;
+  /**
+   * Changes the canvas to `width`×`height` and scales every layer to match:
+   * 'fit' shows the whole picture with empty borders, 'fill' covers the canvas
+   * and cuts the edges. Both keep the picture centred.
+   */
+  fitDocumentToSize: (width: number, height: number, mode: 'fit' | 'fill', historyLabel: string) => void;
   /** 'unchanged' when there was nothing to trim, 'empty' when nothing is visible. */
   trimDocument: (basedOn?: 'transparent' | 'top-left') => 'trimmed' | 'unchanged' | 'empty';
   copyMerged: () => Promise<void>;

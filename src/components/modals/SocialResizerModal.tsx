@@ -14,7 +14,7 @@ import {
 
 import { EscapeToCancel } from '../common/EscapeToCancel';
 export const SocialResizerModal: React.FC = () => {
-  const { modalOpen, openModal, document: doc, layers, pushHistory } =
+  const { modalOpen, openModal, document: doc, layers } =
     useEditorStore();
 
   const isOpen = modalOpen === 'social-resizer';
@@ -143,20 +143,10 @@ export const SocialResizerModal: React.FC = () => {
     const nw = selectedPreset.width;
     const nh = selectedPreset.height;
 
-    for (const layer of layers) {
-      layer.resize(nw, nh);
-    }
-
-    useEditorStore.setState((state) => ({
-      document: {
-        ...state.document,
-        width: nw,
-        height: nh,
-      },
-    }));
-
-    pushHistory(`Resize canvas to ${selectedPreset.label} (${nw}×${nh})`);
-    useEditorStore.getState().fitToScreen();
+    // Same fit as the preview and the downloads: the picture is scaled and centred.
+    useEditorStore
+      .getState()
+      .fitDocumentToSize(nw, nh, cropMode, `Resize canvas to ${selectedPreset.label} (${nw}×${nh})`);
     notify(`Canvas resized to ${nw}×${nh}`, 'success', 2500);
     openModal(null);
   };
