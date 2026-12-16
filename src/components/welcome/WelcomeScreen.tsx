@@ -11,6 +11,7 @@ import {
 import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
+import { aspectLabel } from '../../utils/aspectLabel';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -377,27 +378,33 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   type="button"
                   onClick={() => handleTemplateSelect(tpl)}
                   style={{ flex: `${ratio} 1 ${Math.round(ratio * 150)}px`, maxWidth: Math.round(ratio * 340) }}
-                  className="group/tpl flex flex-col gap-2.5 min-w-0 text-left cursor-pointer"
+                  aria-busy={!thumbUrl}
+                  className="group/tpl flex flex-col gap-2.5 min-w-0 text-left cursor-pointer focus-visible:outline-none"
                 >
                   <span
-                    className="relative block w-full overflow-hidden rounded-md"
+                    className="motion-zoom relative block w-full overflow-hidden rounded-md transition-[transform,box-shadow] duration-200 ease-out group-hover/tpl:-translate-y-0.5 group-hover/tpl:shadow-[0_12px_28px_rgb(0_0_0/0.42)] group-active/tpl:scale-[0.985]"
                     style={{ aspectRatio: `${tpl.width} / ${tpl.height}`, backgroundColor: tpl.tone }}
                   >
-                    {thumbUrl && (
+                    {thumbUrl ? (
                       <img
                         src={thumbUrl}
                         alt=""
+                        decoding="async"
                         draggable={false}
-                        className="absolute inset-0 w-full h-full object-cover"
+                        className="motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover/tpl:scale-[1.05]"
                       />
+                    ) : (
+                      <span aria-hidden="true" className="skeleton-shimmer" />
                     )}
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/tpl:ring-2 group-hover/tpl:ring-pea-accent"
+                      className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/tpl:ring-2 group-hover/tpl:ring-pea-accent group-focus-visible/tpl:ring-2 group-focus-visible/tpl:ring-pea-accent"
                     />
                   </span>
                   <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-sm font-medium text-pea-bright leading-snug truncate">{tpl.name}</span>
+                    <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/tpl:text-white">
+                      {tpl.name}
+                    </span>
                     <span className="text-ui-xs text-pea-muted tabular-nums truncate">
                       {tpl.width} × {tpl.height} px
                     </span>
@@ -417,13 +424,34 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 Click a size to start a blank canvas. You can change it later in Image &gt; Canvas Size.
               </p>
             </div>
-            <div role="tablist" aria-label="Preset groups" className="flex flex-wrap gap-1">
+            <div
+              role="tablist"
+              aria-label="Preset groups"
+              className="flex flex-wrap gap-1"
+              onKeyDown={(e) => {
+                const count = PRESET_GROUPS.length;
+                const moves: Record<string, number> = {
+                  ArrowRight: (groupIdx + 1) % count,
+                  ArrowLeft: (groupIdx - 1 + count) % count,
+                  Home: 0,
+                  End: count - 1,
+                };
+                const next = moves[e.key];
+                if (next === undefined) return;
+                e.preventDefault();
+                setGroupIdx(next);
+                window.document.getElementById(`preset-tab-${next}`)?.focus();
+              }}
+            >
               {PRESET_GROUPS.map((g, i) => (
                 <button
                   key={g.name}
+                  id={`preset-tab-${i}`}
                   type="button"
                   role="tab"
                   aria-selected={i === groupIdx}
+                  aria-controls="preset-panel"
+                  tabIndex={i === groupIdx ? 0 : -1}
                   onClick={() => setGroupIdx(i)}
                   className={`min-h-11 px-3.5 -mb-px border-b-2 text-sm font-medium transition-colors duration-150 cursor-pointer ${
                     i === groupIdx
@@ -437,26 +465,38 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </div>
           </div>
 
-          <div key={group.name} role="tabpanel" aria-label={group.name} className="animate-welcome-in grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5 [animation-duration:300ms]">
+          <div
+            key={group.name}
+            id="preset-panel"
+            role="tabpanel"
+            aria-labelledby={`preset-tab-${groupIdx}`}
+            className="animate-welcome-in grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5 sm:gap-3 [animation-duration:300ms]"
+          >
             {group.items.map((preset) => {
               const t = thumbSize(preset.width, preset.height);
+              const ratio = aspectLabel(preset.width, preset.height);
               return (
                 <button
                   key={preset.name}
                   type="button"
                   onClick={() => handleSafePresetSelect(preset)}
-                  className="group/size min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-pea-border bg-pea-dark text-left transition-[background-color,border-color,transform,box-shadow] duration-200 hover:bg-pea-panel hover:border-pea-active hover:-translate-y-0.5 active:scale-[0.985] cursor-pointer"
+                  className="group/size card-lift min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-pea-border bg-pea-dark text-left hover:bg-pea-panel hover:border-pea-active active:scale-[0.985] cursor-pointer focus-visible:outline-none"
                 >
                   <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
                     <span
-                      className="block box-border rounded-[2px] border-[1.5px] border-[#6b7080] bg-pea-hover transition-colors duration-150 group-hover/size:border-pea-accent"
+                      className="block box-border rounded-[2px] border-[1.5px] border-[#6b7080] bg-pea-hover transition-colors duration-150 group-hover/size:border-pea-accent group-hover/size:bg-pea-accent/15"
                       style={t}
                     />
                   </span>
                   <span className="flex flex-col gap-0.5 min-w-0">
                     <span className="text-sm font-medium text-pea-bright leading-snug">{preset.name}</span>
-                    <span className="text-[13px] text-pea-muted tabular-nums">
-                      {preset.width} × {preset.height} px
+                    <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-pea-muted tabular-nums">
+                      <span>
+                        {preset.width} × {preset.height} px
+                      </span>
+                      {ratio && (
+                        <span className="px-1.5 rounded-xs bg-pea-hover text-ui-xs text-pea-text">{ratio}</span>
+                      )}
                     </span>
                   </span>
                 </button>
@@ -465,10 +505,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             <button
               type="button"
               onClick={() => openModal('new-doc')}
-              className="min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-dashed border-pea-active bg-transparent text-left transition-[background-color,transform] duration-150 hover:bg-pea-panel active:scale-[0.985] cursor-pointer"
+              className="group/custom card-lift min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-dashed border-pea-active bg-transparent text-left hover:bg-pea-panel hover:border-pea-accent active:scale-[0.985] cursor-pointer focus-visible:outline-none"
             >
               <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
-                <Plus size={22} className="text-pea-text" />
+                <Plus size={22} className="text-pea-text transition-colors duration-150 group-hover/custom:text-pea-accent" />
               </span>
               <span className="flex flex-col gap-0.5">
                 <span className="text-sm font-medium text-pea-bright">Custom size</span>
