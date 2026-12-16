@@ -1,3 +1,4 @@
+import { lineEndpoints } from '../shapeGeometry';
 import { Layer } from '../Layer';
 import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
 
@@ -167,7 +168,21 @@ export class SvgExporter {
         }
       }
 
-      if (layer.type === 'shape' && layer.shapeData) {
+      if (layer.type === 'shape' && layer.shapeData?.kind === 'line') {
+        const { stroke, strokeWidth } = layer.shapeData;
+        const ends = lineEndpoints(layer.shapeData, layer.width, layer.height);
+        return wrap(
+          `<line x1="${num(layer.x + ends.x1)}" y1="${num(layer.y + ends.y1)}" x2="${num(
+            layer.x + ends.x2
+          )}" y2="${num(layer.y + ends.y2)}" stroke="${
+            stroke && stroke !== 'transparent' && strokeWidth > 0 ? stroke : 'none'
+          }" stroke-width="${num(strokeWidth)}" stroke-linecap="round" fill="none"/>`
+        );
+      }
+
+      // Custom outlines are drawn by canvas code with no SVG twin, so they
+      // fall through to the embedded-pixels path below.
+      if (layer.type === 'shape' && layer.shapeData && layer.shapeData.kind !== 'custom') {
         const { kind, fill, stroke, strokeWidth, cornerRadius } = layer.shapeData;
         const inset = Math.max(0, (strokeWidth || 0) / 2);
         const x = layer.x + inset;

@@ -41,6 +41,7 @@ import {
 } from './components/common/OperationProgressOverlay';
 import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
+import { layerNameFromUrl } from './core/io/urlInput';
 import { EXTRA_IMAGE_EXTENSION, IMAGE_FILE_ACCEPT } from './core/io/imageFormats';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
@@ -583,7 +584,7 @@ export const App: React.FC = () => {
   };
 
   const handleOpenUrl = async (url: string) => {
-    const parsedName = url.split('/').pop()?.split('?')[0] || 'url-image';
+    const parsedName = layerNameFromUrl(url);
 
     const applyLayer = (layer: Awaited<ReturnType<typeof ImageLoader.loadUrlToLayer>>) => {
       store.openDocumentSafe({

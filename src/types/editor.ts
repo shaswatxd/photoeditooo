@@ -202,7 +202,7 @@ export interface TextData {
   shadowOffsetY?: number;
 }
 
-export type ShapeKind = 'rect' | 'ellipse';
+export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'custom';
 
 /** Vector definition of a shape layer. Geometry lives in layer-local coordinates. */
 export interface ShapeData {
@@ -212,6 +212,13 @@ export interface ShapeData {
   strokeWidth: number;
   /** Rounded rectangle corner radius (rect only). */
   cornerRadius?: number;
+  /** Which preset outline a custom shape draws (custom only). */
+  customShapeId?: string;
+  /**
+   * Which diagonal of the layer box a line runs along (line only): `down` goes
+   * from top-left to bottom-right, `up` from bottom-left to top-right.
+   */
+  lineDirection?: 'down' | 'up';
 }
 
 export interface LayerData {

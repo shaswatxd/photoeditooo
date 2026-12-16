@@ -1,3 +1,5 @@
+import { shapeBaseName, shapeHasFill } from '../../core/shapeGeometry';
+import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ShapeData } from '../../types/editor';
@@ -257,19 +259,42 @@ export const PropertiesPanel: React.FC = () => {
           </div>
 
           <div className="space-y-2 text-ui-xs">
-            <label className="flex items-center justify-between">
-              <span className="text-pea-text/70">
-                Fill ({shape.kind === 'ellipse' ? 'ellipse' : 'rectangle'})
-              </span>
-              <input
-                type="color"
-                aria-label="Shape fill color"
-                value={/^#[0-9a-fA-F]{6}$/.test(shape.fill) ? shape.fill : '#3b82f6'}
-                onChange={(e) => updateShape({ fill: e.target.value })}
-                onBlur={commitShape}
-                className="w-8 h-6 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
-              />
-            </label>
+            {shape.kind === 'custom' && (
+              <label className="flex items-center justify-between">
+                <span className="text-pea-text/70">Shape</span>
+                <select
+                  aria-label="Custom shape outline"
+                  value={shape.customShapeId ?? CUSTOM_SHAPES[0].id}
+                  onChange={(e) => {
+                    updateShape({ customShapeId: e.target.value });
+                    commitShape();
+                  }}
+                  className="bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright focus:outline-hidden cursor-pointer"
+                >
+                  {CUSTOM_SHAPES.map((option) => (
+                    <option key={option.id} value={option.id}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            {shapeHasFill(shape.kind) && (
+              <label className="flex items-center justify-between">
+                <span className="text-pea-text/70">
+                  Fill ({shapeBaseName(shape.kind, shape.customShapeId).toLowerCase()})
+                </span>
+                <input
+                  type="color"
+                  aria-label="Shape fill color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(shape.fill) ? shape.fill : '#3b82f6'}
+                  onChange={(e) => updateShape({ fill: e.target.value })}
+                  onBlur={commitShape}
+                  className="w-8 h-6 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
+                />
+              </label>
+            )}
 
             <label className="flex items-center justify-between">
               <span className="text-pea-text/70">Stroke</span>
