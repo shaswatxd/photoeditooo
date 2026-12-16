@@ -32,6 +32,25 @@ describe('Auto-Fit on Screen & Canvas Clipping', () => {
     expect(state.pan.x).toBeCloseTo((390 - expectedWidthOnScreen) / 2, 0);
   });
 
+  it('refits the view after a crop so the cropped image is centred', () => {
+    const store = useEditorStore.getState();
+    store.openDocumentSafe({
+      name: 'big.jpg',
+      width: 3000,
+      height: 4000,
+      layers: [new Layer({ name: 'Photo', width: 3000, height: 4000 })],
+    });
+    useEditorStore.setState({ zoom: 0.1, pan: { x: 0, y: 0 } });
+
+    useEditorStore.getState().executeCrop({ x: 100, y: 100, width: 200, height: 200 });
+
+    const state = useEditorStore.getState();
+    expect(state.document.width).toBe(200);
+    expect(state.zoom).toBe(1);
+    expect(state.pan.x).toBeGreaterThan(0);
+    expect(state.pan.y).toBeGreaterThan(0);
+  });
+
   it('fitToScreen preserves 100% (1.0) zoom for small documents that already fit', () => {
     const store = useEditorStore.getState();
     const layer = new Layer({ name: 'Icon', width: 200, height: 200 });

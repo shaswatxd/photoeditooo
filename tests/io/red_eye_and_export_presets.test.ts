@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Adjustments } from '../../src/core/filters/Adjustments';
 import { Layer } from '../../src/core/Layer';
 import { ImageExporter } from '../../src/core/io/ImageExporter';
-import { SOCIAL_PRESETS, fitInside, presetSlug } from '../../src/core/io/exportPresets';
+import { SOCIAL_PLATFORMS, SOCIAL_PRESETS, fitInside, presetSlug } from '../../src/core/io/exportPresets';
 
 /** Builds an ImageData with the given pixels (row-major RGBA tuples). */
 function imageDataFrom(pixels: [number, number, number, number][], width = pixels.length): ImageData {
@@ -134,5 +134,26 @@ describe('Social export presets', () => {
     const corner = Array.from(ctx.getImageData(2, 2, 1, 1).data);
     expect(corner[3]).toBe(255);
     expect(corner.slice(0, 3)).toEqual([255, 255, 255]);
+  });
+});
+
+describe('Social presets', () => {
+  it('has WhatsApp DP, WhatsApp status and Pinterest pin sizes', () => {
+    const byId = new Map(SOCIAL_PRESETS.map((p) => [p.id, p]));
+    expect(byId.get('wa-dp')).toMatchObject({ width: 640, height: 640, round: true, category: 'whatsapp' });
+    expect(byId.get('wa-status')).toMatchObject({ width: 1080, height: 1920, category: 'whatsapp' });
+    expect(byId.get('pin')).toMatchObject({ width: 1000, height: 1500, category: 'pinterest' });
+  });
+
+  it('marks only square presets as round', () => {
+    for (const preset of SOCIAL_PRESETS.filter((p) => p.round)) {
+      expect(preset.width).toBe(preset.height);
+    }
+  });
+
+  it('gives every preset a tab in the resizer and unique ids', () => {
+    const tabs = new Set(SOCIAL_PLATFORMS.map((p) => p.id));
+    for (const preset of SOCIAL_PRESETS) expect(tabs.has(preset.category!)).toBe(true);
+    expect(new Set(SOCIAL_PRESETS.map((p) => p.id)).size).toBe(SOCIAL_PRESETS.length);
   });
 });

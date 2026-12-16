@@ -10,6 +10,10 @@
     { "source": "/heic-to-jpg", "destination": "/heic-to-jpg.html" },
     { "source": "/resize-image", "destination": "/resize-image.html" },
     { "source": "/blur-background", "destination": "/blur-background.html" },
+    { "source": "/crop-image", "destination": "/crop-image.html" },
+    { "source": "/compress-image", "destination": "/compress-image.html" },
+    { "source": "/jpg-to-png", "destination": "/jpg-to-png.html" },
+    { "source": "/add-watermark", "destination": "/add-watermark.html" },
     { "source": "/((?!api/|assets/|models/|mediapipe/|data/|stock/|icons/|templates/).*)", "destination": "/index.html" }
   ],
   "headers": [

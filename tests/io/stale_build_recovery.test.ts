@@ -94,7 +94,7 @@ describe('stale build recovery', () => {
   });
 
   it('service worker refuses to cache HTML under an asset URL', () => {
-    const sw = fs.readFileSync(path.join(root, 'public/sw.js'), 'utf8');
+    const sw = fs.readFileSync(path.join(root, 'src/pwa/sw.template.js'), 'utf8');
     expect(sw).toMatch(/content-type[\s\S]*text\/html/);
     expect(sw).toContain('response.ok && !isHtml');
   });

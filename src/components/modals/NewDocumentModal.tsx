@@ -26,6 +26,10 @@ const PRESETS: Preset[] = [
   { name: 'X (Twitter) header', width: 1500, height: 500, category: 'Social', desc: 'Profile banner' },
   { name: 'Facebook page cover', width: 1640, height: 664, category: 'Social', desc: 'Header' },
   { name: 'Facebook event', width: 1920, height: 1080, category: 'Social', desc: '16:9' },
+  { name: 'WhatsApp DP', width: 640, height: 640, category: 'Social', desc: '1:1, shown round' },
+  { name: 'WhatsApp status', width: 1080, height: 1920, category: 'Social', desc: '9:16' },
+  { name: 'Instagram profile photo', width: 320, height: 320, category: 'Social', desc: '1:1, shown round' },
+  { name: 'Pinterest pin', width: 1000, height: 1500, category: 'Social', desc: '2:3' },
 
   { name: 'Full HD', width: 1920, height: 1080, category: 'Screen', desc: '1080p' },
   { name: 'HD', width: 1280, height: 720, category: 'Screen', desc: '720p' },

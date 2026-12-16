@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { SOCIAL_PRESETS, ExportPreset, fitInside, fillCrop } from '../../core/io/exportPresets';
+import { SOCIAL_PRESETS, SOCIAL_PLATFORMS, ExportPreset, fitInside, fillCrop } from '../../core/io/exportPresets';
 import { Compositor } from '../../core/Compositor';
 import { ImageExporter } from '../../core/io/ImageExporter';
 import { notify } from '../common/ToastContainer';
@@ -78,6 +78,26 @@ export const SocialResizerModal: React.FC = () => {
     ctx.drawImage(cache, artX, artY, artW, artH);
     ctx.restore();
 
+    // Profile photos are shown as a circle: dim the corners that get cut off.
+    if (selectedPreset.round) {
+      const cx = boxX + boxW / 2;
+      const cy = boxY + boxH / 2;
+      const r = Math.min(boxW, boxH) / 2;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(boxX, boxY, boxW, boxH);
+      ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fill('evenodd');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 1.5;
+      if (typeof ctx.setLineDash === 'function') ctx.setLineDash([5, 4]);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Outline
     ctx.strokeStyle = '#38bdf8';
     ctx.lineWidth = 1.5;
@@ -113,14 +133,7 @@ export const SocialResizerModal: React.FC = () => {
 
   if (!isOpen) return null;
 
-  const categories = [
-    { id: 'all', label: 'All formats' },
-    { id: 'instagram', label: 'Instagram' },
-    { id: 'youtube', label: 'YouTube' },
-    { id: 'twitter', label: 'X / Twitter' },
-    { id: 'tiktok', label: 'Reels / TikTok' },
-    { id: 'linkedin', label: 'LinkedIn' },
-  ];
+  const categories = [{ id: 'all', label: 'All formats' }, ...SOCIAL_PLATFORMS];
 
   const filteredPresets = activeTab === 'all'
     ? SOCIAL_PRESETS
@@ -143,6 +156,7 @@ export const SocialResizerModal: React.FC = () => {
     }));
 
     pushHistory(`Resize canvas to ${selectedPreset.label} (${nw}×${nh})`);
+    useEditorStore.getState().fitToScreen();
     notify(`Canvas resized to ${nw}×${nh}`, 'success', 2500);
     openModal(null);
   };
@@ -198,7 +212,7 @@ export const SocialResizerModal: React.FC = () => {
             <div>
               <h2 className="text-sm font-semibold text-pea-bright">Resize for social media</h2>
               <p className="text-ui-xs text-pea-text/60">
-                Resize your artwork for Instagram, YouTube, X, TikTok and LinkedIn
+                Resize your artwork for Instagram, YouTube, WhatsApp, X, Facebook, TikTok, LinkedIn and Pinterest
               </p>
             </div>
           </div>
