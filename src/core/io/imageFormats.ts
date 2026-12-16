@@ -9,8 +9,8 @@ export type ExtraImageFormat = 'heic' | 'tiff';
 /** File names of formats the browser may not label as images. */
 export const EXTRA_IMAGE_EXTENSION = /\.(heic|heif|tiff?)$/i;
 
-/** What the open-file dialogs accept: any image, HEIC and TIFF by name, PSD and projects. */
-export const IMAGE_FILE_ACCEPT = 'image/*,.heic,.heif,.tif,.tiff,.psd,.json,.photoeditooo';
+/** What the open-file dialogs accept: any image, HEIC and TIFF by name, PDF, PSD and projects. */
+export const IMAGE_FILE_ACCEPT = 'image/*,.heic,.heif,.tif,.tiff,.pdf,application/pdf,.psd,.json,.photoeditooo';
 
 /** HEIF brands used by phone photos. AVIF shares the container but browsers decode it. */
 const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1']);

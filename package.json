@@ -29,6 +29,7 @@
     "heic2any": "^0.0.4",
     "lucide-react": "^1.89.0",
     "onnxruntime-web": "^1.31.1",
+    "pdfjs-dist": "^6.5.438",
     "polygon-clipping": "^0.15.7",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
