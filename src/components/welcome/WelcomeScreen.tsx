@@ -381,7 +381,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   </>
                 )}
                 <span className="text-[13px] text-pea-muted mt-2">
-                  Opens PSD, PNG, JPG, WEBP, SVG, HEIC and TIFF files, and PhotoEditooo projects.
+                  Opens PSD, PNG, JPG, WEBP, SVG, HEIC, TIFF and PDF files, and PhotoEditooo projects.
                 </span>
               </div>
             </div>

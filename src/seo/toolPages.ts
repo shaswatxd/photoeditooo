@@ -259,7 +259,7 @@ export const TOOL_PAGES: ToolPage[] = [
     features: [
       'Converts between JPG, PNG and WebP',
       'PNG and WebP keep transparent areas',
-      'Also opens HEIC, TIFF and PSD files',
+      'Also opens HEIC, TIFF, PDF and PSD files',
       'Batch process converts a whole set of photos at once',
     ],
     faq: [
