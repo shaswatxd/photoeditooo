@@ -184,6 +184,122 @@ export const TOOL_PAGES: ToolPage[] = [
       PRICE_FAQ,
     ],
   },
+  {
+    slug: 'crop-image',
+    name: 'Crop image',
+    title: 'Crop an Image Online to Any Shape or Ratio | PhotoEditooo',
+    description:
+      'Crop a photo freehand or to a fixed 1:1, 16:9 or 4:3 shape, straighten it and export. Free, in your browser, and your photo is never uploaded.',
+    heading: 'Crop an image online',
+    intro:
+      'Drag a crop box over the part of the photo you want to keep, or lock it to a square or widescreen shape first. PhotoEditooo can also straighten a tilted horizon and trim see-through edges for you.',
+    steps: [
+      'Open the editor and drop in your photo.',
+      'Pick the Crop tool, choose a ratio if you want one, and drag the box.',
+      'Press Enter or the Crop button, then export as JPEG, PNG or WebP.',
+    ],
+    features: [
+      'Free crop, or locked 1:1, 16:9 and 4:3 shapes',
+      'Straighten a tilted photo before you crop',
+      'Image > Trim cuts away see-through edges in one step',
+      'Ready sizes for Instagram, YouTube and other social posts',
+    ],
+    faq: [
+      {
+        q: 'Can I undo a crop?',
+        a: 'Yes. Edit > Undo, or Ctrl+Z, brings the cropped part back.',
+      },
+      PRIVACY_FAQ,
+      PRICE_FAQ,
+    ],
+  },
+  {
+    slug: 'compress-image',
+    name: 'Compress image',
+    title: 'Compress an Image Online: Smaller JPG, PNG and WebP Files | PhotoEditooo',
+    description:
+      'Make a photo file smaller by setting the quality and size, and see the file size before you save. Works in your browser with nothing uploaded.',
+    heading: 'Compress an image to a smaller file',
+    intro:
+      'Big photos are slow to send and many sites limit the upload size. In PhotoEditooo you pick JPEG or WebP, move the quality slider and shrink the pixel size, and the export window shows the file size before you save.',
+    steps: [
+      'Open the editor and drop in your photo.',
+      'Choose File > Export, then pick JPEG or WebP.',
+      'Lower the quality or the image size until the file size suits you, then save.',
+    ],
+    features: [
+      'Quality slider with a file size shown before you save',
+      'Shrink the width and height at the same time',
+      'WebP files are usually smaller than JPEG at the same quality',
+      'Batch process compresses a whole set of photos at once',
+    ],
+    faq: [
+      {
+        q: 'Which quality should I pick?',
+        a: 'Around 80% keeps a photo looking the same to most eyes while making the file much smaller. Check the preview before you save.',
+      },
+      PRIVACY_FAQ,
+      PRICE_FAQ,
+    ],
+  },
+  {
+    slug: 'jpg-to-png',
+    name: 'JPG to PNG',
+    title: 'Convert JPG to PNG Online, or PNG to JPG and WebP | PhotoEditooo',
+    description:
+      'Convert a JPG to PNG, a PNG to JPG, or either one to WebP, right in your browser. Edit the picture first if you like. Nothing is uploaded.',
+    heading: 'Convert JPG to PNG and back',
+    intro:
+      'Open any JPG, PNG or WebP picture and save it in the format you need. Remove the background on the way and the PNG keeps the see-through parts.',
+    steps: [
+      'Open the editor and drop in your JPG or PNG.',
+      'Edit it if you want to, for example with Edit > Remove background.',
+      'Choose File > Quick export and pick PNG, JPEG or WebP.',
+    ],
+    features: [
+      'Converts between JPG, PNG and WebP',
+      'PNG and WebP keep transparent areas',
+      'Also opens HEIC, TIFF and PSD files',
+      'Batch process converts a whole set of photos at once',
+    ],
+    faq: [
+      {
+        q: 'Does converting JPG to PNG make it look better?',
+        a: 'No. It keeps the picture exactly as it is now, and lets you add transparency, but it cannot bring back detail the JPG already lost.',
+      },
+      PRIVACY_FAQ,
+      PRICE_FAQ,
+    ],
+  },
+  {
+    slug: 'add-watermark',
+    name: 'Add watermark',
+    title: 'Add a Watermark to Photos Online, Text or Logo | PhotoEditooo',
+    description:
+      'Put your name or logo on a photo as a watermark, in one corner or repeated across it, then save. Watermark many photos at once. Free, with no upload.',
+    heading: 'Add a watermark to your photos',
+    intro:
+      'Protect the photos you share by placing your name, handle or logo on them. Choose where it sits, how see-through it is and its angle, or repeat it across the whole picture.',
+    steps: [
+      'Open the editor and drop in your photo.',
+      'Choose Layer > Add watermark, then type your text or pick a logo image.',
+      'Set the position, size and opacity, apply it, and export the photo.',
+    ],
+    features: [
+      'Text or logo watermark, with opacity, angle and shadow',
+      'Place it in any corner or repeat it as a tiled pattern',
+      'Lands on its own layer, so you can move or hide it later',
+      'Batch process adds the same watermark to many photos',
+    ],
+    faq: [
+      {
+        q: 'Will it remember my watermark next time?',
+        a: 'Yes. Your last watermark settings are kept in this browser, so the next photo takes one click.',
+      },
+      PRIVACY_FAQ,
+      PRICE_FAQ,
+    ],
+  },
 ];
 
 /** The page that lists every tool, served at `/tools`. */
@@ -191,7 +307,7 @@ export const TOOLS_HUB = {
   slug: 'tools',
   title: 'Free Online Photo Tools | PhotoEditooo',
   description:
-    'Free photo tools that run in your browser: edit PSD files, remove or blur backgrounds, convert HEIC to JPG and resize images. No upload, no account.',
+    'Free photo tools in your browser: edit PSDs, remove backgrounds, crop, resize, compress, convert and watermark images. No upload, no account.',
   heading: 'Free photo tools in your browser',
   intro:
     'Every tool below opens the full PhotoEditooo editor, so you can keep going with layers, filters and export once the first job is done.',

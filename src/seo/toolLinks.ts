@@ -9,4 +9,8 @@ export const TOOL_LINKS: ReadonlyArray<{ slug: string; name: string }> = [
   { slug: 'heic-to-jpg', name: 'HEIC to JPG' },
   { slug: 'resize-image', name: 'Resize image' },
   { slug: 'blur-background', name: 'Blur background' },
+  { slug: 'crop-image', name: 'Crop image' },
+  { slug: 'compress-image', name: 'Compress image' },
+  { slug: 'jpg-to-png', name: 'JPG to PNG' },
+  { slug: 'add-watermark', name: 'Add watermark' },
 ];
