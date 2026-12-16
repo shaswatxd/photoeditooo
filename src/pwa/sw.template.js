@@ -52,13 +52,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
 
-  // Cache-first for immutable hashed bundles, AI models, MediaPipe WASM, and static data.
+  // Cache-first for immutable hashed bundles, AI models, MediaPipe WASM, PDF.js data and static data.
   if (
     url.pathname.startsWith('/assets/') ||
     url.pathname.startsWith('/models/') ||
     url.pathname.startsWith('/mediapipe/') ||
     url.pathname.startsWith('/data/') ||
-    url.pathname.startsWith('/templates/')
+    url.pathname.startsWith('/templates/') ||
+    url.pathname.startsWith('/pdfjs/')
   ) {
     const cacheName =
       url.pathname.startsWith('/models/') || url.pathname.startsWith('/mediapipe/')
