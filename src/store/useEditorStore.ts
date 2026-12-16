@@ -7,11 +7,8 @@ import { SelectionMask } from '../core/SelectionMask';
 import { growMask, strokeMask } from '../core/removalMask';
 import {
   lineLayerBox,
-  orientationAfterFlip,
-  orientationAfterTurns,
   renameForShape,
   shapeBaseName,
-  shapeOrientation,
 } from '../core/shapeGeometry';
 import { getCustomShape } from '../utils/customShapes';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, TransformMode, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
@@ -44,29 +41,6 @@ import {
   DEFAULT_TRANSFORM_STATE,
 } from './slices/defaults';
 import { createViewUiSlice } from './slices/viewUiSlice';
-
-type ShapeTurn = { flip: 'horizontal' | 'vertical' } | { turns: number };
-
-/**
- * A flip or a quarter turn changes how a shape's outline sits in its box: a
- * line moves onto the other diagonal and a custom outline is mirrored or
- * turned. Its data has to follow, or the next edit would redraw it the old way
- * round. Rectangles and ellipses look the same either way, so they keep theirs.
- */
-function keepShapeInStep(layer: Layer, change: ShapeTurn): void {
-  const data = layer.shapeData;
-  if (layer.type !== 'shape' || !data) return;
-  const odd = 'flip' in change || change.turns % 2 !== 0;
-  if (data.kind === 'line') {
-    if (odd) layer.shapeData = { ...data, lineDirection: data.lineDirection === 'up' ? 'down' : 'up' };
-    return;
-  }
-  if (data.kind !== 'custom') return;
-  const before = shapeOrientation(data);
-  const after = 'flip' in change ? orientationAfterFlip(before, change.flip) : orientationAfterTurns(before, change.turns);
-  layer.shapeData = { ...data, mirrored: after.mirrored, quarterTurns: after.quarterTurns };
-}
-
 
 let documentSequence = 0;
 /** Unique even when two documents are created in the same millisecond. */
@@ -2288,7 +2262,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!layer || layer.locked || layer.lockPixels) return;
 
       flipLayerPixels(layer, direction);
-      keepShapeInStep(layer, { flip: direction });
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Flip ${direction === 'horizontal' ? 'horizontal' : 'vertical'} (${layer.name})`);
@@ -2302,7 +2275,6 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       // Counter-clockwise is three clockwise quarter turns; the mask turns too.
       for (let i = 0; i < (clockwise ? 1 : 3); i++) rotateLayerPixelsCW(layer);
-      keepShapeInStep(layer, { turns: clockwise ? 1 : 3 });
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Rotate 90° ${clockwise ? 'clockwise' : 'counterclockwise'} (${layer.name})`);

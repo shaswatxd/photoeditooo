@@ -11,6 +11,7 @@ import {
   type ShapeOrientation,
 } from '../../src/core/shapeGeometry';
 import type { ShapeData } from '../../src/types/editor';
+import { flipLayerPixels, rotateLayerPixelsCW } from '../../src/core/layerGeometry';
 
 const FAKE_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==';
 const originalEncodeCanvas = SvgExporter.encodeCanvas;
@@ -103,6 +104,17 @@ describe('Custom shape orientation follows flips and quarter turns', () => {
     store.rotateLayer90(false, layer.id);
     store.flipLayer('horizontal', layer.id);
     expect(layer.shapeData).toMatchObject({ mirrored: false, quarterTurns: 0 });
+  });
+
+  it('keeps the outline in step when the whole canvas is flipped or turned', () => {
+    // Image > Rotate image and Flip canvas use the pixel operations directly.
+    const layer = useEditorStore.getState().addShapeLayer({
+      kind: 'custom', x: 0, y: 0, width: 60, height: 30, customShapeId: 'moon',
+    })!;
+    rotateLayerPixelsCW(layer);
+    expect(layer.shapeData).toMatchObject({ mirrored: false, quarterTurns: 1 });
+    flipLayerPixels(layer, 'vertical');
+    expect(layer.shapeData).toMatchObject({ mirrored: true, quarterTurns: 1 });
   });
 
   it('leaves rectangles and ellipses alone', () => {

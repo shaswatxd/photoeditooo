@@ -1,5 +1,6 @@
 import type { Layer } from './Layer';
 import { createCanvas } from '../utils/canvasHelper';
+import { orientationAfterFlip, orientationAfterTurns, shapeOrientation } from './shapeGeometry';
 
 /**
  * Whole-layer quarter turns and flips. Pixels and the layer mask always move
@@ -43,6 +44,30 @@ function flipCanvas(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, ho
   copy.height = 0;
 }
 
+/**
+ * A flip or a quarter turn changes how a shape's outline sits in its box: a
+ * line moves onto the other diagonal and a custom outline is mirrored or
+ * turned. Its data has to follow, or the next edit would redraw it the old way
+ * round. Rectangles and ellipses look the same either way, so they keep theirs.
+ */
+function keepShapeInStep(
+  layer: Layer,
+  change: { flip: 'horizontal' | 'vertical' } | { turns: number }
+): void {
+  const data = layer.shapeData;
+  if (layer.type !== 'shape' || !data) return;
+  if (data.kind === 'line') {
+    const odd = 'flip' in change || change.turns % 2 !== 0;
+    if (odd) layer.shapeData = { ...data, lineDirection: data.lineDirection === 'up' ? 'down' : 'up' };
+    return;
+  }
+  if (data.kind !== 'custom') return;
+  const before = shapeOrientation(data);
+  const after =
+    'flip' in change ? orientationAfterFlip(before, change.flip) : orientationAfterTurns(before, change.turns);
+  layer.shapeData = { ...data, mirrored: after.mirrored, quarterTurns: after.quarterTurns };
+}
+
 /** Rotates the layer's pixels and mask 90° clockwise; width and height swap. */
 export function rotateLayerPixelsCW(layer: Layer): void {
   rotateCanvasCW(layer.canvas, layer.ctx);
@@ -52,6 +77,7 @@ export function rotateLayerPixelsCW(layer: Layer): void {
   const w = layer.width;
   layer.width = layer.height;
   layer.height = w;
+  keepShapeInStep(layer, { turns: 1 });
   layer.invalidateRenderCache();
 }
 
@@ -62,6 +88,7 @@ export function flipLayerPixels(layer: Layer, direction: 'horizontal' | 'vertica
   if (layer.maskCanvas && layer.maskCtx) {
     flipCanvas(layer.maskCanvas, layer.maskCtx, horizontal);
   }
+  keepShapeInStep(layer, { flip: direction });
   layer.invalidateRenderCache();
 }
 
