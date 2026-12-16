@@ -531,7 +531,7 @@ export const LayersPanel: React.FC = () => {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              className="w-11 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
+              className="w-12 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span className="text-ui-xs">%</span>
           </div>
@@ -602,7 +602,7 @@ export const LayersPanel: React.FC = () => {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              className="w-11 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs"
+              className="w-12 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
             />
             <span className="text-ui-xs">%</span>
           </div>

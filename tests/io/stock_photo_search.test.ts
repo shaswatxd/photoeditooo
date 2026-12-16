@@ -88,6 +88,13 @@ describe('Stock Photo Catalog & Search Engine', () => {
 
     expect(
       getPhotoAttribution({
+        thumbUrl: 'https://picsum.photos/id/210/480/340',
+        fullUrl: 'https://picsum.photos/id/210/1920/1280',
+      })
+    ).toEqual({ source: 'Unsplash via Lorem Picsum', license: 'Unsplash License' });
+
+    expect(
+      getPhotoAttribution({
         thumbUrl: 'https://upload.wikimedia.org/wikipedia/commons/a.jpg',
         fullUrl: 'https://upload.wikimedia.org/wikipedia/commons/a.jpg',
       })
