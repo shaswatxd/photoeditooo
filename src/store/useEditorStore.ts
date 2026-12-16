@@ -5,7 +5,14 @@ import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
 import { growMask, strokeMask } from '../core/removalMask';
-import { lineLayerBox, shapeBaseName } from '../core/shapeGeometry';
+import {
+  lineLayerBox,
+  orientationAfterFlip,
+  orientationAfterTurns,
+  renameForShape,
+  shapeBaseName,
+  shapeOrientation,
+} from '../core/shapeGeometry';
 import { getCustomShape } from '../utils/customShapes';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, TransformMode, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
 import { applyPerspectiveToLayer, perspectiveBlocker } from '../core/transform/perspectiveLayer';
@@ -38,14 +45,26 @@ import {
 } from './slices/defaults';
 import { createViewUiSlice } from './slices/viewUiSlice';
 
+type ShapeTurn = { flip: 'horizontal' | 'vertical' } | { turns: number };
+
 /**
- * A flip or a quarter turn moves a line shape onto the box's other diagonal.
- * Its data has to follow, or the next edit would redraw it the old way round.
+ * A flip or a quarter turn changes how a shape's outline sits in its box: a
+ * line moves onto the other diagonal and a custom outline is mirrored or
+ * turned. Its data has to follow, or the next edit would redraw it the old way
+ * round. Rectangles and ellipses look the same either way, so they keep theirs.
  */
-function keepLineDiagonalInStep(layer: Layer, turns: number): void {
+function keepShapeInStep(layer: Layer, change: ShapeTurn): void {
   const data = layer.shapeData;
-  if (layer.type !== 'shape' || data?.kind !== 'line' || turns % 2 === 0) return;
-  layer.shapeData = { ...data, lineDirection: data.lineDirection === 'up' ? 'down' : 'up' };
+  if (layer.type !== 'shape' || !data) return;
+  const odd = 'flip' in change || change.turns % 2 !== 0;
+  if (data.kind === 'line') {
+    if (odd) layer.shapeData = { ...data, lineDirection: data.lineDirection === 'up' ? 'down' : 'up' };
+    return;
+  }
+  if (data.kind !== 'custom') return;
+  const before = shapeOrientation(data);
+  const after = 'flip' in change ? orientationAfterFlip(before, change.flip) : orientationAfterTurns(before, change.turns);
+  layer.shapeData = { ...data, mirrored: after.mirrored, quarterTurns: after.quarterTurns };
 }
 
 
@@ -1037,6 +1056,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: [...state.layers],
         ...(recorded ? { historyEntries: history.getEntries() } : {}),
+        isDirty: true,
       });
     },
 
@@ -1912,6 +1932,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeLayerId: layer.id,
         selectedLayerIds: [layer.id],
         historyEntries: history.getEntries(),
+        isDirty: true,
       });
 
       return layer;
@@ -1938,6 +1959,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeLayerId: clone.id,
         selectedLayerIds: [clone.id],
         historyEntries: history.getEntries(),
+        isDirty: true,
       });
     },
 
@@ -1994,6 +2016,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeLayerId: fallbackActive,
         selectedLayerIds: nextSelected,
         historyEntries: history.getEntries(),
+        isDirty: true,
       });
     },
 
@@ -2265,7 +2288,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!layer || layer.locked || layer.lockPixels) return;
 
       flipLayerPixels(layer, direction);
-      keepLineDiagonalInStep(layer, 1);
+      keepShapeInStep(layer, { flip: direction });
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Flip ${direction === 'horizontal' ? 'horizontal' : 'vertical'} (${layer.name})`);
@@ -2279,7 +2302,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       // Counter-clockwise is three clockwise quarter turns; the mask turns too.
       for (let i = 0; i < (clockwise ? 1 : 3); i++) rotateLayerPixelsCW(layer);
-      keepLineDiagonalInStep(layer, clockwise ? 1 : 3);
+      keepShapeInStep(layer, { turns: clockwise ? 1 : 3 });
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Rotate 90° ${clockwise ? 'clockwise' : 'counterclockwise'} (${layer.name})`);
@@ -2704,6 +2727,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       set({
         layers: newLayers,
         historyEntries: history.getEntries(),
+        isDirty: true,
       });
     },
 
@@ -3583,7 +3607,14 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const layer = state.layers.find((l) => l.id === layerId);
       if (!layer || layer.locked || !layer.shapeData) return;
 
+      const before = layer.shapeData;
       layer.setShapeData(patch);
+      const after = layer.shapeData;
+      // A shape still called by its default name ("Heart 2") takes the new
+      // outline's name when its outline changes; a name the user typed stays.
+      if (after && after.kind === 'custom' && before.customShapeId !== after.customShapeId) {
+        layer.name = renameForShape(layer.name, shapeBaseName(before.kind, before.customShapeId), shapeBaseName(after.kind, after.customShapeId));
+      }
       set({ layers: [...state.layers], isDirty: true });
     },
 
