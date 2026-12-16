@@ -35,7 +35,7 @@ export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
   photoCache.set(tpl.photo, img);
 }
 
-function makeLayer(
+export function makeLayer(
   name: string,
   width: number,
   height: number,
@@ -111,7 +111,7 @@ function makeGradientBg(
   });
 }
 
-function makeTextLayer(
+export function makeTextLayer(
   docW: number,
   docH: number,
   name: string,
@@ -135,7 +135,7 @@ function makeTextLayer(
 }
 
 /** The photo, cropped to fill the box. `focusX`/`focusY` pick what survives the crop. */
-function makePhotoLayer(
+export function makePhotoLayer(
   src: string,
   tone: string,
   width: number,
@@ -169,7 +169,7 @@ function makePhotoLayer(
 }
 
 /** A soft darkening so type stays readable over a photo. */
-function makeShade(
+export function makeShade(
   width: number,
   height: number,
   from: [number, number],
@@ -186,8 +186,8 @@ function makeShade(
   });
 }
 
-const SANS = 'IBM Plex Sans, sans-serif';
-const SERIF = 'Georgia, "Times New Roman", serif';
+export const SANS = 'IBM Plex Sans, sans-serif';
+export const SERIF = 'Georgia, "Times New Roman", serif';
 
 export const READY_TEMPLATES: ReadyTemplate[] = [
   {

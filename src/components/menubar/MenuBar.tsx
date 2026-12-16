@@ -1,4 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { FEATURED_SAMPLE } from '../../core/sampleProjects';
+import { openSampleProject } from '../welcome/openSample';
 import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -244,7 +246,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Open sample image',
       onClick: () => {
-        store.loadSampleProject();
+        void openSampleProject(FEATURED_SAMPLE);
       },
     },
     {

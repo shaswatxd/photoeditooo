@@ -13,9 +13,11 @@ import {
   Loader2,
   CheckCircle2,
   RotateCw,
+  WifiOff,
 } from 'lucide-react';
 
 import { EscapeToCancel } from '../common/EscapeToCancel';
+import { StockThumb } from '../common/StockThumb';
 export interface StockPhoto {
   id: string;
   title: string;
@@ -156,8 +158,33 @@ const CATEGORY_PHOTO_SEEDS: Record<StockPhoto['category'], string[]> = {
   Abstract: ['abstract fluid art', 'colorful smoke', 'neon light trails', 'prism rainbow'],
 };
 
+/** An online photo list that hasn't answered by then counts as failed. */
+const ONLINE_TIMEOUT_MS = 15000;
+
+/** Aborts with the caller's signal, or by itself once the time is up. */
+function timeoutSignal(signal?: AbortSignal): { signal: AbortSignal; done: () => void } {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ONLINE_TIMEOUT_MS);
+  const forward = () => controller.abort();
+  signal?.addEventListener('abort', forward, { once: true });
+  if (signal?.aborted) controller.abort();
+  return {
+    signal: controller.signal,
+    done: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', forward);
+    },
+  };
+}
+
 async function fetchPicsumBatch(page: number, limit = 20): Promise<StockPhoto[]> {
-  const res = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=${limit}`);
+  const guard = timeoutSignal();
+  let res: Response;
+  try {
+    res = await fetch(`https://picsum.photos/v2/list?page=${page}&limit=${limit}`, { signal: guard.signal });
+  } finally {
+    guard.done();
+  }
   if (!res.ok) throw new Error('Picsum fetch failed');
   const rows = (await res.json()) as Array<{
     id: string;
@@ -185,8 +212,13 @@ async function fetchWikimediaBatch(
   limit = 20,
   signal?: AbortSignal
 ): Promise<StockPhoto[]> {
-  const photos = await searchWikimedia(query, { offset, limit, signal });
-  return photos.map((photo) => ({ ...photo, category }));
+  const guard = timeoutSignal(signal);
+  try {
+    const photos = await searchWikimedia(query, { offset, limit, signal: guard.signal });
+    return photos.map((photo) => ({ ...photo, category }));
+  } finally {
+    guard.done();
+  }
 }
 
 export const StockPhotosModal: React.FC = () => {
@@ -208,7 +240,15 @@ export const StockPhotosModal: React.FC = () => {
   const [loadingPhotoId, setLoadingPhotoId] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [refreshCount, setRefreshCount] = useState(0);
-  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  /** Photos whose preview didn't load after its automatic retries. */
+  const [failedImages, setFailedImages] = useState<Record<string, true>>({});
+  /** How many times each photo's preview was retried by hand. */
+  const [retryRounds, setRetryRounds] = useState<Record<string, number>>({});
+  /** Set when the online library couldn't be reached for the current list. */
+  const [onlineError, setOnlineError] = useState<string | null>(null);
+  const [searchNonce, setSearchNonce] = useState(0);
+  /** Whether that error came from Refresh, which Retry then runs again. */
+  const [refreshFailed, setRefreshFailed] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -256,6 +296,8 @@ export const StockPhotosModal: React.FC = () => {
     const query = typed.length >= 2 ? typed : hasBuiltIn ? '' : CATEGORY_PHOTO_SEEDS[selectedCategory][0];
 
     setLiveResults([]);
+    setOnlineError(null);
+    setRefreshFailed(false);
     if (!query) {
       setIsSearchingOnline(false);
       return;
@@ -268,7 +310,14 @@ export const StockPhotosModal: React.FC = () => {
         const results = await fetchWikimediaBatch(query, 0, selectedCategory, 20, controller.signal);
         if (!controller.signal.aborted) setLiveResults(results);
       } catch {
-        // Offline: the built-in photos stay usable
+        // The built-in photos stay usable; say why online results are missing.
+        if (!controller.signal.aborted) {
+          setOnlineError(
+            typed
+              ? `Online results for "${typed}" didn't load.`
+              : `Online ${selectedCategory.toLowerCase()} photos didn't load.`
+          );
+        }
       } finally {
         if (!controller.signal.aborted) setIsSearchingOnline(false);
       }
@@ -278,12 +327,62 @@ export const StockPhotosModal: React.FC = () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [isOpen, searchQuery, selectedCategory]);
+  }, [isOpen, searchQuery, selectedCategory, searchNonce]);
+
+  const markLoaded = useCallback((id: string) => {
+    setFailedImages((prev) => {
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }, []);
+
+  const markFailed = useCallback((id: string) => {
+    setFailedImages((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  }, []);
+
+  /** Asks again for the given previews, each with a fresh request. */
+  const retryPreviews = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    setRetryRounds((prev) => {
+      const next = { ...prev };
+      for (const id of ids) next[id] = (next[id] ?? 0) + 1;
+      return next;
+    });
+    setFailedImages((prev) => {
+      const next = { ...prev };
+      for (const id of ids) delete next[id];
+      return next;
+    });
+  }, []);
+
+  const failedIds = useMemo(() => Object.keys(failedImages), [failedImages]);
+
+  /** Retries everything that failed: previews, and the online list if it didn't load. */
+  const retryEverything = useCallback(() => {
+    retryPreviews(failedIds);
+    if (onlineError) {
+      setOnlineError(null);
+      setSearchNonce((n) => n + 1);
+    }
+  }, [failedIds, onlineError, retryPreviews]);
+
+  // When the connection comes back, try again without being asked.
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleOnline = () => retryEverything();
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [isOpen, retryEverything]);
 
   // Handle Refresh / Fetch Brand-New Batch (works for All, every Category, and Search)
   const handleRefreshPhotos = useCallback(async () => {
     setIsRefreshing(true);
     setFailedImages({});
+    setRetryRounds({});
+    setOnlineError(null);
+    setRefreshFailed(false);
     feedRef.current += 1;
     emptyLoadsRef.current = 0;
     setAutoStopped(false);
@@ -318,10 +417,11 @@ export const StockPhotosModal: React.FC = () => {
       }
       throw new Error('No photos returned');
     } catch {
-      // Offline fallback: rotate curated photo pool
+      // Offline: shuffle the built-in photos so Refresh still shows something new.
       setLiveResults([]);
-      setStatusMessage('Rotated curated high-resolution photo catalog');
-      setTimeout(() => setStatusMessage(null), 2500);
+      setStatusMessage(null);
+      setOnlineError("Fresh online photos didn't load, so these are the built-in ones.");
+      setRefreshFailed(true);
     } finally {
       setIsRefreshing(false);
     }
@@ -401,7 +501,7 @@ export const StockPhotosModal: React.FC = () => {
     } catch {
       if (feed !== feedRef.current) return;
       setAutoStopped(true);
-      showStatus('Could not fetch more photos (check internet connection)');
+      showStatus("More photos didn't load. Check your connection, then select Load more.");
     } finally {
       if (feed === feedRef.current) setIsLoadingMore(false);
     }
@@ -570,6 +670,7 @@ export const StockPhotosModal: React.FC = () => {
                     if (cat !== selectedCategory) setLiveResults([]);
                     setSelectedCategory(cat);
                     setFailedImages({});
+                    setRetryRounds({});
                   }}
                   className={`px-2.5 py-1 rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer touch-manipulation ${
                     selectedCategory === cat
@@ -604,6 +705,41 @@ export const StockPhotosModal: React.FC = () => {
           </div>
         )}
 
+        {/* Something didn't load: say what, and offer one tap to try again */}
+        {(failedIds.length > 0 || onlineError) && (
+          <div
+            role="status"
+            className="px-4 py-1.5 bg-pea-darkest border-b border-pea-border text-ui-xs text-pea-text flex items-center gap-2"
+          >
+            <WifiOff size={12} className="text-amber-400 shrink-0" aria-hidden="true" />
+            <span className="flex-1 min-w-0 truncate">
+              {[
+                onlineError,
+                failedIds.length > 0
+                  ? `${failedIds.length} ${failedIds.length === 1 ? 'preview' : 'previews'} didn't load.`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(' ')}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                if (refreshFailed) {
+                  retryPreviews(failedIds);
+                  void handleRefreshPhotos();
+                } else {
+                  retryEverything();
+                }
+              }}
+              className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 min-h-[26px] rounded-xs bg-pea-hover hover:bg-pea-active text-pea-bright font-medium cursor-pointer touch-manipulation"
+            >
+              <RotateCw size={11} aria-hidden="true" />
+              <span>Retry</span>
+            </button>
+          </div>
+        )}
+
         {/* Photo Grid View */}
         <div ref={scrollRef} className="p-3 sm:p-4 overflow-y-auto flex-1 custom-scrollbar min-h-[300px]">
           {displayedPhotos.length === 0 ? (
@@ -635,57 +771,15 @@ export const StockPhotosModal: React.FC = () => {
                     key={photo.id}
                     className="group relative flex flex-col min-w-0"
                   >
-                    {/* Thumbnail Image Container */}
-                    <div className="relative aspect-3/2 w-full rounded-md bg-pea-dark overflow-hidden flex items-center justify-center animate-pulse">
-                      {failedImages[photo.id] ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-pea-darkest text-pea-text/80 select-none gap-1">
-                          <div className="w-8 h-8 rounded-full bg-pea-darker border border-pea-border flex items-center justify-center text-pea-accent">
-                            <ImageIcon size={15} />
-                          </div>
-                          <span className="text-ui-xs text-pea-bright font-medium line-clamp-1 px-1">{photo.title}</span>
-                          <span className="text-ui-xs text-pea-muted">Preview unavailable</span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setFailedImages((prev) => {
-                                const next = { ...prev };
-                                delete next[photo.id];
-                                return next;
-                              })
-                            }
-                            className="mt-0.5 px-2 py-0.5 rounded-xs bg-pea-hover hover:bg-pea-active text-ui-xs text-pea-bright cursor-pointer"
-                          >
-                            Retry
-                          </button>
-                        </div>
-                      ) : (
-                        <img
-                          src={photo.thumbUrl}
-                          alt={photo.title}
-                          decoding="async"
-                          onError={(e) => {
-                            const target = e.currentTarget;
-                            if (target.src !== toAbsoluteUrl(photo.fullUrl) && !photo.fullUrl.includes('wikimedia.org')) {
-                              target.src = photo.fullUrl;
-                            } else {
-                              setFailedImages((prev) => ({ ...prev, [photo.id]: true }));
-                            }
-                          }}
-                          ref={(el) => {
-                            if (el?.complete && el.naturalWidth > 0) {
-                              el.classList.remove('opacity-0');
-                              el.parentElement?.classList.remove('animate-pulse');
-                            }
-                          }}
-                          onLoad={(e) => {
-                            e.currentTarget.classList.remove('opacity-0');
-                            e.currentTarget.parentElement?.classList.remove('animate-pulse');
-                          }}
-                          loading="lazy"
-                          className="w-full h-full object-cover opacity-0 transition-opacity duration-300"
-                        />
-                      )}
-
+                    {/* Preview, which retries by itself before offering Retry */}
+                    <StockThumb
+                      key={`${photo.id}:${retryRounds[photo.id] ?? 0}`}
+                      photo={photo}
+                      round={retryRounds[photo.id] ?? 0}
+                      onLoaded={markLoaded}
+                      onFailed={markFailed}
+                      onRetry={(id) => retryPreviews([id])}
+                    >
                       {/* Loading Spinner Overlay */}
                       {isLoading && (
                         <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center text-white space-y-1.5 z-10">
@@ -713,7 +807,7 @@ export const StockPhotosModal: React.FC = () => {
                           <span>Insert as layer</span>
                         </button>
                       </div>
-                    </div>
+                    </StockThumb>
 
                     {/* Meta info & attribution */}
                     {(() => {
