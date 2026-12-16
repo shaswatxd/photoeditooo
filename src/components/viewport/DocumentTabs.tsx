@@ -1,7 +1,30 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { X, Plus, Home } from 'lucide-react';
+
+/** Room left beside a tab scrolled into view, so its neighbours still peek out. */
+const TAB_SCROLL_MARGIN = 24;
+
+/** Scrolls the strip sideways, and only the strip, until `tab` is fully visible. */
+export function scrollTabIntoView(strip: HTMLElement, tab: HTMLElement): void {
+  const stripBox = strip.getBoundingClientRect();
+  const tabBox = tab.getBoundingClientRect();
+  let delta = 0;
+  if (tabBox.left < stripBox.left) delta = tabBox.left - stripBox.left - TAB_SCROLL_MARGIN;
+  else if (tabBox.right > stripBox.right) delta = tabBox.right - stripBox.right + TAB_SCROLL_MARGIN;
+  if (delta === 0) return;
+  const reduceMotion =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const left = strip.scrollLeft + delta;
+  if (typeof strip.scrollTo === 'function') {
+    strip.scrollTo({ left, behavior: reduceMotion ? 'auto' : 'smooth' });
+  } else {
+    strip.scrollLeft = left;
+  }
+}
 
 export const DocumentTabs: React.FC = () => {
   const {
@@ -30,6 +53,18 @@ export const DocumentTabs: React.FC = () => {
         ]
       : [];
 
+  const stripRef = useRef<HTMLElement>(null);
+  const tabRefs = useRef(new Map<string, HTMLDivElement>());
+  const activeTabId = isWelcomeScreen ? null : activeDoc.id;
+  const tabCount = openTabs.length;
+
+  // A tab opened or switched to off the edge of a crowded strip comes into view.
+  useEffect(() => {
+    const strip = stripRef.current;
+    const tab = activeTabId ? tabRefs.current.get(activeTabId) : undefined;
+    if (strip && tab) scrollTabIntoView(strip, tab);
+  }, [activeTabId, tabCount]);
+
   const handleTabClick = (id: string) => {
     switchDocument(id);
   };
@@ -50,6 +85,7 @@ export const DocumentTabs: React.FC = () => {
 
   return (
     <nav
+      ref={stripRef}
       aria-label="Open documents"
       className="h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 select-none overflow-x-auto scrollbar-none text-xs space-x-1 shrink-0 touch-manipulation"
       style={{ WebkitOverflowScrolling: 'touch' }}
@@ -77,6 +113,10 @@ export const DocumentTabs: React.FC = () => {
         return (
           <div
             key={tab.id}
+            ref={(el) => {
+              if (el) tabRefs.current.set(tab.id, el);
+              else tabRefs.current.delete(tab.id);
+            }}
             role="tab"
             aria-selected={isActive}
             tabIndex={0}
@@ -89,7 +129,7 @@ export const DocumentTabs: React.FC = () => {
               }
             }}
             title={`${tab.name}${tabIsDirty ? ' (unsaved changes)' : ''} - Middle-click to close`}
-            className={`group flex items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 border-r border-l border-pea-border font-medium rounded-t-xs cursor-pointer transition-colors min-h-[32px] sm:min-h-[24px] touch-manipulation ${
+            className={`group flex shrink-0 items-center space-x-1.5 px-2.5 py-1.5 sm:py-1 border-r border-l border-pea-border font-medium rounded-t-xs cursor-pointer transition-colors min-h-[32px] sm:min-h-[24px] touch-manipulation ${
               isActive
                 ? 'bg-pea-darker border-t-2 border-t-pea-accent text-pea-bright shadow-2xs'
                 : 'bg-pea-darkest/70 text-pea-text hover:text-pea-bright hover:bg-pea-darker/50'

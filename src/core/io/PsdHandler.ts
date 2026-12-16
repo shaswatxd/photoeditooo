@@ -1,10 +1,11 @@
 import { writePsd, Psd, Layer as AgPsdLayer, BlendMode as AgBlendMode, initializeCanvas } from 'ag-psd';
 import { Layer } from '../Layer';
-import { BlendMode } from '../../types/editor';
+import { BlendMode, LayerStyles } from '../../types/editor';
 import { clampDimensions, sanitizeFilename, createCanvas, MAX_PSD_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { toPsdAdjustment, fromPsdAdjustment } from './psdAdjustments';
 import { textDataFromPsd, measureTextBlock } from './psdText';
 import { toPsdEffects, toPsdText, isPlainText, textStylesAsEffects } from './psdExportMeta';
+import { fromPsdEffects } from './psdImportEffects';
 import { psdWorkerRunner } from '../workers/PsdWorkerRunner';
 
 function putImageDataOntoContext(
@@ -175,6 +176,27 @@ function applyPsdMask(layer: Layer, child: AgPsdLayer, warnings: string[], name:
   }
 }
 
+/** Live Photoshop effects become editor layer styles; anything else is named in a warning. */
+function importLayerEffects(
+  child: AgPsdLayer,
+  name: string,
+  warnings: string[],
+  globalAngle: number | undefined
+): LayerStyles | undefined {
+  if (!child.effects) return undefined;
+  const { styles, unsupported, approximated } = fromPsdEffects(child.effects, {
+    globalAngle,
+    toBlendMode: psdToCanvasBlendMode,
+  });
+  if (unsupported.length > 0) {
+    warnings.push(`Layer effects on "${name}" not supported here and skipped: ${unsupported.join(', ')}.`);
+  }
+  if (approximated.length > 0) {
+    warnings.push(`Layer effects on "${name}" imported approximately: ${approximated.join(', ')}.`);
+  }
+  return Object.keys(styles).length > 0 ? styles : undefined;
+}
+
 /**
  * Recursively converts a PSD layer tree into editor layers, preserving groups,
  * layer masks and clipping masks instead of flattening them.
@@ -185,7 +207,8 @@ function extractLayersRecursive(
   docH: number,
   parentGroupId: string | null,
   warnings: string[],
-  depth = 0
+  depth = 0,
+  globalAngle?: number
 ): Layer[] {
   const result: Layer[] = [];
 
@@ -258,7 +281,8 @@ function extractLayersRecursive(
         docH,
         group.id,
         warnings,
-        depth + 1
+        depth + 1,
+        globalAngle
       );
       result.push(...nested);
       continue;
@@ -269,6 +293,7 @@ function extractLayersRecursive(
     const rawH =
       child.bottom !== undefined && child.top !== undefined ? child.bottom - child.top : docH;
     const { width: layerWidth, height: layerHeight } = clampDimensions(rawW, rawH);
+    const styles = importLayerEffects(child, name, warnings, globalAngle);
 
     // A text layer stays text: the content, font, size, colour and alignment are
     // all present in the PSD, so flattening it to pixels throws away the most
@@ -295,6 +320,7 @@ function extractLayersRecursive(
           ),
           type: 'text',
           textData: converted.data,
+          styles,
           visible: !child.hidden,
           opacity:
             typeof child.opacity === 'number' && Number.isFinite(child.opacity)
@@ -334,16 +360,13 @@ function extractLayersRecursive(
       blendMode: psdToCanvasBlendMode(child.blendMode),
       groupId: parentGroupId,
       clippingMask: Boolean(child.clipping),
+      styles,
     });
 
     if (child.text) {
       warnings.push(
         `Text layer "${name}" had no readable text and was imported as pixels.`
       );
-    }
-
-    if (child.effects) {
-      warnings.push(`Layer effects on "${name}" are not imported; the raster pixels are used as-is.`);
     }
 
     if (child.canvas) {
@@ -422,7 +445,8 @@ export class PsdHandler {
     let layers: Layer[] = [];
 
     if (psd.children && psd.children.length > 0) {
-      layers = extractLayersRecursive(psd.children, width, height, null, warnings);
+      const globalAngle = psd.imageResources?.globalAngle;
+      layers = extractLayersRecursive(psd.children, width, height, null, warnings, 0, globalAngle);
     } else if (psd.canvas || psd.imageData) {
       // Single flattened composite layer fallback
       const layer = new Layer({

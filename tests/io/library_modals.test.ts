@@ -71,4 +71,14 @@ describe('library modal fixes', () => {
     expect(layerNameFromUrl('https://example.com/a/My%20Cat.jpg?w=1')).toBe('My Cat');
     expect(layerNameFromUrl('data:image/png;base64,AAAA')).toBe('Image from URL');
   });
+
+  it('skips sizes, ids and generic parts when naming a URL layer', () => {
+    expect(layerNameFromUrl('https://picsum.photos/id/1015/800/600')).toBe('Image from picsum.photos');
+    expect(layerNameFromUrl('https://www.example.com/sunset-beach/1920x1080/download')).toBe('sunset-beach');
+    expect(
+      layerNameFromUrl('https://images.unsplash.com/photo-1501785888041-af3ef285b470?w=1200')
+    ).toBe('Image from images.unsplash.com');
+    expect(layerNameFromUrl('https://cdn.example.org/u/IMG_2041.JPG')).toBe('Image from cdn.example.org');
+    expect(layerNameFromUrl('https://example.com/%E0%A4%A')).toBe('Image from example.com');
+  });
 });

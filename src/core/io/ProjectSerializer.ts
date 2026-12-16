@@ -1,3 +1,5 @@
+import { SHAPE_KINDS, isCustomShapeId } from '../shapeGeometry';
+import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import { Layer } from '../Layer';
 import { BlendMode, LayerType, TextData, LayerStyles, LayerColorLabel, AdjustmentData, ShapeData } from '../../types/editor';
 import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
@@ -232,7 +234,8 @@ export class ProjectSerializer {
   private static sanitizeShapeData(value: unknown): ShapeData | undefined {
     if (!value || typeof value !== 'object') return undefined;
     const raw = value as Record<string, unknown>;
-    if (raw.kind !== 'rect' && raw.kind !== 'ellipse') return undefined;
+    const kind = SHAPE_KINDS.find((k) => k === raw.kind);
+    if (!kind) return undefined;
 
     const clampColor = (v: unknown, fallback: string) =>
       typeof v === 'string' && (v === 'transparent' || /^#[0-9a-fA-F]{3,8}$/.test(v))
@@ -248,13 +251,18 @@ export class ProjectSerializer {
         ? Math.max(0, Math.min(2000, raw.cornerRadius))
         : 0;
 
-    return {
-      kind: raw.kind,
-      fill: clampColor(raw.fill, '#3b82f6'),
-      stroke: clampColor(raw.stroke, 'transparent'),
+    const data: ShapeData = {
+      kind,
+      fill: clampColor(raw.fill, kind === 'line' ? 'transparent' : '#3b82f6'),
+      stroke: clampColor(raw.stroke, kind === 'line' ? '#000000' : 'transparent'),
       strokeWidth,
       cornerRadius,
     };
+    if (kind === 'custom') {
+      data.customShapeId = isCustomShapeId(raw.customShapeId) ? raw.customShapeId : CUSTOM_SHAPES[0].id;
+    }
+    if (kind === 'line') data.lineDirection = raw.lineDirection === 'up' ? 'up' : 'down';
+    return data;
   }
 
   /** Encodes a canvas as a data URL, returning undefined in headless environments. */

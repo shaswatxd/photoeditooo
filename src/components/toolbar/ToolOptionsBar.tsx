@@ -1363,7 +1363,10 @@ export const ToolOptionsBar: React.FC = () => {
               />
             </label>
 
-            {(activeTool === 'shape-rect' || activeTool === 'shape-ellipse') && (
+            {(activeTool === 'shape-rect' ||
+              activeTool === 'shape-ellipse' ||
+              activeTool === 'shape-line' ||
+              activeTool === 'shape-custom') && (
               <label className="flex items-center space-x-1.5 cursor-pointer">
                 <input
                   type="checkbox"

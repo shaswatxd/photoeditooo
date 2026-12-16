@@ -1633,17 +1633,34 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           ? `Custom Shape (${store.toolOptions.customShapeId || 'Shape'})`
           : 'Rectangle';
 
-      // Rectangles and ellipses can be created as editable vector layers.
-      const canCreateVector =
-        store.toolOptions.vectorShapes !== false &&
-        (shapeType === 'rect' || shapeType === 'ellipse') &&
+      // Every shape can be created as an editable vector layer; painting
+      // pixels onto the active layer is the opt-out.
+      const wantsVector = store.toolOptions.vectorShapes !== false;
+      const lineVector =
+        wantsVector &&
+        shapeType === 'line' &&
+        !!startPoint &&
+        Math.hypot(docPos.x - startPoint.x, docPos.y - startPoint.y) >= 2;
+      const boxVector =
+        wantsVector &&
+        shapeType !== 'line' &&
         !!dragSelectionRect &&
         Math.abs(dragSelectionRect.width) >= 2 &&
         Math.abs(dragSelectionRect.height) >= 2;
 
-      if (canCreateVector && dragSelectionRect) {
+      if (lineVector && startPoint) {
         store.addShapeLayer({
-          kind: shapeType === 'ellipse' ? 'ellipse' : 'rect',
+          kind: 'line',
+          x: startPoint.x,
+          y: startPoint.y,
+          width: docPos.x - startPoint.x,
+          height: docPos.y - startPoint.y,
+          stroke: store.toolOptions.shapeStrokeColor,
+          strokeWidth: Math.max(1, store.toolOptions.shapeStrokeWidth),
+        });
+      } else if (boxVector && dragSelectionRect) {
+        store.addShapeLayer({
+          kind: shapeType,
           x: dragSelectionRect.x,
           y: dragSelectionRect.y,
           width: dragSelectionRect.width,
@@ -1652,6 +1669,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           stroke: store.toolOptions.shapeStrokeColor,
           strokeWidth: store.toolOptions.shapeStrokeWidth,
           cornerRadius: shapeType === 'rect' ? store.toolOptions.shapeCornerRadius ?? 0 : 0,
+          customShapeId: shapeType === 'custom' ? store.toolOptions.customShapeId : undefined,
         });
       } else {
         if (shapeType === 'line' && startPoint) {

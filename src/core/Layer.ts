@@ -2,6 +2,7 @@ import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, Tex
 import { layoutCurvedText, layoutWarpedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 import { applyFilterToPixels, type FilterId } from './workers/filterJob';
+import { lineEndpoints, lineLayerBox, linePadding, shapeHasFill, traceShapePath } from './shapeGeometry';
 
 const WRITE_EPOCH = Symbol('photoeditooo.writeEpoch');
 type TrackedContext = CanvasRenderingContext2D & { [WRITE_EPOCH]?: number };
@@ -809,8 +810,28 @@ export class Layer {
    */
   public setShapeData(patch: Partial<ShapeData>): void {
     if (!this.shapeData) return;
-    this.shapeData = { ...this.shapeData, ...patch };
+    const previous = this.shapeData;
+    this.shapeData = { ...previous, ...patch };
     this.type = 'shape';
+    if (
+      this.shapeData.kind === 'line' &&
+      previous.kind === 'line' &&
+      linePadding(this.shapeData.strokeWidth) !== linePadding(previous.strokeWidth)
+    ) {
+      // Keep the line's end points where they are and grow or shrink the box
+      // around them, so a thicker stroke never gets its caps clipped.
+      const ends = lineEndpoints(previous, this.width, this.height);
+      const box = lineLayerBox(
+        this.x + ends.x1,
+        this.y + ends.y1,
+        this.x + ends.x2,
+        this.y + ends.y2,
+        this.shapeData.strokeWidth
+      );
+      this.x = box.x;
+      this.y = box.y;
+      this.resize(box.width, box.height);
+    }
     this.renderShapeLayer();
   }
 
@@ -822,47 +843,27 @@ export class Layer {
   public renderShapeLayer(): void {
     if (this.type !== 'shape' || !this.shapeData) return;
     const ctx = this.ctx;
-    const { kind, fill, stroke, strokeWidth, cornerRadius } = this.shapeData;
+    const { kind, fill, stroke, strokeWidth } = this.shapeData;
 
     ctx.clearRect(0, 0, this.width, this.height);
 
-    const inset = Math.max(0, (strokeWidth || 0) / 2);
-    const x = inset;
-    const y = inset;
-    const w = this.width - inset * 2;
-    const h = this.height - inset * 2;
-    if (w <= 0 || h <= 0) return;
-
     ctx.save();
     ctx.beginPath();
-
-    if (kind === 'ellipse') {
-      ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-    } else {
-      const radius = Math.max(0, Math.min(cornerRadius ?? 0, Math.min(w, h) / 2));
-      if (radius > 0) {
-        ctx.moveTo(x + radius, y);
-        ctx.lineTo(x + w - radius, y);
-        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-        ctx.lineTo(x + w, y + h - radius);
-        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-        ctx.lineTo(x + radius, y + h);
-        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-        ctx.lineTo(x, y + radius);
-        ctx.quadraticCurveTo(x, y, x + radius, y);
-        ctx.closePath();
-      } else {
-        ctx.rect(x, y, w, h);
-      }
+    if (!traceShapePath(ctx, this.shapeData, this.width, this.height)) {
+      ctx.restore();
+      this.invalidateRenderCache();
+      return;
     }
 
-    if (fill && fill !== 'transparent') {
+    if (shapeHasFill(kind) && fill && fill !== 'transparent') {
       ctx.fillStyle = fill;
       ctx.fill();
     }
     if (strokeWidth > 0 && stroke && stroke !== 'transparent') {
       ctx.strokeStyle = stroke;
       ctx.lineWidth = strokeWidth;
+      if (kind === 'line') ctx.lineCap = 'round';
+      if (kind === 'line' || kind === 'custom') ctx.lineJoin = 'round';
       ctx.stroke();
     }
 

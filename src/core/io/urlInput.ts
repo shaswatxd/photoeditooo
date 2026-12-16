@@ -330,15 +330,45 @@ export function extractKeywordsFromUrl(urlStr: string): string {
   return '';
 }
 
-/** A readable layer name from the file part of a URL. */
+/** Path parts that say how an image is served rather than what it shows. */
+const GENERIC_URL_PARTS = new Set([
+  'download', 'downloads', 'raw', 'image', 'images', 'img', 'photo', 'photos', 'media', 'file',
+  'files', 'original', 'originals', 'full', 'large', 'medium', 'small', 'thumb', 'thumbnail',
+  'id', 'seed', 'upload', 'uploads', 'static', 'assets', 'content', 'public', 'blob', 'view',
+]);
+
+/** True for a path part that names something: it has a real word, not just sizes, ids or hashes. */
+function isMeaningfulUrlPart(part: string): boolean {
+  return part
+    .split(/[\s_\-.+:,]+/)
+    .some((word) => /^[a-z]{2,}$/i.test(word) && !GENERIC_URL_PARTS.has(word.toLowerCase()));
+}
+
+/**
+ * A readable layer name for an image URL: the last path part that names
+ * something ("My Cat" for /a/My%20Cat.jpg), or the site it came from when
+ * every part is a number or an id (picsum.photos/id/1015/800/600).
+ */
 export function layerNameFromUrl(urlStr: string): string {
   const fallback = 'Image from URL';
   try {
     const url = new URL(urlStr);
     if (!/^https?:$/.test(url.protocol)) return fallback;
-    const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
-    const name = decodeURIComponent(last).replace(/\.[a-z0-9]{2,5}$/i, '').trim();
-    return name.slice(0, 60) || fallback;
+    const parts = url.pathname
+      .split('/')
+      .filter(Boolean)
+      .map((part) => {
+        try {
+          return decodeURIComponent(part);
+        } catch {
+          return part;
+        }
+      })
+      .map((part) => part.replace(/\.[a-z0-9]{2,5}$/i, '').trim());
+    const named = [...parts].reverse().find(isMeaningfulUrlPart);
+    if (named) return named.slice(0, 60);
+    const host = url.hostname.replace(/^www\./i, '');
+    return host ? `Image from ${host}`.slice(0, 60) : fallback;
   } catch {
     return fallback;
   }

@@ -5,6 +5,8 @@ import { Compositor } from '../core/Compositor';
 import { HistoryManager, HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
 import { growMask, strokeMask } from '../core/removalMask';
+import { lineLayerBox, shapeBaseName } from '../core/shapeGeometry';
+import { getCustomShape } from '../utils/customShapes';
 import { ToolType, BlendMode, ToolOptions, DocumentState, Point, Rect, ContextMenuState, TransformState, TransformTarget, TransformMode, Guide, SmartGuide, LayerStyles, DiscardConfirmationState, PromptModalState, VectorPath, PathAnchor, LayerColorLabel, AdjustmentData, TextData, ShapeData, ShapeKind, SmartFilter, DocumentSession } from '../types/editor';
 import { applyPerspectiveToLayer, perspectiveBlocker } from '../core/transform/perspectiveLayer';
 import { applyWarpGridToLayer } from '../core/transform/warpLayer';
@@ -35,6 +37,17 @@ import {
   DEFAULT_TRANSFORM_STATE,
 } from './slices/defaults';
 import { createViewUiSlice } from './slices/viewUiSlice';
+
+/**
+ * A flip or a quarter turn moves a line shape onto the box's other diagonal.
+ * Its data has to follow, or the next edit would redraw it the old way round.
+ */
+function keepLineDiagonalInStep(layer: Layer, turns: number): void {
+  const data = layer.shapeData;
+  if (layer.type !== 'shape' || data?.kind !== 'line' || turns % 2 === 0) return;
+  layer.shapeData = { ...data, lineDirection: data.lineDirection === 'up' ? 'down' : 'up' };
+}
+
 
 let documentSequence = 0;
 /** Unique even when two documents are created in the same millisecond. */
@@ -229,6 +242,8 @@ export interface EditorStore {
     stroke?: string;
     strokeWidth?: number;
     cornerRadius?: number;
+    /** Custom shapes only: which preset outline to draw. */
+    customShapeId?: string;
   }) => Layer | null;
   updateShapeLayer: (layerId: string, patch: Partial<ShapeData>) => void;
   commitShapeLayer: (layerId: string, label?: string) => void;
@@ -2250,6 +2265,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (!layer || layer.locked || layer.lockPixels) return;
 
       flipLayerPixels(layer, direction);
+      keepLineDiagonalInStep(layer, 1);
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Flip ${direction === 'horizontal' ? 'horizontal' : 'vertical'} (${layer.name})`);
@@ -2263,6 +2279,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       // Counter-clockwise is three clockwise quarter turns; the mask turns too.
       for (let i = 0; i < (clockwise ? 1 : 3); i++) rotateLayerPixelsCW(layer);
+      keepLineDiagonalInStep(layer, clockwise ? 1 : 3);
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Rotate 90° ${clockwise ? 'clockwise' : 'counterclockwise'} (${layer.name})`);
@@ -3503,28 +3520,44 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     addShapeLayer: (params) => {
       const state = get();
-      const w = Math.max(1, Math.round(Math.abs(params.width)));
-      const h = Math.max(1, Math.round(Math.abs(params.height)));
-      const x = Math.round(params.width < 0 ? params.x + params.width : params.x);
-      const y = Math.round(params.height < 0 ? params.y + params.height : params.y);
+      const strokeWidth = Math.max(0, params.strokeWidth ?? 0);
+      // A line is the drag vector itself: x/y is where it started and
+      // width/height how far it went, so the box is padded around both ends.
+      const box =
+        params.kind === 'line'
+          ? lineLayerBox(params.x, params.y, params.x + params.width, params.y + params.height, strokeWidth)
+          : {
+              x: Math.round(params.width < 0 ? params.x + params.width : params.x),
+              y: Math.round(params.height < 0 ? params.y + params.height : params.y),
+              width: Math.max(1, Math.round(Math.abs(params.width))),
+              height: Math.max(1, Math.round(Math.abs(params.height))),
+              lineDirection: undefined,
+            };
 
-      const baseName = params.kind === 'ellipse' ? 'Ellipse' : 'Rectangle';
+      const customShapeId =
+        params.kind === 'custom' ? getCustomShape(params.customShapeId).id : undefined;
+      const baseName = shapeBaseName(params.kind, customShapeId);
       const count =
         state.layers.filter((l) => l.type === 'shape' && l.name.startsWith(baseName)).length + 1;
 
       const layer = new Layer({
         name: `${baseName} ${count}`,
-        width: w,
-        height: h,
-        x,
-        y,
+        width: box.width,
+        height: box.height,
+        x: box.x,
+        y: box.y,
         type: 'shape',
         shapeData: {
           kind: params.kind,
-          fill: params.fill ?? state.foregroundColor,
-          stroke: params.stroke ?? 'transparent',
-          strokeWidth: Math.max(0, params.strokeWidth ?? 0),
+          fill: params.kind === 'line' ? 'transparent' : params.fill ?? state.foregroundColor,
+          stroke:
+            params.kind === 'line'
+              ? params.stroke ?? state.foregroundColor
+              : params.stroke ?? 'transparent',
+          strokeWidth: params.kind === 'line' ? Math.max(1, strokeWidth) : strokeWidth,
           cornerRadius: Math.max(0, params.cornerRadius ?? 0),
+          ...(customShapeId ? { customShapeId } : {}),
+          ...(box.lineDirection ? { lineDirection: box.lineDirection } : {}),
         },
       });
 
