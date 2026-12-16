@@ -6,7 +6,7 @@ import { createCanvas } from './canvasHelper';
  * A small preview of the whole document as a data URL (WebP where the browser can write
  * it, PNG otherwise). Used for the recent files list on the Start screen.
  */
-export function makeThumbnail(layers: Layer[], width: number, height: number, max = 320): string {
+export function makeThumbnail(layers: Layer[], width: number, height: number, max = 480): string {
   const scale = Math.min(1, max / Math.max(width, height));
   const w = Math.max(1, Math.round(width * scale));
   const h = Math.max(1, Math.round(height * scale));

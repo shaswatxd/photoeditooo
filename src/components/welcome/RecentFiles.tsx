@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ImageOff, X } from 'lucide-react';
+import { History, ImageOff, X } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { recentProjects, RECENT_CHANGED_EVENT, type RecentSummary } from '../../core/io/recentProjects';
@@ -104,30 +104,62 @@ export const RecentFiles: React.FC = () => {
         )}
       </div>
 
-      {items.length > 0 && (
-        <ul className="m-0 p-0 list-none grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
-          {items.map((item) => (
-            <li key={item.id} className="group/recent relative">
+      {items.length === 0 ? (
+        <div className="flex items-center gap-3 rounded-md border border-dashed border-pea-active px-4 py-5 text-sm text-pea-muted">
+          <History size={20} className="flex-none text-pea-text" aria-hidden="true" />
+          <span>Projects you edit while autosave is on will show up here.</span>
+        </div>
+      ) : (
+        <ul className="m-0 p-0 list-none grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 sm:gap-4">
+          {items.map((item, i) => (
+            <li
+              key={item.id}
+              className="group/recent card-lift animate-welcome-in relative rounded-md"
+              style={{ animationDelay: `${180 + Math.min(i, 8) * 40}ms`, animationDuration: '450ms', animationFillMode: 'backwards' }}
+            >
               <button
                 type="button"
                 onClick={() => void open(item)}
                 disabled={opening !== null}
                 aria-label={`Open ${item.name}, edited ${timeAgo(item.savedAt)}`}
-                className="w-full text-left rounded-sm border border-pea-border bg-pea-dark overflow-hidden transition-[border-color,background-color,transform] duration-150 hover:border-pea-active hover:bg-pea-panel active:scale-[0.985] cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                className="w-full text-left rounded-md border border-pea-border bg-pea-dark overflow-hidden transition-[border-color,background-color,transform] duration-150 hover:border-pea-active hover:bg-pea-panel active:scale-[0.985] cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none"
               >
-                <span className="block aspect-4/3 bg-pea-darkest border-b border-pea-border overflow-hidden">
+                <span className="relative block aspect-4/3 bg-checker border-b border-pea-border overflow-hidden">
                   {item.thumbnail ? (
-                    <img src={item.thumbnail} alt="" className="w-full h-full object-contain" draggable={false} />
+                    <img
+                      src={item.thumbnail}
+                      alt=""
+                      decoding="async"
+                      loading="lazy"
+                      draggable={false}
+                      className="motion-zoom animate-thumb-in w-full h-full object-contain p-1.5 drop-shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-transform duration-300 ease-out group-hover/recent:scale-[1.04]"
+                    />
                   ) : (
-                    <span className="w-full h-full flex items-center justify-center text-pea-muted">
+                    <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-pea-darkest text-pea-muted">
                       <ImageOff size={22} aria-hidden="true" />
+                      <span className="text-ui-xs">No preview</span>
                     </span>
+                  )}
+                  {opening === item.id && (
+                    <span aria-hidden="true" className="skeleton-shimmer bg-black/30" />
                   )}
                 </span>
                 <span className="block px-3 py-2.5">
-                  <span className="block text-sm font-medium text-pea-bright truncate">{item.name}</span>
-                  <span className="block text-[13px] text-pea-muted tabular-nums">
-                    {opening === item.id ? 'Opening…' : `${timeAgo(item.savedAt)} · ${item.width} × ${item.height}`}
+                  <span className="block text-sm font-medium text-pea-bright truncate" title={item.name}>
+                    {item.name}
+                  </span>
+                  <span className="flex items-center gap-1.5 text-[13px] text-pea-muted tabular-nums">
+                    {opening === item.id ? (
+                      'Opening…'
+                    ) : (
+                      <>
+                        <span className="truncate">{timeAgo(item.savedAt)}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="flex-none">
+                          {item.width} × {item.height}
+                        </span>
+                      </>
+                    )}
                   </span>
                 </span>
               </button>
@@ -136,9 +168,9 @@ export const RecentFiles: React.FC = () => {
                 onClick={() => void recentProjects.remove(item.id)}
                 title="Remove from this list"
                 aria-label={`Remove ${item.name} from recent`}
-                className="absolute top-1.5 right-1.5 w-7 h-7 flex items-center justify-center rounded-xs bg-black/60 text-white opacity-0 group-hover/recent:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
+                className="absolute top-1.5 right-1.5 w-8 h-8 flex items-center justify-center rounded-sm bg-black/65 text-white backdrop-blur-sm opacity-100 [@media(hover:hover)]:opacity-0 group-hover/recent:opacity-100 group-focus-within/recent:opacity-100 focus-visible:opacity-100 hover:bg-pea-danger transition-[opacity,background-color] duration-150 cursor-pointer"
               >
-                <X size={14} />
+                <X size={15} />
               </button>
             </li>
           ))}
