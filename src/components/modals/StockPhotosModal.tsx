@@ -54,6 +54,10 @@ export function getPhotoAttribution(photo: Pick<StockPhoto, 'thumbUrl' | 'fullUr
   if (url.includes('/stock/')) {
     return { source: photo.source ?? 'Local / PhotoEditooo Starter Pack', license: photo.license ?? 'CC0 / Public Domain' };
   }
+  if (url.includes('picsum.photos')) {
+    // Lorem Picsum serves photos from Unsplash, under the Unsplash License.
+    return { source: photo.source ?? 'Unsplash via Lorem Picsum', license: photo.license ?? 'Unsplash License' };
+  }
   if (url.includes('unsplash.com')) {
     return { source: photo.source ?? 'Unsplash', license: photo.license ?? 'Unsplash License' };
   }
@@ -195,8 +199,10 @@ async function fetchPicsumBatch(page: number, limit = 20): Promise<StockPhoto[]>
   if (!Array.isArray(rows)) return [];
   return rows.map((row) => ({
     id: `picsum-${row.id}`,
-    title: `Editorial Photo #${row.id}`,
-    author: row.author || 'Picsum Photographer',
+    title: `Unsplash photo #${row.id}`,
+    author: row.author || 'Unsplash photographer',
+    source: 'Unsplash via Lorem Picsum',
+    license: 'Unsplash License',
     category: 'All',
     thumbUrl: `https://picsum.photos/id/${row.id}/480/340`,
     fullUrl: `https://picsum.photos/id/${row.id}/1920/1280`,

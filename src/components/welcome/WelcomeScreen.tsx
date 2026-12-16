@@ -426,23 +426,27 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                           alt=""
                           decoding="async"
                           draggable={false}
-                          className="motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover/sample:scale-[1.05]"
+                          className={`motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover/sample:scale-[1.05] ${
+                            sample.height > sample.width * (2 / 3) ? 'object-top' : 'object-center'
+                          }`}
                         />
                       ) : (
                         <span aria-hidden="true" className="skeleton-shimmer" />
                       )}
                       {opening && <span aria-hidden="true" className="skeleton-shimmer" />}
-                      <span className="absolute left-2 top-2 rounded-xs bg-black/60 px-1.5 py-0.5 text-ui-xs font-medium text-white tabular-nums backdrop-blur-xs">
-                        {sample.layerCount} layers
-                      </span>
                       <span
                         aria-hidden="true"
                         className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/sample:ring-2 group-hover/sample:ring-pea-accent group-focus-visible/sample:ring-2 group-focus-visible/sample:ring-pea-accent"
                       />
                     </span>
                     <span className="flex flex-col gap-0.5 min-w-0">
-                      <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/sample:text-white">
-                        {opening ? `Opening ${sample.name}…` : sample.name}
+                      <span className="flex items-baseline justify-between gap-2 min-w-0">
+                        <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/sample:text-white">
+                          {opening ? `Opening ${sample.name}…` : sample.name}
+                        </span>
+                        <span className="shrink-0 rounded-xs bg-pea-darkest px-1.5 py-0.5 text-ui-xs font-medium text-pea-muted tabular-nums ring-1 ring-inset ring-pea-border">
+                          {sample.layerCount} layers
+                        </span>
                       </span>
                       <span className="text-ui-xs text-pea-muted truncate" title={sample.features}>
                         {sample.features}
