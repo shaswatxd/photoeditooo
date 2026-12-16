@@ -70,6 +70,16 @@ export interface SavedSelection {
   createdAt: number;
 }
 
+/** A ready-made document opened by `loadSampleProject`. */
+export interface SampleDocument {
+  name: string;
+  width: number;
+  height: number;
+  layers: Layer[];
+  /** Defaults to the topmost layer. */
+  activeLayerId?: string;
+}
+
 export interface EditorStore {
   // Document state
   document: DocumentState;
@@ -80,7 +90,11 @@ export interface EditorStore {
   setDirty: (dirty: boolean) => void;
   setWelcomeScreen: (show: boolean) => void;
   closeDocument: () => void;
-  loadSampleProject: () => void;
+  /**
+   * Opens a sample in a new tab. With no argument it opens the built-in drawn poster,
+   * which needs no download; photo samples pass their own layers.
+   */
+  loadSampleProject: (sample?: SampleDocument) => void;
   openDocumentSafe: (params: {
     selection?: Uint8Array | null;
     savedSelections?: Array<{ name: string; mask: Uint8Array; width: number; height: number }>;
@@ -824,27 +838,39 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       get().captureBeforeSnapshot();
     },
 
-    loadSampleProject: () => {
+    loadSampleProject: (sample) => {
       const state = get();
       const currentDocs = syncCurrentSession(state);
       state.resetDocumentState();
 
-      const sampleLayers = createSampleProject();
+      const drawn = !sample;
+      const sampleLayers = sample?.layers ?? createSampleProject();
+      const width = sample?.width ?? 1200;
+      const height = sample?.height ?? 800;
+      const name = sample?.name ?? 'photoeditooo-sample-art';
+      const activeId =
+        sample?.activeLayerId && sampleLayers.some((l) => l.id === sample.activeLayerId)
+          ? sample.activeLayerId
+          : drawn
+            ? sampleLayers[1].id
+            : sampleLayers[sampleLayers.length - 1].id;
+      const zoom = 0.85;
+      const pan = { x: 40, y: 30 };
       const docHistory = new HistoryManager(25);
-      docHistory.pushState('Initial document', sampleLayers, sampleLayers[1].id, 1200, 800);
+      docHistory.pushState('Initial document', sampleLayers, activeId, width, height);
       history = docHistory;
 
       const newId = createDocumentId('doc_sample');
       const newSession: DocumentSession = {
         id: newId,
-        name: 'photoeditooo-sample-art',
-        width: 1200,
-        height: 800,
-        zoom: 0.85,
-        pan: { x: 40, y: 30 },
+        name,
+        width,
+        height,
+        zoom,
+        pan,
         layers: sampleLayers,
-        activeLayerId: sampleLayers[1].id,
-        selectedLayerIds: [sampleLayers[1].id],
+        activeLayerId: activeId,
+        selectedLayerIds: [activeId],
         isDirty: false,
         history: docHistory,
         historyEntries: docHistory.getEntries(),
@@ -858,15 +884,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         document: {
           id: newId,
           name: newSession.name,
-          width: 1200,
-          height: 800,
-          zoom: 0.85,
-          pan: { x: 40, y: 30 },
-          activeLayerId: sampleLayers[1].id,
+          width,
+          height,
+          zoom,
+          pan,
+          activeLayerId: activeId,
         },
         layers: sampleLayers,
-        activeLayerId: sampleLayers[1].id,
-        selectedLayerIds: [sampleLayers[1].id],
+        activeLayerId: activeId,
+        selectedLayerIds: [activeId],
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         hasDocument: true,
@@ -877,6 +903,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         discardConfirmation: null,
       });
       get().captureBeforeSnapshot();
+      // The drawn poster fits the default view; photo samples come in other sizes.
+      if (!drawn) get().fitToScreen();
     },
     documents: [],
     activeDocumentId: null,

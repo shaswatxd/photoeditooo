@@ -1,4 +1,5 @@
 import { Layer } from '../core/Layer';
+import type { TextData } from '../types/editor';
 
 /**
  * Creates a rich, multi-layered realistic sample project for PhotoEditooo:
@@ -191,34 +192,39 @@ export function createSampleProject(): Layer[] {
     hudCtx.setLineDash([]);
   }
 
-  // 5. Typography / Branding Layer
-  const typographyLayer = new Layer({
-    name: 'Headline & Branding',
-    width,
-    height,
-    type: 'raster',
+  // 5. Typography: real text layers, so the words stay editable with the Type tool.
+  const textLayer = (name: string, top: number, boxHeight: number, textData: TextData): Layer => {
+    const layer = new Layer({ name, width, height: boxHeight, type: 'text', textData });
+    layer.y = top;
+    layer.renderTextLayer();
+    return layer;
+  };
+  const headline = textLayer('Headline', 566, 90, {
+    text: 'PHOTOEDITOOO',
+    fontFamily: 'system-ui, -apple-system, sans-serif',
+    fontSize: 68,
+    bold: true,
+    color: '#ffffff',
+    align: 'center',
+    shadowColor: 'rgba(0, 0, 0, 0.8)',
+    shadowBlur: 18,
+    shadowOffsetY: 4,
   });
-  const tCtx = typographyLayer.ctx;
+  const tagline = textLayer('Tagline', 656, 24, {
+    text: 'BROWSER-BASED PHOTO EDITOR',
+    fontFamily: 'system-ui, -apple-system, sans-serif',
+    fontSize: 14,
+    bold: true,
+    color: '#38bdf8',
+    align: 'center',
+  });
+  const features = textLayer('Feature List', 690, 20, {
+    text: 'LAYERS • MASKS • PSD • SVG EXPORT',
+    fontFamily: 'ui-monospace, monospace',
+    fontSize: 11,
+    color: '#94a3b8',
+    align: 'center',
+  });
 
-  // Main Title
-  tCtx.textAlign = 'center';
-  tCtx.font = '900 68px system-ui, -apple-system, sans-serif';
-  tCtx.fillStyle = '#ffffff';
-  tCtx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-  tCtx.shadowBlur = 18;
-  tCtx.shadowOffsetY = 4;
-  tCtx.fillText('PHOTOEDITOOO', 600, 630);
-  tCtx.shadowBlur = 0;
-
-  // Subtitle Pill
-  tCtx.font = '700 14px system-ui, -apple-system, sans-serif';
-  tCtx.fillStyle = '#38bdf8';
-  tCtx.fillText('BROWSER-BASED PHOTO EDITOR', 600, 670);
-
-  // Pro Stamp Badge
-  tCtx.font = '600 11px monospace';
-  tCtx.fillStyle = '#94a3b8';
-  tCtx.fillText('LAYERS • MASKS • PSD • SVG EXPORT', 600, 700);
-
-  return [bgLayer, sunLayer, mountainLayer, hudLayer, typographyLayer];
+  return [bgLayer, sunLayer, mountainLayer, hudLayer, headline, tagline, features];
 }

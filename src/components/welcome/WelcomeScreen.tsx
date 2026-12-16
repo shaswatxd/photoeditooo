@@ -12,6 +12,8 @@ import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { usePwaInstall } from '../../hooks/usePwaInstall';
 import { aspectLabel } from '../../utils/aspectLabel';
+import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
+import { openSampleProject } from './openSample';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -70,7 +72,6 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const {
     openModal,
     initDocument,
-    loadSampleProject,
     isDirty,
     requestDiscardConfirmation,
     hasDocument,
@@ -80,6 +81,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
   const [groupIdx, setGroupIdx] = useState(0);
   const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
+  const [sampleThumbs, setSampleThumbs] = useState<Record<string, string>>({});
+  const [openingSampleId, setOpeningSampleId] = useState<string | null>(null);
   const { canInstall, promptInstall } = usePwaInstall();
 
   useEffect(() => {
@@ -105,15 +108,40 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
     };
   }, []);
 
-  const handleSafeSampleLoad = () => {
+  useEffect(() => {
+    let cancelled = false;
+    for (const sample of SAMPLE_PROJECTS) {
+      void loadTemplateAssets(sample)
+        .catch(() => undefined)
+        .then(() => {
+          if (cancelled) return;
+          const url = renderTemplateThumbnailDataUrl(sample);
+          if (url) setSampleThumbs((prev) => ({ ...prev, [sample.id]: url }));
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSafeSampleLoad = (sample: SampleProject = FEATURED_SAMPLE) => {
+    if (openingSampleId) return;
+    const doLoad = async () => {
+      setOpeningSampleId(sample.id);
+      try {
+        await openSampleProject(sample);
+      } finally {
+        setOpeningSampleId(null);
+      }
+    };
     if (hasDocument && isDirty) {
       requestDiscardConfirmation(
-        () => loadSampleProject(),
-        `"${doc.name}" has unsaved changes. Opening the sample image replaces it.`,
-        'Open sample image'
+        () => void doLoad(),
+        `"${doc.name}" has unsaved changes. Opening "${sample.name}" replaces it.`,
+        'Open sample'
       );
     } else {
-      loadSampleProject();
+      void doLoad();
     }
   };
 
@@ -267,8 +295,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
 
               <button
                 type="button"
-                onClick={handleSafeSampleLoad}
-                title="Try the editor with a ready-made image"
+                onClick={() => handleSafeSampleLoad()}
+                aria-busy={openingSampleId === FEATURED_SAMPLE.id}
+                title="Try the editor with a ready-made layered photo"
                 className={secondaryAction}
               >
                 <LayoutTemplate size={18} className="text-pea-text" aria-hidden="true" />
@@ -358,6 +387,72 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         </div>
 
         <RecentFiles />
+
+        {/* Finished, layered sample projects */}
+        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:140ms]" aria-labelledby="samples-heading">
+          <div className="border-b border-pea-border pb-3.5">
+            <h2 id="samples-heading" className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">
+              Try a sample project
+            </h2>
+            <p className="mt-0.5 text-sm text-pea-muted">
+              Finished edits with real layers. Open one and change anything.
+            </p>
+          </div>
+          <ul className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 gap-y-6 list-none m-0 p-0">
+            {SAMPLE_PROJECTS.map((sample, i) => {
+              const thumbUrl = sampleThumbs[sample.id];
+              const opening = openingSampleId === sample.id;
+              return (
+                <li
+                  key={sample.id}
+                  className="animate-welcome-in min-w-0"
+                  style={{ animationDelay: `${160 + i * 40}ms`, animationFillMode: 'backwards' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleSafeSampleLoad(sample)}
+                    disabled={openingSampleId !== null}
+                    aria-busy={opening || !thumbUrl}
+                    className="group/sample flex w-full flex-col gap-2.5 min-w-0 text-left cursor-pointer disabled:cursor-wait focus-visible:outline-none"
+                  >
+                    <span
+                      className="motion-zoom relative block w-full overflow-hidden rounded-md aspect-3/2 transition-[transform,box-shadow] duration-200 ease-out group-hover/sample:-translate-y-0.5 group-hover/sample:shadow-[0_12px_28px_rgb(0_0_0/0.42)] group-active/sample:scale-[0.985]"
+                      style={{ backgroundColor: sample.tone }}
+                    >
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt=""
+                          decoding="async"
+                          draggable={false}
+                          className="motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover/sample:scale-[1.05]"
+                        />
+                      ) : (
+                        <span aria-hidden="true" className="skeleton-shimmer" />
+                      )}
+                      {opening && <span aria-hidden="true" className="skeleton-shimmer" />}
+                      <span className="absolute left-2 top-2 rounded-xs bg-black/60 px-1.5 py-0.5 text-ui-xs font-medium text-white tabular-nums backdrop-blur-xs">
+                        {sample.layerCount} layers
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/sample:ring-2 group-hover/sample:ring-pea-accent group-focus-visible/sample:ring-2 group-focus-visible/sample:ring-pea-accent"
+                      />
+                    </span>
+                    <span className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/sample:text-white">
+                        {opening ? `Opening ${sample.name}…` : sample.name}
+                      </span>
+                      <span className="text-ui-xs text-pea-muted truncate" title={sample.features}>
+                        {sample.features}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
         {/* Ready-made editable templates */}
         <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:150ms]">
