@@ -570,17 +570,8 @@ export const App: React.FC = () => {
       }
     };
 
-    if (store.hasDocument && store.isDirty) {
-      store.requestDiscardConfirmation(
-        () => {
-          executeLoad();
-        },
-        `Document "${store.document.name}" has unsaved changes. Opening "${file.name}" will replace your current workspace.`,
-        'Open File'
-      );
-    } else {
-      await executeLoad();
-    }
+    // Opens in a new tab; open documents stay as they are.
+    await executeLoad();
   };
 
   const handleOpenUrl = async (url: string) => {
@@ -629,17 +620,8 @@ export const App: React.FC = () => {
       }
     };
 
-    if (store.hasDocument && store.isDirty) {
-      store.requestDiscardConfirmation(
-        () => {
-          void executeOpenUrl();
-        },
-        `Document "${store.document.name}" has unsaved changes. Opening from URL will replace your current workspace.`,
-        'Open image from URL'
-      );
-    } else {
-      await executeOpenUrl();
-    }
+    // Opens in a new tab; open documents stay as they are.
+    await executeOpenUrl();
   };
   openUrlRef.current = handleOpenUrl;
   processFileRef.current = processIncomingFile;

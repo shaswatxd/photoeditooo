@@ -66,16 +66,8 @@ export const RecentFiles: React.FC = () => {
         setOpening(null);
       }
     };
-    const state = useEditorStore.getState();
-    if (state.hasDocument && state.isDirty) {
-      state.requestDiscardConfirmation(
-        () => void doOpen(),
-        `"${state.document.name}" has unsaved changes. Opening "${item.name}" replaces it.`,
-        'Open project'
-      );
-    } else {
-      await doOpen();
-    }
+    // Opens in a new tab; open documents stay as they are.
+    await doOpen();
   };
 
   if (!items || (items.length === 0 && autosaveOn)) return null;

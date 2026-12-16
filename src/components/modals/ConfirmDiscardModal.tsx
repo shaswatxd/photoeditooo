@@ -24,6 +24,7 @@ export const ConfirmDiscardModal: React.FC = () => {
   return (
     <Modal
       open={isOpen}
+      stacked
       onClose={cancelDiscardConfirmation}
       titleId="discard-modal-title"
       title={
