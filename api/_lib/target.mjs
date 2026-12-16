@@ -20,6 +20,35 @@ const BLOCKED_HOSTNAMES = new Set([
 
 const BLOCKED_SUFFIXES = ['.localhost', '.local', '.internal'];
 
+/**
+ * Expands an IPv6 literal (any valid textual form, including a trailing dotted
+ * IPv4 part or a zone index) into its eight 16-bit words. Returns null if the
+ * text is not a valid IPv6 address.
+ */
+function expandIPv6(ip) {
+  let text = ip.toLowerCase();
+  const zone = text.indexOf('%');
+  if (zone !== -1) text = text.slice(0, zone);
+  if (isIP(text) !== 6) return null;
+
+  const lastColon = text.lastIndexOf(':');
+  const tail = text.slice(lastColon + 1);
+  if (tail.includes('.')) {
+    const octets = tail.split('.').map(Number);
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    text = `${text.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const halves = text.split('::');
+  const head = halves[0] ? halves[0].split(':') : [];
+  const rest = halves.length > 1 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - head.length - rest.length;
+  if (halves.length === 1 && missing !== 0) return null;
+  const words = [...head, ...Array(Math.max(missing, 0)).fill('0'), ...rest].map((word) => parseInt(word, 16));
+  return words.length === 8 && words.every((word) => word >= 0 && word <= 0xffff) ? words : null;
+}
+
 /** True when the address must never be fetched from the relay. */
 export function isPrivateAddress(ip) {
   if (isIP(ip) === 4) {
@@ -35,23 +64,41 @@ export function isPrivateAddress(ip) {
     if (a === 192 && b === 0 && parts[2] === 0) return true; // 192.0.0.0/24
     if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
     if (a === 192 && b === 0 && parts[2] === 2) return true; // 192.0.2.0/24 TEST-NET
+    if (a === 192 && b === 88 && parts[2] === 99) return true; // 192.88.99.0/24 6to4 relay anycast
     if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 benchmarking
     if (a >= 224) return true; // multicast + reserved
     return false;
   }
 
   if (isIP(ip) === 6) {
-    const lower = ip.toLowerCase();
-    if (lower === '::' || lower === '::1') return true;
-    if (lower.startsWith('fe8') || lower.startsWith('fe9') || lower.startsWith('fea') || lower.startsWith('feb')) {
-      return true; // fe80::/10 link-local
+    const words = expandIPv6(ip);
+    if (!words) return true;
+    const [w0, w1, w2, w3, w4, w5, w6, w7] = words;
+    const embeddedV4 = (hi, lo) => `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
+
+    // ::/96 covers :: (unspecified), ::1 (loopback) and deprecated IPv4-compatible
+    // addresses; ::ffff:0:0/96 is IPv4-mapped. Both embed an IPv4 address.
+    if (w0 === 0 && w1 === 0 && w2 === 0 && w3 === 0 && w4 === 0) {
+      if (w5 === 0) {
+        if (w6 === 0) return true; // ::, ::1 and the rest of ::/112
+        return isPrivateAddress(embeddedV4(w6, w7));
+      }
+      if (w5 === 0xffff) return isPrivateAddress(embeddedV4(w6, w7));
+      return true;
     }
-    if (lower.startsWith('fc') || lower.startsWith('fd')) return true; // fc00::/7 unique local
-    if (lower.startsWith('::ffff:')) {
-      const mapped = lower.slice(7);
-      return isIP(mapped) === 4 ? isPrivateAddress(mapped) : true;
+    // 64:ff9b::/96 well-known NAT64 prefix translates to the embedded IPv4 address.
+    if (w0 === 0x64 && w1 === 0xff9b && w2 === 0 && w3 === 0 && w4 === 0 && w5 === 0) {
+      return isPrivateAddress(embeddedV4(w6, w7));
     }
-    if (lower.startsWith('2001:db8:')) return true; // documentation range
+    if (w0 === 0x64 && w1 === 0xff9b && w2 === 1) return true; // 64:ff9b:1::/48 local-use NAT64
+    if (w0 === 0x2002) return isPrivateAddress(embeddedV4(w1, w2)); // 2002::/16 6to4
+    if (w0 === 0x2001 && w1 === 0) return true; // 2001::/32 Teredo (embeds an obfuscated IPv4)
+    if (w0 === 0x2001 && w1 === 0xdb8) return true; // 2001:db8::/32 documentation
+    if (w0 === 0x100 && w1 === 0 && w2 === 0 && w3 === 0) return true; // 100::/64 discard
+    if ((w0 & 0xfe00) === 0xfc00) return true; // fc00::/7 unique local
+    if ((w0 & 0xffc0) === 0xfe80) return true; // fe80::/10 link-local
+    if ((w0 & 0xffc0) === 0xfec0) return true; // fec0::/10 deprecated site-local
+    if ((w0 & 0xff00) === 0xff00) return true; // ff00::/8 multicast
     return false;
   }
 

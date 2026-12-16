@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useEffectEvent } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   applyFilterToPixels,
@@ -119,17 +119,24 @@ export const FilterGalleryModal: React.FC = () => {
       ? activeLayer.filters.find((filter) => filter.id === smartFilterEdit.filterId) ?? null
       : null;
 
-  useEffect(() => {
-    if (modalOpen !== 'filter-gallery' || !editingFilter) return;
+  // Seed the controls from the stack entry being edited. Kept out of the effect's
+  // dependencies so later edits to that entry do not overwrite the user's changes.
+  const seedFromEditingFilter = useEffectEvent(() => {
+    if (!editingFilter) return;
     const known = CATEGORIES.some((group) =>
       group.filters.some((entry) => entry.id === editingFilter.filter)
     );
     if (known) setSelectedFilter(editingFilter.filter as FilterId);
     setParams((previous) => ({ ...previous, ...(editingFilter.params as FilterParams) }));
     setAsSmartFilter(true);
-    // Re-seed only when a different stack entry is opened.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modalOpen, editingFilter?.id]);
+  });
+
+  // Re-seed only when the gallery opens or a different stack entry is opened.
+  const editingFilterId = editingFilter?.id ?? null;
+  useEffect(() => {
+    if (modalOpen !== 'filter-gallery' || !editingFilterId) return;
+    seedFromEditingFilter();
+  }, [modalOpen, editingFilterId]);
 
   useEffect(() => {
     if (modalOpen !== 'filter-gallery') {

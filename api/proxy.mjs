@@ -20,6 +20,7 @@ import { isHtmlBody, sniffImageMime } from './_lib/sniff.mjs';
 import { extractImageUrl } from './_lib/htmlImage.mjs';
 import { isBotWallUrl } from './_lib/botwall.mjs';
 import { isAllowedRelayRequest } from './_lib/originGuard.mjs';
+import { pinnedFetch } from './_lib/pinnedFetch.mjs';
 import {
   createDefaultRateLimiter,
   createMemoryTokenBucket,
@@ -52,6 +53,14 @@ let activeRateLimiter = createDefaultRateLimiter();
 
 function setRateLimiter(limiter) {
   activeRateLimiter = limiter;
+}
+
+// Upstream requests connect only to addresses vetted by the SSRF guard (see
+// _lib/pinnedFetch.mjs). Tests swap this out to simulate upstream hosts.
+let upstreamFetch = pinnedFetch;
+
+function setUpstreamFetch(fetchImpl) {
+  upstreamFetch = fetchImpl ?? pinnedFetch;
 }
 
 function getEffectiveMaxBytes() {
@@ -97,7 +106,7 @@ async function readAtMost(reader, limit) {
 async function fetchFollowingRedirects(startUrl, signal) {
   let current = startUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const response = await fetch(current, {
+    const response = await upstreamFetch(current, {
       redirect: 'manual',
       signal,
       headers: REQUEST_HEADERS,
@@ -339,6 +348,7 @@ export {
   BOT_WALL_MESSAGE,
   USER_AGENT,
   setRateLimiter,
+  setUpstreamFetch,
   createMemoryTokenBucket,
   createUpstashRateLimiter,
   createDefaultRateLimiter,

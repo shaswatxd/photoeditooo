@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useEffectEvent } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LiquifyMesh, LiquifyToolType, LiquifyBrush, LiquifyRect } from '../../core/tools/LiquifyEngine';
 import { notify } from '../common/ToastContainer';
@@ -359,14 +359,16 @@ export const LiquifyModal: React.FC = () => {
         }
       } catch {}
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modalOpen, activeLayer]);
+  }, [modalOpen, activeLayer, openModal]);
 
-  // Redraw the overlay when a view option or the brush changes.
-  useEffect(() => {
+  // Redraw the overlay when a view option or the brush changes. The frame reads
+  // the current values through refs, so the redraw itself is not reactive.
+  const requestOverlayRedraw = useEffectEvent(() => {
     overlayDirtyRef.current = true;
     schedule();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  });
+  useEffect(() => {
+    requestOverlayRedraw();
   }, [showMesh, showFreeze, brush]);
 
   const toLayerPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
