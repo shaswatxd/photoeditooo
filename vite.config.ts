@@ -1,7 +1,9 @@
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync, readdirSync } from 'node:fs';
 import { seoFiles } from './src/seo/toolPages';
+import { buildId, precacheList, renderServiceWorker } from './src/pwa/precache';
 
 /**
  * `vite dev` does not run edge functions, so the same-origin image relay is
@@ -39,9 +41,35 @@ const seoPages = (): Plugin => ({
   },
 });
 
+/**
+ * Writes `sw.js` with this build's file list, so the editor opens offline after
+ * the first visit, even the parts that load later (dialogs, workers, fonts).
+ */
+const serviceWorker = (): Plugin => ({
+  name: 'photoeditooo-service-worker',
+  apply: 'build',
+  generateBundle(_options, bundle) {
+    const built = Object.values(bundle).map((file) => ({
+      fileName: file.fileName,
+      size: file.type === 'chunk' ? Buffer.byteLength(file.code) : Buffer.byteLength(file.source),
+    }));
+    const templates = readdirSync('public/templates')
+      .filter((name) => /\.(jpe?g|png|webp)$/i.test(name))
+      .map((name) => `/templates/${name}`);
+    const allAssets = built.filter((f) => f.fileName.startsWith('assets/')).map((f) => `/${f.fileName}`);
+    const source = renderServiceWorker(
+      readFileSync('src/pwa/sw.template.js', 'utf8'),
+      buildId(allAssets),
+      precacheList(built, templates),
+      allAssets
+    );
+    this.emitFile({ type: 'asset', fileName: 'sw.js', source });
+  },
+});
+
 export default defineConfig({
   base: './',
-  plugins: [react(), devImageRelay(), seoPages()],
+  plugins: [react(), devImageRelay(), seoPages(), serviceWorker()],
   // Prebundled up front: found later, it makes `vite dev` reload the page mid-task.
   optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   build: {
