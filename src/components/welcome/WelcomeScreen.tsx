@@ -15,6 +15,7 @@ import { aspectLabel } from '../../utils/aspectLabel';
 import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
 import { openSampleProject } from './openSample';
 import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
+import { TOOL_LINKS } from '../../seo/toolLinks';
 import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, SquarePlus, Upload } from 'lucide-react';
 
 interface WelcomeScreenProps {
@@ -590,6 +591,19 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </button>
           </div>
         </section>
+
+        {/* Plain links to the tool guides, which also lets search engines find them. */}
+        <nav aria-label="Photo tool guides" className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-sm text-pea-muted">
+          <span>Guides:</span>
+          {TOOL_LINKS.map((page) => (
+            <a key={page.slug} href={`/${page.slug}`} className="min-h-11 inline-flex items-center hover:text-pea-bright underline-offset-4 hover:underline">
+              {page.name}
+            </a>
+          ))}
+          <a href="/tools" className="min-h-11 inline-flex items-center hover:text-pea-bright underline-offset-4 hover:underline">
+            All tools
+          </a>
+        </nav>
       </div>
     </div>
   );

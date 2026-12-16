@@ -4,6 +4,12 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "rewrites": [
+    { "source": "/tools", "destination": "/tools.html" },
+    { "source": "/online-psd-editor", "destination": "/online-psd-editor.html" },
+    { "source": "/remove-background", "destination": "/remove-background.html" },
+    { "source": "/heic-to-jpg", "destination": "/heic-to-jpg.html" },
+    { "source": "/resize-image", "destination": "/resize-image.html" },
+    { "source": "/blur-background", "destination": "/blur-background.html" },
     { "source": "/((?!api/|assets/|models/|mediapipe/|data/|stock/|icons/|templates/).*)", "destination": "/index.html" }
   ],
   "headers": [
