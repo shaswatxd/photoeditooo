@@ -70,14 +70,8 @@ const actionClass =
 const secondaryAction = `${actionClass} border-pea-border bg-pea-dark text-pea-bright hover:bg-pea-hover hover:border-pea-active`;
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFileSelect }) => {
-  const {
-    openModal,
-    initDocument,
-    isDirty,
-    requestDiscardConfirmation,
-    hasDocument,
-    document: doc,
-  } = useEditorStore();
+  const openModal = useEditorStore((state) => state.openModal);
+  const initDocument = useEditorStore((state) => state.initDocument);
   const [isDragging, setIsDragging] = useState(false);
   const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
   const [groupIdx, setGroupIdx] = useState(0);
@@ -135,15 +129,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         setOpeningSampleId(null);
       }
     };
-    if (hasDocument && isDirty) {
-      requestDiscardConfirmation(
-        () => void doLoad(),
-        `"${doc.name}" has unsaved changes. Opening "${sample.name}" replaces it.`,
-        'Open sample'
-      );
-    } else {
-      void doLoad();
-    }
+    // Opens in a new tab; open documents stay as they are.
+    void doLoad();
   };
 
   const handleSafePresetSelect = (preset: Preset) => {
@@ -156,15 +143,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
       });
     };
 
-    if (hasDocument && isDirty) {
-      requestDiscardConfirmation(
-        doInit,
-        `"${doc.name}" has unsaved changes. Starting a new canvas replaces it.`,
-        'Start new canvas'
-      );
-    } else {
-      doInit();
-    }
+    // Opens in a new tab; open documents stay as they are.
+    doInit();
   };
 
   const handleTemplateSelect = (tpl: ReadyTemplate) => {
@@ -193,15 +173,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
       st.fitToScreen();
     };
 
-    if (hasDocument && isDirty) {
-      requestDiscardConfirmation(
-        doLoad,
-        `"${doc.name}" has unsaved changes. Opening "${tpl.name}" replaces it.`,
-        'Open template'
-      );
-    } else {
-      doLoad();
-    }
+    // Opens in a new tab; open documents stay as they are.
+    void doLoad();
   };
 
   const fileInput = (label: string) => (

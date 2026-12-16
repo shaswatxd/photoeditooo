@@ -104,16 +104,9 @@ export const NewDocumentModal: React.FC = () => {
       openModal(null);
     };
 
-    const store = useEditorStore.getState();
-    if (store.hasDocument && store.isDirty) {
-      store.requestDiscardConfirmation(
-        createAction,
-        `"${store.document.name}" has unsaved changes. Creating a new project replaces it.`,
-        'Create project'
-      );
-    } else {
-      createAction();
-    }
+    // A new project opens in its own tab and the open ones stay as they are,
+    // so there is nothing to confirm.
+    createAction();
   };
 
   const filteredPresets = PRESETS.filter((p) => p.category === activeCategory);

@@ -56,6 +56,10 @@
   z-index: var(--z-modal);
 }
 
+@utility z-confirm {
+  z-index: var(--z-confirm);
+}
+
 @utility z-context {
   z-index: var(--z-context);
 }
@@ -115,6 +119,8 @@
     --z-dropdown: 100;
     --z-submenu: 110;
     --z-modal: 150;
+    /* Confirmations open on top of other dialogs (Settings, New project…). */
+    --z-confirm: 250;
     --z-context: 300;
     --z-toast: 400;
   }

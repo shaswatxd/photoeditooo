@@ -64,6 +64,8 @@ export interface ModalProps {
   maxWidthClass?: string;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** Draw above every other dialog, for a confirmation another dialog asked for. */
+  stacked?: boolean;
 }
 
 /**
@@ -88,6 +90,7 @@ export const Modal: React.FC<ModalProps> = ({
   maxWidthClass = 'max-w-md',
   children,
   footer,
+  stacked = false,
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
@@ -119,6 +122,8 @@ export const Modal: React.FC<ModalProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.stopPropagation();
+        // Tells a dialog underneath (EscapeToCancel) that this Escape is taken.
+        e.preventDefault();
         onClose();
         return;
       }
@@ -149,7 +154,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center z-modal p-4 select-none ${
+      className={`fixed inset-0 bg-black/70 backdrop-blur-xs flex items-center justify-center ${stacked ? 'z-confirm' : 'z-modal'} p-4 select-none ${
         exiting ? 'animate-backdrop-exit pointer-events-none' : 'animate-backdrop-enter'
       }`}
       onClick={onClose}
