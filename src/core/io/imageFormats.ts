@@ -2,6 +2,8 @@
  * Formats most browsers can't decode by themselves. Their decoders are loaded only
  * when such a file is opened, so they add nothing to the editor's first load.
  */
+import type { HeicWorkerRequest, HeicWorkerResponse } from '../workers/heicDecode.worker';
+
 export type ExtraImageFormat = 'heic' | 'tiff';
 
 /** File names of formats the browser may not label as images. */
@@ -85,11 +87,46 @@ export async function decodeTiff(buffer: ArrayBuffer): Promise<DecodedPixels> {
   };
 }
 
-/** Converts a HEIC photo to a PNG the browser can open. Only the first image is kept. */
-export async function convertHeicToPng(file: Blob): Promise<{ png: Blob; extraImages: number }> {
-  const { default: heic2any } = await import('heic2any');
-  const result = await heic2any({ blob: file, toType: 'image/png' });
-  const list = Array.isArray(result) ? result : [result];
-  if (list.length === 0) throw new Error('This HEIC file has no image in it.');
-  return { png: list[0], extraImages: list.length - 1 };
+/** How long a HEIC decode may run before PhotoEditooo gives up on it. */
+export const HEIC_DECODE_TIMEOUT_MS = 120_000;
+
+let heicJobId = 0;
+
+/**
+ * Converts a HEIC photo to a PNG the browser can open. Only the first image is kept.
+ * The decoder runs in its own worker, because it needs a looser script policy than
+ * the page (see heicDecode.worker.ts). A decode that never answers fails after
+ * HEIC_DECODE_TIMEOUT_MS instead of leaving the open spinner up.
+ */
+export function convertHeicToPng(file: Blob): Promise<{ png: Blob; extraImages: number }> {
+  if (typeof Worker === 'undefined') {
+    return Promise.reject(new Error('This browser cannot decode HEIC photos.'));
+  }
+  const worker = new Worker(new URL('../workers/heicDecode.worker.ts', import.meta.url), {
+    type: 'module',
+    name: 'photoeditooo-heic-worker',
+  });
+  const id = ++heicJobId;
+
+  return new Promise<{ png: Blob; extraImages: number }>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      reject(new Error('Decoding took too long. The file may be damaged or too large.'));
+    }, HEIC_DECODE_TIMEOUT_MS);
+
+    worker.onmessage = (event: MessageEvent<HeicWorkerResponse>) => {
+      const data = event.data;
+      if (data.id !== id) return;
+      clearTimeout(timer);
+      if ('error' in data) reject(new Error(data.error));
+      else resolve({ png: data.png, extraImages: data.extraImages });
+    };
+    worker.onerror = (event: ErrorEvent) => {
+      event.preventDefault();
+      clearTimeout(timer);
+      reject(new Error(event.message || 'The HEIC decoder failed to start.'));
+    };
+
+    const request: HeicWorkerRequest = { id, blob: file };
+    worker.postMessage(request);
+  }).finally(() => worker.terminate());
 }
