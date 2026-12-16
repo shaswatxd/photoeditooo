@@ -2359,6 +2359,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeTool: 'move',
       });
       state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
+      // Show the whole cropped image instead of leaving it at the old zoom and scroll.
+      get().fitToScreen();
     },
 
     straightenDocument: (angleDeg: number, crop: boolean) => {

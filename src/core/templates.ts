@@ -252,6 +252,58 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
     },
   },
   {
+    id: 'whatsapp-status',
+    name: 'WhatsApp Status',
+    category: 'Social',
+    width: 1080,
+    height: 1920,
+    previewBadge: '9:16',
+    photo: '/templates/fog-forest.jpg',
+    tone: '#232b27',
+    buildLayers: () => {
+      const w = 1080;
+      const h = 1920;
+      const photo = makePhotoLayer('/templates/fog-forest.jpg', '#232b27', w, h, { x: 0, y: 0, w, h }, 0.5, 0.5);
+      const shade = makeShade(w, h, [0, 0], [0, 1100], 0.85);
+      const greeting = makeTextLayer(w, h, 'Greeting', { text: 'GOOD MORNING', fontFamily: SANS, fontSize: 40, bold: true, color: '#d9e6df', align: 'center' }, 0, 330, w, 60);
+      const quote = makeTextLayer(w, h, 'Quote', { text: 'Slow mornings,\nquiet mind.', fontFamily: SERIF, fontSize: 112, lineHeight: 128, italic: true, color: '#ffffff', align: 'center' }, 0, 430, w, 280);
+      return [photo, shade, greeting, quote];
+    },
+  },
+  {
+    id: 'profile-dp',
+    name: 'Profile Photo (DP)',
+    category: 'Profile',
+    width: 1080,
+    height: 1080,
+    previewBadge: 'Round',
+    tone: '#2b1f3d',
+    buildLayers: () => {
+      const w = 1080;
+      const h = 1080;
+      const c = w / 2;
+      const bg = makeGradientBg(w, h, '#ff7a59', '#7b2ff7', { x: 300, y: 260, r: 700, color: 'rgba(255, 214, 102, 0.55)' });
+      const ring = makeLayer('Ring', w, h, (ctx) => {
+        ctx.beginPath();
+        ctx.arc(c, c, 470, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.lineWidth = 18;
+        ctx.stroke();
+      });
+      const initials = makeTextLayer(w, h, 'Initials', { text: 'AM', fontFamily: SANS, fontSize: 360, bold: true, color: '#ffffff', align: 'center' }, 0, 330, w, 430);
+      // WhatsApp, Instagram and others show the photo as a circle; anything outside it is cut off.
+      const guide = makeLayer('Round crop guide (show to place your photo)', w, h, (ctx) => {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+        ctx.beginPath();
+        ctx.rect(0, 0, w, h);
+        ctx.arc(c, c, c, 0, Math.PI * 2, true);
+        ctx.fill('evenodd');
+      });
+      guide.visible = false;
+      return [bg, ring, initials, guide];
+    },
+  },
+  {
     id: 'linkedin-banner',
     name: 'LinkedIn Banner',
     category: 'Profile',

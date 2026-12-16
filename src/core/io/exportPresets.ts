@@ -14,8 +14,20 @@ export interface ExportPreset {
   height: number;
   /** Aspect ratio, shown under the name in the social media resizer. */
   note?: string;
-  category?: 'instagram' | 'youtube' | 'twitter' | 'facebook' | 'linkedin' | 'tiktok';
+  category?: SocialPlatform;
+  /** Shown as a circle in the app (profile photos), so keep the subject inside the round guide. */
+  round?: boolean;
 }
+
+export type SocialPlatform =
+  | 'instagram'
+  | 'youtube'
+  | 'whatsapp'
+  | 'twitter'
+  | 'facebook'
+  | 'linkedin'
+  | 'tiktok'
+  | 'pinterest';
 
 export const SOCIAL_PRESETS: ExportPreset[] = [
   { id: 'ig-post', label: 'Instagram square post', width: 1080, height: 1080, note: '1:1', category: 'instagram' },
@@ -28,6 +40,25 @@ export const SOCIAL_PRESETS: ExportPreset[] = [
   { id: 'fb-post', label: 'Facebook post', width: 1200, height: 630, note: '1.91:1', category: 'facebook' },
   { id: 'linkedin-banner', label: 'LinkedIn banner', width: 1584, height: 396, note: '4:1', category: 'linkedin' },
   { id: 'tiktok', label: 'TikTok or YouTube Shorts', width: 1080, height: 1920, note: '9:16', category: 'tiktok' },
+  { id: 'wa-dp', label: 'WhatsApp profile photo (DP)', width: 640, height: 640, note: '1:1, shown round', category: 'whatsapp', round: true },
+  { id: 'wa-status', label: 'WhatsApp status', width: 1080, height: 1920, note: '9:16', category: 'whatsapp' },
+  { id: 'ig-profile', label: 'Instagram profile photo', width: 320, height: 320, note: '1:1, shown round', category: 'instagram', round: true },
+  { id: 'yt-profile', label: 'YouTube channel icon', width: 800, height: 800, note: '1:1, shown round', category: 'youtube', round: true },
+  { id: 'fb-cover', label: 'Facebook page cover', width: 1640, height: 624, note: '2.63:1', category: 'facebook' },
+  { id: 'linkedin-profile', label: 'LinkedIn profile photo', width: 400, height: 400, note: '1:1, shown round', category: 'linkedin', round: true },
+  { id: 'pin', label: 'Pinterest pin', width: 1000, height: 1500, note: '2:3', category: 'pinterest' },
+];
+
+/** Tabs in the social media resizer, in the order they are shown. */
+export const SOCIAL_PLATFORMS: { id: SocialPlatform; label: string }[] = [
+  { id: 'instagram', label: 'Instagram' },
+  { id: 'youtube', label: 'YouTube' },
+  { id: 'whatsapp', label: 'WhatsApp' },
+  { id: 'twitter', label: 'X / Twitter' },
+  { id: 'facebook', label: 'Facebook' },
+  { id: 'tiktok', label: 'Reels / TikTok' },
+  { id: 'linkedin', label: 'LinkedIn' },
+  { id: 'pinterest', label: 'Pinterest' },
 ];
 
 export interface FitResult {

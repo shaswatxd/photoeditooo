@@ -25,7 +25,7 @@ interface MenuBarProps {
   ) => void;
 }
 
-const PLATFORM_ORDER = ['instagram', 'tiktok', 'youtube', 'twitter', 'facebook', 'linkedin', ''];
+const PLATFORM_ORDER = ['instagram', 'tiktok', 'youtube', 'whatsapp', 'twitter', 'facebook', 'linkedin', 'pinterest', ''];
 
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);

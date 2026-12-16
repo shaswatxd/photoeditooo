@@ -22,3 +22,19 @@ describe('Ready-made Start Screen templates', () => {
     }
   });
 });
+
+describe('Social templates', () => {
+  it('includes a WhatsApp status at 9:16 and a round profile photo', () => {
+    const status = READY_TEMPLATES.find((t) => t.id === 'whatsapp-status');
+    expect(status).toMatchObject({ width: 1080, height: 1920 });
+    const dp = READY_TEMPLATES.find((t) => t.id === 'profile-dp');
+    expect(dp).toMatchObject({ width: 1080, height: 1080 });
+  });
+
+  it('keeps the profile photo round guide hidden so it is not exported', () => {
+    const dp = READY_TEMPLATES.find((t) => t.id === 'profile-dp')!;
+    const guide = dp.buildLayers().find((l) => l.name.startsWith('Round crop guide'));
+    expect(guide).toBeDefined();
+    expect(guide!.visible).toBe(false);
+  });
+});
