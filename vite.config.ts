@@ -2,6 +2,7 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { seoFiles } from './src/seo/toolPages';
 import { buildId, precacheList, renderServiceWorker } from './src/pwa/precache';
 
@@ -41,6 +42,34 @@ const seoPages = (): Plugin => ({
   },
 });
 
+/** PDF.js data files it fetches only for some PDFs (CJK text, standard fonts, colour profiles, JPEG 2000). */
+const PDFJS_DATA_DIRS = ['cmaps', 'standard_fonts', 'iccs', 'wasm'];
+const PDFJS_ROOT = 'node_modules/pdfjs-dist';
+
+/** Copies those files to /pdfjs/ in the build and serves them from node_modules in `vite dev`. */
+const pdfjsData = (): Plugin => ({
+  name: 'photoeditooo-pdfjs-data',
+  generateBundle() {
+    for (const dir of PDFJS_DATA_DIRS) {
+      // QuickJS only runs scripts inside PDFs, which PhotoEditooo never does.
+      for (const name of readdirSync(join(PDFJS_ROOT, dir)).filter((n) => !n.startsWith('quickjs'))) {
+        this.emitFile({ type: 'asset', fileName: `pdfjs/${dir}/${name}`, source: readFileSync(join(PDFJS_ROOT, dir, name)) });
+      }
+    }
+  },
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const match = /^\/pdfjs\/([a-z_]+)\/([\w.-]+)$/.exec((req.url ?? '').split('?')[0]);
+      if (!match || !PDFJS_DATA_DIRS.includes(match[1])) return next();
+      try {
+        res.end(readFileSync(join(PDFJS_ROOT, match[1], match[2])));
+      } catch {
+        next();
+      }
+    });
+  },
+});
+
 /**
  * Writes `sw.js` with this build's file list, so the editor opens offline after
  * the first visit, even the parts that load later (dialogs, workers, fonts).
@@ -69,7 +98,7 @@ const serviceWorker = (): Plugin => ({
 
 export default defineConfig({
   base: './',
-  plugins: [react(), devImageRelay(), seoPages(), serviceWorker()],
+  plugins: [react(), devImageRelay(), seoPages(), pdfjsData(), serviceWorker()],
   // Prebundled up front: found later, it makes `vite dev` reload the page mid-task.
   optimizeDeps: { include: ['onnxruntime-web/wasm'] },
   build: {

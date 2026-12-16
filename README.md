@@ -28,8 +28,9 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | WebP | Supported | Supported (quality) |
 | PSD | Supported (layers, groups, masks, clipping, editable text, adjustment layers) | Supported (layers, groups, masks, clipping, editable text, layer effects, adjustment layers) |
 | SVG | Supported (rasterized on import) | Supported (vector shapes and text, embedded raster layers) |
-| TIFF | Not supported | Supported (baseline RGBA, 300 DPI) |
-| PDF | Not supported | Supported (single-page flattened image) |
+| HEIC / HEIF | Supported (first image, decoded on device) | Not supported |
+| TIFF | Supported (largest page) | Supported (baseline RGBA, 300 DPI) |
+| PDF | Supported (one page at a time at 72, 150 or 300 DPI, rendered on device with PDF.js) | Supported (single-page flattened image) |
 | `.photoeditooo` | Supported (v1.0 to v1.5) | Supported (v1.5) |
 
 See [docs/PSD_COMPATIBILITY.md](docs/PSD_COMPATIBILITY.md) for PSD round-trip details.
@@ -85,7 +86,7 @@ docs/              Architecture, PSD compatibility, performance, testing, roadma
 
 ## Privacy
 
-- Local files (images, PSDs, and `.photoeditooo` projects) are decoded and edited in the browser and are never uploaded.
+- Local files (images, PDFs, PSDs, and `.photoeditooo` projects) are decoded and edited in the browser and are never uploaded.
 - Autosave snapshots are stored locally in IndexedDB on your device.
 - "Open from URL" requests the image directly first, then falls back to this deployment's same-origin `/api/proxy` endpoint when a host lacks CORS headers. No third-party image proxy is used.
 - Selecting a non-system font requests that family from Google Fonts.

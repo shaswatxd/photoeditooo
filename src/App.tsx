@@ -43,6 +43,9 @@ import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
 import { layerNameFromUrl } from './core/io/urlInput';
 import { EXTRA_IMAGE_EXTENSION, IMAGE_FILE_ACCEPT } from './core/io/imageFormats';
+import { DEFAULT_PDF_DPI, isPdfFile } from './core/io/pdfPages';
+import type { OpenedPdf } from './core/io/pdfImport';
+import { PdfPagePickerModal } from './components/modals/PdfPagePickerModal';
 import { ImageExporter, ExportFormat } from './core/io/ImageExporter';
 import { ProjectSerializer } from './core/io/ProjectSerializer';
 import { makeThumbnail } from './utils/thumbnail';
@@ -199,6 +202,8 @@ export const App: React.FC = () => {
   useEffect(() => startFirstTimeTips(), []);
 
   const [recoverySnapshot, setRecoverySnapshot] = useState<AutosaveSnapshot | null>(null);
+  /** A PDF with several pages, waiting for the user to pick one. */
+  const [pendingPdf, setPendingPdf] = useState<OpenedPdf | null>(null);
   const [isRecovering, setIsRecovering] = useState(false);
   const [recoveryError, setRecoveryError] = useState<string | null>(null);
 
@@ -440,7 +445,7 @@ export const App: React.FC = () => {
         if (item.kind !== 'file') continue;
         const file = item.getAsFile();
         // Copied HEIC and TIFF files often arrive with no image type, only a name.
-        if (item.type.startsWith('image/') || (file && EXTRA_IMAGE_EXTENSION.test(file.name))) {
+        if (item.type.startsWith('image/') || item.type === 'application/pdf' || (file && EXTRA_IMAGE_EXTENSION.test(file.name))) {
           if (file) {
             e.preventDefault();
             await processFileRef.current?.(file);
@@ -485,7 +490,62 @@ export const App: React.FC = () => {
     }
   };
 
+  /** Renders one page of an opened PDF into a new document, then lets the PDF go. */
+  const openPdfPage = async (pdf: OpenedPdf, pageNumber: number, dpi: number) => {
+    try {
+      await runWithProgress(
+        { label: 'Opening PDF', detail: `Drawing page ${pageNumber}…`, percent: 20, completeDetail: 'Document ready' },
+        async ({ report }) => {
+          const { layer, reduced } = await pdf.renderPage(pageNumber, dpi);
+          report(90, 'Loading workspace…');
+          store.openDocumentSafe({
+            name: layer.name,
+            width: layer.width,
+            height: layer.height,
+            layers: [layer],
+            activeLayerId: layer.id,
+          });
+          notify(`Opened page ${pageNumber} of ${pdf.fileName}`, 'success');
+          if (reduced) notify('The page was made smaller to fit what this device can edit.', 'warn', 7000);
+          reportCanvasWarnings();
+        }
+      );
+    } catch (err: unknown) {
+      logger.error('io', 'Failed to render PDF page', err);
+      notify('Could not open the PDF page: ' + getErrorMessage(err, 'Unknown error'), 'error');
+    } finally {
+      void pdf.close().catch(() => undefined);
+    }
+  };
+
+  /** One page opens at once; for more, the user picks the page first. */
+  const openPdfFile = async (file: File) => {
+    let pdf: OpenedPdf | null = null;
+    try {
+      await runWithProgress(
+        { label: 'Opening PDF', detail: `Reading ${file.name}…`, percent: 15, completeDetail: 'PDF ready' },
+        async ({ report }) => {
+          const { openPdf } = await import('./core/io/pdfImport');
+          report(50, 'Reading pages…');
+          pdf = await openPdf(file);
+        }
+      );
+    } catch (err: unknown) {
+      logger.error('io', 'Failed to open PDF', err);
+      notify('Could not open the PDF: ' + getErrorMessage(err, 'Unknown error'), 'error');
+      return;
+    }
+    const opened = pdf as OpenedPdf | null;
+    if (!opened) return;
+    if (opened.pageCount === 1) await openPdfPage(opened, 1, DEFAULT_PDF_DPI);
+    else setPendingPdf(opened);
+  };
+
   const processIncomingFile = async (file: File) => {
+    if (await isPdfFile(file).catch(() => false)) {
+      await openPdfFile(file);
+      return;
+    }
     const executeLoad = async () => {
       const fileName = file.name.toLowerCase();
       const label = fileName.endsWith('.psd')
@@ -884,6 +944,20 @@ export const App: React.FC = () => {
           {store.modalOpen === 'about' && <AboutModal />}
           {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
           {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
+          {pendingPdf && (
+            <PdfPagePickerModal
+              pdf={pendingPdf}
+              onCancel={() => {
+                void pendingPdf.close().catch(() => undefined);
+                setPendingPdf(null);
+              }}
+              onOpen={(pageNumber, dpi) => {
+                const pdf = pendingPdf;
+                setPendingPdf(null);
+                void openPdfPage(pdf, pageNumber, dpi);
+              }}
+            />
+          )}
           {store.modalOpen === 'open-url' && (
             <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={triggerOpenFile} />
           )}
