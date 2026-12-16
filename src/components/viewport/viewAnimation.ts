@@ -70,8 +70,11 @@ function animate(zoom: number, pan: Point, anchor?: Point): void {
   }
   heading = { zoom, pan };
   const t0 = performance.now();
-  const step = (now: number) => {
-    const t = Math.min(1, (now - t0) / DURATION_MS);
+  const step = () => {
+    // Read the same clock as t0. A frame's own timestamp can be earlier than
+    // t0, and on some browsers far earlier, which sent the zoom to 0% or
+    // Infinity% for a moment.
+    const t = Math.min(1, Math.max(0, (performance.now() - t0) / DURATION_MS));
     const e = 1 - (1 - t) ** 3;
     // Zoom moves evenly in ratio terms, so zooming in and out feel the same.
     const z = z0 * (zoom / z0) ** e;

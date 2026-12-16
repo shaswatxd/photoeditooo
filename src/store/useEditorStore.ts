@@ -13,6 +13,7 @@ import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelper';
+import { fitInside, fillCrop } from '../core/io/exportPresets';
 import { flipLayerPixels, rotateLayerPixelsCW } from '../core/layerGeometry';
 import { loadGoogleFont } from '../utils/fontLoader';
 import { DEFAULT_DOCUMENT, DEFAULT_TOOL_OPTIONS, DEFAULT_TRANSFORM_STATE } from './slices/defaults';
@@ -2428,6 +2429,41 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
       state.pushHistory(`Image size: ${nw}×${nh}`);
       state.fitToScreen();
+    },
+
+    fitDocumentToSize: (width, height, mode, historyLabel) => {
+      const state = get();
+      if (!state.hasDocument) return;
+      const oldW = state.document.width;
+      const oldH = state.document.height;
+      const { width: nw, height: nh } = clampDimensions(width, height);
+      const fit = mode === 'fit' ? fitInside(oldW, oldH, { width: nw, height: nh }) : fillCrop(oldW, oldH, { width: nw, height: nh });
+      const sx = fit.width / oldW;
+      const sy = fit.height / oldH;
+
+      for (const layer of state.layers) {
+        layer.x = Math.round(fit.x + layer.x * sx);
+        layer.y = Math.round(fit.y + layer.y * sy);
+        layer.resample(Math.max(1, Math.round(layer.width * sx)), Math.max(1, Math.round(layer.height * sy)));
+      }
+
+      const guides = state.guides.map((g) => ({
+        ...g,
+        pos: g.type === 'v' ? Math.round(fit.x + g.pos * sx) : Math.round(fit.y + g.pos * sy),
+      }));
+      // A selection would no longer sit over the same pixels.
+      state.selectionMask.clear();
+
+      set({
+        document: { ...state.document, width: nw, height: nh },
+        layers: [...state.layers],
+        guides,
+        selectionMask: state.selectionMask,
+        isDirty: true,
+      });
+
+      state.pushHistory(historyLabel);
+      get().fitToScreen();
     },
 
     trimDocument: (basedOn: 'transparent' | 'top-left' = 'transparent') => {
