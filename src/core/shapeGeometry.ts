@@ -52,6 +52,66 @@ export function lineLayerBox(x1: number, y1: number, x2: number, y2: number, str
   };
 }
 
+/** Quarter turns folded into 0 to 3. */
+const normalTurns = (turns: number) => ((Math.round(turns) % 4) + 4) % 4;
+
+export interface ShapeOrientation {
+  mirrored: boolean;
+  quarterTurns: number;
+}
+
+/** Where a custom outline stands now: mirrored first, then turned clockwise. */
+export function shapeOrientation(data: ShapeData): ShapeOrientation {
+  return { mirrored: data.mirrored === true, quarterTurns: normalTurns(data.quarterTurns ?? 0) };
+}
+
+/**
+ * The orientation after one more flip of the layer. A horizontal flip after
+ * `t` clockwise turns equals mirroring first and turning back `t`; a vertical
+ * flip is a horizontal flip plus a half turn.
+ */
+export function orientationAfterFlip(
+  o: ShapeOrientation,
+  direction: 'horizontal' | 'vertical'
+): ShapeOrientation {
+  const back = normalTurns(-o.quarterTurns);
+  return {
+    mirrored: !o.mirrored,
+    quarterTurns: direction === 'horizontal' ? back : normalTurns(back + 2),
+  };
+}
+
+/** The orientation after `turns` more clockwise quarter turns. */
+export function orientationAfterTurns(o: ShapeOrientation, turns: number): ShapeOrientation {
+  return { mirrored: o.mirrored, quarterTurns: normalTurns(o.quarterTurns + turns) };
+}
+
+/**
+ * Maps a point of the upright outline's box (`baseW` × `baseH`) to where it
+ * sits in the layer once mirrored and turned.
+ */
+export function orientPoint(
+  o: ShapeOrientation,
+  baseW: number,
+  baseH: number,
+  px: number,
+  py: number
+): { x: number; y: number } {
+  let x = o.mirrored ? baseW - px : px;
+  let y = py;
+  let h = baseH;
+  let w = baseW;
+  for (let i = 0; i < o.quarterTurns; i++) {
+    const nx = h - y;
+    y = x;
+    x = nx;
+    const nw = h;
+    h = w;
+    w = nw;
+  }
+  return { x, y };
+}
+
 /**
  * Builds the shape's path on `ctx` (layer-local coordinates). Returns false when
  * the box is too small to hold anything once the stroke is inset.
@@ -81,7 +141,25 @@ export function traceShapePath(
     return true;
   }
   if (data.kind === 'custom') {
-    getCustomShape(data.customShapeId).draw(ctx, x, y, w, h);
+    const o = shapeOrientation(data);
+    if (!o.mirrored && o.quarterTurns === 0) {
+      getCustomShape(data.customShapeId).draw(ctx, x, y, w, h);
+      return true;
+    }
+    // Draw the upright outline in its own box, then mirror and turn it into
+    // the layer box, so a flipped or turned shape stays that way when redrawn.
+    const odd = o.quarterTurns % 2 === 1;
+    const baseW = odd ? height : width;
+    const baseH = odd ? width : height;
+    const origin = orientPoint(o, baseW, baseH, 0, 0);
+    const ax = orientPoint(o, baseW, baseH, 1, 0);
+    const ay = orientPoint(o, baseW, baseH, 0, 1);
+    // The path keeps the points where they were drawn; restoring only drops
+    // the turn so the caller's fill and stroke use its own transform.
+    ctx.save();
+    ctx.transform(ax.x - origin.x, ax.y - origin.y, ay.x - origin.x, ay.y - origin.y, origin.x, origin.y);
+    getCustomShape(data.customShapeId).draw(ctx, inset, inset, baseW - inset * 2, baseH - inset * 2);
+    ctx.restore();
     return true;
   }
 
@@ -112,4 +190,12 @@ export function shapeBaseName(kind: ShapeKind, customShapeId?: string): string {
   if (kind === 'line') return 'Line';
   if (kind === 'custom') return getCustomShape(customShapeId).name;
   return 'Rectangle';
+}
+
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** "Heart 2" becomes "Star 2" when the outline changes; any other name stays. */
+export function renameForShape(name: string, oldBase: string, newBase: string): string {
+  const match = new RegExp(`^${escapeRegExp(oldBase)}( \\d+)?$`).exec(name);
+  return match ? `${newBase}${match[1] ?? ''}` : name;
 }

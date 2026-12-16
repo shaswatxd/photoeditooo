@@ -219,6 +219,14 @@ export interface ShapeData {
    * from top-left to bottom-right, `up` from bottom-left to top-right.
    */
   lineDirection?: 'down' | 'up';
+  /**
+   * How a custom shape's outline has been turned since it was drawn (custom
+   * only): mirrored left to right first, then `quarterTurns` clockwise quarter
+   * turns. Kept as data so editing its colors or outline redraws it the same
+   * way round instead of snapping back upright.
+   */
+  mirrored?: boolean;
+  quarterTurns?: number;
 }
 
 export interface LayerData {

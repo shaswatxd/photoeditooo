@@ -260,6 +260,11 @@ export class ProjectSerializer {
     };
     if (kind === 'custom') {
       data.customShapeId = isCustomShapeId(raw.customShapeId) ? raw.customShapeId : CUSTOM_SHAPES[0].id;
+      if (raw.mirrored === true) data.mirrored = true;
+      if (typeof raw.quarterTurns === 'number' && Number.isInteger(raw.quarterTurns)) {
+        const turns = ((raw.quarterTurns % 4) + 4) % 4;
+        if (turns) data.quarterTurns = turns;
+      }
     }
     if (kind === 'line') data.lineDirection = raw.lineDirection === 'up' ? 'up' : 'down';
     return data;
