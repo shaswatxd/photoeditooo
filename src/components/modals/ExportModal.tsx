@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
 import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
@@ -6,12 +6,58 @@ import { TiffEncoder } from '../../core/io/TiffEncoder';
 import { PdfExporter } from '../../core/io/PdfExporter';
 import { SvgExporter } from '../../core/io/SvgExporter';
 import { downloadBytes } from '../../core/io/download';
+import {
+  fitCanvasLimits,
+  renderLayerAlone,
+  renderSelectionArea,
+  selectionExportRect,
+  withPngDpi,
+} from '../../core/io/exportRender';
+import { linkedSide, requestedImageSize } from './imageSizeMath';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'tiff' | 'pdf' | 'svg';
 export type ExportScope = 'entire-document' | 'active-layer' | 'selection-area';
+
+const MIME: Record<'png' | 'jpeg' | 'webp', string> = {
+  png: 'image/png',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+
+/** `source` drawn on a solid matte, for formats or settings without transparency. */
+function onMatte(source: HTMLCanvasElement, matte: string): HTMLCanvasElement {
+  const out = createCanvas(source.width, source.height);
+  const ctx = out.getContext('2d');
+  if (!ctx) return source;
+  ctx.fillStyle = matte;
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(source, 0, 0);
+  return out;
+}
+
+/** Encodes a canvas with the browser's encoder; fails rather than saving the wrong format. */
+function encodeCanvas(canvas: HTMLCanvasElement, mime: string, quality: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    if (typeof canvas.toBlob !== 'function') {
+      reject(new Error('This browser cannot save images'));
+      return;
+    }
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) reject(new Error('The image could not be encoded'));
+        // Browsers that can't write a format quietly hand back a PNG instead.
+        else if (blob.type && blob.type !== mime) {
+          reject(new Error(`This browser can't save ${mime.split('/')[1].toUpperCase()}. Try PNG or JPEG.`));
+        } else resolve(blob);
+      },
+      mime,
+      quality
+    );
+  });
+}
 
 export const ExportModal: React.FC = () => {
   const {
@@ -25,8 +71,8 @@ export const ExportModal: React.FC = () => {
 
   const [format, setFormat] = useState<ExportFormatType>('png');
   const [quality, setQuality] = useState<number>(92);
-  const [width, setWidth] = useState<number>(doc.width);
-  const [height, setHeight] = useState<number>(doc.height);
+  const [widthText, setWidthText] = useState<string>(String(doc.width));
+  const [heightText, setHeightText] = useState<string>(String(doc.height));
   const [lockAspect, setLockAspect] = useState<boolean>(true);
   const [scalePreset, setScalePreset] = useState<number>(1);
   const [scope, setScope] = useState<ExportScope>('entire-document');
@@ -38,14 +84,27 @@ export const ExportModal: React.FC = () => {
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
-  const baseAspect = doc.width / Math.max(1, doc.height);
+
+  // SVG is written from the layers themselves, so it always covers the whole document.
+  const effectiveScope: ExportScope = format === 'svg' ? 'entire-document' : scope;
+  const hasSelection = !!selectionMask?.hasSelection();
+  const selectionRect =
+    effectiveScope === 'selection-area' && hasSelection && selectionMask
+      ? selectionExportRect(selectionMask.getBounds(), doc.width, doc.height)
+      : null;
+  // The size the scope covers before any scaling: the selection's box, or the document.
+  const baseWidth = selectionRect ? selectionRect.width : doc.width;
+  const baseHeight = selectionRect ? selectionRect.height : doc.height;
+  const base = useMemo(() => ({ width: baseWidth, height: baseHeight }), [baseWidth, baseHeight]);
+
+  const requested = requestedImageSize('px', widthText, heightText, base);
+  const { width, height } = fitCanvasLimits(requested.width, requested.height);
+  const limited = width !== requested.width || height !== requested.height;
+  const flatten = useMatte || format === 'jpeg';
 
   // Initialize values when modal opens
   useEffect(() => {
     if (modalOpen !== 'export-as') return;
-    setWidth(doc.width);
-    setHeight(doc.height);
-    setScalePreset(1);
     setFormat('png');
     setQuality(92);
     setScope('entire-document');
@@ -59,91 +118,83 @@ export const ExportModal: React.FC = () => {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalOpen, doc.width, doc.height, doc.name, openModal]);
+  }, [modalOpen, doc.name, openModal]);
 
-  const handleWidthChange = (val: number) => {
-    const w = Math.max(1, Math.min(16384, Math.round(val)));
-    setWidth(w);
+  // A new scope (or a resized document) starts again at its own 1x size.
+  useEffect(() => {
+    if (modalOpen !== 'export-as') return;
+    setWidthText(String(base.width));
+    setHeightText(String(base.height));
+    setScalePreset(1);
+  }, [modalOpen, base]);
+
+  const handleWidthChange = (value: string) => {
+    setWidthText(value);
     setScalePreset(0);
     if (lockAspect) {
-      setHeight(Math.max(1, Math.round(w / baseAspect)));
+      const other = linkedSide('px', value, base, 'width');
+      if (other !== null) setHeightText(other);
     }
   };
 
-  const handleHeightChange = (val: number) => {
-    const h = Math.max(1, Math.min(16384, Math.round(val)));
-    setHeight(h);
+  const handleHeightChange = (value: string) => {
+    setHeightText(value);
     setScalePreset(0);
     if (lockAspect) {
-      setWidth(Math.max(1, Math.round(h * baseAspect)));
+      const other = linkedSide('px', value, base, 'height');
+      if (other !== null) setWidthText(other);
     }
   };
 
   const applyScalePreset = (preset: number) => {
     setScalePreset(preset);
-    setWidth(Math.max(1, Math.round(doc.width * preset)));
-    setHeight(Math.max(1, Math.round(doc.height * preset)));
+    setWidthText(String(Math.max(1, Math.round(base.width * preset))));
+    setHeightText(String(Math.max(1, Math.round(base.height * preset))));
   };
 
-  // Render the source canvas according to scope and matte
+  // The pixels the scope covers, at 1x, still transparent where the image is.
   const renderSourceCanvas = useCallback((): HTMLCanvasElement | null => {
-    const activeLayer = layers.find((l) => l.id === activeLayerId);
-
-    if (scope === 'active-layer' && activeLayer) {
-      const srcCanvas = createCanvas(doc.width, doc.height);
-      const sCtx = srcCanvas.getContext('2d');
-      if (!sCtx) return null;
-      if (useMatte || format === 'jpeg') {
-        sCtx.fillStyle = matte;
-        sCtx.fillRect(0, 0, doc.width, doc.height);
-      }
-      sCtx.globalAlpha = activeLayer.opacity;
-      sCtx.globalCompositeOperation = activeLayer.blendMode;
-      sCtx.drawImage(activeLayer.canvas, activeLayer.x, activeLayer.y);
-      return srcCanvas;
+    if (effectiveScope === 'active-layer') {
+      const activeLayer = layers.find((l) => l.id === activeLayerId);
+      if (activeLayer) return renderLayerAlone(activeLayer, layers, doc.width, doc.height);
     }
 
-    if (scope === 'selection-area' && selectionMask && selectionMask.hasSelection()) {
-      const bounds = selectionMask.getBounds();
-      if (bounds && bounds.width > 0 && bounds.height > 0) {
-        const fullCanvas = createCanvas(doc.width, doc.height);
-        const fCtx = fullCanvas.getContext('2d');
-        if (!fCtx) return null;
-        Compositor.compositeLayers(layers, fCtx, doc.width, doc.height);
-
-        const cropCanvas = createCanvas(bounds.width, bounds.height);
-        const cCtx = cropCanvas.getContext('2d');
-        if (!cCtx) return null;
-        if (useMatte || format === 'jpeg') {
-          cCtx.fillStyle = matte;
-          cCtx.fillRect(0, 0, bounds.width, bounds.height);
-        }
-        cCtx.drawImage(
-          fullCanvas,
-          bounds.x,
-          bounds.y,
-          bounds.width,
-          bounds.height,
-          0,
-          0,
-          bounds.width,
-          bounds.height
-        );
-        return cropCanvas;
-      }
+    if (effectiveScope === 'selection-area' && selectionMask?.hasSelection()) {
+      const area = renderSelectionArea(layers, selectionMask, doc.width, doc.height);
+      if (area) return area;
     }
 
-    // Default: entire document
     const canvas = createCanvas(doc.width, doc.height);
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    if (useMatte || format === 'jpeg') {
-      ctx.fillStyle = matte;
-      ctx.fillRect(0, 0, doc.width, doc.height);
-    }
     Compositor.compositeLayers(layers, ctx, doc.width, doc.height);
     return canvas;
-  }, [doc.width, doc.height, layers, activeLayerId, scope, selectionMask, useMatte, matte, format]);
+  }, [doc.width, doc.height, layers, activeLayerId, effectiveScope, selectionMask]);
+
+  /** The file's pixels: the source scaled to `w`×`h`, on the matte when flattening. */
+  const renderOutput = useCallback(
+    (source: HTMLCanvasElement, w: number, h: number): HTMLCanvasElement => {
+      const target = createCanvas(w, h);
+      const ctx = target.getContext('2d');
+      if (!ctx) throw new Error('Unable to initialize export context');
+      if (flatten) {
+        ctx.fillStyle = matte;
+        ctx.fillRect(0, 0, w, h);
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, source.width, source.height, 0, 0, w, h);
+      return target;
+    },
+    [flatten, matte]
+  );
+
+  const saveRaster = async (canvas: HTMLCanvasElement, fmt: 'png' | 'jpeg' | 'webp', q: number, name: string) => {
+    const blob = await encodeCanvas(canvas, MIME[fmt], q);
+    let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer());
+    if (fmt === 'png') bytes = withPngDpi(bytes, dpi);
+    downloadBytes(bytes, name, MIME[fmt]);
+  };
 
   // Update preview canvas and calculate size estimate
   useEffect(() => {
@@ -153,8 +204,9 @@ export const ExportModal: React.FC = () => {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const source = renderSourceCanvas();
-    if (!source) return;
+    const rendered = renderSourceCanvas();
+    if (!rendered) return;
+    const source = flatten ? onMatte(rendered, matte) : rendered;
 
     // Draw preview scaled into canvas preview viewport
     const maxPreviewW = canvas.parentElement?.clientWidth || 400;
@@ -174,7 +226,7 @@ export const ExportModal: React.FC = () => {
     const timer = setTimeout(async () => {
       try {
         if (format === 'svg') {
-          const { svg } = SvgExporter.exportToSvg(layers, width, height);
+          const { svg } = SvgExporter.exportToSvg(layers, doc.width, doc.height, { width, height });
           setEstimatedSize(new TextEncoder().encode(svg).length);
         } else if (format === 'tiff') {
           // Uncompressed RGBA / RGB estimate
@@ -183,26 +235,22 @@ export const ExportModal: React.FC = () => {
         } else if (format === 'pdf') {
           const approx = Math.round((width * height * 3 * (quality / 100) * 0.15) + 2048);
           setEstimatedSize(approx);
+        } else if (typeof source.toBlob === 'function') {
+          source.toBlob(
+            (b) => {
+              if (b) {
+                // Scale estimated size based on width/height scale factor vs the 1x source
+                const scaleArea = (width * height) / Math.max(1, source.width * source.height);
+                setEstimatedSize(Math.round(b.size * Math.sqrt(scaleArea)));
+              }
+            },
+            MIME[format],
+            quality / 100
+          );
         } else {
-          // PNG, JPEG, WEBP via toBlob or dataURL
-          const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-          if (typeof source.toBlob === 'function') {
-            source.toBlob(
-              (b) => {
-                if (b) {
-                  // Scale estimated size based on width/height scale factor vs doc size
-                  const scaleArea = (width * height) / Math.max(1, source.width * source.height);
-                  setEstimatedSize(Math.round(b.size * Math.sqrt(scaleArea)));
-                }
-              },
-              mime,
-              quality / 100
-            );
-          } else {
-            // Rough heuristic fallback
-            const bpp = format === 'png' ? 1.5 : (quality / 100) * 0.4;
-            setEstimatedSize(Math.round(width * height * bpp));
-          }
+          // Rough heuristic fallback
+          const bpp = format === 'png' ? 1.5 : (quality / 100) * 0.4;
+          setEstimatedSize(Math.round(width * height * bpp));
         }
       } catch {
         setEstimatedSize(null);
@@ -210,7 +258,7 @@ export const ExportModal: React.FC = () => {
     }, 150);
 
     return () => clearTimeout(timer);
-  }, [modalOpen, renderSourceCanvas, format, quality, width, height, layers, useMatte]);
+  }, [modalOpen, renderSourceCanvas, format, quality, width, height, layers, useMatte, flatten, matte, doc.width, doc.height]);
 
   const handleExport = async () => {
     if (isExporting) return;
@@ -226,22 +274,18 @@ export const ExportModal: React.FC = () => {
           completeDetail: `Saved ${safeBase}.${format === 'jpeg' ? 'jpg' : format}`,
         },
         async ({ report, reportAndYield }) => {
+          if (format === 'svg') {
+            await reportAndYield(60, 'Writing SVG…');
+            SvgExporter.download(layers, doc.width, doc.height, safeBase, { width, height });
+            report(96, 'Starting download…');
+            return;
+          }
+
           const source = renderSourceCanvas();
           if (!source) throw new Error('Unable to render export canvas');
 
           await reportAndYield(48, `Scaling to ${width}×${height} px…`);
-          // Create target output canvas scaled to requested width and height
-          const targetCanvas = createCanvas(width, height);
-          const tCtx = targetCanvas.getContext('2d');
-          if (!tCtx) throw new Error('Unable to initialize export context');
-
-          if (useMatte || format === 'jpeg') {
-            tCtx.fillStyle = matte;
-            tCtx.fillRect(0, 0, width, height);
-          }
-          tCtx.imageSmoothingEnabled = true;
-          tCtx.imageSmoothingQuality = 'high';
-          tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, width, height);
+          const targetCanvas = renderOutput(source, width, height);
 
           const q = Math.max(0.01, Math.min(1.0, quality / 100));
           await reportAndYield(74, `Encoding ${format.toUpperCase()}…`);
@@ -261,37 +305,9 @@ export const ExportModal: React.FC = () => {
               jpegQuality: q,
             });
             downloadBytes(bytes, `${safeBase}.pdf`, 'application/pdf');
-          } else if (format === 'svg') {
-            SvgExporter.download(layers, width, height, safeBase);
           } else {
-            const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
             const ext = format === 'jpeg' ? 'jpg' : format;
-
-            if (typeof targetCanvas.toBlob === 'function') {
-              await new Promise<void>((resolve) => {
-                targetCanvas.toBlob((blob) => {
-                  if (blob) {
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.download = `${safeBase}.${ext}`;
-                    a.href = url;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  }
-                  resolve();
-                }, mime, q);
-              });
-            } else if (typeof targetCanvas.toDataURL === 'function') {
-              const dataUrl = targetCanvas.toDataURL(mime, q);
-              const a = document.createElement('a');
-              a.download = `${safeBase}.${ext}`;
-              a.href = dataUrl;
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
-            }
+            await saveRaster(targetCanvas, format, q, `${safeBase}.${ext}`);
           }
           report(96, 'Starting download…');
         }
@@ -307,7 +323,8 @@ export const ExportModal: React.FC = () => {
   };
 
   const handleBatchRetinaExport = async () => {
-    if (isExporting) return;
+    if (isExporting || (format !== 'png' && format !== 'jpeg' && format !== 'webp')) return;
+    const rasterFormat = format;
     setIsExporting(true);
     try {
       const safeBase = sanitizeFilename(filename, 'export');
@@ -322,45 +339,16 @@ export const ExportModal: React.FC = () => {
           const source = renderSourceCanvas();
           if (!source) throw new Error('Unable to render export canvas');
           const q = Math.max(0.01, Math.min(1.0, quality / 100));
-          const mime = format === 'jpeg' ? 'image/jpeg' : format === 'webp' ? 'image/webp' : 'image/png';
-          const ext = format === 'jpeg' ? 'jpg' : format === 'webp' ? 'webp' : 'png';
+          const ext = rasterFormat === 'jpeg' ? 'jpg' : rasterFormat;
 
           for (const scale of [1, 2]) {
-            const w = Math.max(1, Math.round(doc.width * scale));
-            const h = Math.max(1, Math.round(doc.height * scale));
+            const { width: w, height: h } = fitCanvasLimits(base.width * scale, base.height * scale);
             await reportAndYield(
               scale === 1 ? 38 : 75,
               `Encoding @${scale}x (${w}×${h} px)…`
             );
-            const targetCanvas = createCanvas(w, h);
-            const tCtx = targetCanvas.getContext('2d');
-            if (!tCtx) continue;
-            if (useMatte || format === 'jpeg') {
-              tCtx.fillStyle = matte;
-              tCtx.fillRect(0, 0, w, h);
-            }
-            tCtx.imageSmoothingEnabled = true;
-            tCtx.imageSmoothingQuality = 'high';
-            tCtx.drawImage(source, 0, 0, source.width, source.height, 0, 0, w, h);
-
-            const suffix = scale === 1 ? '@1x' : '@2x';
-            if (typeof targetCanvas.toBlob === 'function') {
-              await new Promise<void>((resolve) => {
-                targetCanvas.toBlob((blob) => {
-                  if (blob) {
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.download = `${safeBase}${suffix}.${ext}`;
-                    a.href = url;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  }
-                  resolve();
-                }, mime, q);
-              });
-            }
+            const targetCanvas = renderOutput(source, w, h);
+            await saveRaster(targetCanvas, rasterFormat, q, `${safeBase}@${scale}x.${ext}`);
           }
           report(98, 'Downloads triggered…');
         }
@@ -501,8 +489,9 @@ export const ExportModal: React.FC = () => {
                       type="number"
                       min="1"
                       max="16384"
-                      value={width}
-                      onChange={(e) => handleWidthChange(Number(e.target.value))}
+                      value={widthText}
+                      aria-label="Export width"
+                      onChange={(e) => handleWidthChange(e.target.value)}
                       className="w-full bg-transparent text-pea-bright text-xs font-mono outline-hidden"
                     />
                     <span className="text-ui-xs text-pea-text/50 font-mono ml-1">px</span>
@@ -516,8 +505,9 @@ export const ExportModal: React.FC = () => {
                       type="number"
                       min="1"
                       max="16384"
-                      value={height}
-                      onChange={(e) => handleHeightChange(Number(e.target.value))}
+                      value={heightText}
+                      aria-label="Export height"
+                      onChange={(e) => handleHeightChange(e.target.value)}
                       className="w-full bg-transparent text-pea-bright text-xs font-mono outline-hidden"
                     />
                     <span className="text-ui-xs text-pea-text/50 font-mono ml-1">px</span>
@@ -525,9 +515,16 @@ export const ExportModal: React.FC = () => {
                 </div>
               </div>
 
+              {limited && (
+                <p className="text-ui-xs text-amber-400" role="status">
+                  Saving at {width} × {height} px, the largest this browser can make in one image.
+                </p>
+              )}
+
               <div className="flex items-center justify-between pt-1">
                 <button
                   type="button"
+                  aria-pressed={lockAspect}
                   onClick={() => setLockAspect(!lockAspect)}
                   className="flex items-center space-x-1.5 text-ui-xs text-pea-text hover:text-pea-bright cursor-pointer"
                 >
@@ -555,19 +552,25 @@ export const ExportModal: React.FC = () => {
                 Export scope
               </label>
               <select
-                value={scope}
+                value={effectiveScope}
+                disabled={format === 'svg'}
+                aria-label="Export scope"
                 onChange={(e) => setScope(e.target.value as ExportScope)}
-                className="w-full bg-pea-darker border border-pea-border rounded px-2.5 py-1.5 text-pea-bright text-xs outline-hidden cursor-pointer"
+                className="w-full bg-pea-darker border border-pea-border rounded px-2.5 py-1.5 text-pea-bright text-xs outline-hidden cursor-pointer disabled:opacity-60 disabled:cursor-default"
               >
                 <option value="entire-document">Entire document</option>
                 <option value="active-layer">Active layer only</option>
-                <option value="selection-area" disabled={!selectionMask?.hasSelection()}>
-                  Selection Area {selectionMask?.hasSelection() ? '' : '(No Selection)'}
+                <option value="selection-area" disabled={!hasSelection}>
+                  {hasSelection ? 'Selection area' : 'Selection area (nothing selected)'}
                 </option>
               </select>
+              {format === 'svg' && (
+                <p className="mt-1 text-ui-xs text-pea-text/70">SVG always saves the whole document.</p>
+              )}
             </div>
 
             {/* Matte / Background Color */}
+            {format !== 'svg' && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label className="text-ui-xs font-medium text-pea-bright">Matte background</label>
@@ -613,6 +616,7 @@ export const ExportModal: React.FC = () => {
                 </div>
               )}
             </div>
+            )}
 
             {/* Resolution DPI (Print) */}
             {['tiff', 'pdf', 'png'].includes(format) && (

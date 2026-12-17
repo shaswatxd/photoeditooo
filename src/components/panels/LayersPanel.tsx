@@ -3,6 +3,9 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode, LayerColorLabel } from '../../types/editor';
 import { Layer } from '../../core/Layer';
 import { sanitizeFilename } from '../../utils/canvasHelper';
+import { cropCanvas, opaqueBounds, renderLayerAlone } from '../../core/io/exportRender';
+import { downloadBytes } from '../../core/io/download';
+import { notify } from '../common/ToastContainer';
 import { useLongPress } from '../../hooks/useLongPress';
 import {
   Eye,
@@ -483,14 +486,22 @@ export const LayersPanel: React.FC = () => {
         {
           label: 'Quick export as PNG',
           onClick: () => {
-            const dataUrl = layer.canvas.toDataURL('image/png');
-            const link = document.createElement('a');
+            // The layer as the canvas shows it (mask, filters, styles, a group's
+            // children), trimmed to the pixels it actually covers.
+            const { document: doc, layers: all } = useEditorStore.getState();
+            const full = renderLayerAlone(layer, all, doc.width, doc.height);
+            const bounds = opaqueBounds(full);
+            const out = bounds ? cropCanvas(full, bounds) : full;
             const safeName = sanitizeFilename(layer.name.replace(/\s+/g, '_'), 'layer');
-            link.download = `${safeName}.png`;
-            link.href = dataUrl;
-            document.body.appendChild(link);
-            link.click();
-            document.body.removeChild(link);
+            out.toBlob((blob) => {
+              if (!blob) {
+                notify('The layer could not be saved as PNG', 'error');
+                return;
+              }
+              void blob.arrayBuffer().then((buffer) => {
+                downloadBytes(new Uint8Array(buffer), `${safeName}.png`, 'image/png');
+              });
+            }, 'image/png');
           },
         },
       ],
