@@ -3,6 +3,7 @@ import { useEditorStore } from '../store/useEditorStore';
 import { Adjustments } from '../core/filters/Adjustments';
 import { notify } from '../components/common/ToastContainer';
 import { fitView, zoomViewBy, zoomViewTo } from '../components/viewport/viewAnimation';
+import { isDialogOpen, isTypingTarget } from '../utils/keyboardTargets';
 
 export interface FileCommands {
   save: () => void;
@@ -28,13 +29,8 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Ignore if user is typing in an input or textarea
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement
-      ) {
-        return;
-      }
+      // Ignore keys typed into a field, a dropdown or editable text.
+      if (isTypingTarget(e.target)) return;
 
       const store = useEditorStore.getState();
       const isCtrl = e.ctrlKey || e.metaKey;
@@ -45,7 +41,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       // Some dialogs (session recovery, discard confirmation, the mobile panels
       // drawer) live outside store.modalOpen, so also respect any modal in the DOM.
       // Without this, Ctrl+N opened New project on top of the recovery prompt.
-      if (store.modalOpen || document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      if (isDialogOpen(store.modalOpen)) return;
 
       // Undo / Redo
       if (isCtrl && (e.key === 'z' || e.key === 'Z')) {

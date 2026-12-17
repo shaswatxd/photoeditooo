@@ -6,30 +6,22 @@
  */
 import { useEditorStore } from '../../store/useEditorStore';
 import type { Point } from '../../types/editor';
+import { getViewportElement, measureViewport, setViewportElement } from '../../core/viewportSize';
 
 export const MIN_VIEW_ZOOM = 0.05;
 export const MAX_VIEW_ZOOM = 15;
 const DURATION_MS = 170;
 
-let viewport: HTMLElement | null = null;
 let frame: number | null = null;
 /** Where the running animation is heading, so quick wheel turns add up. */
 let heading: { zoom: number; pan: Point } | null = null;
 
 /** The element the document is drawn in; used for its size and middle. */
 export function registerViewport(el: HTMLElement | null): void {
-  viewport = el;
+  setViewportElement(el);
 }
 
-function viewSize(): { w: number; h: number } {
-  const rect = viewport?.getBoundingClientRect();
-  if (rect && rect.width > 0 && rect.height > 0) return { w: rect.width, h: rect.height };
-  const narrow = typeof window !== 'undefined' && window.innerWidth < 768;
-  return {
-    w: typeof window !== 'undefined' ? window.innerWidth - (narrow ? 36 : 340) : 1000,
-    h: typeof window !== 'undefined' ? window.innerHeight - (narrow ? 136 : 120) : 700,
-  };
-}
+const viewSize = measureViewport;
 
 const clampZoom = (z: number) => Math.max(MIN_VIEW_ZOOM, Math.min(MAX_VIEW_ZOOM, z));
 
@@ -150,7 +142,7 @@ export function followPreviewSheet(modal: string | null): void {
   const open = !!modal && PREVIEW_SHEETS.has(modal) && narrow;
   const st = useEditorStore.getState();
   if (open && !beforeSheet && st.document.width && st.document.height) {
-    const rect = viewport?.getBoundingClientRect();
+    const rect = getViewportElement()?.getBoundingClientRect();
     if (!rect) return;
     // The sheet's top edge (it is at most half the screen tall), in view coordinates.
     const free = window.innerHeight * 0.5 - rect.top;

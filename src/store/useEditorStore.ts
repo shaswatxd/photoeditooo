@@ -10,6 +10,7 @@ import { computeBooleanPaths } from '../core/vector/pathBoolean';
 import { CropTool } from '../core/tools/CropTool';
 import { straightenLayers } from '../core/straighten';
 import { anchorOffset, reframeLayers, scaleGuides, shiftGuides } from '../core/canvasReframe';
+import { measureViewport } from '../core/viewportSize';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
@@ -2907,8 +2908,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
       const padding = isMobile ? 8 : 16;
 
-      const w = vpW || (typeof window !== 'undefined' ? window.innerWidth - (isMobile ? 36 : 340) : 1000);
-      const h = vpH || (typeof window !== 'undefined' ? window.innerHeight - (isMobile ? 136 : 120) : 700);
+      const measured = vpW && vpH ? null : measureViewport();
+      const w = vpW || measured!.w;
+      const h = vpH || measured!.h;
 
       const availW = Math.max(60, w - padding * 2);
       const availH = Math.max(60, h - padding * 2);
