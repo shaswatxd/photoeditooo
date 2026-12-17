@@ -83,6 +83,36 @@ function appBase(): string {
   }
 }
 
+/** Absolute URL of a file in /public/models. */
+export function modelUrl(file: string): string {
+  return `${appBase()}/models/${file}`;
+}
+
+let webglChecked: boolean | null = null;
+
+/**
+ * MediaPipe hands every image to its models through WebGL, even when the model
+ * itself runs on the CPU. With WebGL turned off or missing (hardware
+ * acceleration disabled, some virtual machines and privacy setups) every
+ * MediaPipe task fails, so callers skip it at once and use their CPU path.
+ */
+export function mediaPipeAvailable(): boolean {
+  if (webglChecked !== null) return webglChecked;
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = (canvas.getContext('webgl2') ?? canvas.getContext('webgl')) as WebGLRenderingContext | null;
+    webglChecked = !!gl;
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  } catch {
+    webglChecked = false;
+  }
+  return webglChecked;
+}
+
+function noMediaPipe(): Promise<never> {
+  return Promise.reject(new Error('MediaPipe needs WebGL, which this browser does not offer'));
+}
+
 function loadVision(): Promise<VisionModule> {
   if (!visionModule) visionModule = import('@mediapipe/tasks-vision');
   return visionModule;
@@ -104,13 +134,13 @@ function getFileset(): Promise<unknown> {
 const MODEL_CACHE_NAME = 'photoeditooo-models-v1';
 
 export async function loadCachedModelBuffer(
-  modelUrl: string,
+  url: string,
   onProgress?: (loadedBytes: number, totalBytes: number | null) => void
 ): Promise<Uint8Array> {
   if (typeof caches !== 'undefined') {
     try {
       const cache = await caches.open(MODEL_CACHE_NAME);
-      const cached = await cache.match(modelUrl);
+      const cached = await cache.match(url);
       if (cached && cached.ok) {
         const buf = new Uint8Array(await cached.arrayBuffer());
         return buf;
@@ -120,14 +150,14 @@ export async function loadCachedModelBuffer(
     }
   }
 
-  const response = await fetch(modelUrl);
+  const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to fetch AI model (${response.status})`);
   }
 
   const totalHeader = Number(response.headers.get('content-length') || 0);
   // The known size wins: Content-Length is missing or counts compressed bytes.
-  const knownBytes = MODEL_BYTES[modelUrl.slice(modelUrl.lastIndexOf('/') + 1)];
+  const knownBytes = MODEL_BYTES[url.slice(url.lastIndexOf('/') + 1)];
   const totalBytes = knownBytes ?? (totalHeader > 0 ? totalHeader : null);
   let bytes: Uint8Array;
 
@@ -159,7 +189,7 @@ export async function loadCachedModelBuffer(
     try {
       const cache = await caches.open(MODEL_CACHE_NAME);
       await cache.put(
-        modelUrl,
+        url,
         new Response(bytes.slice().buffer, {
           headers: { 'Content-Type': 'application/octet-stream' },
         })
@@ -175,7 +205,7 @@ export async function loadCachedModelBuffer(
 async function createSegmenter(engine: SegmentEngine): Promise<SegmenterLike> {
   const vision = await loadVision();
   const fileset = await getFileset();
-  const modelAssetPath = `${appBase()}/models/${MODELS[engine]}`;
+  const modelAssetPath = modelUrl(MODELS[engine]);
   const download = createDownloadReporter();
   const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
     download.done
@@ -282,6 +312,7 @@ export function segmentSubject(
   engine: SegmentEngine,
   onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<RawAlphaMask | null> {
+  if (!mediaPipeAvailable()) return noMediaPipe();
   const task = queue.then(
     () => runSegmentation(canvas, engine, onStage),
     () => runSegmentation(canvas, engine, onStage)
@@ -292,6 +323,7 @@ export function segmentSubject(
 
 /** Pre-loads the WASM runtime in the background (best effort). */
 export function warmUpSegmentation(engine: SegmentEngine): void {
+  if (!mediaPipeAvailable()) return;
   void getSegmenter(engine).catch(() => undefined);
 }
 
@@ -300,7 +332,7 @@ const FACE_MODEL_FILE = 'blaze_face_short_range.tflite';
 async function createFaceDetector(): Promise<FaceDetectorLike> {
   const vision = await loadVision();
   const fileset = await getFileset();
-  const modelAssetPath = `${appBase()}/models/${FACE_MODEL_FILE}`;
+  const modelAssetPath = modelUrl(FACE_MODEL_FILE);
   const download = createDownloadReporter();
   const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
     download.done
@@ -358,6 +390,7 @@ export function detectFaces(
   canvas: HTMLCanvasElement,
   onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<DetectedFace[]> {
+  if (!mediaPipeAvailable()) return noMediaPipe();
   const task = queue.then(
     () => runFaceDetection(canvas, onStage),
     () => runFaceDetection(canvas, onStage)
@@ -384,7 +417,7 @@ let interactivePromise: Promise<InteractiveSegmenterLike> | null = null;
 async function createInteractiveSegmenter(): Promise<InteractiveSegmenterLike> {
   const vision = await loadVision();
   const fileset = await getFileset();
-  const modelAssetPath = `${appBase()}/models/${MODELS['magic-touch']}`;
+  const modelAssetPath = modelUrl(MODELS['magic-touch']);
   const download = createDownloadReporter();
   const modelAssetBuffer = await loadCachedModelBuffer(modelAssetPath, download.report).finally(
     download.done
@@ -457,6 +490,7 @@ export function segmentAtPoints(
   points: NormalizedPoint[],
   onStage?: (stage: 'loading-model' | 'running-inference') => void
 ): Promise<RawAlphaMask | null> {
+  if (!mediaPipeAvailable()) return noMediaPipe();
   const task = queue.then(
     () => runInteractive(canvas, points, onStage),
     () => runInteractive(canvas, points, onStage)
