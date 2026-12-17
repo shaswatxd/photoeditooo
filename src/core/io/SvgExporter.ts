@@ -65,10 +65,15 @@ export class SvgExporter {
     }
   };
 
+  /**
+   * `width`/`height` are the document size (the SVG's coordinate space).
+   * `output` sets the file's display size; the content scales to fill it.
+   */
   public static exportToSvg(
     layers: Layer[],
     width: number,
-    height: number
+    height: number,
+    output?: { width: number; height: number }
   ): SvgExportResult {
     const warnings: string[] = [];
     let defsId = 0;
@@ -273,7 +278,7 @@ export class SvgExporter {
 
     const svg =
       `<?xml version="1.0" encoding="UTF-8"?>\n` +
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">\n` +
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${output?.width ?? width}" height="${output?.height ?? height}" viewBox="0 0 ${width} ${height}">\n` +
       `  <title>PhotoEditooo export</title>\n` +
       (defs.length > 0 ? `  <defs>\n    ${defs.join('\n    ')}\n  </defs>\n` : '') +
       `  ${body}\n` +
@@ -285,9 +290,10 @@ export class SvgExporter {
   public static exportToBlob(
     layers: Layer[],
     width: number,
-    height: number
+    height: number,
+    output?: { width: number; height: number }
   ): { blob: Blob; warnings: string[] } {
-    const { svg, warnings } = this.exportToSvg(layers, width, height);
+    const { svg, warnings } = this.exportToSvg(layers, width, height, output);
     return { blob: new Blob([svg], { type: 'image/svg+xml' }), warnings };
   }
 
@@ -295,9 +301,10 @@ export class SvgExporter {
     layers: Layer[],
     width: number,
     height: number,
-    filename: string = 'export'
+    filename: string = 'export',
+    output?: { width: number; height: number }
   ): string[] {
-    const { blob, warnings } = this.exportToBlob(layers, width, height);
+    const { blob, warnings } = this.exportToBlob(layers, width, height, output);
     const url = URL.createObjectURL(blob);
     const safeName = sanitizeFilename(filename, 'photoeditooo-export');
     const link = document.createElement('a');
