@@ -15,6 +15,7 @@ import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
 import { createCanvas, clampDimensions, safeHexColor } from '../utils/canvasHelper';
+import { maskValueAlpha } from '../core/selectionShape';
 import { fitInside, fillCrop } from '../core/io/exportPresets';
 import { flipLayerPixels, rotateLayerPixelsCW } from '../core/layerGeometry';
 import { loadGoogleFont } from '../utils/fontLoader';
@@ -29,6 +30,36 @@ export type { EditorStore, HistoryPushOptions, ObjectRemoval, SampleDocument, Sa
 let documentSequence = 0;
 /** Unique even when two documents are created in the same millisecond. */
 const createDocumentId = (prefix: string): string => `${prefix}_${Date.now()}_${++documentSequence}`;
+
+/**
+ * Runs `apply` on every layer pixel under a pixel-mask selection, with how
+ * selected that pixel is (0..1). Reads and writes the layer once.
+ */
+function applyMaskToLayerPixels(
+  layer: Layer,
+  mask: SelectionMask,
+  apply: (data: Uint8ClampedArray, index: number, amount: number) => void
+): void {
+  if (!mask.maskData || !mask.rect) return;
+  const { x: rx, y: ry } = mask.rect;
+  const rw = Math.round(mask.rect.width);
+  const rh = Math.round(mask.rect.height);
+  const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+  const d = imgData.data;
+  const m = mask.maskData;
+  for (let my = 0; my < rh; my++) {
+    const layerY = Math.round(ry + my - layer.y);
+    if (layerY < 0 || layerY >= layer.height) continue;
+    for (let mx = 0; mx < rw; mx++) {
+      const a = maskValueAlpha(m[my * rw + mx]);
+      if (a === 0) continue;
+      const layerX = Math.round(rx + mx - layer.x);
+      if (layerX < 0 || layerX >= layer.width) continue;
+      apply(d, (layerY * layer.width + layerX) * 4, a / 255);
+    }
+  }
+  layer.ctx.putImageData(imgData, 0, 0);
+}
 
 export const useEditorStore = create<EditorStore>((set, get) => {
   let history = new HistoryManager(25);
@@ -888,38 +919,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return;
       }
 
-      if (selectionMask.type === 'mask') {
-        if (selectionMask.maskCanvas && selectionMask.rect) {
-          layer.ctx.save();
-          layer.ctx.globalCompositeOperation = 'destination-out';
-          layer.ctx.drawImage(
-            selectionMask.maskCanvas,
-            selectionMask.rect.x - layer.x,
-            selectionMask.rect.y - layer.y
-          );
-          layer.ctx.restore();
-        } else if (selectionMask.maskData && selectionMask.rect) {
-          const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-          const d = imgData.data;
-          const { x: rx, y: ry, width: rw, height: rh } = selectionMask.rect;
-          const mask = selectionMask.maskData;
-          for (let my = 0; my < rh; my++) {
-            const docY = ry + my;
-            const layerY = docY - layer.y;
-            if (layerY < 0 || layerY >= layer.height) continue;
-            for (let mx = 0; mx < rw; mx++) {
-              if (mask[my * rw + mx] === 1) {
-                const docX = rx + mx;
-                const layerX = docX - layer.x;
-                if (layerX >= 0 && layerX < layer.width) {
-                  const pIdx = (layerY * layer.width + layerX) * 4;
-                  d[pIdx + 3] = 0;
-                }
-              }
-            }
-          }
-          layer.ctx.putImageData(imgData, 0, 0);
-        }
+      if (selectionMask.type === 'mask' && selectionMask.maskData && selectionMask.rect) {
+        // Erase by how selected each pixel is, so feathered edges fade.
+        applyMaskToLayerPixels(layer, selectionMask, (d, p, a) => {
+          d[p + 3] = Math.round(d[p + 3] * (1 - a));
+        });
       } else {
         layer.ctx.save();
         layer.ctx.beginPath();
@@ -949,54 +953,23 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return;
       }
 
-      if (selectionMask.type === 'mask') {
-        if (selectionMask.maskCanvas && selectionMask.rect) {
-          layer.ctx.save();
-          const tempCanvas = createCanvas(selectionMask.rect.width, selectionMask.rect.height);
-          const tempCtx = tempCanvas.getContext('2d');
-          if (tempCtx) {
-            tempCtx.fillStyle = color;
-            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-            tempCtx.globalCompositeOperation = 'destination-in';
-            tempCtx.drawImage(selectionMask.maskCanvas, 0, 0);
-
-            layer.ctx.drawImage(
-              tempCanvas,
-              selectionMask.rect.x - layer.x,
-              selectionMask.rect.y - layer.y
-            );
-          }
-          layer.ctx.restore();
-        } else if (selectionMask.maskData && selectionMask.rect) {
-          const imgData = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-          const d = imgData.data;
-          const { x: rx, y: ry, width: rw, height: rh } = selectionMask.rect;
-          const mask = selectionMask.maskData;
-          const hex = safeHexColor(color, '#000000');
-          const r = parseInt(hex.slice(1, 3), 16) || 0;
-          const g = parseInt(hex.slice(3, 5), 16) || 0;
-          const b = parseInt(hex.slice(5, 7), 16) || 0;
-
-          for (let my = 0; my < rh; my++) {
-            const docY = ry + my;
-            const layerY = docY - layer.y;
-            if (layerY < 0 || layerY >= layer.height) continue;
-            for (let mx = 0; mx < rw; mx++) {
-              if (mask[my * rw + mx] === 1) {
-                const docX = rx + mx;
-                const layerX = docX - layer.x;
-                if (layerX >= 0 && layerX < layer.width) {
-                  const pIdx = (layerY * layer.width + layerX) * 4;
-                  d[pIdx] = r;
-                  d[pIdx + 1] = g;
-                  d[pIdx + 2] = b;
-                  d[pIdx + 3] = 255;
-                }
-              }
-            }
-          }
-          layer.ctx.putImageData(imgData, 0, 0);
-        }
+      if (selectionMask.type === 'mask' && selectionMask.maskData && selectionMask.rect) {
+        // Fill by how selected each pixel is, so feathered edges blend.
+        const hex = safeHexColor(color, '#000000');
+        const r = parseInt(hex.slice(1, 3), 16) || 0;
+        const g = parseInt(hex.slice(3, 5), 16) || 0;
+        const b = parseInt(hex.slice(5, 7), 16) || 0;
+        applyMaskToLayerPixels(layer, selectionMask, (d, p, a) => {
+          const dA = d[p + 3] / 255;
+          const outA = a + dA * (1 - a);
+          if (outA <= 0) return;
+          const keep = (dA * (1 - a)) / outA;
+          const add = a / outA;
+          d[p] = Math.round(r * add + d[p] * keep);
+          d[p + 1] = Math.round(g * add + d[p + 1] * keep);
+          d[p + 2] = Math.round(b * add + d[p + 2] * keep);
+          d[p + 3] = Math.round(outA * 255);
+        });
       } else {
         layer.ctx.save();
         layer.ctx.beginPath();
@@ -2368,6 +2341,16 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         }
         ctx.closePath();
         ctx.stroke();
+      } else if (mask.type === 'mask') {
+        // Stroke along the edge of the selected pixels.
+        const seg = mask.getMaskOutline();
+        ctx.lineCap = 'square';
+        ctx.beginPath();
+        for (let i = 0; i < seg.length; i += 4) {
+          ctx.moveTo(seg[i] - ox, seg[i + 1] - oy);
+          ctx.lineTo(seg[i + 2] - ox, seg[i + 3] - oy);
+        }
+        ctx.stroke();
       }
       ctx.restore();
 
@@ -2447,11 +2430,18 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       if (state.selectionMask.hasSelection()) {
         const b = state.selectionMask.getBounds();
         if (b) {
-          state.selectionMask.setRect(
-            Math.round(b.x * scaleX),
-            Math.round(b.y * scaleY),
-            Math.max(1, Math.round(b.width * scaleX)),
-            Math.max(1, Math.round(b.height * scaleY))
+          // Keep the selection's shape (an ellipse, a lasso or a subject), not only its box.
+          state.selectionMask.mapToRect(
+            {
+              x: Math.round(b.x * scaleX),
+              y: Math.round(b.y * scaleY),
+              width: Math.max(1, Math.round(b.width * scaleX)),
+              height: Math.max(1, Math.round(b.height * scaleY)),
+            },
+            oldW,
+            oldH,
+            nw,
+            nh
           );
         }
       }

@@ -161,24 +161,41 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           }
         };
 
+        // A pixel mask (Select subject, magic wand, color range, inverted or
+        // combined selections) shows its own outline, not its bounding box.
+        const maskOutline = mask.type === 'mask' ? mask.getMaskOutlinePath() : null;
+        const maskArea = mask.type === 'mask' ? mask.getMaskAreaPath() : null;
+
         // Subtle translucent selection fill for instant visual clarity
         ctx.fillStyle = 'rgba(59, 130, 246, 0.08)';
-        drawSelectionPath();
-        ctx.fill();
+        if (maskArea && mask.rect) {
+          ctx.translate(mask.rect.x, mask.rect.y);
+          ctx.fill(maskArea);
+          ctx.translate(-mask.rect.x, -mask.rect.y);
+        } else if (!maskOutline) {
+          drawSelectionPath();
+          ctx.fill();
+        }
+
+        const strokeSelection = () => {
+          if (maskOutline) ctx.stroke(maskOutline);
+          else {
+            drawSelectionPath();
+            ctx.stroke();
+          }
+        };
 
         // High-contrast dual-stroke (Solid dark under-stroke + Animated bright marching ants)
         ctx.strokeStyle = '#000000';
         ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([]);
-        drawSelectionPath();
-        ctx.stroke();
+        strokeSelection();
 
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1.5 / state.zoom;
         ctx.setLineDash([4 / state.zoom, 4 / state.zoom]);
         ctx.lineDashOffset = -offset / state.zoom;
-        drawSelectionPath();
-        ctx.stroke();
+        strokeSelection();
 
         ctx.restore();
       }
