@@ -19,6 +19,7 @@ import {
   plausibleObjectMask,
   refineMatte,
 } from './MatteRefine';
+import { segmentPersonOnCpu } from './CpuSelfieSegmenter';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
 
@@ -53,9 +54,7 @@ function preferredEngines(): SegmentEngine[] {
   // Default to the compact models (selfie ~250 KB, deeplab ~1.2 MB).
   // The 16 MB multiclass model is only fetched when explicitly enabled in Settings.
   const highQuality = useSettingsStore.getState().highQualitySegmentation;
-  return highQuality
-    ? ['selfie-multiclass', 'selfie', 'deeplab']
-    : ['selfie', 'deeplab'];
+  return highQuality ? ['selfie-multiclass', 'selfie', 'deeplab'] : ['selfie', 'deeplab'];
 }
 
 function drawScaled(source: HTMLCanvasElement, width: number, height: number): HTMLCanvasElement {
@@ -279,6 +278,21 @@ export async function computeSubjectMatte(
     attempts.push(mask);
     if (mask.coverage >= MIN_USABLE_COVERAGE) break;
   }
+  if (attempts.length === 0) {
+    // MediaPipe could not run (it needs WebGL): run the person model on the CPU.
+    try {
+      attempts.push(
+        await segmentPersonOnCpu(source, (stage) => {
+          onProgress?.(
+            stage === 'loading-model' ? 22 : 40,
+            stage === 'loading-model' ? 'Loading on-device AI model…' : 'Detecting subject…'
+          );
+        })
+      );
+    } catch {
+      // No CPU runtime either: the caller's classic pass runs.
+    }
+  }
 
   const person = pickBest(attempts);
   let hasPerson = !!person && person.coverage >= MIN_USABLE_COVERAGE;
@@ -355,11 +369,13 @@ export async function computeSubjectMatte(
   }
   if (object && !plausibleObjectMask(object.coverage)) object = null;
 
+  let generalModelRan = objectModelRan;
   if (!hasPerson && !object && preferredEngines().includes('deeplab')) {
     try {
       const fallback = await segmentSubject(source, 'deeplab', (stage) => {
         onProgress?.(stage === 'loading-model' ? 70 : 74, 'Detecting subject…');
       });
+      generalModelRan = true;
       if (fallback) attempts.push(fallback);
     } catch {
       // Unavailable offline — the caller's classic pass still runs.
@@ -376,9 +392,11 @@ export async function computeSubjectMatte(
   } else if (!best) {
     best = object ?? fallbackPerson;
   }
-  if (attempts.length === 0 && !objectModelRan) {
-    // No model could run at all (offline, old browser): let the caller use
-    // its classic fallback. A null result below means "ran, found no subject".
+  if (!hasPerson && !generalModelRan) {
+    // No model that could judge this photo ran (offline, no WebGL for the
+    // object model, old browser): a person model alone cannot tell a product
+    // from the background, so let the caller use its classic fallback. A null
+    // result below means "the models ran and found no subject".
     throw new Error('On-device segmentation models are unavailable');
   }
   if (!best || best.coverage < GIVE_UP_COVERAGE) return null;

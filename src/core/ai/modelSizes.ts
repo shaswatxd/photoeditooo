@@ -7,6 +7,7 @@ export const MODEL_BYTES: Record<string, number> = {
   'blaze_face_short_range.tflite': 229746,
   'selfie_multiclass_256x256.tflite': 16371837,
   'selfie_segmenter.tflite': 249537,
+  'selfie_segmenter.onnx': 457897,
   'deeplab_v3.tflite': 2780176,
   'magic_touch.tflite': 6227884,
   'migan.onnx': 29546882,
