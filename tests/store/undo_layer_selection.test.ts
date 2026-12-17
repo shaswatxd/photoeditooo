@@ -13,13 +13,26 @@ describe('layer selection after undo', () => {
     const [bottom, , top] = useEditorStore.getState().layers;
     expect(useEditorStore.getState().activeLayerId).toBe(top.id);
 
+    // The step is recorded on the top layer; the bottom layer is picked after it,
+    // so undo goes back to a step where the top layer was the active one.
+    useEditorStore.getState().pushHistory('Edit top layer');
     useEditorStore.getState().selectLayer(bottom.id);
-    useEditorStore.getState().pushHistory('Edit bottom layer');
     useEditorStore.getState().undo();
 
     const s = useEditorStore.getState();
     expect(s.activeLayerId).toBe(top.id);
     expect(s.selectedLayerIds).toEqual([top.id]);
+  });
+
+  it('keeps the layer picked before an edit when that edit is undone', () => {
+    const [bottom] = useEditorStore.getState().layers;
+    useEditorStore.getState().selectLayer(bottom.id);
+    useEditorStore.getState().pushHistory('Edit bottom layer');
+    useEditorStore.getState().undo();
+
+    const s = useEditorStore.getState();
+    expect(s.activeLayerId).toBe(bottom.id);
+    expect(s.selectedLayerIds).toEqual([bottom.id]);
   });
 
   it('keeps a multi-layer pick when the restored layer is part of it', () => {

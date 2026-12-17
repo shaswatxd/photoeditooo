@@ -24,6 +24,10 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, document: doc, beforeAfterMode, beforeAfterSplit } = useEditorStore();
+  // The selection mask is changed in place, so its reference never tells the
+  // draw loop that a selection appeared (Select subject, magic wand, Select
+  // all from a menu). This flag does, and the outline shows with every tool.
+  const selectionShown = selectionMask.hasSelection();
 
   const stateRef = useRef({
     cursorPos,
@@ -971,7 +975,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, beforeAfterMode, beforeAfterSplit, doc]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc]);
 
   return (
     <canvas
