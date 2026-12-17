@@ -439,6 +439,20 @@ export class HistoryManager {
     entry.patches?.clear();
   }
 
+  /**
+   * Records which layer is active at the current step. Picking a layer is not a
+   * history step of its own, so without this an undo would bring back the layer
+   * that was active when the step was first recorded (for a freshly opened
+   * document, the top layer) instead of the one the user was working on.
+   * Ignored when the layer is not part of this step.
+   */
+  public rememberActiveLayer(layerId: string): void {
+    const entry = this.entries[this.currentIndex];
+    if (!entry || entry.activeLayerId === layerId) return;
+    if (!entry.layers.some((layer) => layer.id === layerId)) return;
+    entry.activeLayerId = layerId;
+  }
+
   public canUndo(): boolean {
     return this.currentIndex > 0;
   }

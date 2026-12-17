@@ -61,8 +61,17 @@ function applyMaskToLayerPixels(
   layer.ctx.putImageData(imgData, 0, 0);
 }
 
-export const useEditorStore = create<EditorStore>((set, get) => {
+export const useEditorStore = create<EditorStore>((set, get, api) => {
   let history = new HistoryManager(25);
+
+  // Whatever changes the active layer (a click in Layers, the Move tool's
+  // auto-select, a shortcut), the current history step learns it, so undo and
+  // redo come back to the layer the user was on.
+  api.subscribe((state, previous) => {
+    if (state.activeLayerId && state.activeLayerId !== previous.activeLayerId) {
+      history.rememberActiveLayer(state.activeLayerId);
+    }
+  });
 
   /** Keeps `selectedLayerIds` valid and guarantees `activeLayerId` is inside it. */
   const normalizeSelectedLayerIds = (
