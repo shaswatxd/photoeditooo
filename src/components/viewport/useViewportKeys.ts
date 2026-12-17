@@ -3,6 +3,7 @@ import type React from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { SelectionMask } from '../../core/SelectionMask';
 import type { Point } from '../../types/editor';
+import { isDialogOpen, isTypingTarget } from '../../utils/keyboardTargets';
 
 interface ViewportKeySetters {
   setIsSpacePressed: React.Dispatch<React.SetStateAction<boolean>>;
@@ -10,9 +11,14 @@ interface ViewportKeySetters {
   setLassoPoints: React.Dispatch<React.SetStateAction<Point[]>>;
 }
 
+function isDropdown(target: EventTarget | null): boolean {
+  return (target as { tagName?: unknown } | null)?.tagName === 'SELECT';
+}
+
 /**
  * Window keys the canvas listens to: Space holds the hand tool, Enter applies a
- * crop or closes a polygonal lasso, and Escape drops an unfinished lasso.
+ * crop or closes a polygonal lasso, and Escape drops an unfinished lasso. Keys
+ * typed into a field or pressed while a dialog is open are left alone.
  */
 export function useViewportKeys({
   setIsSpacePressed,
@@ -21,9 +27,16 @@ export function useViewportKeys({
 }: ViewportKeySetters): void {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !e.repeat && !(e.target instanceof HTMLInputElement)) {
+      // Keys typed into a field stay there: Enter after renaming a layer used to
+      // crop the image. The crop Ratio dropdown is the one field where Enter
+      // still applies the crop, as it did before.
+      if (isTypingTarget(e.target) && !(e.key === 'Enter' && isDropdown(e.target))) return;
+      if (e.code === 'Space' && !e.repeat) {
         setIsSpacePressed(true);
       }
+      // Enter and Escape belong to an open dialog (Apply, Cancel), not to the
+      // crop or lasso underneath it. Enter in Canvas size used to crop too.
+      if (e.defaultPrevented || isDialogOpen(useEditorStore.getState().modalOpen)) return;
       if (e.key === 'Enter' && useEditorStore.getState().activeTool === 'crop') {
         const state = useEditorStore.getState();
         const r = state.cropRect || {
