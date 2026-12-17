@@ -1,5 +1,6 @@
 import { Rect, Point, SelectionMode } from '../types/editor';
 import { createCanvas } from '../utils/canvasHelper';
+import { maskOutline, maskRuns, maskTightBounds, remapMask } from './selectionShape';
 
 export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
 
@@ -24,6 +25,130 @@ export class SelectionMask {
   public active: boolean = false;
   public maskData: Uint8Array | null = null;
   public maskCanvas: HTMLCanvasElement | null = null;
+
+  /**
+   * Shape data worked out from a pixel mask, kept until the mask or its rect
+   * changes. Masks are replaced, not edited in place, so the array itself is
+   * the key.
+   */
+  private shapeCache: {
+    mask: Uint8Array;
+    rectKey: string;
+    bounds?: Rect | null;
+    runs?: Int32Array;
+    outline?: Int32Array;
+    runsPath?: Path2D | null;
+    outlinePath?: Path2D | null;
+  } | null = null;
+
+  private maskShape() {
+    if (this.type !== 'mask' || !this.maskData || !this.rect) return null;
+    const rectKey = `${this.rect.x},${this.rect.y},${this.rect.width},${this.rect.height}`;
+    if (!this.shapeCache || this.shapeCache.mask !== this.maskData || this.shapeCache.rectKey !== rectKey) {
+      this.shapeCache = { mask: this.maskData, rectKey };
+    }
+    return this.shapeCache;
+  }
+
+  private maskWidth(): number {
+    return this.rect ? Math.round(this.rect.width) : 0;
+  }
+
+  private maskHeight(): number {
+    return this.rect ? Math.round(this.rect.height) : 0;
+  }
+
+  /** Runs of selected pixels (`x, y, length`, mask coordinates). Empty for other types. */
+  public getMaskRuns(): Int32Array {
+    const cache = this.maskShape();
+    if (!cache) return new Int32Array(0);
+    if (!cache.runs) cache.runs = maskRuns(cache.mask, this.maskWidth(), this.maskHeight());
+    return cache.runs;
+  }
+
+  /**
+   * Outline of a pixel mask selection in document coordinates, as flat quads
+   * `x1, y1, x2, y2`. Empty for rect, ellipse and lasso selections, which draw
+   * their own shape.
+   */
+  public getMaskOutline(): Int32Array {
+    const cache = this.maskShape();
+    if (!cache || !this.rect) return new Int32Array(0);
+    if (!cache.outline) {
+      const local = maskOutline(cache.mask, this.maskWidth(), this.maskHeight());
+      const ox = Math.round(this.rect.x);
+      const oy = Math.round(this.rect.y);
+      for (let i = 0; i < local.length; i += 2) {
+        local[i] += ox;
+        local[i + 1] += oy;
+      }
+      cache.outline = local;
+    }
+    return cache.outline;
+  }
+
+  /** The outline as a reusable Path2D in document coordinates, or null where Path2D is missing. */
+  public getMaskOutlinePath(): Path2D | null {
+    const cache = this.maskShape();
+    if (!cache || typeof Path2D === 'undefined') return null;
+    if (cache.outlinePath === undefined) {
+      const seg = this.getMaskOutline();
+      const path = new Path2D();
+      for (let i = 0; i < seg.length; i += 4) {
+        path.moveTo(seg[i], seg[i + 1]);
+        path.lineTo(seg[i + 2], seg[i + 3]);
+      }
+      cache.outlinePath = path;
+    }
+    return cache.outlinePath;
+  }
+
+  /**
+   * The selected area of a pixel mask as a Path2D in mask coordinates (one
+   * rect per run of pixels); translate by `rect.x, rect.y` to place it.
+   */
+  public getMaskAreaPath(): Path2D | null {
+    const cache = this.maskShape();
+    if (!cache || typeof Path2D === 'undefined') return null;
+    if (cache.runsPath === undefined) {
+      const runs = this.getMaskRuns();
+      const path = new Path2D();
+      for (let i = 0; i < runs.length; i += 3) path.rect(runs[i], runs[i + 1], runs[i + 2], 1);
+      cache.runsPath = path;
+    }
+    return cache.runsPath;
+  }
+
+  /**
+   * Moves and scales the selection so its bounds become `to`, keeping its
+   * shape: rects stay rects, ellipses stay ellipses, a lasso's points and a
+   * pixel mask's pixels follow. Used when the picture is resized and when a
+   * selection is transformed.
+   */
+  public mapToRect(to: Rect, srcDocW: number, srcDocH: number, dstDocW: number = srcDocW, dstDocH: number = srcDocH): void {
+    if (!this.hasSelection()) return;
+    const from = this.getBounds();
+    if (!from || to.width <= 0 || to.height <= 0) return;
+
+    if (this.type === 'rect' && !this.maskData) {
+      this.setRect(to.x, to.y, to.width, to.height);
+      return;
+    }
+    if (this.type === 'ellipse' && !this.maskData) {
+      this.setEllipse(to.x, to.y, to.width, to.height);
+      return;
+    }
+    if (this.type === 'lasso' && this.points.length >= 3) {
+      const sx = from.width > 0 ? to.width / from.width : 1;
+      const sy = from.height > 0 ? to.height / from.height : 1;
+      this.setLasso(this.points.map((p) => ({ x: to.x + (p.x - from.x) * sx, y: to.y + (p.y - from.y) * sy })));
+      return;
+    }
+
+    const source = this.getMaskData(srcDocW, srcDocH);
+    const mapped = remapMask(source, srcDocW, srcDocH, from, to, dstDocW, dstDocH);
+    this.syncFromMaskData(mapped, dstDocW, dstDocH);
+  }
 
   /** Captures a copy-safe snapshot of the current selection for undo/redo. */
   public captureSnapshot(docWidth?: number, docHeight?: number): SelectionSnapshot {
@@ -724,6 +849,18 @@ export class SelectionMask {
   }
 
   public getBounds(): Rect | null {
+    // A pixel mask's rect is often the whole document; its bounds are where
+    // the selected pixels actually are.
+    const cache = this.maskShape();
+    if (cache && this.rect) {
+      if (cache.bounds === undefined) {
+        const local = maskTightBounds(cache.mask, this.maskWidth(), this.maskHeight());
+        cache.bounds = local
+          ? { x: this.rect.x + local.x, y: this.rect.y + local.y, width: local.width, height: local.height }
+          : null;
+      }
+      return cache.bounds ? { ...cache.bounds } : null;
+    }
     if (this.rect) return { ...this.rect };
     if (this.points.length > 0) {
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -739,6 +876,7 @@ export class SelectionMask {
   }
 
   public clear(): void {
+    this.shapeCache = null;
     this.type = null;
     this.rect = null;
     this.points = [];
@@ -820,18 +958,13 @@ export class SelectionMask {
     this.applyClip(ctx, offsetX, offsetY);
   }
 
-  public applyClip(ctx: CanvasRenderingContext2D, offsetX: number = 0, offsetY: number = 0): void {
+  /**
+   * Adds the selection's shape to the context's current path, offset so that
+   * document point (offsetX, offsetY) lands at 0,0. Does not begin a new path.
+   */
+  public tracePath(ctx: CanvasRenderingContext2D, offsetX: number = 0, offsetY: number = 0): void {
     if (!this.hasSelection() || !this.rect) return;
-
-    ctx.beginPath();
-    if (this.type === 'rect') {
-      ctx.rect(
-        this.rect.x - offsetX,
-        this.rect.y - offsetY,
-        this.rect.width,
-        this.rect.height
-      );
-    } else if (this.type === 'ellipse') {
+    if (this.type === 'ellipse') {
       const cx = this.rect.x - offsetX + this.rect.width / 2;
       const cy = this.rect.y - offsetY + this.rect.height / 2;
       const rx = Math.max(0, this.rect.width / 2);
@@ -843,14 +976,34 @@ export class SelectionMask {
         ctx.lineTo(this.points[i].x - offsetX, this.points[i].y - offsetY);
       }
       ctx.closePath();
-    } else if (this.type === 'mask') {
-      ctx.rect(
-        this.rect.x - offsetX,
-        this.rect.y - offsetY,
-        this.rect.width,
-        this.rect.height
-      );
+    } else if (this.type === 'mask' && this.maskData) {
+      const runs = this.getMaskRuns();
+      const ox = this.rect.x - offsetX;
+      const oy = this.rect.y - offsetY;
+      for (let i = 0; i < runs.length; i += 3) ctx.rect(ox + runs[i], oy + runs[i + 1], runs[i + 2], 1);
+    } else {
+      ctx.rect(this.rect.x - offsetX, this.rect.y - offsetY, this.rect.width, this.rect.height);
     }
+  }
+
+  public applyClip(ctx: CanvasRenderingContext2D, offsetX: number = 0, offsetY: number = 0): void {
+    if (!this.hasSelection() || !this.rect) return;
+
+    ctx.beginPath();
+    if (this.type === 'mask' && this.maskData) {
+      // A pixel mask clips to its selected pixels, not to its bounding box.
+      // The cached path is reused across brush dabs; only the offset changes.
+      const path = this.getMaskAreaPath();
+      if (path) {
+        const dx = this.rect.x - offsetX;
+        const dy = this.rect.y - offsetY;
+        ctx.translate(dx, dy);
+        ctx.clip(path);
+        ctx.translate(-dx, -dy);
+        return;
+      }
+    }
+    this.tracePath(ctx, offsetX, offsetY);
     ctx.clip();
   }
 }

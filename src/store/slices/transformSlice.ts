@@ -61,25 +61,11 @@ export const createTransformSlice = (set: EditorSet, get: EditorGet): TransformS
         const buildSelectionPath = (pathCtx: CanvasRenderingContext2D, offsetX: number, offsetY: number) => {
           const sm = state.selectionMask;
           pathCtx.beginPath();
-          if (sm.type === 'ellipse' && sm.rect) {
-            pathCtx.ellipse(
-              sm.rect.x - offsetX + sm.rect.width / 2,
-              sm.rect.y - offsetY + sm.rect.height / 2,
-              sm.rect.width / 2,
-              sm.rect.height / 2,
-              0,
-              0,
-              Math.PI * 2
-            );
-          } else if (sm.type === 'lasso' && sm.points.length >= 3) {
-            pathCtx.moveTo(sm.points[0].x - offsetX, sm.points[0].y - offsetY);
-            for (let i = 1; i < sm.points.length; i++) {
-              pathCtx.lineTo(sm.points[i].x - offsetX, sm.points[i].y - offsetY);
-            }
-            pathCtx.closePath();
-          } else {
-            // rect (or fallback)
+          if (sm.type === 'rect' || !sm.type) {
             pathCtx.rect(selLeft - offsetX, selTop - offsetY, selW, selH);
+          } else {
+            // Ellipse, lasso or pixel mask: lift only the selected shape.
+            sm.tracePath(pathCtx, offsetX, offsetY);
           }
         };
 
@@ -277,7 +263,12 @@ export const createTransformSlice = (set: EditorSet, get: EditorGet): TransformS
       if (transformState.target === 'selection-bounds') {
         const nw = Math.max(1, Math.round(Math.abs(transformState.width * transformState.scaleX)));
         const nh = Math.max(1, Math.round(Math.abs(transformState.height * transformState.scaleY)));
-        state.selectionMask.setRect(transformState.x, transformState.y, nw, nh);
+        // The selection keeps its shape inside the new box.
+        state.selectionMask.mapToRect(
+          { x: transformState.x, y: transformState.y, width: nw, height: nh },
+          state.document.width,
+          state.document.height
+        );
         set({
           transformState: DEFAULT_TRANSFORM_STATE,
           selectionMask: state.selectionMask,
@@ -320,7 +311,11 @@ export const createTransformSlice = (set: EditorSet, get: EditorGet): TransformS
         layer.ctx.restore();
 
         // Update selection mask to follow the new transformed bounds
-        state.selectionMask.setRect(Math.round(transformState.x), Math.round(transformState.y), nw, nh);
+        state.selectionMask.mapToRect(
+          { x: Math.round(transformState.x), y: Math.round(transformState.y), width: nw, height: nh },
+          state.document.width,
+          state.document.height
+        );
 
         set({
           transformState: DEFAULT_TRANSFORM_STATE,
