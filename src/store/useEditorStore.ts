@@ -9,6 +9,7 @@ import { Point, Rect, VectorPath, PathAnchor, TextData, SmartFilter, DocumentSes
 import { computeBooleanPaths } from '../core/vector/pathBoolean';
 import { CropTool } from '../core/tools/CropTool';
 import { straightenLayers } from '../core/straighten';
+import { anchorOffset, reframeLayers, scaleGuides, shiftGuides } from '../core/canvasReframe';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
@@ -84,6 +85,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     const before = get().document;
     const nextW = snapshot.docWidth ?? before.width;
     const nextH = snapshot.docHeight ?? before.height;
+    const sizeChanged = nextW !== before.width || nextH !== before.height;
     set((state) => {
       if (snapshot.selection) {
         state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
@@ -94,12 +96,15 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         activeLayerId: snapshot.activeLayerId,
         selectedLayerIds: selectionAfterHistoryStep(snapshot.layers, snapshot.activeLayerId, state.selectedLayerIds),
         historyEntries: history.getEntries(),
+        // Guides live outside history, but a resize, crop or trim moved them;
+        // put them back where they were for this canvas size.
+        ...(sizeChanged && snapshot.guides ? { guides: snapshot.guides.map((g) => ({ ...g })) } : {}),
       };
     });
     // The replaced layers are unreachable: free their canvases instead of
     // leaving them to WebKit's canvas holding area.
     Layer.releaseCanvases(outgoing);
-    if (nextW !== before.width || nextH !== before.height) get().fitToScreen();
+    if (sizeChanged) get().fitToScreen();
   };
 
   const syncCurrentSession = (state: EditorStore): DocumentSession[] => {
@@ -2376,8 +2381,13 @@ export const useEditorStore = create<EditorStore>((set, get) => {
 
     executeCrop: (rect: Rect) => {
       const state = get();
+      const guidesBefore = state.guides;
       const cropTool = new CropTool();
       const result = cropTool.applyCrop(rect, state.layers);
+      // Guides keep their place on the picture; the ones cut off go.
+      const guides = shiftGuides(guidesBefore, -result.offsetX, -result.offsetY, result.newWidth, result.newHeight);
+      // A selection drawn before would no longer sit over the same pixels.
+      state.selectionMask.clear();
 
       set({
         document: {
@@ -2386,9 +2396,12 @@ export const useEditorStore = create<EditorStore>((set, get) => {
           height: result.newHeight,
         },
         layers: [...state.layers],
+        guides,
+        selectionMask: state.selectionMask,
+        cropRect: null,
         activeTool: 'move',
       });
-      state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`);
+      state.pushHistory(`Crop ${result.newWidth}×${result.newHeight}`, { guidesBefore });
       // Show the whole cropped image instead of leaving it at the old zoom and scroll.
       get().fitToScreen();
     },
@@ -2396,6 +2409,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
     straightenDocument: (angleDeg: number, crop: boolean) => {
       const state = get();
       if (!state.hasDocument || Math.abs(angleDeg) < 0.05) return;
+      const guidesBefore = state.guides;
       const size = straightenLayers(state.layers, state.document.width, state.document.height, angleDeg, crop);
       // A selection drawn before would no longer line up with the turned pixels.
       state.selectionMask.clear();
@@ -2404,7 +2418,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layers: [...state.layers],
         selectionMask: state.selectionMask,
       });
-      state.pushHistory(`Straighten ${angleDeg > 0 ? '+' : ''}${angleDeg.toFixed(1)}°`);
+      state.pushHistory(`Straighten ${angleDeg > 0 ? '+' : ''}${angleDeg.toFixed(1)}°`, { guidesBefore });
       get().fitToScreen();
     },
 
@@ -2425,11 +2439,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.resample(Math.max(1, Math.round(layer.width * scaleX)), Math.max(1, Math.round(layer.height * scaleY)), quality);
       }
 
-      // Rescale guides
-      const updatedGuides = state.guides.map((g) => ({
-        ...g,
-        pos: Math.round(g.pos * (g.type === 'v' ? scaleX : scaleY)),
-      }));
+      const guidesBefore = state.guides;
+      const updatedGuides = scaleGuides(guidesBefore, scaleX, scaleY);
 
       // Rescale selection if any
       if (state.selectionMask.hasSelection()) {
@@ -2456,7 +2467,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         isDirty: true,
       });
 
-      state.pushHistory(`Image size: ${nw}×${nh}`);
+      state.pushHistory(`Image size: ${nw}×${nh}`, { guidesBefore });
       state.fitToScreen();
     },
 
@@ -2476,7 +2487,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         layer.resample(Math.max(1, Math.round(layer.width * sx)), Math.max(1, Math.round(layer.height * sy)));
       }
 
-      const guides = state.guides.map((g) => ({
+      const guidesBefore = state.guides;
+      const guides = guidesBefore.map((g) => ({
         ...g,
         pos: g.type === 'v' ? Math.round(fit.x + g.pos * sx) : Math.round(fit.y + g.pos * sy),
       }));
@@ -2491,7 +2503,35 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         isDirty: true,
       });
 
-      state.pushHistory(historyLabel);
+      state.pushHistory(historyLabel, { guidesBefore });
+      get().fitToScreen();
+    },
+
+    resizeCanvas: (width, height, anchor) => {
+      const state = get();
+      if (!state.hasDocument) return;
+      if (state.transformState.active) state.commitTransform();
+      const oldW = state.document.width;
+      const oldH = state.document.height;
+      const { width: nw, height: nh } = clampDimensions(width, height);
+      if (nw === oldW && nh === oldH) return;
+
+      const { dx, dy } = anchorOffset(oldW, oldH, nw, nh, anchor);
+      const guidesBefore = state.guides;
+      reframeLayers(state.layers, oldW, oldH, nw, nh, dx, dy);
+      const guides = shiftGuides(guidesBefore, dx, dy, nw, nh);
+      // A selection would no longer sit over the same pixels.
+      state.selectionMask.clear();
+
+      set({
+        document: { ...state.document, width: nw, height: nh },
+        layers: [...state.layers],
+        guides,
+        selectionMask: state.selectionMask,
+        isDirty: true,
+      });
+
+      state.pushHistory(`Canvas size: ${nw}×${nh}`, { guidesBefore });
       get().fitToScreen();
     },
 
@@ -2545,41 +2585,9 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         return 'unchanged';
       }
 
-      for (const layer of state.layers) {
-        if (layer.width === docW && layer.height === docH && layer.x === 0 && layer.y === 0) {
-          const newCanvas = createCanvas(nw, nh);
-          const nCtx = newCanvas.getContext('2d');
-          if (nCtx) {
-            nCtx.drawImage(layer.canvas, -minX, -minY);
-            layer.canvas = newCanvas;
-            layer.ctx = nCtx;
-            layer.width = nw;
-            layer.height = nh;
-          }
-          if (layer.maskCanvas) {
-            const newMC = createCanvas(nw, nh);
-            const mCtx = newMC.getContext('2d');
-            if (mCtx) {
-              mCtx.fillStyle = '#ffffff';
-              mCtx.fillRect(0, 0, nw, nh);
-              mCtx.drawImage(layer.maskCanvas, -minX, -minY);
-              layer.maskCanvas = newMC;
-              layer.maskCtx = mCtx;
-            }
-          }
-          layer.invalidateRenderCache();
-        } else {
-          layer.x -= minX;
-          layer.y -= minY;
-        }
-      }
-
-      const newGuides = state.guides
-        .map((g) => ({
-          ...g,
-          pos: g.type === 'v' ? g.pos - minX : g.pos - minY,
-        }))
-        .filter((g) => g.pos >= 0 && g.pos <= (g.type === 'v' ? nw : nh));
+      const guidesBefore = state.guides;
+      reframeLayers(state.layers, docW, docH, nw, nh, -minX, -minY);
+      const newGuides = shiftGuides(guidesBefore, -minX, -minY, nw, nh);
 
       state.selectionMask.clear();
 
@@ -2595,7 +2603,7 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         isDirty: true,
       });
 
-      state.pushHistory(`Trim canvas: ${nw}×${nh}`);
+      state.pushHistory(`Trim canvas: ${nw}×${nh}`, { guidesBefore });
       state.fitToScreen();
       return 'trimmed';
     },
@@ -2975,6 +2983,8 @@ export const useEditorStore = create<EditorStore>((set, get) => {
         {
           ...(beforePixels ? { beforePixels } : {}),
           selection: state.selectionMask.captureSnapshot(state.document.width, state.document.height),
+          guides: state.guides,
+          ...(options?.guidesBefore ? { guidesBefore: options.guidesBefore } : {}),
           skipIfUnchanged: true,
         }
       );

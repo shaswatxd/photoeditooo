@@ -6,6 +6,9 @@ import { createCanvas } from '../../utils/canvasHelper';
 export interface CropResult {
   newWidth: number;
   newHeight: number;
+  /** Where the kept area's top-left corner was on the old canvas. */
+  offsetX: number;
+  offsetY: number;
 }
 
 export class CropTool extends BaseTool {
@@ -132,6 +135,8 @@ export class CropTool extends BaseTool {
     return {
       newWidth: rw,
       newHeight: rh,
+      offsetX: rx,
+      offsetY: ry,
     };
   }
 }

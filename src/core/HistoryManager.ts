@@ -1,5 +1,6 @@
 import { Layer, DirtyRegion } from './Layer';
 import { SelectionSnapshot } from './SelectionMask';
+import type { Guide } from '../types/editor';
 
 /** Rect delta of one layer between two consecutive history entries. */
 export interface PixelPatch {
@@ -28,6 +29,14 @@ export interface PushStateOptions {
   beforePixels?: Map<string, PixelPatchSource>;
   /** Snapshot of the active selection mask at this history step. */
   selection?: SelectionSnapshot;
+  /** Guides as they stand after this step. */
+  guides?: readonly Guide[];
+  /**
+   * Guides as they stood just before this step. A step that changes the canvas
+   * size moves or scales the guides, so the step before it records where they
+   * were and undo can put them back.
+   */
+  guidesBefore?: readonly Guide[];
   /**
    * Skip the push when undo could not tell the new step from the current one
    * (e.g. OK in an untouched dialog). Off by default: callers that build
@@ -45,6 +54,8 @@ export interface HistoryEntry {
   docWidth?: number;
   docHeight?: number;
   selection?: SelectionSnapshot;
+  /** Guides at this step. Restored only when undo or redo changes the canvas size. */
+  guides?: Guide[];
   /**
    * Per-layer rect deltas against the previous entry. A patch entry keeps the
    * previous entry's pixel buffers and describes only what changed, so a brush
@@ -198,6 +209,7 @@ export class HistoryManager {
     }
 
     const previous = this.entries[this.entries.length - 1] ?? null;
+    if (previous && options?.guidesBefore) previous.guides = copyGuides(options.guidesBefore);
     const previousById = new Map<string, Layer>();
     if (previous) {
       for (const layer of previous.layers) previousById.set(layer.id, layer);
@@ -273,6 +285,7 @@ export class HistoryManager {
           docWidth,
           docHeight,
         },
+      guides: options?.guides ? copyGuides(options.guides) : previous?.guides,
       patches: patches.size > 0 ? patches : undefined,
       estimatedBytes: newBytes,
     };
@@ -553,4 +566,8 @@ export class HistoryManager {
     if (!ctx) return;
     ctx.putImageData(patch[side], patch.x, patch.y);
   }
+}
+
+function copyGuides(guides: readonly Guide[]): Guide[] {
+  return guides.map((g) => ({ ...g }));
 }
