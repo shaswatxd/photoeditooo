@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Maximize2 } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { scaleGuides } from '../../core/canvasReframe';
 import { smartUpscaleImageData } from '../../core/filters/smartUpscale';
 import { getCanvasLimits } from '../../utils/canvasHelper';
 import { runWithProgress } from '../../store/useProgressStore';
@@ -70,11 +71,16 @@ export const SmartUpscaleModal: React.FC = () => {
 
         report(95, 'Updating document…');
         const state = useEditorStore.getState();
+        const guidesBefore = state.guides;
+        // A selection would no longer sit over the same pixels.
+        state.selectionMask.clear();
         useEditorStore.setState({
           document: { ...state.document, width: targetW, height: targetH },
           layers: [...state.layers],
+          guides: scaleGuides(guidesBefore, scale, scale),
+          selectionMask: state.selectionMask,
         });
-        pushHistory(`Smart Upscale ${scale}×`);
+        pushHistory(`Smart Upscale ${scale}×`, { guidesBefore });
         state.fitToScreen();
         notify(`Upscaled to ${targetW} × ${targetH} px`, 'success');
       }

@@ -1,107 +1,143 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { Crop } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { clampDimensions } from '../../utils/canvasHelper';
-import { X } from 'lucide-react';
+import type { CanvasAnchor } from '../../core/canvasReframe';
+import { Button, Modal } from '../ui';
+
+const ANCHOR_STEPS = [0, 0.5, 1] as const;
+const ROW_NAMES = ['top', 'middle', 'bottom'];
+const COLUMN_NAMES = ['left', 'centre', 'right'];
+
+function anchorName(anchor: CanvasAnchor): string {
+  const row = ROW_NAMES[ANCHOR_STEPS.indexOf(anchor.y)];
+  const column = COLUMN_NAMES[ANCHOR_STEPS.indexOf(anchor.x)];
+  return row === 'middle' && column === 'centre' ? 'centre' : `${row} ${column}`;
+}
 
 export const CanvasSizeModal: React.FC = () => {
-  const { modalOpen, openModal, document: doc, layers, pushHistory } = useEditorStore();
-  const [width, setWidth] = useState(doc.width);
-  const [height, setHeight] = useState(doc.height);
+  const openModal = useEditorStore((s) => s.openModal);
+  const doc = useEditorStore((s) => s.document);
+  const resizeCanvas = useEditorStore((s) => s.resizeCanvas);
+  // The dialog mounts each time it opens, so this starts from the current size.
+  const [width, setWidth] = useState(String(doc.width));
+  const [height, setHeight] = useState(String(doc.height));
+  const [anchor, setAnchor] = useState<CanvasAnchor>({ x: 0.5, y: 0.5 });
 
-  useEffect(() => {
-    if (modalOpen !== 'canvas-size') return;
-    setWidth(doc.width);
-    setHeight(doc.height);
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') openModal(null);
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalOpen, doc.width, doc.height, openModal]);
+  const close = () => openModal(null);
+  const target = clampDimensions(Number(width) || doc.width, Number(height) || doc.height);
+  const unchanged = target.width === doc.width && target.height === doc.height;
 
-  if (modalOpen !== 'canvas-size') return null;
-
-  const handleApply = () => {
-    const { width: nw, height: nh } = clampDimensions(Number(width), Number(height));
-
-    for (const layer of layers) {
-      layer.resize(nw, nh);
-    }
-
-    useEditorStore.setState((state) => ({
-      document: {
-        ...state.document,
-        width: nw,
-        height: nh,
-      },
-    }));
-
-    pushHistory(`Canvas size: ${nw}×${nh}`);
-    openModal(null);
+  const apply = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    if (!unchanged) resizeCanvas(target.width, target.height, anchor);
+    close();
   };
 
   return (
-    <div
-      onClick={(e) => {
-        if (e.target === e.currentTarget) openModal(null);
-      }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
-    >
-      <div role="dialog" aria-modal="true" aria-label="Canvas size" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-xl text-pea-text text-xs rounded-xs">
-        {/* Header */}
-        <div className="flex items-center justify-between px-3.5 py-2 bg-pea-darker border-b border-pea-border">
-          <span className="font-medium text-pea-bright text-xs">Canvas size</span>
-          <button
-            onClick={() => openModal(null)}
-            className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
-          >
-            <X size={14} />
-          </button>
-        </div>
-
-        {/* Content */}
-        <div className="p-4 space-y-3">
-          <div className="text-ui-xs text-pea-text/75 bg-pea-darkest px-2.5 py-1.5 border border-pea-border">
-            Current size: <span className="font-mono text-pea-bright">{doc.width} × {doc.height} px</span>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-ui-xs text-pea-text mb-1">New width (px)</label>
-              <input
-                type="number"
-                value={width}
-                onChange={(e) => setWidth(Number(e.target.value))}
-                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
-              />
-            </div>
-            <div>
-              <label className="block text-ui-xs text-pea-text mb-1">New height (px)</label>
-              <input
-                type="number"
-                value={height}
-                onChange={(e) => setHeight(Number(e.target.value))}
-                className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
-          <button
-            onClick={() => openModal(null)}
-            className="dlg-btn"
-          >
+    <Modal
+      open
+      onClose={close}
+      titleId="canvas-size-title"
+      maxWidthClass="max-w-sm"
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Crop size={15} className="text-pea-accent" aria-hidden="true" />
+          <span>Canvas size</span>
+        </span>
+      }
+      footer={
+        <>
+          <Button variant="secondary" onClick={close}>
             Cancel
-          </button>
-          <button
-            onClick={handleApply}
-            className="dlg-btn dlg-btn-primary"
-          >
+          </Button>
+          <Button variant="primary" type="submit" form="canvas-size-form">
             Apply
-          </button>
+          </Button>
+        </>
+      }
+    >
+      <form id="canvas-size-form" onSubmit={apply} className="space-y-4 text-xs text-pea-text">
+        <p className="text-ui-xs text-pea-muted">
+          Adds empty space around the picture or cuts its edges. Nothing is stretched.
+        </p>
+
+        <div className="rounded-md bg-pea-darkest border border-pea-border px-3 py-2 flex items-center justify-between font-mono text-ui-xs">
+          <span>
+            {doc.width} × {doc.height} px
+          </span>
+          <span className="text-pea-muted" aria-hidden="true">
+            →
+          </span>
+          <span className="text-pea-bright font-semibold">
+            {target.width} × {target.height} px
+          </span>
         </div>
-      </div>
-    </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label htmlFor="canvas-size-width" className="block text-ui-xs text-pea-bright">
+              Width (px)
+            </label>
+            <input
+              id="canvas-size-width"
+              type="number"
+              min={1}
+              inputMode="numeric"
+              value={width}
+              onChange={(e) => setWidth(e.target.value)}
+              className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="canvas-size-height" className="block text-ui-xs text-pea-bright">
+              Height (px)
+            </label>
+            <input
+              id="canvas-size-height"
+              type="number"
+              min={1}
+              inputMode="numeric"
+              value={height}
+              onChange={(e) => setHeight(e.target.value)}
+              className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <div id="canvas-size-anchor-label" className="text-ui-xs text-pea-bright">
+            Keep the picture at
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="grid grid-cols-3 gap-1 w-fit" role="radiogroup" aria-labelledby="canvas-size-anchor-label">
+              {ANCHOR_STEPS.map((y) =>
+                ANCHOR_STEPS.map((x) => {
+                  const cell: CanvasAnchor = { x, y };
+                  const selected = anchor.x === x && anchor.y === y;
+                  return (
+                    <button
+                      key={`${x}-${y}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={anchorName(cell)}
+                      title={anchorName(cell)}
+                      onClick={() => setAnchor(cell)}
+                      className={`w-6 h-6 rounded-xs border cursor-pointer flex items-center justify-center ${
+                        selected ? 'bg-pea-accent border-pea-accent' : 'bg-pea-darkest border-pea-border hover:border-pea-accent'
+                      }`}
+                    >
+                      <span className={`block w-1.5 h-1.5 rounded-full ${selected ? 'bg-white' : 'bg-pea-muted'}`} aria-hidden="true" />
+                    </button>
+                  );
+                })
+              )}
+            </div>
+            <span className="text-ui-xs text-pea-muted capitalize">{anchorName(anchor)}</span>
+          </div>
+        </div>
+      </form>
+    </Modal>
   );
 };

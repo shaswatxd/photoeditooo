@@ -6,6 +6,7 @@ import type { FilterId, FilterParams } from '../core/workers/filterJob';
 import type { Layer } from '../core/Layer';
 import type { HistoryManager, HistoryEntry } from '../core/HistoryManager';
 import type { SelectionMask } from '../core/SelectionMask';
+import type { CanvasAnchor } from '../core/canvasReframe';
 import type {
   ToolType,
   BlendMode,
@@ -52,6 +53,11 @@ export interface HistoryPushOptions {
   beforeCanvas?: HTMLCanvasElement | null;
   /** Which buffer `beforeCanvas` describes. */
   beforeTarget?: 'layer' | 'mask';
+  /**
+   * Guides as they were before an edit that changed the canvas size and moved
+   * them, so undo can put them back.
+   */
+  guidesBefore?: readonly Guide[];
 }
 
 export interface SavedSelection {
@@ -384,6 +390,12 @@ export interface EditorStore {
    * and cuts the edges. Both keep the picture centred.
    */
   fitDocumentToSize: (width: number, height: number, mode: 'fit' | 'fill', historyLabel: string) => void;
+  /**
+   * Changes the canvas to `width`×`height` without scaling anything. `anchor`
+   * says where the old picture sits on the new canvas; the added area is
+   * transparent and the cut-off area is removed.
+   */
+  resizeCanvas: (width: number, height: number, anchor: CanvasAnchor) => void;
   /** 'unchanged' when there was nothing to trim, 'empty' when nothing is visible. */
   trimDocument: (basedOn?: 'transparent' | 'top-left') => 'trimmed' | 'unchanged' | 'empty';
   copyMerged: () => Promise<void>;
