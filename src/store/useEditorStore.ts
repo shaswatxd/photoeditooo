@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
-import { HistoryManager, PixelPatchSource } from '../core/HistoryManager';
+import { HistoryManager, type HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
 import { lineLayerBox, renameForShape, shapeBaseName } from '../core/shapeGeometry';
 import { getCustomShape } from '../utils/customShapes';
@@ -72,6 +72,35 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       activeLayerId,
       currentIds.includes(activeLayerId) ? currentIds : [activeLayerId]
     );
+
+  /**
+   * Puts the document back to a history step (undo, redo or a click in History).
+   * When the step has another canvas size, the view fits it again, the same way
+   * it does after the resize itself.
+   */
+  const applyHistoryStep = (snapshot: HistoryEntry | null): void => {
+    if (!snapshot) return;
+    const outgoing = get().layers;
+    const before = get().document;
+    const nextW = snapshot.docWidth ?? before.width;
+    const nextH = snapshot.docHeight ?? before.height;
+    set((state) => {
+      if (snapshot.selection) {
+        state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
+      }
+      return {
+        document: { ...state.document, width: nextW, height: nextH },
+        layers: snapshot.layers,
+        activeLayerId: snapshot.activeLayerId,
+        selectedLayerIds: selectionAfterHistoryStep(snapshot.layers, snapshot.activeLayerId, state.selectedLayerIds),
+        historyEntries: history.getEntries(),
+      };
+    });
+    // The replaced layers are unreachable: free their canvases instead of
+    // leaving them to WebKit's canvas holding area.
+    Layer.releaseCanvases(outgoing);
+    if (nextW !== before.width || nextH !== before.height) get().fitToScreen();
+  };
 
   const syncCurrentSession = (state: EditorStore): DocumentSession[] => {
     if (!state.hasDocument || !state.document?.id) {
@@ -2968,97 +2997,11 @@ export const useEditorStore = create<EditorStore>((set, get) => {
       get().pushHistory(label);
     },
 
-    undo: () => {
-      const outgoing = get().layers;
-      const snapshot = history.undo();
-      if (snapshot) {
-        set((state) => {
-          const nextW = snapshot.docWidth ?? state.document.width;
-          const nextH = snapshot.docHeight ?? state.document.height;
-          if (snapshot.selection) {
-            state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
-          }
-          return {
-            document: {
-              ...state.document,
-              width: nextW,
-              height: nextH,
-            },
-            layers: snapshot.layers,
-            activeLayerId: snapshot.activeLayerId,
-            selectedLayerIds: selectionAfterHistoryStep(
-              snapshot.layers,
-              snapshot.activeLayerId,
-              state.selectedLayerIds
-            ),
-            historyEntries: history.getEntries(),
-          };
-        });
-        // The replaced layers are unreachable: free their canvases instead of
-        // leaving them to WebKit's canvas holding area.
-        Layer.releaseCanvases(outgoing);
-      }
-    },
+    undo: () => applyHistoryStep(history.undo()),
 
-    redo: () => {
-      const outgoing = get().layers;
-      const snapshot = history.redo();
-      if (snapshot) {
-        set((state) => {
-          const nextW = snapshot.docWidth ?? state.document.width;
-          const nextH = snapshot.docHeight ?? state.document.height;
-          if (snapshot.selection) {
-            state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
-          }
-          return {
-            document: {
-              ...state.document,
-              width: nextW,
-              height: nextH,
-            },
-            layers: snapshot.layers,
-            activeLayerId: snapshot.activeLayerId,
-            selectedLayerIds: selectionAfterHistoryStep(
-              snapshot.layers,
-              snapshot.activeLayerId,
-              state.selectedLayerIds
-            ),
-            historyEntries: history.getEntries(),
-          };
-        });
-        Layer.releaseCanvases(outgoing);
-      }
-    },
+    redo: () => applyHistoryStep(history.redo()),
 
-    jumpToHistory: (index) => {
-      const outgoing = get().layers;
-      const snapshot = history.jumpTo(index);
-      if (snapshot) {
-        set((state) => {
-          const nextW = snapshot.docWidth ?? state.document.width;
-          const nextH = snapshot.docHeight ?? state.document.height;
-          if (snapshot.selection) {
-            state.selectionMask.restoreSnapshot(snapshot.selection, nextW, nextH);
-          }
-          return {
-            document: {
-              ...state.document,
-              width: nextW,
-              height: nextH,
-            },
-            layers: snapshot.layers,
-            activeLayerId: snapshot.activeLayerId,
-            selectedLayerIds: selectionAfterHistoryStep(
-              snapshot.layers,
-              snapshot.activeLayerId,
-              state.selectedLayerIds
-            ),
-            historyEntries: history.getEntries(),
-          };
-        });
-        Layer.releaseCanvases(outgoing);
-      }
-    },
+    jumpToHistory: (index) => applyHistoryStep(history.jumpTo(index)),
 
     // Opening any dialog closes the mobile panel drawer first: the drawer sits at
     // z-150 and would otherwise cover the dialog it just launched.

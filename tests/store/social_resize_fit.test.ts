@@ -40,4 +40,36 @@ describe('resizing the canvas to a social media size', () => {
     expect(st.layers[0].width).toBe(200);
     expect(st.layers[0].x).toBe(0);
   });
+
+  it('fits the view again when undo or redo changes the canvas size', () => {
+    const store = useEditorStore.getState();
+    store.fitToScreen();
+    const wideFit = { zoom: useEditorStore.getState().zoom, pan: useEditorStore.getState().pan };
+
+    store.fitDocumentToSize(1000, 1500, 'fill', 'Resize canvas to Pinterest pin');
+    const tallFit = { zoom: useEditorStore.getState().zoom, pan: useEditorStore.getState().pan };
+    expect(tallFit.zoom).not.toBe(wideFit.zoom);
+
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().zoom).toBe(wideFit.zoom);
+    expect(useEditorStore.getState().pan).toEqual(wideFit.pan);
+
+    useEditorStore.getState().redo();
+    expect(useEditorStore.getState().zoom).toBe(tallFit.zoom);
+    expect(useEditorStore.getState().pan).toEqual(tallFit.pan);
+
+    useEditorStore.getState().jumpToHistory(0);
+    expect(useEditorStore.getState().zoom).toBe(wideFit.zoom);
+  });
+
+  it('keeps the view as it is when undo leaves the canvas size alone', () => {
+    const store = useEditorStore.getState();
+    store.addLayer('Notes');
+    const steps = useEditorStore.getState().historyEntries.length;
+    expect(steps).toBeGreaterThan(1);
+    useEditorStore.getState().setZoom(0.37);
+    useEditorStore.getState().undo();
+    expect(useEditorStore.getState().layers.some((l) => l.name === 'Notes')).toBe(false);
+    expect(useEditorStore.getState().zoom).toBe(0.37);
+  });
 });
