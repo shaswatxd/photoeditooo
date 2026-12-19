@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useSettingsStore } from '../../store/useSettingsStore';
 import { Compositor } from '../../core/Compositor';
 import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
 import { TiffEncoder } from '../../core/io/TiffEncoder';
@@ -105,15 +106,16 @@ export const ExportModal: React.FC = () => {
   const limited = width !== requested.width || height !== requested.height;
   const flatten = useMatte || format === 'jpeg';
 
-  // Initialize values when modal opens
+  // Initialize values when modal opens using persisted Export defaults from Settings
   useEffect(() => {
     if (modalOpen !== 'export-as') return;
-    setFormat('png');
-    setQuality(92);
+    const prefs = useSettingsStore.getState();
+    setFormat(prefs.defaultExportFormat);
+    setQuality(prefs.defaultExportQuality);
     setScope('entire-document');
-    setUseMatte(false);
+    setUseMatte(prefs.defaultExportFormat === 'jpeg');
     setMatte('#ffffff');
-    setDpi(300);
+    setDpi(prefs.defaultExportDpi);
     setFilename(doc.name.replace(/\.[^/.]+$/, '') || 'export');
 
     const handleKeyDown = (e: KeyboardEvent) => {

@@ -63,7 +63,7 @@ export const ToastContainer: React.FC = () => {
           <div
             key={toast.id}
             role={isError ? 'alert' : undefined}
-            className={`pointer-events-auto flex items-center space-x-2.5 px-3.5 py-2.5 rounded shadow-lg border text-xs max-w-sm transition-opacity duration-200 animate-in ${
+            className={`pointer-events-auto flex items-center space-x-2.5 px-3.5 py-2.5 rounded-lg shadow-popover border text-xs max-w-sm backdrop-blur-sm transition-all duration-200 animate-toast-in ${
               isSuccess
                 ? 'bg-pea-panel border-emerald-500/50 text-emerald-200'
                 : isError

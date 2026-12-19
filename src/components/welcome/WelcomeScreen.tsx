@@ -400,7 +400,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
               Finished edits with real layers. Open one and change anything.
             </p>
           </div>
-          <ul className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-x-4 gap-y-6 list-none m-0 p-0">
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none m-0 p-0">
             {SAMPLE_PROJECTS.map((sample, i) => {
               const thumbUrl = sampleThumbs[sample.id];
               const opening = openingSampleId === sample.id;
@@ -415,10 +415,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                     onClick={() => handleSafeSampleLoad(sample)}
                     disabled={openingSampleId !== null}
                     aria-busy={opening || !thumbUrl}
-                    className="group/sample flex w-full flex-col gap-2.5 min-w-0 text-left cursor-pointer disabled:cursor-wait focus-visible:outline-none"
+                    className="group/sample flex w-full flex-col gap-2.5 min-w-0 p-2 rounded-lg bg-pea-dark/70 border border-pea-border/75 hover:bg-pea-panel/80 hover:border-pea-accent/60 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgb(0_0_0/0.42)] active:scale-[0.98] transition-[transform,box-shadow,background-color,border-color] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] text-left cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pea-accent"
                   >
                     <span
-                      className="motion-zoom relative block w-full overflow-hidden rounded-md aspect-3/2 transition-[transform,box-shadow] duration-200 ease-out group-hover/sample:-translate-y-0.5 group-hover/sample:shadow-[0_12px_28px_rgb(0_0_0/0.42)] group-active/sample:scale-[0.985]"
+                      className="motion-zoom relative block w-full overflow-hidden rounded-md aspect-3/2"
                       style={{ backgroundColor: sample.tone }}
                     >
                       {thumbUrl ? (
@@ -440,7 +440,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                         className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/sample:ring-2 group-hover/sample:ring-pea-accent group-focus-visible/sample:ring-2 group-focus-visible/sample:ring-pea-accent"
                       />
                     </span>
-                    <span className="flex flex-col gap-0.5 min-w-0">
+                    <span className="flex flex-col gap-0.5 px-1 pb-0.5 min-w-0">
                       <span className="flex items-baseline justify-between gap-2 min-w-0">
                         <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/sample:text-white">
                           {opening ? `Opening ${sample.name}…` : sample.name}
@@ -468,41 +468,57 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
               Ready-made layouts with editable text and layered backgrounds.
             </p>
           </div>
-          {/* Rows of equal height: each tile is as wide as its template's shape. */}
-          <div className="flex flex-wrap items-start gap-x-4 gap-y-6">
-            {READY_TEMPLATES.map((tpl) => {
+          {/* Uniform studio grid: every template sits in a clean framed stage with full readable title. */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {READY_TEMPLATES.map((tpl, i) => {
               const thumbUrl = templateThumbs[tpl.id];
-              const ratio = tpl.width / tpl.height;
+              const ratioBadge = tpl.previewBadge || aspectLabel(tpl.width, tpl.height);
+              const needsContainFrame =
+                tpl.height >= tpl.width * 0.9 || tpl.width / tpl.height >= 2.2;
               return (
                 <button
                   key={tpl.id}
                   type="button"
                   onClick={() => handleTemplateSelect(tpl)}
-                  style={{ flex: `${ratio} 1 ${Math.round(ratio * 150)}px`, maxWidth: Math.round(ratio * 340) }}
                   aria-busy={!thumbUrl}
-                  className="group/tpl flex flex-col gap-2.5 min-w-0 text-left cursor-pointer focus-visible:outline-none"
+                  style={{ animationDelay: `${120 + i * 35}ms`, animationFillMode: 'backwards' }}
+                  className="group/tpl animate-welcome-in flex flex-col gap-2.5 min-w-0 p-2 rounded-lg bg-pea-dark/70 border border-pea-border/75 hover:bg-pea-panel/80 hover:border-pea-accent/60 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgb(0_0_0/0.42)] active:scale-[0.98] transition-[transform,box-shadow,background-color,border-color] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pea-accent"
                 >
                   <span
-                    className="motion-zoom relative block w-full overflow-hidden rounded-md transition-[transform,box-shadow] duration-200 ease-out group-hover/tpl:-translate-y-0.5 group-hover/tpl:shadow-[0_12px_28px_rgb(0_0_0/0.42)] group-active/tpl:scale-[0.985]"
-                    style={{ aspectRatio: `${tpl.width} / ${tpl.height}`, backgroundColor: tpl.tone }}
+                    className="relative flex items-center justify-center w-full overflow-hidden rounded-md aspect-16/10 bg-pea-darkest/90"
                   >
                     {thumbUrl ? (
-                      <img
-                        src={thumbUrl}
-                        alt=""
-                        decoding="async"
-                        draggable={false}
-                        className="motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover/tpl:scale-[1.05]"
-                      />
+                      needsContainFrame ? (
+                        <img
+                          src={thumbUrl}
+                          alt=""
+                          decoding="async"
+                          draggable={false}
+                          className="motion-zoom animate-thumb-in max-w-[90%] max-h-[86%] w-auto h-auto rounded-xs shadow-[0_8px_20px_rgb(0_0_0/0.55)] ring-1 ring-white/10 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/tpl:scale-[1.06]"
+                        />
+                      ) : (
+                        <img
+                          src={thumbUrl}
+                          alt=""
+                          decoding="async"
+                          draggable={false}
+                          className="motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/tpl:scale-[1.06]"
+                        />
+                      )
                     ) : (
                       <span aria-hidden="true" className="skeleton-shimmer" />
                     )}
+                    {ratioBadge && (
+                      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-xs bg-black/70 backdrop-blur-xs text-ui-xs font-mono font-medium text-white/90 ring-1 ring-inset ring-white/15">
+                        {ratioBadge}
+                      </span>
+                    )}
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/tpl:ring-2 group-hover/tpl:ring-pea-accent group-focus-visible/tpl:ring-2 group-focus-visible/tpl:ring-pea-accent"
+                      className="pointer-events-none absolute inset-0 rounded-md ring-1 ring-inset ring-white/8 transition-colors duration-200 group-hover/tpl:ring-pea-accent/40"
                     />
                   </span>
-                  <span className="flex flex-col gap-0.5 min-w-0">
+                  <span className="flex flex-col gap-0.5 px-1 pb-0.5 min-w-0">
                     <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/tpl:text-white">
                       {tpl.name}
                     </span>

@@ -79,4 +79,20 @@ describe('Settings store', () => {
     expect(sanitized.autosaveEnabled).toBe(false);
     expect(sanitized.useWorkerForFilters).toBe(true);
   });
+
+  it('sanitizes tool, export, and motion preferences cleanly', () => {
+    const sanitized = sanitizeSettings({
+      defaultBrushSize: 999,
+      defaultExportFormat: 'gif' as unknown as typeof DEFAULT_SETTINGS.defaultExportFormat,
+      defaultExportQuality: 10,
+      defaultExportDpi: 600 as unknown as typeof DEFAULT_SETTINGS.defaultExportDpi,
+      motionPreference: 'invalid' as unknown as typeof DEFAULT_SETTINGS.motionPreference,
+    });
+
+    expect(sanitized.defaultBrushSize).toBe(200);
+    expect(sanitized.defaultExportFormat).toBe('png');
+    expect(sanitized.defaultExportQuality).toBe(50);
+    expect(sanitized.defaultExportDpi).toBe(300);
+    expect(sanitized.motionPreference).toBe('system');
+  });
 });

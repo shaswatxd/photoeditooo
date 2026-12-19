@@ -2,8 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   AUTOSAVE_INTERVAL_OPTIONS,
+  BRUSH_SIZE_MAX,
+  BRUSH_SIZE_MIN,
+  EXPORT_DPI_OPTIONS,
+  EXPORT_FORMAT_OPTIONS,
   HISTORY_STEP_MAX,
   HISTORY_STEP_MIN,
+  MOTION_OPTIONS,
   useSettingsStore,
 } from '../../store/useSettingsStore';
 import { autosave } from '../../core/io/autosave';
@@ -16,6 +21,9 @@ import { EscapeToCancel } from '../common/EscapeToCancel';
 import {
   X,
   SlidersHorizontal,
+  Brush,
+  Download,
+  Sparkles,
   Cpu,
   HardDrive,
   ShieldCheck,
@@ -34,13 +42,27 @@ import {
   Database,
   EyeOff,
   Globe,
-  Sparkles,
+  Gauge,
+  MousePointerClick,
+  Wand2,
+  Image as ImageIcon,
 } from 'lucide-react';
 
-type SectionId = 'general' | 'performance' | 'autosave' | 'privacy' | 'about';
+type SectionId =
+  | 'general'
+  | 'tools'
+  | 'export'
+  | 'ai'
+  | 'performance'
+  | 'autosave'
+  | 'privacy'
+  | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
   { id: 'general', label: 'General', icon: <SlidersHorizontal size={14} /> },
+  { id: 'tools', label: 'Tools & brush', icon: <Brush size={14} /> },
+  { id: 'export', label: 'Export defaults', icon: <Download size={14} /> },
+  { id: 'ai', label: 'AI & models', icon: <Sparkles size={14} /> },
   { id: 'performance', label: 'Performance', icon: <Cpu size={14} /> },
   { id: 'autosave', label: 'Autosave', icon: <HardDrive size={14} /> },
   { id: 'privacy', label: 'Privacy & data', icon: <ShieldCheck size={14} /> },
@@ -48,14 +70,14 @@ const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
 ];
 
 const FEATURES = [
-  'Layers with 27 blend modes',
+  'Layers with 27 blend modes & Smart Objects',
   'Select several layers, groups and clipping masks',
-  '9 layer styles and adjustment layers you can edit later',
-  'Opens and saves PSD files with groups and masks',
-  '23 filters and 12 ready-made looks',
-  'Autosave, so you can recover your work after a crash',
+  '9 layer styles and 14 adjustment layers',
+  'Opens and saves PSD, RAW/DNG, TIFF, PDF, HEIC',
+  '23 filters, 12 ready-made looks & Actions macros',
+  'On-device AI cutout, bokeh blur & object removal',
   'Touch toolbar and gestures on phones and tablets',
-  'Rulers, guides and snapping',
+  'Rulers, guides, Alpha channels and snapping',
 ];
 
 const Toggle: React.FC<{
@@ -71,14 +93,14 @@ const Toggle: React.FC<{
     aria-label={label}
     disabled={disabled}
     onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-[26px] w-[44px] shrink-0 items-center rounded-full transition-colors duration-200 ${
-      checked ? 'bg-pea-accent shadow-[inset_0_1px_2px_rgba(0,0,0,0.25)]' : 'bg-[#3b3e4a]'
-    } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+    className={`group relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors duration-200 ${
+      checked ? 'bg-pea-accent shadow-[inset_0_1px_2px_rgba(0,0,0,0.28)]' : 'bg-[#3b3e4a]'
+    } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.96]'}`}
   >
     <span
-      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-[0_1px_3px_rgba(0,0,0,0.4)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
+      className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.42)] transition-all duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
         checked ? 'translate-x-[21px]' : 'translate-x-[3px]'
-      }`}
+      } group-active:w-[21px] ${checked ? 'group-active:translate-x-[18px]' : ''}`}
     />
   </button>
 );
@@ -91,10 +113,10 @@ const SettingRow: React.FC<{
   badge?: React.ReactNode;
   children: React.ReactNode;
 }> = ({ title, description, icon, shortcut, badge, children }) => (
-  <div className="flex items-center justify-between gap-4 px-3.5 py-3 transition-colors hover:bg-pea-hover/25">
+  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 px-3.5 py-3 transition-colors duration-150 hover:bg-pea-hover/30">
     <div className="flex items-start gap-3 min-w-0">
       {icon && (
-        <span className="w-8 h-8 rounded-md bg-pea-panel border border-pea-border/70 flex items-center justify-center text-pea-text/80 shrink-0 mt-0.5">
+        <span className="w-8 h-8 rounded-md bg-pea-panel border border-pea-border/70 flex items-center justify-center text-pea-text/85 shrink-0 mt-0.5 shadow-2xs">
           {icon}
         </span>
       )}
@@ -111,7 +133,7 @@ const SettingRow: React.FC<{
         <p className="text-ui-xs text-pea-text/75 leading-relaxed mt-0.5">{description}</p>
       </div>
     </div>
-    <div className="shrink-0">{children}</div>
+    <div className="shrink-0 pl-11 sm:pl-0">{children}</div>
   </div>
 );
 
@@ -137,6 +159,7 @@ export const SettingsModal: React.FC = () => {
   const toggleRuler = useEditorStore((state) => state.toggleRuler);
   const toggleGrid = useEditorStore((state) => state.toggleGrid);
   const setSnapToGuides = useEditorStore((state) => state.setSnapToGuides);
+  const setToolOptions = useEditorStore((state) => state.setToolOptions);
   const history = useEditorStore((state) => state.history);
 
   const settings = useSettingsStore();
@@ -187,6 +210,7 @@ export const SettingsModal: React.FC = () => {
 
   const handleResetAllSettings = () => {
     resetSettings();
+    setToolOptions({ brushSize: 25 });
     notify('All settings restored to defaults', 'info');
   };
 
@@ -194,13 +218,15 @@ export const SettingsModal: React.FC = () => {
 
   const searchableItems: Array<{
     id: string;
-    section: string;
+    section: SectionId;
+    sectionLabel: string;
     keywords: string;
     render: React.ReactNode;
   }> = [
     {
       id: 'rulers',
-      section: 'General',
+      section: 'general',
+      sectionLabel: 'General',
       keywords: 'rulers guides ctrl+r measurements canvas edge',
       render: (
         <SettingRow
@@ -216,13 +242,14 @@ export const SettingsModal: React.FC = () => {
     },
     {
       id: 'grid',
-      section: 'General',
+      section: 'general',
+      sectionLabel: 'General',
       keywords: 'pixel grid alignment overlay canvas',
       render: (
         <SettingRow
           key="grid"
           title="Pixel grid"
-          description="Overlay a 50 px grid on the canvas for alignment checks."
+          description="Overlay a 50 px alignment grid across the document."
           icon={<LayoutGrid size={15} />}
         >
           <Toggle checked={gridVisible} onChange={() => toggleGrid()} label="Toggle grid" />
@@ -231,13 +258,14 @@ export const SettingsModal: React.FC = () => {
     },
     {
       id: 'snap',
-      section: 'General',
+      section: 'general',
+      sectionLabel: 'General',
       keywords: 'snap guides smart guides move align',
       render: (
         <SettingRow
           key="snap"
           title="Snap to guides"
-          description="Snap moved layers and shapes to guides and smart guides."
+          description="Magnetically align moved layers and shapes to guides."
           icon={<Magnet size={15} />}
         >
           <Toggle
@@ -249,8 +277,247 @@ export const SettingsModal: React.FC = () => {
       ),
     },
     {
+      id: 'motion',
+      section: 'general',
+      sectionLabel: 'General',
+      keywords: 'motion animation transitions smooth reduced spring ui speed',
+      render: (
+        <SettingRow
+          key="motion"
+          title="Interface motion"
+          description="Control spring transitions for dialogs, panels and toasts."
+          icon={<Gauge size={15} />}
+        >
+          <div
+            role="group"
+            aria-label="Interface motion"
+            className="inline-flex rounded-sm bg-pea-darkest border border-pea-border p-0.5 gap-0.5"
+          >
+            {MOTION_OPTIONS.map((opt) => {
+              const selected = settings.motionPreference === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => updateSetting({ motionPreference: opt.value })}
+                  className={`px-2 py-1 rounded-xs text-ui-xs transition-all duration-150 cursor-pointer ${
+                    selected
+                      ? 'bg-pea-active text-pea-bright font-medium shadow-xs'
+                      : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/60'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'brush-size',
+      section: 'tools',
+      sectionLabel: 'Tools & brush',
+      keywords: 'brush default size diameter paint tool stroke',
+      render: (
+        <SettingRow
+          key="brush-size"
+          title="Default brush size"
+          description="Starting diameter applied to the brush tool and new sessions."
+          icon={<Brush size={15} />}
+        >
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              min={BRUSH_SIZE_MIN}
+              max={BRUSH_SIZE_MAX}
+              step={1}
+              value={settings.defaultBrushSize}
+              onChange={(e) => {
+                const next = Number(e.target.value);
+                updateSetting({ defaultBrushSize: next });
+                setToolOptions({ brushSize: next });
+              }}
+              aria-label="Default brush size"
+              className="w-24 accent-pea-accent cursor-pointer"
+            />
+            <span className="px-2 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-ui-xs text-pea-bright min-w-12 text-center">
+              {settings.defaultBrushSize} px
+            </span>
+          </div>
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'invert-zoom',
+      section: 'tools',
+      sectionLabel: 'Tools & brush',
+      keywords: 'scroll wheel zoom invert trackpad direction mouse canvas',
+      render: (
+        <SettingRow
+          key="invert-zoom"
+          title="Invert scroll zoom"
+          description="Reverse mouse wheel and trackpad pinch zoom direction."
+          icon={<MousePointerClick size={15} />}
+        >
+          <Toggle
+            checked={settings.invertScrollZoom}
+            onChange={(next) => updateSetting({ invertScrollZoom: next })}
+            label="Invert scroll zoom"
+          />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'export-format',
+      section: 'export',
+      sectionLabel: 'Export defaults',
+      keywords: 'export format default png jpeg webp avif bmp tiff pdf svg save',
+      render: (
+        <SettingRow
+          key="export-format"
+          title="Default file format"
+          description="Pre-selected format whenever you open Export as…."
+          icon={<ImageIcon size={15} />}
+        >
+          <select
+            value={settings.defaultExportFormat}
+            onChange={(e) =>
+              updateSetting({
+                defaultExportFormat: e.target.value as typeof settings.defaultExportFormat,
+              })
+            }
+            aria-label="Default export format"
+            className="bg-pea-darkest border border-pea-border rounded-xs px-2.5 py-1 text-ui-xs text-pea-bright uppercase font-mono focus:outline-hidden focus:border-pea-accent cursor-pointer"
+          >
+            {EXPORT_FORMAT_OPTIONS.map((fmt) => (
+              <option key={fmt} value={fmt}>
+                {fmt.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'export-quality',
+      section: 'export',
+      sectionLabel: 'Export defaults',
+      keywords: 'export quality jpeg webp avif pdf compression percent',
+      render: (
+        <SettingRow
+          key="export-quality"
+          title="Default image quality"
+          description="Compression level pre-filled for JPEG, WebP, AVIF and PDF exports."
+          icon={<Download size={15} />}
+        >
+          <div className="flex items-center gap-2.5">
+            <input
+              type="range"
+              min={50}
+              max={100}
+              step={1}
+              value={settings.defaultExportQuality}
+              onChange={(e) => updateSetting({ defaultExportQuality: Number(e.target.value) })}
+              aria-label="Default export quality"
+              className="w-24 accent-pea-accent cursor-pointer"
+            />
+            <span className="px-2 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-ui-xs text-pea-bright min-w-12 text-center">
+              {settings.defaultExportQuality}%
+            </span>
+          </div>
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'export-dpi',
+      section: 'export',
+      sectionLabel: 'Export defaults',
+      keywords: 'export dpi resolution print png bmp tiff pdf 72 150 300',
+      render: (
+        <SettingRow
+          key="export-dpi"
+          title="Default print resolution"
+          description="DPI metadata written into PNG, BMP, TIFF and PDF exports."
+          icon={<Ruler size={15} />}
+        >
+          <div
+            role="group"
+            aria-label="Default print resolution"
+            className="inline-flex rounded-sm bg-pea-darkest border border-pea-border p-0.5 gap-0.5"
+          >
+            {EXPORT_DPI_OPTIONS.map((dpi) => {
+              const selected = settings.defaultExportDpi === dpi;
+              return (
+                <button
+                  key={dpi}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => updateSetting({ defaultExportDpi: dpi })}
+                  className={`px-2 py-1 rounded-xs font-mono text-ui-xs transition-all duration-150 cursor-pointer ${
+                    selected
+                      ? 'bg-pea-active text-pea-bright font-medium shadow-xs'
+                      : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/60'
+                  }`}
+                >
+                  {dpi} DPI
+                </button>
+              );
+            })}
+          </div>
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'segmentation',
+      section: 'ai',
+      sectionLabel: 'AI & models',
+      keywords: 'ai segmentation model quality remove background subject 16mb mediapipe',
+      render: (
+        <SettingRow
+          key="segmentation"
+          title="High-accuracy subject model"
+          description="Downloads a 16 MB multiclass model once for cleaner hair and fine-edge cutouts in Remove Background & Blur Background."
+          icon={<Sparkles size={15} />}
+          badge={
+            <span className="px-1.5 py-0.5 rounded-xs text-ui-xs font-medium bg-pea-accent/15 text-pea-accent border border-pea-accent/30">
+              On-device
+            </span>
+          }
+        >
+          <Toggle
+            checked={settings.highQualitySegmentation}
+            onChange={(next) => updateSetting({ highQualitySegmentation: next })}
+            label="High-accuracy subject model"
+          />
+        </SettingRow>
+      ),
+    },
+    {
+      id: 'ai-remove-object',
+      section: 'ai',
+      sectionLabel: 'AI & models',
+      keywords: 'ai remove object inpaint erase magic cleanup onnx 35mb',
+      render: (
+        <SettingRow
+          key="ai-remove-object"
+          title="Use AI for Remove Object"
+          description="Automatically run the on-device neural inpainting model instead of fast texture fill every time you paint over an object."
+          icon={<Wand2 size={15} />}
+        >
+          <Toggle
+            checked={settings.aiRemoveObject}
+            onChange={(next) => updateSetting({ aiRemoveObject: next })}
+            label="Use AI for Remove Object"
+          />
+        </SettingRow>
+      ),
+    },
+    {
       id: 'worker',
-      section: 'Performance',
+      section: 'performance',
+      sectionLabel: 'Performance',
       keywords: 'background worker filters web worker speed performance',
       render: (
         <SettingRow
@@ -258,8 +525,8 @@ export const SettingsModal: React.FC = () => {
           title="Run filters in the background"
           description={
             workerSupported
-              ? 'Work out filter and adjustment previews in the background, so the editor stays responsive.'
-              : 'This browser cannot run filters in the background, so the editor may pause while a filter runs.'
+              ? 'Process heavy filter and adjustment previews off the main thread so the UI stays fluid.'
+              : 'This browser cannot run filters in a Web Worker.'
           }
           icon={<Cpu size={15} />}
           badge={
@@ -280,33 +547,15 @@ export const SettingsModal: React.FC = () => {
       ),
     },
     {
-      id: 'segmentation',
-      section: 'Performance',
-      keywords: 'ai segmentation model quality remove background subject 16mb',
-      render: (
-        <SettingRow
-          key="segmentation"
-          title="Better subject detection"
-          description="Downloads a 16 MB model the first time you use Select subject or Remove background, then keeps it on this device. When off, a small built-in model is used."
-          icon={<Sparkles size={15} />}
-        >
-          <Toggle
-            checked={settings.highQualitySegmentation}
-            onChange={(next) => updateSetting({ highQualitySegmentation: next })}
-            label="Better subject detection"
-          />
-        </SettingRow>
-      ),
-    },
-    {
       id: 'history-steps',
-      section: 'Performance',
+      section: 'performance',
+      sectionLabel: 'Performance',
       keywords: 'undo history steps memory snapshots budget',
       render: (
         <SettingRow
           key="history-steps"
-          title="Undo steps"
-          description="How many steps you can undo. Fewer steps use less memory on large images."
+          title="Undo history depth"
+          description="Maximum states kept in memory. Fewer steps save RAM on large multi-layer PSDs."
           icon={<History size={15} />}
         >
           <div className="flex items-center gap-2.5">
@@ -329,13 +578,14 @@ export const SettingsModal: React.FC = () => {
     },
     {
       id: 'autosave-enable',
-      section: 'Autosave',
+      section: 'autosave',
+      sectionLabel: 'Autosave',
       keywords: 'autosave recovery backup indexeddb crash',
       render: (
         <SettingRow
           key="autosave-enable"
           title="Enable autosave"
-          description="Keep a copy of your work in this browser, so you can get it back if the tab closes or crashes."
+          description="Keep a recovery copy in this browser so unsaved edits survive crashes or accidental closes."
           icon={<HardDrive size={15} />}
         >
           <Toggle
@@ -348,13 +598,14 @@ export const SettingsModal: React.FC = () => {
     },
     {
       id: 'autosave-interval',
-      section: 'Autosave',
+      section: 'autosave',
+      sectionLabel: 'Autosave',
       keywords: 'autosave interval seconds frequency timer',
       render: (
         <SettingRow
           key="autosave-interval"
           title="Autosave interval"
-          description="How often the copy is updated. Shorter times lose less work after a crash."
+          description="How often recovery snapshots refresh while you edit."
           icon={<History size={15} />}
         >
           <div
@@ -387,10 +638,13 @@ export const SettingsModal: React.FC = () => {
     },
   ];
 
+  const renderSectionRows = (section: SectionId) =>
+    searchableItems.filter((item) => item.section === section).map((item) => item.render);
+
   const searchMatches = query
     ? searchableItems.filter(
         (item) =>
-          item.keywords.includes(query) || item.section.toLowerCase().includes(query)
+          item.keywords.includes(query) || item.sectionLabel.toLowerCase().includes(query)
       )
     : [];
 
@@ -406,68 +660,64 @@ export const SettingsModal: React.FC = () => {
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[740px] h-[min(600px,88vh)] bg-pea-panel border border-pea-border/90 rounded-xl shadow-modal overflow-hidden flex flex-col text-pea-text animate-modal-enter"
+        className="w-full max-w-[780px] h-[min(620px,88vh)] bg-pea-panel border border-pea-border/90 rounded-xl shadow-modal overflow-hidden flex flex-col text-pea-text animate-modal-enter"
       >
         {/* Header with search */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-pea-darker border-b border-pea-border shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 bg-pea-darker border-b border-pea-border shrink-0">
           <div className="flex items-center gap-2.5">
             <span className="w-7 h-7 rounded-md bg-pea-accent/15 border border-pea-accent/30 flex items-center justify-center text-pea-accent">
               <SlidersHorizontal size={15} />
             </span>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 id="settings-dialog-title" className="text-ui-base font-semibold text-pea-bright tracking-wide">
-                  Settings
-                </h2>
-                <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel border border-pea-border text-ui-xs font-mono text-pea-text/70">
-                  v{APP_VERSION}
-                </span>
-              </div>
+            <div className="flex items-center gap-2">
+              <h2 id="settings-dialog-title" className="text-ui-base font-semibold text-pea-bright tracking-wide">
+                Settings
+              </h2>
+              <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel border border-pea-border text-ui-xs font-mono text-pea-text/70">
+                v{APP_VERSION}
+              </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
-            <div className="relative flex-1 sm:w-52 max-w-xs">
-              <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-pea-muted pointer-events-none"
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search settings"
-                aria-label="Search settings"
-                className="w-full pl-8 pr-7 py-1.5 bg-pea-darkest border border-pea-border rounded-sm text-ui-xs text-pea-bright placeholder:text-pea-muted focus:outline-hidden focus:border-pea-accent transition-colors"
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-pea-muted hover:text-pea-bright cursor-pointer"
-                >
-                  <X size={12} />
-                </button>
-              )}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => openModal(null)}
-              aria-label="Close settings"
-              className="text-pea-text/70 hover:text-white hover:bg-pea-hover p-1.5 rounded-sm transition-colors cursor-pointer"
-            >
-              <X size={15} />
-            </button>
+          <div className="relative order-3 basis-full sm:order-2 sm:basis-auto sm:ml-auto sm:w-56">
+            <Search
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-pea-muted pointer-events-none"
+            />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search settings…"
+              aria-label="Search settings"
+              className="w-full pl-8 pr-7 py-1.5 bg-pea-darkest border border-pea-border rounded-sm text-ui-xs text-pea-bright placeholder:text-pea-muted focus:outline-hidden focus:border-pea-accent transition-colors"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-pea-muted hover:text-pea-bright cursor-pointer"
+              >
+                <X size={12} />
+              </button>
+            )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => openModal(null)}
+            aria-label="Close settings"
+            className="order-2 sm:order-3 text-pea-text/70 hover:text-white hover:bg-pea-hover p-1.5 rounded-sm transition-colors cursor-pointer active:scale-95"
+          >
+            <X size={15} />
+          </button>
         </div>
 
-        {/* Body: section rail + content */}
+        {/* Body: section rail + animated content */}
         <div className="flex-1 flex min-h-0 flex-col sm:flex-row">
           <nav
             aria-label="Settings sections"
-            className="sm:w-52 shrink-0 bg-pea-darker/60 border-b sm:border-b-0 sm:border-r border-pea-border flex sm:flex-col overflow-x-auto sm:overflow-x-visible p-2 gap-1"
+            className="sm:w-52 shrink-0 bg-pea-darker/60 border-b sm:border-b-0 sm:border-r border-pea-border flex sm:flex-col overflow-x-auto sm:overflow-x-visible sm:overflow-y-auto p-2 gap-1 no-scrollbar"
           >
             {SECTIONS.map((section) => {
               const active = !query && activeSection === section.id;
@@ -484,6 +734,12 @@ export const SettingsModal: React.FC = () => {
                     {settings.autosaveEnabled ? 'On' : 'Off'}
                   </span>
                 );
+              } else if (section.id === 'export') {
+                badge = (
+                  <span className="px-1.5 py-0.5 rounded-xs text-ui-xs font-mono uppercase bg-pea-panel text-pea-text/75">
+                    {settings.defaultExportFormat}
+                  </span>
+                );
               }
 
               return (
@@ -495,14 +751,14 @@ export const SettingsModal: React.FC = () => {
                     setActiveSection(section.id);
                   }}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-150 cursor-pointer ${
+                  className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-180 cursor-pointer active:scale-[0.98] ${
                     active
-                      ? 'bg-pea-accent/35 text-white font-medium border border-pea-accent/60'
+                      ? 'bg-pea-accent/25 text-white font-medium border border-pea-accent/55 shadow-2xs'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/70 border border-transparent'
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span className={active ? 'text-pea-accent' : 'text-pea-text/70'}>
+                    <span className={`transition-colors ${active ? 'text-pea-accent' : 'text-pea-text/70'}`}>
                       {section.icon}
                     </span>
                     <span>{section.label}</span>
@@ -513,7 +769,10 @@ export const SettingsModal: React.FC = () => {
             })}
           </nav>
 
-          <div className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 space-y-4">
+          <div
+            key={query ? `search-${query}` : activeSection}
+            className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-5 space-y-4 animate-section-in"
+          >
             {query ? (
               <section>
                 <SectionTitle
@@ -528,7 +787,7 @@ export const SettingsModal: React.FC = () => {
                   <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-6 text-center space-y-2">
                     <p className="text-ui-sm text-pea-bright font-medium">No settings match</p>
                     <p className="text-ui-xs text-pea-text/70">
-                      Try rulers, grid, undo, autosave or subject.
+                      Try brush, export, dpi, ai, motion, undo, or autosave.
                     </p>
                     <button
                       type="button"
@@ -545,22 +804,20 @@ export const SettingsModal: React.FC = () => {
                 {activeSection === 'general' && (
                   <section className="space-y-4">
                     <SectionTitle
-                      title="Workspace"
-                      subtitle="Stored locally on this device and restored automatically on your next visit."
+                      title="Workspace & motion"
+                      subtitle="Saved locally on this device and restored automatically on your next visit."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
-                      {searchableItems[0].render}
-                      {searchableItems[1].render}
-                      {searchableItems[2].render}
+                      {renderSectionRows('general')}
                     </div>
 
                     <div className="rounded-lg border border-pea-border/70 bg-pea-darker/40 p-3 flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-ui-xs text-pea-text/75">View</span>
+                      <span className="text-ui-xs text-pea-text/75">Quick view actions</span>
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => fitToScreen()}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs transition-all cursor-pointer active:scale-95"
                         >
                           <Maximize2 size={12} />
                           <span>Fit on screen</span>
@@ -568,7 +825,7 @@ export const SettingsModal: React.FC = () => {
                         <button
                           type="button"
                           onClick={handleResetWorkspace}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-text hover:text-pea-bright text-ui-xs transition-colors cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-panel hover:bg-pea-hover border border-pea-border text-pea-text hover:text-pea-bright text-ui-xs transition-all cursor-pointer active:scale-95"
                         >
                           <RotateCcw size={12} />
                           <span>Reset view</span>
@@ -578,19 +835,72 @@ export const SettingsModal: React.FC = () => {
                   </section>
                 )}
 
+                {activeSection === 'tools' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="Tools & brush"
+                      subtitle="Tune painting defaults and canvas navigation to match how you work."
+                    />
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                      {renderSectionRows('tools')}
+                    </div>
+                    <div className="rounded-lg border border-pea-border/70 bg-pea-darker/40 p-3.5 text-ui-xs text-pea-text/75 leading-relaxed">
+                      Tip: Press <kbd className="px-1.5 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-pea-bright">[</kbd> and <kbd className="px-1.5 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono text-pea-bright">]</kbd> anytime to resize brushes quickly, or load custom Photoshop <span className="font-mono text-pea-bright">.ABR</span> packs from the Brush Tip menu.
+                    </div>
+                  </section>
+                )}
+
+                {activeSection === 'export' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="Export defaults"
+                      subtitle="These values are pre-selected automatically whenever you open Export as…."
+                    />
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                      {renderSectionRows('export')}
+                    </div>
+                    <div className="rounded-lg border border-pea-border/70 bg-pea-darker/40 p-3.5 text-ui-xs text-pea-text/75 leading-relaxed">
+                      Supports 8 export formats (<span className="text-pea-bright font-mono">PNG, JPEG, WebP, AVIF, BMP, TIFF, PDF, SVG</span>) plus 1× / 2× Retina batch export.
+                    </div>
+                  </section>
+                )}
+
+                {activeSection === 'ai' && (
+                  <section className="space-y-4">
+                    <SectionTitle
+                      title="AI & on-device models"
+                      subtitle="Every AI model runs privately inside your browser. Zero images leave your device."
+                    />
+                    <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
+                      {renderSectionRows('ai')}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-3 space-y-1">
+                        <p className="text-ui-sm font-medium text-pea-bright">Subject &amp; portrait engine</p>
+                        <p className="text-ui-xs text-pea-text/70">
+                          Powers Select Subject, Remove Background, Portrait Bokeh Blur &amp; Studio Backdrop Replace.
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-pea-border/70 bg-pea-darker/50 p-3 space-y-1">
+                        <p className="text-ui-sm font-medium text-pea-bright">Object removal engine</p>
+                        <p className="text-ui-xs text-pea-text/70">
+                          Fast texture fill by default, with optional neural ONNX inpainting for complex scenes.
+                        </p>
+                      </div>
+                    </div>
+                  </section>
+                )}
+
                 {activeSection === 'performance' && (
                   <section className="space-y-4">
                     <SectionTitle
                       title="Performance & memory"
-                      subtitle="Speed, subject detection and how much undo history to keep."
+                      subtitle="Background processing and undo snapshot memory limits."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
-                      {searchableItems[3].render}
-                      {searchableItems[4].render}
-                      {searchableItems[5].render}
+                      {renderSectionRows('performance')}
                     </div>
 
-                    {/* Live History Memory Budget card */}
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/50 p-3.5 space-y-2">
                       <div className="flex items-center justify-between text-ui-xs">
                         <span className="font-medium text-pea-bright">Undo memory used</span>
@@ -600,13 +910,12 @@ export const SettingsModal: React.FC = () => {
                       </div>
                       <div className="h-2 rounded-full bg-pea-darkest overflow-hidden border border-pea-border/60">
                         <div
-                          className="h-full rounded-full bg-pea-accent transition-all duration-300"
+                          className="h-full rounded-full bg-pea-accent transition-all duration-300 ease-out"
                           style={{ width: `${Math.max(2, memoryPct)}%` }}
                         />
                       </div>
                       <p className="text-ui-xs text-pea-text/65">
-                        Undo keeps up to {settings.historySteps} steps or {formatBytesToMb(maxMemoryBytes)}, whichever
-                        comes first. Older steps are dropped after that.
+                        Keeps up to {settings.historySteps} steps or {formatBytesToMb(maxMemoryBytes)}, whichever comes first.
                       </p>
                     </div>
                   </section>
@@ -616,11 +925,10 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Autosave & recovery"
-                      subtitle="Copies are saved in this browser on this device. Nothing is uploaded."
+                      subtitle="Snapshots stay in this browser on this device. Nothing is uploaded."
                     />
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/60 divide-y divide-pea-border/40 overflow-hidden">
-                      {searchableItems[6].render}
-                      {searchableItems[7].render}
+                      {renderSectionRows('autosave')}
                     </div>
 
                     <div className="rounded-lg border border-pea-border/80 bg-pea-darker/50 p-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -641,7 +949,7 @@ export const SettingsModal: React.FC = () => {
                       <button
                         type="button"
                         onClick={confirmClearAutosave}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-red-950/50 border border-red-900/60 hover:bg-red-900/60 text-red-200 text-ui-xs transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-red-950/50 border border-red-900/60 hover:bg-red-900/60 text-red-200 text-ui-xs transition-all cursor-pointer active:scale-95"
                       >
                         <Trash2 size={12} />
                         <span>Delete autosave data</span>
@@ -664,7 +972,7 @@ export const SettingsModal: React.FC = () => {
                           <span>Your files stay here</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          Images, PSD files and filters are opened and processed in your browser. Files are not uploaded.
+                          Images, PSD files, RAW previews and filters are processed locally in your browser.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
@@ -673,7 +981,7 @@ export const SettingsModal: React.FC = () => {
                           <span>Autosave stays on this device</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          Recovery copies stay in this browser until you delete them in Autosave.
+                          Recovery copies stay in IndexedDB until you delete them in Autosave.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
@@ -682,7 +990,7 @@ export const SettingsModal: React.FC = () => {
                           <span>No tracking</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          No analytics, no cookies and no tracking of your images or what you do.
+                          No analytics, no cookies and no tracking of your images or edits.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
@@ -691,7 +999,7 @@ export const SettingsModal: React.FC = () => {
                           <span>Opening images from links</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          The image is loaded straight from the link. If that site blocks it, it is fetched through PhotoEditooo's own server.
+                          Loads straight from the link; if blocked by CORS, uses PhotoEditooo&apos;s own relay.
                         </p>
                       </div>
                     </div>
@@ -706,7 +1014,7 @@ export const SettingsModal: React.FC = () => {
                         <div>
                           <p className="text-ui-md font-semibold text-pea-bright">{APP_NAME}</p>
                           <p className="text-ui-xs text-pea-text/70">
-                            Version {APP_VERSION} · {APP_LICENSE} License
+                            Photo Studio · Version {APP_VERSION} · {APP_LICENSE} License
                           </p>
                         </div>
                       </div>
@@ -768,7 +1076,7 @@ export const SettingsModal: React.FC = () => {
           <button
             type="button"
             onClick={handleResetAllSettings}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-pea-text hover:text-pea-bright hover:bg-pea-hover text-ui-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm text-pea-text hover:text-pea-bright hover:bg-pea-hover text-ui-xs transition-all cursor-pointer active:scale-95"
           >
             <RotateCcw size={12} />
             <span>Reset all settings</span>
@@ -784,7 +1092,7 @@ export const SettingsModal: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-4 py-1.5 rounded-sm bg-pea-accent hover:bg-pea-accentHover text-white font-medium text-ui-xs transition-colors cursor-pointer"
+              className="px-4 py-1.5 rounded-sm bg-pea-accent hover:bg-pea-accentHover text-white font-medium text-ui-xs transition-all cursor-pointer active:scale-95 shadow-2xs"
             >
               Done
             </button>

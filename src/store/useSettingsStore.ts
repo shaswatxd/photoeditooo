@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
+export type ExportFormatPref = 'png' | 'jpeg' | 'webp' | 'avif' | 'bmp' | 'tiff' | 'pdf' | 'svg';
+export type ExportDpiPref = 72 | 150 | 300;
+export type MotionPreference = 'system' | 'smooth' | 'reduced';
+
 export interface SettingsValues {
   /** Persist the document into IndexedDB while it has unsaved changes. */
   autosaveEnabled: boolean;
@@ -18,6 +22,15 @@ export interface SettingsValues {
   rulerVisible: boolean;
   gridVisible: boolean;
   snapToGuides: boolean;
+  /** Tool & viewport defaults */
+  defaultBrushSize: number;
+  invertScrollZoom: boolean;
+  /** Export defaults applied whenever Export As opens */
+  defaultExportFormat: ExportFormatPref;
+  defaultExportQuality: number;
+  defaultExportDpi: ExportDpiPref;
+  /** Interface motion preference */
+  motionPreference: MotionPreference;
 }
 
 export const DEFAULT_SETTINGS: SettingsValues = {
@@ -30,11 +43,35 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   rulerVisible: false,
   gridVisible: false,
   snapToGuides: true,
+  defaultBrushSize: 25,
+  invertScrollZoom: false,
+  defaultExportFormat: 'png',
+  defaultExportQuality: 92,
+  defaultExportDpi: 300,
+  motionPreference: 'system',
 };
 
 export const AUTOSAVE_INTERVAL_OPTIONS = [10_000, 20_000, 30_000, 60_000] as const;
+export const EXPORT_FORMAT_OPTIONS: readonly ExportFormatPref[] = [
+  'png',
+  'jpeg',
+  'webp',
+  'avif',
+  'bmp',
+  'tiff',
+  'pdf',
+  'svg',
+];
+export const EXPORT_DPI_OPTIONS: readonly ExportDpiPref[] = [72, 150, 300];
+export const MOTION_OPTIONS: readonly { value: MotionPreference; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'smooth', label: 'Smooth' },
+  { value: 'reduced', label: 'Reduced' },
+];
 export const HISTORY_STEP_MIN = 5;
 export const HISTORY_STEP_MAX = 100;
+export const BRUSH_SIZE_MIN = 5;
+export const BRUSH_SIZE_MAX = 200;
 
 /** Clamps persisted/user-provided values so a corrupt file cannot break the app. */
 export function sanitizeSettings(input: Partial<SettingsValues> | undefined): SettingsValues {
@@ -42,6 +79,10 @@ export function sanitizeSettings(input: Partial<SettingsValues> | undefined): Se
 
   const interval = Number(merged.autosaveIntervalMs);
   const historySteps = Number(merged.historySteps);
+  const brushSize = Number(merged.defaultBrushSize);
+  const exportQuality = Number(merged.defaultExportQuality);
+  const exportDpi = Number(merged.defaultExportDpi);
+  const motion = merged.motionPreference;
 
   return {
     autosaveEnabled: Boolean(merged.autosaveEnabled),
@@ -59,6 +100,23 @@ export function sanitizeSettings(input: Partial<SettingsValues> | undefined): Se
     rulerVisible: Boolean(merged.rulerVisible),
     gridVisible: Boolean(merged.gridVisible),
     snapToGuides: Boolean(merged.snapToGuides),
+    defaultBrushSize: Number.isFinite(brushSize)
+      ? Math.max(BRUSH_SIZE_MIN, Math.min(BRUSH_SIZE_MAX, Math.round(brushSize)))
+      : DEFAULT_SETTINGS.defaultBrushSize,
+    invertScrollZoom: Boolean(merged.invertScrollZoom),
+    defaultExportFormat: EXPORT_FORMAT_OPTIONS.includes(merged.defaultExportFormat)
+      ? merged.defaultExportFormat
+      : DEFAULT_SETTINGS.defaultExportFormat,
+    defaultExportQuality: Number.isFinite(exportQuality)
+      ? Math.max(50, Math.min(100, Math.round(exportQuality)))
+      : DEFAULT_SETTINGS.defaultExportQuality,
+    defaultExportDpi: EXPORT_DPI_OPTIONS.includes(exportDpi as ExportDpiPref)
+      ? (exportDpi as ExportDpiPref)
+      : DEFAULT_SETTINGS.defaultExportDpi,
+    motionPreference:
+      motion === 'system' || motion === 'smooth' || motion === 'reduced'
+        ? motion
+        : DEFAULT_SETTINGS.motionPreference,
   };
 }
 
@@ -102,7 +160,7 @@ export const useSettingsStore = create<SettingsStore>()(
     }),
     {
       name: 'photoeditooo-settings',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => safeStorage),
       partialize: (state): SettingsValues => ({
         autosaveEnabled: state.autosaveEnabled,
@@ -114,6 +172,12 @@ export const useSettingsStore = create<SettingsStore>()(
         rulerVisible: state.rulerVisible,
         gridVisible: state.gridVisible,
         snapToGuides: state.snapToGuides,
+        defaultBrushSize: state.defaultBrushSize,
+        invertScrollZoom: state.invertScrollZoom,
+        defaultExportFormat: state.defaultExportFormat,
+        defaultExportQuality: state.defaultExportQuality,
+        defaultExportDpi: state.defaultExportDpi,
+        motionPreference: state.motionPreference,
       }),
       merge: (persisted, current) => ({
         ...current,

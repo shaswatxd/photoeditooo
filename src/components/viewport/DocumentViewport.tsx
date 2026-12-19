@@ -231,7 +231,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const bounds = el.getBoundingClientRect();
       // Eases toward the new zoom with the point under the pointer held still;
       // quick turns add up instead of each restarting from where the view is.
-      zoomViewAt(targetViewZoom() * wheelZoomFactor(e.deltaY, e.deltaMode), {
+      const deltaY = useSettingsStore.getState().invertScrollZoom ? -e.deltaY : e.deltaY;
+      zoomViewAt(targetViewZoom() * wheelZoomFactor(deltaY, e.deltaMode), {
         x: e.clientX - bounds.left,
         y: e.clientY - bounds.top,
       });

@@ -190,6 +190,7 @@ export const App: React.FC = () => {
   const historySteps = useSettingsStore((s) => s.historySteps);
   const autosaveEnabled = useSettingsStore((s) => s.autosaveEnabled);
   const autosaveIntervalMs = useSettingsStore((s) => s.autosaveIntervalMs);
+  const motionPreference = useSettingsStore((s) => s.motionPreference);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Lets the global paste listener reach the current URL handler without
   // re-binding the listener on every render.
@@ -271,6 +272,10 @@ export const App: React.FC = () => {
       rulerVisible: saved.rulerVisible,
       gridVisible: saved.gridVisible,
       snapToGuides: saved.snapToGuides,
+      toolOptions: {
+        ...useEditorStore.getState().toolOptions,
+        brushSize: saved.defaultBrushSize,
+      },
     });
 
     return useEditorStore.subscribe((state, previous) => {
@@ -292,6 +297,12 @@ export const App: React.FC = () => {
   useEffect(() => {
     filterRunner.setWorkerEnabled(useWorkerForFilters);
   }, [useWorkerForFilters]);
+
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.motion = motionPreference;
+    }
+  }, [motionPreference]);
 
   useEffect(() => {
     const history = useEditorStore.getState().history;
