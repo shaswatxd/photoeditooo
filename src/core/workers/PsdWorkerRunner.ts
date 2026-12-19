@@ -29,6 +29,36 @@ export function collectPsdTransferBuffers(psd: Psd): ArrayBuffer[] {
   return Array.from(seen);
 }
 
+/** Clones transferable ArrayBuffers inside imageData nodes so the caller's tree stays intact on fallback. */
+function clonePsdImageData(psd: Psd): Psd {
+  const cloneData = <T extends { data?: ArrayBufferView } | undefined>(node: T): T => {
+    if (!node?.data) return node;
+    const src = node.data;
+    const bytes = new Uint8Array(src.buffer, src.byteOffset, src.byteLength).slice();
+    const Ctor = src.constructor as new (buf: ArrayBuffer) => ArrayBufferView;
+    return { ...node, data: new Ctor(bytes.buffer) } as T;
+  };
+  const cloneLayers = (children?: AgPsdLayer[]): AgPsdLayer[] | undefined =>
+    children?.map((child) => ({
+      ...child,
+      imageData: cloneData(child.imageData as { data?: ArrayBufferView } | undefined) as AgPsdLayer['imageData'],
+      mask: child.mask
+        ? {
+            ...child.mask,
+            imageData: cloneData(
+              child.mask.imageData as { data?: ArrayBufferView } | undefined
+            ) as NonNullable<AgPsdLayer['mask']>['imageData'],
+          }
+        : child.mask,
+      children: cloneLayers(child.children),
+    }));
+  return {
+    ...psd,
+    imageData: cloneData(psd.imageData as { data?: ArrayBufferView } | undefined) as Psd['imageData'],
+    children: cloneLayers(psd.children),
+  };
+}
+
 /**
  * Offloads heavy PSD binary parse (RLE decompression) and binary encode
  * (`writePsd`) to a dedicated Web Worker with zero-copy Transferable buffers,
@@ -153,11 +183,13 @@ export class PsdWorkerRunner {
     }
 
     const id = `psd_encode_${++this.sequence}`;
-    const transfers = collectPsdTransferBuffers(psd);
+    // Clone imageData buffers before transferring so the caller's `psd` is never neutered if fallback runs.
+    const workerPsd = clonePsdImageData(psd);
+    const transfers = collectPsdTransferBuffers(workerPsd);
     try {
       const result = await new Promise<{ buffer?: ArrayBuffer; durationMs: number }>((resolve, reject) => {
         this.pending.set(id, { resolve, reject });
-        const req: PsdWorkerRequest = { id, type: 'encode', psd };
+        const req: PsdWorkerRequest = { id, type: 'encode', psd: workerPsd };
         worker.postMessage(req, transfers);
       });
       if (!result.buffer) throw new Error('PSD worker returned empty buffer');

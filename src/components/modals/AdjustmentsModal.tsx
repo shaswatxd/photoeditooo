@@ -273,6 +273,34 @@ export const AdjustmentsModal: React.FC = () => {
     // Invalidate any in-flight preview so a late worker result cannot overwrite
     // the committed image.
     renderSeqRef.current++;
+    // Flush current slider values synchronously when a preview was still pending or toggled off.
+    if (origDataRef.current && (isRendering || !preview)) {
+      const orig = origDataRef.current;
+      const copy = new Uint8ClampedArray(orig.data);
+      Adjustments.applyProAdjustments(new ImageData(copy, orig.width, orig.height), {
+        exposure,
+        contrast,
+        highlights,
+        shadows,
+        whites,
+        blacks,
+        brightness,
+        gamma,
+        clarity,
+        temperature,
+        tint,
+        vibrance,
+        saturation,
+        hue,
+      });
+      putWithinSelection(
+        activeLayer,
+        orig,
+        new ImageData(copy, orig.width, orig.height)
+      );
+      activeLayer.invalidateRenderCache();
+      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    }
     setIsRendering(false);
     pushHistory('Apply adjustments');
     origDataRef.current = null;
@@ -334,6 +362,8 @@ export const AdjustmentsModal: React.FC = () => {
             Adjustments
           </span>
           <button
+            type="button"
+            aria-label="Close adjustments"
             onClick={handleCancel}
             className="text-pea-text/70 hover:text-pea-bright p-0.5 rounded cursor-pointer"
           >

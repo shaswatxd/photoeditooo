@@ -70,12 +70,12 @@ export class BlurSharpenTool extends BaseTool {
     const lx = Math.round(docX - layer.x);
     const ly = Math.round(docY - layer.y);
     const r = Math.round(this.options.size / 2);
-    const diam = r * 2;
+    const diam = Math.max(1, Math.min(r * 2, Math.min(layer.width, layer.height)));
     this.smudgeBufferSize = diam;
     this.smudgeBuffer = [];
 
-    const startX = Math.max(0, Math.min(layer.width - diam, lx - r));
-    const startY = Math.max(0, Math.min(layer.height - diam, ly - r));
+    const startX = Math.max(0, Math.min(layer.width - diam, lx - Math.floor(diam / 2)));
+    const startY = Math.max(0, Math.min(layer.height - diam, ly - Math.floor(diam / 2)));
     const imgData = layer.ctx.getImageData(startX, startY, diam, diam);
     layer.invalidateRegionEdit();
     const data = imgData.data;
@@ -115,6 +115,7 @@ export class BlurSharpenTool extends BaseTool {
     const sampleH = sampleMaxY - sampleMinY + 1;
 
     const imgData = layer.ctx.getImageData(sampleMinX, sampleMinY, sampleW, sampleH);
+    layer.invalidateRegionEdit();
     const srcData = new Uint8ClampedArray(imgData.data);
     const dstData = imgData.data;
 
@@ -193,8 +194,8 @@ export class BlurSharpenTool extends BaseTool {
         } else if (mode === 'smudge' && this.smudgeBuffer) {
           // Smear from smudgeBuffer into canvas
           const diam = this.smudgeBufferSize;
-          const bufX = Math.round(((x - minX) / Math.max(1, rw)) * diam);
-          const bufY = Math.round(((y - minY) / Math.max(1, rh)) * diam);
+          const bufX = Math.max(0, Math.min(diam - 1, Math.round(((x - minX) / Math.max(1, rw)) * (diam - 1))));
+          const bufY = Math.max(0, Math.min(diam - 1, Math.round(((y - minY) / Math.max(1, rh)) * (diam - 1))));
           const bufIdx = Math.max(0, Math.min(this.smudgeBuffer.length - 1, bufY * diam + bufX));
           const sm = this.smudgeBuffer[bufIdx];
 

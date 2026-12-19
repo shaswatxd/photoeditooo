@@ -32,19 +32,49 @@ export function isUnloadPromptSuppressed(): boolean {
   return unloadPromptSuppressed;
 }
 
+const WINDOW_NAME_MARKER = 'photoeditooo-stale-reload:';
+
 function readReloadGuard(storage: Pick<Storage, 'getItem'> | null): number {
   try {
-    return Number(storage?.getItem(RELOAD_GUARD_KEY) ?? 0) || 0;
+    const stored = Number(storage?.getItem(RELOAD_GUARD_KEY) ?? 0) || 0;
+    if (stored > 0) return stored;
   } catch {
-    return 0;
+    // Storage unavailable (private mode, quota) — fall back to window.name below.
   }
+  try {
+    if (typeof window !== 'undefined' && typeof window.name === 'string') {
+      const idx = window.name.indexOf(WINDOW_NAME_MARKER);
+      if (idx !== -1) {
+        const ts = Number(window.name.slice(idx + WINDOW_NAME_MARKER.length).split('|')[0]);
+        if (Number.isFinite(ts) && ts > 0) return ts;
+      }
+    }
+  } catch {
+    // Ignore cross-origin or restricted window.name access.
+  }
+  return 0;
 }
 
 function writeReloadGuard(storage: Pick<Storage, 'setItem'> | null, now: number): void {
   try {
-    storage?.setItem(RELOAD_GUARD_KEY, String(now));
+    if (storage) {
+      storage.setItem(RELOAD_GUARD_KEY, String(now));
+      return;
+    }
   } catch {
-    // Storage can be unavailable (private mode, quota); the guard is best-effort.
+    // Storage unavailable (private mode, quota) — persist across one reload via window.name.
+  }
+  try {
+    if (typeof window !== 'undefined' && typeof window.name === 'string') {
+      const cleaned = window.name
+        .split('|')
+        .filter((part) => !part.startsWith(WINDOW_NAME_MARKER))
+        .filter(Boolean);
+      cleaned.push(`${WINDOW_NAME_MARKER}${now}`);
+      window.name = cleaned.join('|');
+    }
+  } catch {
+    // Ignore restricted window.name access.
   }
 }
 

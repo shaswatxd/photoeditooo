@@ -81,7 +81,7 @@ export function toPsdEffects(styles: LayerStyles | undefined): LayerEffectsInfo 
         ...LISTED,
         color: toRgb(colorOverlay.color, '#ff0000'),
         opacity: unit(colorOverlay.opacity, 1),
-        blendMode: 'normal',
+        blendMode: (colorOverlay.blendMode === 'source-over' ? 'normal' : colorOverlay.blendMode ?? 'normal') as AgBlendMode,
       },
     ];
   }

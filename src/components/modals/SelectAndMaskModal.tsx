@@ -211,35 +211,71 @@ export const SelectAndMaskModal: React.FC = () => {
           activeLayer.addMask(false);
         }
         if (activeLayer.maskCanvas && activeLayer.maskCtx) {
-          const mImg = activeLayer.maskCtx.createImageData(dw, dh);
-          for (let i = 0; i < finalMask.length; i++) {
-            const v = finalMask[i];
-            mImg.data[i * 4] = v;
-            mImg.data[i * 4 + 1] = v;
-            mImg.data[i * 4 + 2] = v;
-            mImg.data[i * 4 + 3] = 255;
+          const lw = activeLayer.width;
+          const lh = activeLayer.height;
+          const lx0 = Math.round(activeLayer.x);
+          const ly0 = Math.round(activeLayer.y);
+          const mImg = activeLayer.maskCtx.createImageData(lw, lh);
+          for (let ly = 0; ly < lh; ly++) {
+            const dy = ly0 + ly;
+            if (dy < 0 || dy >= dh) continue;
+            for (let lx = 0; lx < lw; lx++) {
+              const dx = lx0 + lx;
+              if (dx < 0 || dx >= dw) continue;
+              const v = finalMask[dy * dw + dx];
+              const pIdx = (ly * lw + lx) * 4;
+              mImg.data[pIdx] = v;
+              mImg.data[pIdx + 1] = v;
+              mImg.data[pIdx + 2] = v;
+              mImg.data[pIdx + 3] = 255;
+            }
           }
           activeLayer.maskCtx.putImageData(mImg, 0, 0);
+          if (params.decontaminate && lw > 0 && lh > 0) {
+            const layerMask = new Uint8Array(lw * lh);
+            for (let i = 0; i < layerMask.length; i++) layerMask[i] = mImg.data[i * 4];
+            const px = activeLayer.ctx.getImageData(0, 0, lw, lh);
+            RefineEdge.decontaminateColors(px, layerMask, params.decontaminateAmount ?? 50);
+            activeLayer.ctx.putImageData(px, 0, 0);
+          }
           activeLayer.invalidateRenderCache();
           useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
           pushHistory('Select and mask (layer mask)');
           notify('Layer mask updated with refined edge', 'success');
         }
       } else if (outputMode === 'new-layer' && activeLayer) {
-        // Clone active layer and apply refined mask
+        // Clone active layer and apply refined mask aligned to layer bounds
         const newLayer = activeLayer.clone();
         newLayer.name = `${activeLayer.name} (Refined)`;
         newLayer.addMask(false);
         if (newLayer.maskCanvas && newLayer.maskCtx) {
-          const mImg = newLayer.maskCtx.createImageData(dw, dh);
-          for (let i = 0; i < finalMask.length; i++) {
-            const v = finalMask[i];
-            mImg.data[i * 4] = v;
-            mImg.data[i * 4 + 1] = v;
-            mImg.data[i * 4 + 2] = v;
-            mImg.data[i * 4 + 3] = 255;
+          const lw = newLayer.width;
+          const lh = newLayer.height;
+          const lx0 = Math.round(newLayer.x);
+          const ly0 = Math.round(newLayer.y);
+          const mImg = newLayer.maskCtx.createImageData(lw, lh);
+          for (let ly = 0; ly < lh; ly++) {
+            const dy = ly0 + ly;
+            if (dy < 0 || dy >= dh) continue;
+            for (let lx = 0; lx < lw; lx++) {
+              const dx = lx0 + lx;
+              if (dx < 0 || dx >= dw) continue;
+              const v = finalMask[dy * dw + dx];
+              const pIdx = (ly * lw + lx) * 4;
+              mImg.data[pIdx] = v;
+              mImg.data[pIdx + 1] = v;
+              mImg.data[pIdx + 2] = v;
+              mImg.data[pIdx + 3] = 255;
+            }
           }
           newLayer.maskCtx.putImageData(mImg, 0, 0);
+          if (params.decontaminate && lw > 0 && lh > 0) {
+            const layerMask = new Uint8Array(lw * lh);
+            for (let i = 0; i < layerMask.length; i++) layerMask[i] = mImg.data[i * 4];
+            const px = newLayer.ctx.getImageData(0, 0, lw, lh);
+            RefineEdge.decontaminateColors(px, layerMask, params.decontaminateAmount ?? 50);
+            newLayer.ctx.putImageData(px, 0, 0);
+          }
           newLayer.invalidateRenderCache();
           const currentLayers = useEditorStore.getState().layers;
           useEditorStore.setState({
@@ -272,8 +308,10 @@ export const SelectAndMaskModal: React.FC = () => {
             </span>
           </div>
           <button
+            type="button"
+            aria-label="Close select and mask"
             onClick={() => openModal(null)}
-            className="text-pea-text/60 hover:text-pea-bright p-1"
+            className="text-pea-text/60 hover:text-pea-bright p-1 cursor-pointer"
           >
             <X size={15} />
           </button>

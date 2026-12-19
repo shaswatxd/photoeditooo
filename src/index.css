@@ -681,6 +681,10 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   animation: modal-enter 200ms var(--ease-out) backwards;
 }
 
+.animate-fade-in {
+  animation: menu-pop 160ms ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fixed.inset-0.items-center.justify-center,
   .fixed.inset-0.items-center.justify-center > div,
@@ -891,6 +895,10 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   .animate-menu-drop,
   .animate-tooltip-in,
   .animate-panel-in,
+  .animate-fade-in,
+  .animate-spin,
+  .progress-bar-indeterminate,
+  .progress-bar-shimmer,
   .group:hover .drop-ants,
   .drop-active .drop-ants,
   .animate-thumb-in,

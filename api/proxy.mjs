@@ -90,13 +90,15 @@ function sendError(res, status, message, extraHeaders = {}) {
   res.end(JSON.stringify({ error: message }));
 }
 
-async function readAtMost(reader, limit) {
+async function readAtMost(reader, limit, truncate = false) {
   const chunks = [];
   let total = 0;
   while (total < limit) {
     const { done, value } = await reader.read();
     if (done) break;
-    const chunk = Buffer.from(value);
+    const raw = Buffer.from(value);
+    const remaining = limit - total;
+    const chunk = truncate && raw.length > remaining ? raw.subarray(0, remaining) : raw;
     chunks.push(chunk);
     total += chunk.length;
   }
@@ -198,7 +200,7 @@ async function fetchImage(url, signal, depth) {
   const head = await readAtMost(reader, SNIFF_BYTES);
 
   if (isHtmlBody(head, contentType)) {
-    const rest = await readAtMost(reader, MAX_PAGE_BYTES - head.length);
+    const rest = await readAtMost(reader, MAX_PAGE_BYTES - head.length, true);
     await reader.cancel().catch(() => {});
 
     if (depth >= MAX_PAGE_HOPS) {

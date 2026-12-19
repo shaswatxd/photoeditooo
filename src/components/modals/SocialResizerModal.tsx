@@ -207,6 +207,8 @@ export const SocialResizerModal: React.FC = () => {
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close social resizer"
             onClick={() => openModal(null)}
             className="p-1 hover:bg-pea-hover text-pea-text hover:text-pea-bright rounded transition-colors cursor-pointer"
           >

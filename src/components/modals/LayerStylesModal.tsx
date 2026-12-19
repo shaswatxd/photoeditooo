@@ -93,6 +93,28 @@ export const LayerStylesModal: React.FC = () => {
     }
   }, [modalOpen, activeLayerId]);
 
+  // Live preview without pushing an undo entry on every slider tick.
+  useEffect(() => {
+    if (modalOpen !== 'layer-styles' || !activeLayer || !initialStyles) return;
+    activeLayer.styles = JSON.parse(JSON.stringify({
+      dropShadow: { enabled: dsEnabled, color: dsColor, opacity: dsOpacity, offsetX: dsOffsetX, offsetY: dsOffsetY, blur: dsBlur },
+      innerShadow: { enabled: isEnabled, color: isColor, opacity: isOpacity, offsetX: isOffsetX, offsetY: isOffsetY, blur: isBlur },
+      stroke: { enabled: strokeEnabled, color: strokeColor, size: strokeSize, opacity: strokeOpacity },
+      outerGlow: { enabled: ogEnabled, color: ogColor, blur: ogBlur, opacity: ogOpacity },
+      colorOverlay: { enabled: coEnabled, color: coColor, opacity: coOpacity },
+      gradientOverlay: { enabled: goEnabled, colors: goColors, angle: goAngle, opacity: goOpacity },
+    }));
+    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+  }, [
+    modalOpen, activeLayer, initialStyles,
+    dsEnabled, dsColor, dsOpacity, dsOffsetX, dsOffsetY, dsBlur,
+    isEnabled, isColor, isOpacity, isOffsetX, isOffsetY, isBlur,
+    strokeEnabled, strokeColor, strokeSize, strokeOpacity,
+    ogEnabled, ogColor, ogBlur, ogOpacity,
+    coEnabled, coColor, coOpacity,
+    goEnabled, goColors, goAngle, goOpacity,
+  ]);
+
   if (modalOpen !== 'layer-styles' || !activeLayer) return null;
 
   const currentStyles: LayerStyles = {
@@ -138,13 +160,18 @@ export const LayerStylesModal: React.FC = () => {
   };
 
   const handleApply = () => {
+    // Restore baseline briefly so history captures a single clean undo step against initial styles.
+    if (initialStyles) {
+      activeLayer.styles = JSON.parse(JSON.stringify(initialStyles));
+    }
     setLayerStyles(activeLayer.id, currentStyles);
     openModal(null);
   };
 
   const handleCancel = () => {
     if (initialStyles) {
-      setLayerStyles(activeLayer.id, initialStyles);
+      activeLayer.styles = JSON.parse(JSON.stringify(initialStyles));
+      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
     }
     openModal(null);
   };
@@ -189,7 +216,11 @@ export const LayerStylesModal: React.FC = () => {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none"
       onKeyDown={(e) => {
         if (e.key === 'Escape') handleCancel();
-        if (e.key === 'Enter') handleApply();
+        if (e.key === 'Enter') {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('button, a, input, select, textarea, [role="button"]')) return;
+          handleApply();
+        }
       }}
     >
       <EscapeToCancel onEscape={handleCancel} />
@@ -200,6 +231,8 @@ export const LayerStylesModal: React.FC = () => {
             Layer Style — {activeLayer.name}
           </span>
           <button
+            type="button"
+            aria-label="Close layer style"
             onClick={handleCancel}
             className="text-pea-text hover:text-pea-bright p-0.5 rounded hover:bg-pea-hover cursor-pointer"
           >

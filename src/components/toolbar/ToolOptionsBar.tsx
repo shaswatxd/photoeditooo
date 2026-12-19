@@ -348,7 +348,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
     <button
       type="button"
       onClick={() => zoomViewTo(1)}
-      title="Actual size, 100% (Ctrl+0)"
+      title="Actual size, 100% (Ctrl+1)"
       aria-label="Reset view 100%"
       className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs ml-1 cursor-pointer"
     >

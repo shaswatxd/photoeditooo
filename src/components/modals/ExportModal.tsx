@@ -386,6 +386,8 @@ export const ExportModal: React.FC = () => {
             <span className="font-semibold text-pea-bright text-xs">Export as</span>
           </div>
           <button
+            type="button"
+            aria-label="Close export dialog"
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-1 rounded hover:bg-pea-panel cursor-pointer transition-colors"
           >
@@ -393,10 +395,10 @@ export const ExportModal: React.FC = () => {
           </button>
         </div>
 
-        {/* Modal Body: Left Preview, Right Settings */}
-        <div className="flex-1 flex overflow-hidden">
+        {/* Modal Body: Stacked on mobile, side-by-side on md+ */}
+        <div className="flex-1 flex flex-col md:flex-row overflow-y-auto md:overflow-hidden">
           {/* Left Preview Viewport */}
-          <div className="flex-1 bg-pea-darkest relative flex flex-col items-center justify-center p-4 border-r border-pea-border overflow-hidden">
+          <div className="min-h-[200px] md:min-h-0 flex-1 bg-pea-darkest relative flex flex-col items-center justify-center p-4 border-b md:border-b-0 md:border-r border-pea-border overflow-hidden">
             <div className="w-full h-full flex items-center justify-center overflow-hidden checkerboard-bg rounded border border-pea-border/50">
               <canvas
                 ref={previewCanvasRef}
@@ -412,7 +414,7 @@ export const ExportModal: React.FC = () => {
           </div>
 
           {/* Right Configuration Inspector */}
-          <div className="w-[340px] flex flex-col bg-pea-panel overflow-y-auto p-4 space-y-4">
+          <div className="w-full md:w-[340px] flex flex-col bg-pea-panel md:overflow-y-auto p-4 space-y-4">
             {/* Format Selection */}
             <div>
               <label className="text-ui-xs font-semibold text-pea-bright block mb-1.5">

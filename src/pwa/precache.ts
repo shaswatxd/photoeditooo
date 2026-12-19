@@ -14,10 +14,22 @@ export interface BuiltFile {
   size: number;
 }
 
+/** Heavy workers cached on first use instead of blocking initial SW install. */
+const LAZY_PRECACHE_EXCLUDE = /^assets\/(pdf\.worker\.min-|heicDecode\.worker-|psd\.worker-)/;
+/** Legacy .woff and non-Latin font subsets are fetched on demand (Latin .woff2 covers the shell). */
+const OPTIONAL_FONT_EXCLUDE = /^assets\/ibm-plex-sans-(?!latin-).*\.woff2?$|^assets\/ibm-plex-sans-latin-.*\.woff$/;
+
 /** Built assets to fetch when the app is installed, smallest set that lets the editor open offline. */
 export function precacheList(built: BuiltFile[], extraFiles: string[] = []): string[] {
   const assets = built
-    .filter((f) => f.fileName.startsWith('assets/') && !f.fileName.endsWith('.map') && f.size <= PRECACHE_MAX_BYTES)
+    .filter(
+      (f) =>
+        f.fileName.startsWith('assets/') &&
+        !f.fileName.endsWith('.map') &&
+        f.size <= PRECACHE_MAX_BYTES &&
+        !LAZY_PRECACHE_EXCLUDE.test(f.fileName) &&
+        !OPTIONAL_FONT_EXCLUDE.test(f.fileName)
+    )
     .map((f) => `/${f.fileName}`);
   return [...new Set([...SHELL_FILES, ...assets, ...extraFiles])].sort();
 }

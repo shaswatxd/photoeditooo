@@ -152,6 +152,9 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
     if (!state.hasDocument || !state.document?.id) {
       return state.documents || [];
     }
+    const selectionSnapshot = state.selectionMask.hasSelection()
+      ? state.selectionMask.getMaskData(state.document.width, state.document.height)
+      : null;
     const currentSession: DocumentSession = {
       id: state.document.id,
       name: state.document.name,
@@ -168,6 +171,10 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       guides: state.guides || [],
       lastSavedAt: state.lastSavedAt,
       savedSelections: state.savedSelections,
+      selectionSnapshot,
+      paths: state.paths || [],
+      activePathId: state.activePathId ?? null,
+      activeChannel: state.activeChannel ?? 'rgb',
     };
     const list = state.documents ? [...state.documents] : [];
     const idx = list.findIndex((d) => d.id === state.document.id);
@@ -248,6 +255,9 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       if (!target) return;
 
       state.resetDocumentState();
+      if (target.selectionSnapshot && target.width > 0 && target.height > 0) {
+        selectionMask.syncFromMaskData(target.selectionSnapshot, target.width, target.height);
+      }
       history = target.history || new HistoryManager(25);
 
       set({
@@ -275,6 +285,9 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: target.historyEntries || (target.history ? target.history.getEntries() : []),
         guides: target.guides || [],
         savedSelections: target.savedSelections || [],
+        paths: target.paths || [],
+        activePathId: target.activePathId ?? null,
+        activeChannel: target.activeChannel ?? 'rgb',
         isDirty: target.isDirty ?? false,
         lastSavedAt: target.lastSavedAt ?? Date.now(),
         hasDocument: true,
@@ -326,12 +339,22 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
               historyEntries: nextSession.historyEntries || (nextSession.history ? nextSession.history.getEntries() : []),
               guides: nextSession.guides || [],
               savedSelections: nextSession.savedSelections || [],
+              paths: nextSession.paths || [],
+              activePathId: nextSession.activePathId ?? null,
+              activeChannel: nextSession.activeChannel ?? 'rgb',
               isDirty: nextSession.isDirty ?? false,
               lastSavedAt: nextSession.lastSavedAt ?? Date.now(),
               hasDocument: true,
               isWelcomeScreen: false,
               activeTool: 'move',
             });
+            if (nextSession.selectionSnapshot && nextSession.width > 0 && nextSession.height > 0) {
+              selectionMask.syncFromMaskData(
+                nextSession.selectionSnapshot,
+                nextSession.width,
+                nextSession.height
+              );
+            }
           } else {
             get().resetDocumentState();
             history = new HistoryManager(25);
@@ -390,10 +413,38 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
 
       if (!source) return;
 
-      const clonedLayers = source.layers.map((l: Layer) => l.clone(l.name));
-      const targetActiveId = clonedLayers[0]?.id || '';
+      const idMap = new Map<string, string>();
+      const clonedLayers = source.layers.map((l: Layer) => {
+        const clone = l.clone(l.name);
+        idMap.set(l.id, clone.id);
+        return clone;
+      });
+      for (const clone of clonedLayers) {
+        if (clone.groupId) {
+          clone.groupId = idMap.get(clone.groupId) ?? null;
+        }
+      }
+      const targetActiveId = (source.activeLayerId && idMap.get(source.activeLayerId)) || clonedLayers[0]?.id || '';
+      const clonedSavedSelections = (source.savedSelections || []).map((s) => ({
+        ...s,
+        mask: new Uint8Array(s.mask),
+      }));
+      const clonedPaths = (source.paths || []).map((p) => ({
+        ...p,
+        anchors: p.anchors.map((a) => ({
+          x: a.x,
+          y: a.y,
+          cp1: a.cp1 ? { ...a.cp1 } : undefined,
+          cp2: a.cp2 ? { ...a.cp2 } : undefined,
+        })),
+      }));
       const docHistory = new HistoryManager(25);
       docHistory.pushState(`Duplicate ${source.name}`, clonedLayers, targetActiveId, source.width, source.height);
+
+      state.resetDocumentState();
+      if (source.selectionSnapshot && source.width > 0 && source.height > 0) {
+        selectionMask.syncFromMaskData(source.selectionSnapshot, source.width, source.height);
+      }
       history = docHistory;
 
       const newId = createDocumentId('doc');
@@ -412,6 +463,11 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         guides: [...(source.guides || [])],
+        savedSelections: clonedSavedSelections,
+        selectionSnapshot: source.selectionSnapshot ? new Uint8Array(source.selectionSnapshot) : null,
+        paths: clonedPaths,
+        activePathId: source.activePathId ?? null,
+        activeChannel: source.activeChannel ?? 'rgb',
         lastSavedAt: Date.now(),
       };
 
@@ -435,6 +491,10 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         history: docHistory,
         historyEntries: docHistory.getEntries(),
         guides: [...(source.guides || [])],
+        savedSelections: clonedSavedSelections,
+        paths: clonedPaths,
+        activePathId: source.activePathId ?? null,
+        activeChannel: source.activeChannel ?? 'rgb',
         hasDocument: true,
         isWelcomeScreen: false,
         activeTool: 'move',
@@ -3032,6 +3092,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
   };
 });
 
+// Exposed for live browser smoke and critical-path audits in tests/e2e/.
 if (typeof window !== 'undefined') {
   window.__editorStore = useEditorStore;
 }

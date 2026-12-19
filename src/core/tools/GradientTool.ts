@@ -79,38 +79,11 @@ export class GradientTool extends BaseTool {
     }
 
     ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
-    ctx.globalCompositeOperation = isMask ? 'source-over' : this.options.blendMode;
-
-    let grad: CanvasGradient;
-    const dx = localEndX - localStartX;
-    const dy = localEndY - localStartY;
-    const dist = Math.max(1, Math.hypot(dx, dy));
-
-    if (this.options.type === 'radial' || this.options.type === 'diamond') {
-      grad = ctx.createRadialGradient(
-        localStartX,
-        localStartY,
-        0,
-        localStartX,
-        localStartY,
-        dist
-      );
-    } else if (this.options.type === 'angle' && typeof ctx.createConicGradient === 'function') {
-      const angle = Math.atan2(dy, dx);
-      grad = ctx.createConicGradient(angle, localStartX, localStartY);
-    } else if (this.options.type === 'reflected') {
-      // Mirrored reflection on both sides of the start point
-      grad = ctx.createLinearGradient(
-        localStartX - dx,
-        localStartY - dy,
-        localEndX,
-        localEndY
-      );
-    } else {
-      // Linear gradient
-      const ex = dx === 0 && dy === 0 ? localEndX + 1 : localEndX;
-      grad = ctx.createLinearGradient(localStartX, localStartY, ex, localEndY);
-    }
+    ctx.globalCompositeOperation = isMask
+      ? 'source-over'
+      : layer.lockTransparent
+        ? 'source-atop'
+        : this.options.blendMode;
 
     let stops = this.options.stops && this.options.stops.length >= 2
       ? this.options.stops
@@ -143,25 +116,112 @@ export class GradientTool extends BaseTool {
       });
     }
 
-    if (this.options.type === 'reflected') {
-      // For reflected, stop 0 is at center (0.5), and stop 1 is at outer boundaries (0 and 1)
-      for (const stop of stops) {
-        const off = this.options.reverse ? 1 - stop.offset : stop.offset;
-        const c1 = Math.max(0, Math.min(1, 0.5 - off * 0.5));
-        const c2 = Math.max(0, Math.min(1, 0.5 + off * 0.5));
-        grad.addColorStop(c1, stop.color);
-        grad.addColorStop(c2, stop.color);
-      }
-    } else {
-      for (const stop of stops) {
-        const offset = this.options.reverse ? 1 - stop.offset : stop.offset;
-        const clampedOffset = Math.max(0, Math.min(1, offset));
-        grad.addColorStop(clampedOffset, stop.color);
-      }
-    }
+    const dx = localEndX - localStartX;
+    const dy = localEndY - localStartY;
+    const dist = Math.max(1, Math.hypot(dx, dy));
 
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, layer.width, layer.height);
+    if (this.options.type === 'diamond') {
+      // True Manhattan-distance diamond gradient rotated along the drag vector.
+      const angle = Math.atan2(dy, dx);
+      const cosA = Math.cos(-angle);
+      const sinA = Math.sin(-angle);
+      const sorted = [...stops]
+        .map((s) => ({
+          offset: Math.max(0, Math.min(1, this.options.reverse ? 1 - s.offset : s.offset)),
+          color: s.color,
+        }))
+        .sort((a, b) => a.offset - b.offset);
+
+      // Rasterize the stop ramp once into a 256-entry RGBA lookup table.
+      const rampCanvas = document.createElement('canvas');
+      rampCanvas.width = 256;
+      rampCanvas.height = 1;
+      const rCtx = rampCanvas.getContext('2d');
+      if (rCtx) {
+        const rampGrad = rCtx.createLinearGradient(0, 0, 255, 0);
+        for (const s of sorted) rampGrad.addColorStop(s.offset, s.color);
+        rCtx.fillStyle = rampGrad;
+        rCtx.fillRect(0, 0, 256, 1);
+        const lut = rCtx.getImageData(0, 0, 256, 1).data;
+
+        const tmp = document.createElement('canvas');
+        tmp.width = layer.width;
+        tmp.height = layer.height;
+        const tCtx = tmp.getContext('2d');
+        if (tCtx) {
+          const out = tCtx.createImageData(layer.width, layer.height);
+          const d = out.data;
+          for (let py = 0; py < layer.height; py++) {
+            const ry = py - localStartY;
+            for (let px = 0; px < layer.width; px++) {
+              const rx = px - localStartX;
+              const u = rx * cosA - ry * sinA;
+              const v = rx * sinA + ry * cosA;
+              const t = Math.min(1, (Math.abs(u) + Math.abs(v)) / dist);
+              const lIdx = Math.round(t * 255) * 4;
+              const pIdx = (py * layer.width + px) * 4;
+              d[pIdx] = lut[lIdx];
+              d[pIdx + 1] = lut[lIdx + 1];
+              d[pIdx + 2] = lut[lIdx + 2];
+              d[pIdx + 3] = lut[lIdx + 3];
+            }
+          }
+          tCtx.putImageData(out, 0, 0);
+          ctx.drawImage(tmp, 0, 0);
+        }
+        tmp.width = 0;
+        tmp.height = 0;
+      }
+      rampCanvas.width = 0;
+      rampCanvas.height = 0;
+    } else {
+      let grad: CanvasGradient;
+      if (this.options.type === 'radial') {
+        grad = ctx.createRadialGradient(
+          localStartX,
+          localStartY,
+          0,
+          localStartX,
+          localStartY,
+          dist
+        );
+      } else if (this.options.type === 'angle' && typeof ctx.createConicGradient === 'function') {
+        const angle = Math.atan2(dy, dx);
+        grad = ctx.createConicGradient(angle, localStartX, localStartY);
+      } else if (this.options.type === 'reflected') {
+        // Mirrored reflection on both sides of the start point
+        grad = ctx.createLinearGradient(
+          localStartX - dx,
+          localStartY - dy,
+          localEndX,
+          localEndY
+        );
+      } else {
+        // Linear gradient
+        const ex = dx === 0 && dy === 0 ? localEndX + 1 : localEndX;
+        grad = ctx.createLinearGradient(localStartX, localStartY, ex, localEndY);
+      }
+
+      if (this.options.type === 'reflected') {
+        // For reflected, stop 0 is at center (0.5), and stop 1 is at outer boundaries (0 and 1)
+        for (const stop of stops) {
+          const off = this.options.reverse ? 1 - stop.offset : stop.offset;
+          const c1 = Math.max(0, Math.min(1, 0.5 - off * 0.5));
+          const c2 = Math.max(0, Math.min(1, 0.5 + off * 0.5));
+          grad.addColorStop(c1, stop.color);
+          grad.addColorStop(c2, stop.color);
+        }
+      } else {
+        for (const stop of stops) {
+          const offset = this.options.reverse ? 1 - stop.offset : stop.offset;
+          const clampedOffset = Math.max(0, Math.min(1, offset));
+          grad.addColorStop(clampedOffset, stop.color);
+        }
+      }
+
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, layer.width, layer.height);
+    }
 
     // Apply subtle dithering if requested to eliminate 8-bit banding
     if (this.options.dither) {

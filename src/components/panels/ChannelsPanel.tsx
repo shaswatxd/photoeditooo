@@ -1,6 +1,6 @@
 import React, { useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { Eye, EyeOff, Plus, Trash2, SquareDashed } from 'lucide-react';
+import { Eye, EyeOff, RotateCcw, SquareDashed } from 'lucide-react';
 import { SelectionMask } from '../../core/SelectionMask';
 import { createCanvas } from '../../utils/canvasHelper';
 
@@ -19,7 +19,9 @@ const CHANNELS: ChannelDef[] = [
 
 const ChannelThumbnail: React.FC<{ channelId: 'rgb' | 'red' | 'green' | 'blue' }> = ({ channelId }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { layers, document } = useEditorStore();
+  const layers = useEditorStore((s) => s.layers);
+  const docWidth = useEditorStore((s) => s.document.width);
+  const docHeight = useEditorStore((s) => s.document.height);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -63,7 +65,7 @@ const ChannelThumbnail: React.FC<{ channelId: 'rgb' | 'red' | 'green' | 'blue' }
         // Cross-origin fallback
       }
     }
-  }, [layers, channelId, document.width, document.height]);
+  }, [layers, channelId, docWidth, docHeight]);
 
   return (
     <canvas
@@ -173,18 +175,13 @@ export const ChannelsPanel: React.FC = () => {
 
         <div className="flex items-center space-x-1">
           <button
-            onClick={() => pushHistory('New channel')}
-            title="Create new channel"
-            className="p-1 hover:text-pea-bright hover:bg-pea-hover rounded transition-colors"
-          >
-            <Plus size={13} />
-          </button>
-          <button
+            type="button"
             onClick={() => setActiveChannel('rgb')}
             title="Reset to composite RGB"
-            className="p-1 hover:text-red-400 hover:bg-pea-hover rounded transition-colors"
+            aria-label="Reset to composite RGB"
+            className="p-1 hover:text-pea-bright hover:bg-pea-hover rounded transition-colors cursor-pointer"
           >
-            <Trash2 size={13} />
+            <RotateCcw size={13} />
           </button>
         </div>
       </div>

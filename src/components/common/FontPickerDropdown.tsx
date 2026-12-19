@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown, Search, Check, Sparkles, X, Upload } from 'lucide-react';
 import {
   addCustomFont,
@@ -33,7 +34,13 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<FontCategory>('all');
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number; width: number }>({
+    top: 0,
+    left: 0,
+    width: 288,
+  });
 
   const customFamilies = useSyncExternalStore(subscribeCustomFonts, getCustomFonts);
   const fonts = useMemo<FontOption[]>(
@@ -73,22 +80,54 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
     }
   };
 
-  // When open, focus search input and preload all current category fonts
+  // When open, position fixed panel clamped to viewport and focus search input
   useEffect(() => {
-    if (isOpen) {
-      searchInputRef.current?.focus();
-    }
-  }, [isOpen]);
+    if (!isOpen) return;
+    const updatePosition = () => {
+      const trigger = dropdownRef.current;
+      if (!trigger) return;
+      const rect = trigger.getBoundingClientRect();
+      const desiredW = compact ? (window.innerWidth >= 640 ? 320 : 288) : Math.max(280, rect.width);
+      const width = Math.min(desiredW, Math.max(220, window.innerWidth - 16));
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const top = spaceBelow >= 200 || spaceBelow >= rect.top ? rect.bottom + 4 : Math.max(8, rect.top - Math.min(380, rect.top - 12));
+      setPanelPos({ top, left, width });
+    };
+    updatePosition();
+    searchInputRef.current?.focus();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen, compact]);
 
   // Handle click outside to close dropdown
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        dropdownRef.current && !dropdownRef.current.contains(target) &&
+        (!panelRef.current || !panelRef.current.contains(target))
+      ) {
         setIsOpen(false);
       }
     };
     if (isOpen) {
       document.addEventListener('mousedown', handleClickOutside);
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          e.stopPropagation();
+          setIsOpen(false);
+        }
+      };
+      document.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+        document.removeEventListener('keydown', handleKeyDown);
+      };
     }
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
@@ -135,6 +174,8 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
       {/* Trigger Button */}
       <button
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
         className={`flex items-center justify-between bg-pea-darkest border border-pea-border hover:border-sky-500/60 rounded px-2 text-pea-bright text-xs transition-colors cursor-pointer select-none ${
           compact ? 'py-0.5 h-6 min-w-[130px] max-w-[160px]' : 'py-1.5 w-full'
@@ -153,14 +194,19 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
         />
       </button>
 
-      {/* Dropdown Floating Panel */}
-      {isOpen && (
-        <div
-          className={`absolute left-0 mt-1 bg-pea-panel border border-pea-border rounded-lg shadow-2xl z-50 overflow-hidden flex flex-col animate-in fade-in zoom-in-95 duration-100 ${
-            compact ? 'w-72 sm:w-80' : 'w-full min-w-[280px]'
-          }`}
-          style={{ maxHeight: '380px' }}
-        >
+      {/* Dropdown Floating Panel (portaled so ToolOptionsBar horizontal scroll never clips it) */}
+      {isOpen &&
+        createPortal(
+          <div
+            ref={panelRef}
+            className="fixed bg-pea-panel border border-pea-border rounded-lg shadow-2xl z-confirm overflow-hidden flex flex-col animate-in"
+            style={{
+              top: panelPos.top,
+              left: panelPos.left,
+              width: panelPos.width,
+              maxHeight: Math.min(380, Math.max(200, window.innerHeight - panelPos.top - 12)),
+            }}
+          >
           {/* Search Header */}
           <div className="p-2 bg-pea-darker border-b border-pea-border space-y-2">
             <div className="relative flex items-center">
@@ -275,8 +321,9 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
               })
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 };

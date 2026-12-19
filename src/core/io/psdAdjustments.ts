@@ -155,7 +155,7 @@ export function toPsdAdjustment(data: AdjustmentData): PsdAdjustmentConversion {
           master: {
             hue: clamp(params.hue, -180, 180, 0),
             saturation: clamp(params.saturation, -100, 100, 0),
-            lightness: 0,
+            lightness: clamp(params.lightness, -100, 100, 0),
           },
         },
         warning: null,
@@ -222,11 +222,11 @@ export function fromPsdAdjustment(adj: AdjustmentLayer): EditorAdjustmentConvers
         data: {
           type: 'levels',
           params: {
-            inBlack: channel.shadowInput,
-            inGamma: channel.midtoneInput,
-            inWhite: channel.highlightInput,
-            outBlack: channel.shadowOutput,
-            outWhite: channel.highlightOutput,
+            inBlack: clamp(channel.shadowInput, 0, 253, 0),
+            inGamma: clamp(channel.midtoneInput, 0.01, 9.99, 1),
+            inWhite: clamp(channel.highlightInput, 2, 255, 255),
+            outBlack: clamp(channel.shadowOutput, 0, 255, 0),
+            outWhite: clamp(channel.highlightOutput, 0, 255, 255),
           },
         },
         warning: null,
@@ -257,7 +257,11 @@ export function fromPsdAdjustment(adj: AdjustmentLayer): EditorAdjustmentConvers
       return {
         data: {
           type: 'hue-saturation',
-          params: { hue: master.hue ?? 0, saturation: master.saturation ?? 0 },
+          params: {
+            hue: clamp(master.hue, -180, 180, 0),
+            saturation: clamp(master.saturation, -100, 100, 0),
+            lightness: clamp(master.lightness, -100, 100, 0),
+          },
         },
         warning: hasPerChannel
           ? 'Per-channel Hue/Saturation ranges were imported as a master adjustment only.'

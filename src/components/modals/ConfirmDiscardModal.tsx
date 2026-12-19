@@ -11,6 +11,8 @@ export const ConfirmDiscardModal: React.FC = () => {
     if (!discardConfirmation?.isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter') {
+        const target = e.target as HTMLElement | null;
+        if (target?.closest('button, a, [role="button"]')) return;
         e.preventDefault();
         discardConfirmation.onConfirm();
       }

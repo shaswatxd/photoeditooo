@@ -148,7 +148,7 @@ export class PenTool extends BaseTool {
     const imgData = ctx.getImageData(0, 0, width, height);
     const maskData = new Uint8Array(width * height);
     for (let i = 0; i < maskData.length; i++) {
-      maskData[i] = imgData.data[i * 4 + 3] > 0 ? 1 : 0;
+      maskData[i] = imgData.data[i * 4 + 3] > 0 ? 255 : 0;
     }
     mask.setMask({ x: 0, y: 0, width, height }, maskData, canvas);
     return mask;

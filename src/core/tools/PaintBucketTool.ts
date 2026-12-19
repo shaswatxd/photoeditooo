@@ -73,11 +73,15 @@ export class PaintBucketTool extends BaseTool {
       const cy = (p - cx) / width;
       const idx = p * 4;
 
-      // Color current pixel
-      data[idx] = fillColor[0];
-      data[idx + 1] = fillColor[1];
-      data[idx + 2] = fillColor[2];
-      data[idx + 3] = fillColor[3];
+      // Color current pixel (preserve alpha when transparent pixels are locked)
+      if (!layer.lockTransparent || data[idx + 3] > 0) {
+        data[idx] = fillColor[0];
+        data[idx + 1] = fillColor[1];
+        data[idx + 2] = fillColor[2];
+        if (!layer.lockTransparent) {
+          data[idx + 3] = fillColor[3];
+        }
+      }
 
       // 4-way neighbors
       const neighbors = [

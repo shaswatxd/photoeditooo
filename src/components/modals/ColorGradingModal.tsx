@@ -184,6 +184,14 @@ export const ColorGradingModal: React.FC = () => {
 
   const handleApply = () => {
     if (!activeLayer) return;
+    if (!preview && origDataRef.current) {
+      const orig = origDataRef.current;
+      const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
+      applyCurrentTabEffect(copy);
+      putWithinSelection(activeLayer, orig, copy);
+      activeLayer.invalidateRenderCache();
+      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+    }
     const tabLabels: Record<string, string> = {
       'color-balance': 'Color balance',
       'channel-mixer': 'Channel mixer',
@@ -197,7 +205,8 @@ export const ColorGradingModal: React.FC = () => {
   };
 
   const handleLoadCubeFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
@@ -207,7 +216,9 @@ export const ColorGradingModal: React.FC = () => {
         setLutName(parsed.title || file.name.replace(/\.[^/.]+$/, ''));
       }
     } catch {
-      // Ignored
+      // Allow re-selecting the same file after fixing it.
+    } finally {
+      input.value = '';
     }
   };
 
@@ -248,6 +259,8 @@ export const ColorGradingModal: React.FC = () => {
             </span>
           </div>
           <button
+            type="button"
+            aria-label="Close color grading"
             onClick={handleCancel}
             className="text-pea-text/70 hover:text-pea-bright p-0.5 rounded cursor-pointer"
           >

@@ -36,8 +36,11 @@ export function fitCanvasLimits(
 export function layerSubtree(layer: Layer, all: Layer[]): Layer[] {
   const byId = new Map(all.map((l) => [l.id, l]));
   const isInside = (candidate: Layer): boolean => {
+    const visited = new Set<string>([candidate.id]);
     let gid = candidate.groupId;
     while (gid) {
+      if (visited.has(gid)) return false;
+      visited.add(gid);
       if (gid === layer.id) return true;
       gid = byId.get(gid)?.groupId ?? null;
     }

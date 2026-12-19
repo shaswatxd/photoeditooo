@@ -10,7 +10,7 @@ interface RulersProps {
 }
 
 export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, zoom, panX, panY }) => {
-  const store = useEditorStore();
+  const addGuide = useEditorStore((s) => s.addGuide);
 
   // Ensure at least 65 screen pixels between labels so numbers NEVER overlap
   const minScreenLabelDistance = 65;
@@ -62,7 +62,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
       if (clientY > rulerRect.bottom) {
         const relY = clientY - rulerRect.bottom;
         const docY = (relY - panY) / zoom;
-        store.addGuide({ type: 'h', pos: Math.round(docY) });
+        addGuide({ type: 'h', pos: Math.round(docY) });
       }
     };
 
@@ -81,7 +81,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
       if (clientX > rulerRect.right) {
         const relX = clientX - rulerRect.right;
         const docX = (relX - panX) / zoom;
-        store.addGuide({ type: 'v', pos: Math.round(docX) });
+        addGuide({ type: 'v', pos: Math.round(docX) });
       }
     };
 
@@ -98,7 +98,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
       {/* Horizontal Ruler (Draggable for Guides) */}
       <div
         onPointerDown={handleHorizontalPointerDown}
-        className="absolute top-0 left-4 right-0 h-4 bg-pea-darker border-b border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ns-resize select-none"
+        className="absolute top-0 left-4 right-0 h-4 bg-pea-darker border-b border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ns-resize select-none touch-none"
         title="Drag down to add a horizontal guide"
       >
         <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono pointer-events-none">
@@ -125,7 +125,7 @@ export const Rulers: React.FC<RulersProps> = ({ width: _width, height: _height, 
       {/* Vertical Ruler (Draggable for Guides) */}
       <div
         onPointerDown={handleVerticalPointerDown}
-        className="absolute top-4 left-0 bottom-0 w-4 bg-pea-darker border-r border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ew-resize select-none"
+        className="absolute top-4 left-0 bottom-0 w-4 bg-pea-darker border-r border-pea-border overflow-hidden z-10 pointer-events-auto cursor-ew-resize select-none touch-none"
         title="Drag right to add a vertical guide"
       >
         <svg className="w-full h-full text-pea-text/70 text-[8.5px] font-mono pointer-events-none">

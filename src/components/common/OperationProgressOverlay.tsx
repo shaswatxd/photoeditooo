@@ -18,7 +18,7 @@ export const OperationProgressOverlay: React.FC = () => {
 
   return (
     <div
-      className="fixed top-[74px] sm:top-[68px] left-1/2 -translate-x-1/2 z-60 w-[340px] max-w-[calc(100vw-24px)] pointer-events-auto select-none"
+      className="fixed top-[74px] sm:top-[68px] left-1/2 -translate-x-1/2 z-confirm w-[340px] max-w-[calc(100vw-24px)] pointer-events-auto select-none"
       role="status"
       aria-live="polite"
     >
@@ -68,12 +68,12 @@ export const OperationProgressOverlay: React.FC = () => {
         >
           {isDeterminate ? (
             <div
-              className={`h-full rounded-full relative overflow-hidden transition-[width,background-color] duration-200 ease-out ${
+              className={`h-full rounded-full relative overflow-hidden origin-left transition-[transform,background-color] duration-200 ease-out ${
                 isCompleting
                   ? 'bg-emerald-500'
                   : 'bg-linear-to-r from-pea-accent via-sky-400 to-blue-400'
               }`}
-              style={{ width: `${clampedPercent}%` }}
+              style={{ transform: `scaleX(${clampedPercent / 100})` }}
             >
               {!isCompleting && (
                 <div className="absolute inset-0 bg-linear-to-r from-transparent via-white/30 to-transparent progress-bar-shimmer" />
@@ -116,10 +116,10 @@ export const StatusBarProgress: React.FC = () => {
       <div className="w-20 h-1.5 rounded-full bg-pea-darkest overflow-hidden border border-pea-border/70">
         {isDeterminate ? (
           <div
-            className={`h-full rounded-full transition-[width] duration-200 ease-out ${
+            className={`h-full w-full rounded-full origin-left transition-transform duration-200 ease-out ${
               isCompleting ? 'bg-emerald-500' : 'bg-sky-400'
             }`}
-            style={{ width: `${clampedPercent}%` }}
+            style={{ transform: `scaleX(${clampedPercent / 100})` }}
           />
         ) : (
           <div className="h-full rounded-full bg-sky-400 progress-bar-indeterminate" />

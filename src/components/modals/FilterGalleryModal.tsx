@@ -329,9 +329,10 @@ export const FilterGalleryModal: React.FC = () => {
             </span>
           </div>
           <button
-            onClick={() => openModal(null)}
+            type="button"
+            onClick={handleCancel}
             aria-label="Close filter gallery"
-            className="text-pea-text/60 hover:text-pea-bright p-1"
+            className="text-pea-text/60 hover:text-pea-bright p-1 cursor-pointer"
           >
             <X size={15} />
           </button>

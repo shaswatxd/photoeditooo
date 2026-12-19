@@ -15,6 +15,7 @@ import { canRunAiInpaint } from '../../core/ai/AiInpaint';
 import { magicErase } from '../../core/tools/magicErase';
 import { isConvexQuad, type Quad } from '../../core/transform/perspective';
 import { SelectionMask } from '../../core/SelectionMask';
+import { Compositor } from '../../core/Compositor';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
 import { createCanvas } from '../../utils/canvasHelper';
 import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
@@ -705,12 +706,28 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         showToast('Hold Alt and click to set a clone stamp source point first.');
         return;
       }
+      const prevSample = toolsRef.current.clone.sampleCanvas;
+      if (prevSample) {
+        prevSample.width = 0;
+        prevSample.height = 0;
+      }
+      const cloneSampleMode = store.toolOptions.cloneSample ?? 'current';
+      if (cloneSampleMode === 'all') {
+        const snap = createCanvas(store.document.width, store.document.height);
+        const sCtx = snap.getContext('2d');
+        if (sCtx) {
+          Compositor.compositeLayers(store.layers, sCtx, store.document.width, store.document.height);
+          toolsRef.current.clone.sampleCanvas = snap;
+        }
+      } else {
+        toolsRef.current.clone.sampleCanvas = null;
+      }
       toolsRef.current.clone.options = {
         size: store.toolOptions.brushSize,
         opacity: store.toolOptions.brushOpacity,
         hardness: Math.round((store.toolOptions.brushHardness ?? 0.8) * 100),
         aligned: store.toolOptions.cloneAligned ?? true,
-        sample: store.toolOptions.cloneSample ?? 'current',
+        sample: cloneSampleMode,
       };
       toolsRef.current.clone.setSelectionMask(store.selectionMask);
       toolsRef.current.clone.onPointerDown(docPos.x, docPos.y, activeLayer);

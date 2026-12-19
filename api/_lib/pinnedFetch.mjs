@@ -134,7 +134,12 @@ export function createPinnedFetch({ resolver = resolveSafeHost } = {}) {
           const decoded = decodeBody(response, response.headers['content-encoding']);
           if (decoded !== response) {
             response.on('error', (error) => decoded.destroy(error));
+            // Cancelling the Web stream destroys `decoded`, not `response`; close upstream too.
+            decoded.on('close', () => {
+              if (!response.destroyed) response.destroy();
+            });
             headers.delete('content-encoding');
+            headers.delete('content-length');
           }
           resolve(
             new Response(Readable.toWeb(decoded), {

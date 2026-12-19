@@ -21,6 +21,7 @@ export interface RecentEntry extends RecentSummary {
 }
 
 export interface RecentStorage {
+  get(id: string): Promise<RecentEntry | undefined>;
   getAll(): Promise<RecentEntry[]>;
   put(entry: RecentEntry): Promise<void>;
   remove(id: string): Promise<void>;
@@ -34,6 +35,9 @@ export const MAX_RECENT_BYTES = 40 * 1024 * 1024;
 /** In-memory storage, used in tests and when IndexedDB is unavailable. */
 export class MemoryRecentStorage implements RecentStorage {
   private items = new Map<string, RecentEntry>();
+  async get(id: string) {
+    return this.items.get(id);
+  }
   async getAll() {
     return [...this.items.values()];
   }
@@ -61,8 +65,21 @@ class IndexedDbRecentStorage implements RecentStorage {
         req.onupgradeneeded = () => {
           if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id' });
         };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
+        req.onsuccess = () => {
+          const db = req.result;
+          db.onversionchange = () => {
+            db.close();
+            this.dbPromise = null;
+          };
+          db.onclose = () => {
+            this.dbPromise = null;
+          };
+          resolve(db);
+        };
+        req.onerror = () => {
+          this.dbPromise = null;
+          reject(req.error);
+        };
       });
     }
     return this.dbPromise;
@@ -77,6 +94,9 @@ class IndexedDbRecentStorage implements RecentStorage {
     });
   }
 
+  get(id: string) {
+    return this.run<RecentEntry | undefined>('readonly', (s) => s.get(id) as IDBRequest<RecentEntry | undefined>);
+  }
   getAll() {
     return this.run<RecentEntry[]>('readonly', (s) => s.getAll() as IDBRequest<RecentEntry[]>);
   }
@@ -112,8 +132,8 @@ export class RecentProjects {
   }
 
   async load(id: string): Promise<RecentEntry | null> {
-    const all = await this.storage.getAll();
-    return all.find((e) => e.id === id) ?? null;
+    const entry = await this.storage.get(id);
+    return entry ?? null;
   }
 
   /**

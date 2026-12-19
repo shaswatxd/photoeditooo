@@ -102,7 +102,18 @@ export function isAiInpaintWarm(): boolean {
   return workerHasModel;
 }
 
+let runQueue: Promise<unknown> = Promise.resolve();
+
 function runModel(request: MiganRequest): Promise<Uint8Array> {
+  const job = runQueue.then(
+    () => executeModel(request),
+    () => executeModel(request)
+  );
+  runQueue = job.catch(() => undefined);
+  return job;
+}
+
+function executeModel(request: MiganRequest): Promise<Uint8Array> {
   if (idleTimer) clearTimeout(idleTimer);
   if (!worker) {
     worker = new Worker(new URL('../workers/migan.worker.ts', import.meta.url), { type: 'module' });

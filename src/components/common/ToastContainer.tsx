@@ -49,7 +49,11 @@ export const ToastContainer: React.FC = () => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-24 right-3 md:bottom-8 md:right-6 z-50 flex flex-col space-y-2 pointer-events-none select-none">
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-24 right-3 md:bottom-8 md:right-6 z-toast flex flex-col space-y-2 pointer-events-none select-none"
+    >
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';
@@ -58,7 +62,8 @@ export const ToastContainer: React.FC = () => {
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-center space-x-2.5 px-3.5 py-2.5 rounded shadow-lg border text-xs max-w-sm transition-all duration-200 animate-in fade-in slide-in-from-bottom-2 ${
+            role={isError ? 'alert' : undefined}
+            className={`pointer-events-auto flex items-center space-x-2.5 px-3.5 py-2.5 rounded shadow-lg border text-xs max-w-sm transition-opacity duration-200 animate-in ${
               isSuccess
                 ? 'bg-pea-panel border-emerald-500/50 text-emerald-200'
                 : isError
@@ -76,11 +81,13 @@ export const ToastContainer: React.FC = () => {
             <span className="flex-1 font-sans">{toast.message}</span>
 
             <button
+              type="button"
+              aria-label="Dismiss notification"
               onClick={() => {
                 toastsList = toastsList.filter((t) => t.id !== toast.id);
                 listeners.forEach((fn) => fn(toastsList));
               }}
-              className="text-pea-text/50 hover:text-pea-bright p-0.5"
+              className="text-pea-muted hover:text-pea-bright p-0.5 cursor-pointer"
             >
               <X size={12} />
             </button>

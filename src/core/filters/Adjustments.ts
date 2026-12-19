@@ -698,6 +698,7 @@ export class Adjustments {
     }
   }
 
+  private static readonly MAX_LUT_CACHE_SIZE = 64;
   private static lutCache = new Map<string, { r: Uint8Array; g: Uint8Array; b: Uint8Array }>();
 
   /**
@@ -711,9 +712,20 @@ export class Adjustments {
       return null;
     }
 
-    const key = `${adjustment.type}_${JSON.stringify(adjustment.params || {})}`;
-    const cached = this.lutCache.get(key);
-    if (cached) return cached;
+    const params = adjustment.params || {};
+    const hasTypedArray = Object.values(params).some(
+      (v) => v instanceof Uint8Array || v instanceof Uint8ClampedArray
+    );
+    const key = hasTypedArray ? null : `${adjustment.type}_${JSON.stringify(params)}`;
+    if (key) {
+      const cached = this.lutCache.get(key);
+      if (cached) {
+        // Refresh LRU order.
+        this.lutCache.delete(key);
+        this.lutCache.set(key, cached);
+        return cached;
+      }
+    }
 
     // Run adjustment over a 256-pixel strip (all possible 0..255 values)
     const stripData = new Uint8ClampedArray(256 * 4);
@@ -731,7 +743,6 @@ export class Adjustments {
       testImg = { width: 256, height: 1, data: stripData } as unknown as ImageData;
     }
 
-    const params = adjustment.params || {};
     const num = (v: unknown, fb: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : fb);
     switch (adjustment.type) {
       case 'brightness-contrast':
@@ -787,7 +798,13 @@ export class Adjustments {
     }
 
     const lut = { r, g, b };
-    this.lutCache.set(key, lut);
+    if (key) {
+      if (this.lutCache.size >= this.MAX_LUT_CACHE_SIZE) {
+        const oldest = this.lutCache.keys().next().value;
+        if (oldest !== undefined) this.lutCache.delete(oldest);
+      }
+      this.lutCache.set(key, lut);
+    }
     return lut;
   }
 
@@ -1075,11 +1092,16 @@ export class Adjustments {
         activeAdjustments.push({ key: 'neutrals', weight: 1 - Math.abs(max - 0.5) * 2 });
       }
 
-      let c = 1 - r;
-      let m = 1 - g;
-      let y = 1 - b;
-      let k = Math.min(c, m, y);
+      const rawC = 1 - r;
+      const rawM = 1 - g;
+      const rawY = 1 - b;
+      let k = Math.min(rawC, rawM, rawY);
+      const denom = 1 - k;
+      let c = denom > 1e-6 ? (rawC - k) / denom : 0;
+      let m = denom > 1e-6 ? (rawM - k) / denom : 0;
+      let y = denom > 1e-6 ? (rawY - k) / denom : 0;
 
+      let touched = false;
       for (const { key, weight } of activeAdjustments) {
         const adj = adjustments[key];
         if (!adj) continue;
@@ -1088,6 +1110,8 @@ export class Adjustments {
         const deltaM = (adj.magenta ?? 0) / 100;
         const deltaY = (adj.yellow ?? 0) / 100;
         const deltaK = (adj.black ?? 0) / 100;
+        if (deltaC === 0 && deltaM === 0 && deltaY === 0 && deltaK === 0) continue;
+        touched = true;
 
         if (relative) {
           c += c * deltaC * weight;
@@ -1101,6 +1125,7 @@ export class Adjustments {
           k += deltaK * weight;
         }
       }
+      if (!touched) continue;
 
       c = Math.max(0, Math.min(1, c));
       m = Math.max(0, Math.min(1, m));

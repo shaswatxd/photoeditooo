@@ -960,8 +960,12 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
       ctx.restore();
 
-      // Only schedule next frame if animated marching ants selection is active
-      if (hasSelection) {
+      // Only schedule next frame if animated marching ants selection is active and motion is allowed
+      const prefersReducedMotion =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (hasSelection && !prefersReducedMotion) {
         animId = requestAnimationFrame(render);
       } else {
         animId = null;

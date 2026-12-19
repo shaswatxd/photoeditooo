@@ -623,8 +623,10 @@ export const LiquifyModal: React.FC = () => {
               <Redo2 size={13} />
             </button>
             <button
+              type="button"
+              aria-label="Close liquify"
               onClick={() => openModal(null)}
-              className="text-pea-text/60 hover:text-pea-bright p-1"
+              className="text-pea-text/60 hover:text-pea-bright p-1 cursor-pointer"
             >
               <X size={15} />
             </button>

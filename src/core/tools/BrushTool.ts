@@ -353,7 +353,7 @@ export class BrushTool extends BaseTool {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
     }
 
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = target === 'layer' && layer.lockTransparent ? 'source-atop' : 'source-over';
     ctx.globalAlpha = this.getEffectiveOpacity();
     ctx.strokeStyle = color;
     ctx.lineWidth = this.getEffectiveSize();
@@ -388,13 +388,22 @@ export class BrushTool extends BaseTool {
       this.curve(mx, my, this.lastX, this.lastY, this.lastX, this.lastY, layer);
     }
     this.isDrawing = false;
+    this.pressure = 1;
   }
 
   public override reset(): void {
     this.isDrawing = false;
     this.lastX = 0;
     this.lastY = 0;
+    this.prevX = 0;
+    this.prevY = 0;
+    this.targetX = 0;
+    this.targetY = 0;
+    this.carry = 0;
     this.pressure = 1;
+    this.scratch = null;
+    this.tinted = null;
+    this.grain = null;
   }
 
   private applyPressure(pressure: number): void {
@@ -467,7 +476,7 @@ export class BrushTool extends BaseTool {
       this.selectionMask.applyClip(ctx, layer.x, layer.y);
     }
 
-    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalCompositeOperation = target === 'layer' && layer.lockTransparent ? 'source-atop' : 'source-over';
     const opacity = this.getEffectiveOpacity();
 
     const radius = this.getEffectiveSize() / 2;

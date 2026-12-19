@@ -71,8 +71,25 @@ export class IndexedDbAutosaveStorage implements AutosaveStorage {
           db.createObjectStore(STORE_NAME);
         }
       };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error ?? new Error('Failed to open autosave database'));
+      request.onsuccess = () => {
+        const db = request.result;
+        db.onversionchange = () => {
+          db.close();
+          this.dbPromise = null;
+        };
+        db.onclose = () => {
+          this.dbPromise = null;
+        };
+        resolve(db);
+      };
+      request.onerror = () => {
+        this.dbPromise = null;
+        reject(request.error ?? new Error('Failed to open autosave database'));
+      };
+      request.onblocked = () => {
+        this.dbPromise = null;
+        reject(new Error('Autosave database upgrade was blocked by another tab'));
+      };
     });
 
     return this.dbPromise;
@@ -85,9 +102,17 @@ export class IndexedDbAutosaveStorage implements AutosaveStorage {
     const db = await this.open();
     return new Promise<T>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, mode);
+      let result: T;
+      let hasResult = false;
       const request = action(tx.objectStore(STORE_NAME));
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        result = request.result;
+        hasResult = true;
+      };
       request.onerror = () => reject(request.error ?? new Error('Autosave storage request failed'));
+      tx.oncomplete = () => resolve(hasResult ? result : (undefined as T));
+      tx.onerror = () => reject(tx.error ?? new Error('Autosave storage transaction failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('Autosave storage transaction aborted'));
     });
   }
 
@@ -131,6 +156,7 @@ export class AutosaveManager {
   private options: Required<Pick<AutosaveOptions, 'intervalMs' | 'maxBytes'>> & AutosaveOptions;
   private timer: ReturnType<typeof setInterval> | null = null;
   private dirty = false;
+  private dirtyVersion = 0;
   private saving = false;
   private getProject: (() => AutosaveProjectSource | null) | null = null;
   private lastSavedAt: number | null = null;
@@ -186,6 +212,7 @@ export class AutosaveManager {
   /** Marks the document as changed so the next tick persists it. */
   public markDirty(): void {
     this.dirty = true;
+    this.dirtyVersion++;
   }
 
   public isDirty(): boolean {
@@ -211,6 +238,7 @@ export class AutosaveManager {
     if (!source || source.layers.length === 0 || this.saving) return false;
 
     this.saving = true;
+    const startVersion = this.dirtyVersion;
     try {
       // Encodes incrementally (only changed layers), asynchronously, and refuses
       // oversized documents before any PNG work starts.
@@ -233,7 +261,7 @@ export class AutosaveManager {
         );
         this.lastError = error;
         this.options.onError?.(error);
-        this.dirty = false;
+        if (this.dirtyVersion === startVersion) this.dirty = false;
         return false;
       }
 
@@ -244,7 +272,8 @@ export class AutosaveManager {
 
       this.lastSavedAt = savedAt;
       this.lastError = null;
-      this.dirty = false;
+      // Only clear dirty if no new edits arrived while encoding/writing.
+      if (this.dirtyVersion === startVersion) this.dirty = false;
       this.options.onSaved?.(savedAt);
       return true;
     } catch (err: unknown) {
@@ -252,7 +281,7 @@ export class AutosaveManager {
       this.lastError = error;
       // Too-large documents will not shrink on their own: stop retrying every
       // tick, but keep the toast/reason visible instead of silently giving up.
-      if (error.name === 'ProjectSizeError') {
+      if (error.name === 'ProjectSizeError' && this.dirtyVersion === startVersion) {
         this.dirty = false;
       }
       this.options.onError?.(error);

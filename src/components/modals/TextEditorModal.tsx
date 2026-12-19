@@ -397,8 +397,10 @@ export const TextEditorModal: React.FC = () => {
             <h2 className="text-sm font-semibold text-pea-bright">Typography &amp; text effects</h2>
           </div>
           <button
+            type="button"
+            aria-label="Close text editor"
             onClick={() => openModal(null)}
-            className="p-1 hover:bg-pea-hover text-pea-text hover:text-pea-bright rounded transition-colors"
+            className="p-1 hover:bg-pea-hover text-pea-text hover:text-pea-bright rounded transition-colors cursor-pointer"
           >
             <X size={15} />
           </button>

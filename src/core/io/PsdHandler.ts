@@ -54,6 +54,7 @@ try {
 } catch {}
 
 const MAX_PSD_LAYERS = 100;
+const MAX_PSD_DEPTH = 16;
 
 export interface PsdImportResult {
   width: number;
@@ -208,13 +209,24 @@ function extractLayersRecursive(
   parentGroupId: string | null,
   warnings: string[],
   depth = 0,
-  globalAngle?: number
+  globalAngle?: number,
+  counter = { count: 0, warned: false, depthWarned: false }
 ): Layer[] {
   const result: Layer[] = [];
+  if (depth > MAX_PSD_DEPTH) {
+    if (!counter.depthWarned) {
+      counter.depthWarned = true;
+      warnings.push(`Group nesting limit reached (${MAX_PSD_DEPTH}); deeper PSD groups were skipped.`);
+    }
+    return result;
+  }
 
   for (const child of children) {
-    if (result.length >= MAX_PSD_LAYERS) {
-      warnings.push(`Layer limit reached (${MAX_PSD_LAYERS}); remaining PSD layers were skipped.`);
+    if (counter.count >= MAX_PSD_LAYERS) {
+      if (!counter.warned) {
+        counter.warned = true;
+        warnings.push(`Layer limit reached (${MAX_PSD_LAYERS}); remaining PSD layers were skipped.`);
+      }
       break;
     }
 
@@ -242,6 +254,7 @@ function extractLayersRecursive(
         });
         if (converted.warning) warnings.push(`Adjustment layer "${name}": ${converted.warning}`);
         applyPsdMask(adjustmentLayer, child, warnings, name);
+        counter.count++;
         result.push(adjustmentLayer);
         continue;
       }
@@ -267,6 +280,7 @@ function extractLayersRecursive(
         expanded: child.opened ?? true,
       });
       applyPsdMask(group, child, warnings, name);
+      counter.count++;
       result.push(group);
 
       if (group.opacity < 1 || group.blendMode !== 'source-over') {
@@ -282,7 +296,8 @@ function extractLayersRecursive(
         group.id,
         warnings,
         depth + 1,
-        globalAngle
+        globalAngle,
+        counter
       );
       result.push(...nested);
       continue;
@@ -341,6 +356,7 @@ function extractLayersRecursive(
           );
         }
         applyPsdMask(textLayer, child, warnings, name);
+        counter.count++;
         result.push(textLayer);
         continue;
       }
@@ -389,6 +405,7 @@ function extractLayersRecursive(
     // Layer mask (raster user mask)
     applyPsdMask(layer, child, warnings, name);
 
+    counter.count++;
     result.push(layer);
   }
 

@@ -3,8 +3,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { seoFiles } from './src/seo/toolPages';
-import { buildId, precacheList, renderServiceWorker } from './src/pwa/precache';
+import { seoFiles } from './src/seo/toolPages.ts';
+import { buildId, precacheList, renderServiceWorker } from './src/pwa/precache.ts';
 
 /**
  * `vite dev` does not run edge functions, so the same-origin image relay is

@@ -201,7 +201,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       }
 
       // Group Layers (Ctrl+G) & Clipping Mask (Ctrl+Alt+G)
-      if (isCtrl && (e.key === 'g' || e.key === 'G')) {
+      if (isCtrl && !e.shiftKey && (e.key === 'g' || e.key === 'G')) {
         e.preventDefault();
         if (e.altKey) {
           store.toggleClippingMask();
@@ -373,7 +373,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       }
 
       // Toggle Rulers (Ctrl+R) - prevent native browser page reload!
-      if (isCtrl && (e.key === 'r' || e.key === 'R')) {
+      if (isCtrl && !e.shiftKey && !e.altKey && (e.key === 'r' || e.key === 'R')) {
         e.preventDefault();
         store.toggleRuler();
         return;
@@ -413,7 +413,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       }
 
       // Free Transform (Ctrl+T)
-      if (isCtrl && (e.key === 't' || e.key === 'T')) {
+      if (isCtrl && !e.shiftKey && !e.altKey && (e.key === 't' || e.key === 'T')) {
         e.preventDefault();
         store.startTransform();
         return;

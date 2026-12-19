@@ -29,6 +29,9 @@ export function applyUpdate(): boolean {
   return true;
 }
 
+const trackedWorkers = new WeakSet<ServiceWorker>();
+let offlineReadyNotified = false;
+
 export function registerServiceWorker(onOfflineReady: () => void): void {
   if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
   const container = navigator.serviceWorker;
@@ -36,9 +39,14 @@ export function registerServiceWorker(onOfflineReady: () => void): void {
   const firstInstall = !container.controller;
 
   const track = (worker: ServiceWorker) => {
+    if (trackedWorkers.has(worker)) return;
+    trackedWorkers.add(worker);
     worker.addEventListener('statechange', () => {
       if (worker.state === 'installed' && container.controller) setWaiting(worker);
-      if (worker.state === 'activated' && firstInstall) onOfflineReady();
+      if (worker.state === 'activated' && firstInstall && !offlineReadyNotified) {
+        offlineReadyNotified = true;
+        onOfflineReady();
+      }
     });
   };
 

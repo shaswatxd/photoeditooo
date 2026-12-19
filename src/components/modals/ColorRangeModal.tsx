@@ -29,14 +29,18 @@ export const ColorRangeModal: React.FC = () => {
     let r = 255, g = 255, b = 255;
     if (foregroundColor && foregroundColor.startsWith('#')) {
       const hex = foregroundColor.slice(1);
+      const parseChan = (s: string) => {
+        const n = parseInt(s, 16);
+        return Number.isNaN(n) ? 255 : n;
+      };
       if (hex.length === 3) {
-        r = parseInt(hex[0] + hex[0], 16) || 255;
-        g = parseInt(hex[1] + hex[1], 16) || 255;
-        b = parseInt(hex[2] + hex[2], 16) || 255;
+        r = parseChan(hex[0] + hex[0]);
+        g = parseChan(hex[1] + hex[1]);
+        b = parseChan(hex[2] + hex[2]);
       } else if (hex.length >= 6) {
-        r = parseInt(hex.substring(0, 2), 16) || 255;
-        g = parseInt(hex.substring(2, 4), 16) || 255;
-        b = parseInt(hex.substring(4, 6), 16) || 255;
+        r = parseChan(hex.substring(0, 2));
+        g = parseChan(hex.substring(2, 4));
+        b = parseChan(hex.substring(4, 6));
       }
     }
     setSampledColor({ r, g, b, hex: foregroundColor || '#ffffff' });
@@ -226,6 +230,8 @@ export const ColorRangeModal: React.FC = () => {
             Color range
           </span>
           <button
+            type="button"
+            aria-label="Close color range"
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 rounded cursor-pointer"
           >

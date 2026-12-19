@@ -15,7 +15,7 @@ function decodeEntities(value) {
       const isHex = code[1] === 'x' || code[1] === 'X';
       const digits = isHex ? code.slice(2) : code.slice(1);
       const num = Number.parseInt(digits, isHex ? 16 : 10);
-      return Number.isFinite(num) ? String.fromCodePoint(num) : match;
+      return Number.isFinite(num) && num >= 0 && num <= 0x10ffff ? String.fromCodePoint(num) : match;
     }
     return NAMED_ENTITIES[code.toLowerCase()] ?? match;
   });

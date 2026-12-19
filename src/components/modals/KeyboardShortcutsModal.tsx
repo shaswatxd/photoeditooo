@@ -146,6 +146,8 @@ export const KeyboardShortcutsModal: React.FC = () => {
             <span className="font-semibold text-pea-bright text-xs">Keyboard shortcuts reference</span>
           </div>
           <button
+            type="button"
+            aria-label="Close keyboard shortcuts"
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
           >

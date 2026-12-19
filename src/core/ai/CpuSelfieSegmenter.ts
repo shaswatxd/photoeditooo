@@ -76,7 +76,18 @@ function stopWorker(): void {
   workerHasModel = false;
 }
 
+let runQueue: Promise<unknown> = Promise.resolve();
+
 function runModel(request: SelfieRequest): Promise<Float32Array> {
+  const job = runQueue.then(
+    () => executeModel(request),
+    () => executeModel(request)
+  );
+  runQueue = job.catch(() => undefined);
+  return job;
+}
+
+function executeModel(request: SelfieRequest): Promise<Float32Array> {
   if (idleTimer) clearTimeout(idleTimer);
   if (!worker) {
     worker = new Worker(new URL('../workers/selfie.worker.ts', import.meta.url), { type: 'module' });

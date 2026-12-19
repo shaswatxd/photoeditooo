@@ -96,8 +96,11 @@ export class SvgExporter {
     }
 
     const isHiddenByParent = (layer: Layer): boolean => {
+      const visited = new Set<string>([layer.id]);
       let groupId = layer.groupId;
       while (groupId) {
+        if (visited.has(groupId)) break;
+        visited.add(groupId);
         const parent = byId.get(groupId);
         if (!parent) break;
         if (!parent.visible) return true;
@@ -180,7 +183,7 @@ export class SvgExporter {
           `<line x1="${num(layer.x + ends.x1)}" y1="${num(layer.y + ends.y1)}" x2="${num(
             layer.x + ends.x2
           )}" y2="${num(layer.y + ends.y2)}" stroke="${
-            stroke && stroke !== 'transparent' && strokeWidth > 0 ? stroke : 'none'
+            stroke && stroke !== 'transparent' && strokeWidth > 0 ? escapeXml(stroke) : 'none'
           }" stroke-width="${num(strokeWidth)}" stroke-linecap="round" fill="none"/>`
         );
       }
@@ -195,9 +198,9 @@ export class SvgExporter {
         const w = Math.max(0, layer.width - inset * 2);
         const h = Math.max(0, layer.height - inset * 2);
         const paint = [
-          `fill="${fill && fill !== 'transparent' ? fill : 'none'}"`,
+          `fill="${fill && fill !== 'transparent' ? escapeXml(fill) : 'none'}"`,
           strokeWidth > 0 && stroke && stroke !== 'transparent'
-            ? `stroke="${stroke}" stroke-width="${num(strokeWidth)}"`
+            ? `stroke="${escapeXml(stroke)}" stroke-width="${num(strokeWidth)}"`
             : 'stroke="none"',
         ].join(' ');
 
@@ -244,7 +247,7 @@ export class SvgExporter {
         return wrap(
           `<text font-family="${escapeXml(td.fontFamily || 'Arial, sans-serif')}" font-size="${num(
             td.fontSize
-          )}" fill="${td.color || '#000000'}" text-anchor="${anchor}"${
+          )}" fill="${escapeXml(td.color || '#000000')}" text-anchor="${anchor}"${
             td.bold ? ' font-weight="700"' : ''
           }${td.italic ? ' font-style="italic"' : ''} xml:space="preserve">${tspans}</text>`
         );

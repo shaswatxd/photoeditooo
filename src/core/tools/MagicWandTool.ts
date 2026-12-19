@@ -173,7 +173,7 @@ export class MagicWandTool extends BaseTool {
         const fullIdx = y * width + x;
         if (visited[fullIdx] === 1) {
           const subIdx = (y - minY) * selW + (x - minX);
-          maskData[subIdx] = 1;
+          maskData[subIdx] = 255;
         }
       }
     }
@@ -184,7 +184,7 @@ export class MagicWandTool extends BaseTool {
       try {
         const mImgData = mCtx.createImageData(selW, selH);
         for (let i = 0; i < maskData.length; i++) {
-          if (maskData[i] === 1) {
+          if (maskData[i] > 0) {
             const pIdx = i * 4;
             mImgData.data[pIdx] = 56;
             mImgData.data[pIdx + 1] = 189;

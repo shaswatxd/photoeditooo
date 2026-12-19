@@ -52,7 +52,7 @@ const FEATURES = [
   'Select several layers, groups and clipping masks',
   'Layer styles and adjustment layers you can edit later',
   'Opens and saves PSD files with groups and masks',
-  '12 filters and 12 ready-made looks',
+  '23 filters and 12 ready-made looks',
   'Autosave, so you can recover your work after a crash',
   'Touch toolbar and gestures on phones and tablets',
   'Rulers, guides and snapping',

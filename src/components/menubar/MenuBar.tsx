@@ -1332,7 +1332,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { divider: true },
     {
       label: 'Reset panels',
-      onClick: () => fitView(),
+      onClick: () => {
+        store.setRightSidebarTab('layers');
+        store.setSidebarOpen(true);
+        try {
+          window.localStorage.removeItem('photoeditooo:secondary-collapsed');
+        } catch {
+          // ignore storage errors
+        }
+        fitView();
+      },
     },
   ];
 
@@ -1399,26 +1408,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     // 1. Full Image and Layer menus (they are collapsed into More below 520 px)
     ...(viewportWidth < 520
       ? [
-          { label: 'Image \u25b8', submenu: flattenSubmenus(imageItems) },
-          { label: 'Layer \u25b8', submenu: flattenSubmenus(layerItems) },
+          { label: 'Image', submenu: flattenSubmenus(imageItems) },
+          { label: 'Layer', submenu: flattenSubmenus(layerItems) },
           { divider: true },
         ]
       : []),
 
-    // 2. Command palette — the only way to reach every command on a touch device
-    {
-      label: 'Find a command…',
-      onClick: () => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette')),
-    },
-    { divider: true },
-
-    // 3. Selection
+    // 2. Selection
     { label: 'Select all', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
     { label: 'Deselect', shortcut: 'Ctrl+D', onClick: () => selectItems[1]?.onClick?.() },
     { label: 'Invert selection', shortcut: 'Ctrl+Shift+I', onClick: () => selectItems[2]?.onClick?.() },
     { divider: true },
 
-    // 4. View & Navigation
+    // 3. View & Navigation
     { label: 'Zoom in', shortcut: 'Ctrl +', onClick: () => zoomViewBy(1.25) },
     { label: 'Zoom out', shortcut: 'Ctrl -', onClick: () => zoomViewBy(1 / 1.25) },
     { label: 'Fit on screen', shortcut: 'Ctrl 0', onClick: () => fitView() },
@@ -1429,11 +1431,23 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { label: 'Clear guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
     { divider: true },
 
-    // 5. Workspace
-    { label: 'Reset panels', onClick: () => fitView() },
+    // 4. Workspace
+    {
+      label: 'Reset panels',
+      onClick: () => {
+        store.setRightSidebarTab('layers');
+        store.setSidebarOpen(true);
+        try {
+          window.localStorage.removeItem('photoeditooo:secondary-collapsed');
+        } catch {
+          // ignore storage errors
+        }
+        fitView();
+      },
+    },
     { divider: true },
 
-    // 6. System / App
+    // 5. System / App (includes Find a command…)
     ...moreItems,
   ];
 

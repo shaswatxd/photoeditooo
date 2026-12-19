@@ -274,7 +274,7 @@ export const CommandPalette: React.FC = () => {
     );
   }, [commands, query]);
 
-  // Open with Ctrl+K or F1, or from the mobile command button / More menu
+  // Open with Ctrl/Cmd+K, or from the mobile command button / More menu (F1 is reserved for Keyboard Shortcuts)
   useEffect(() => {
     const openPalette = () => {
       setIsOpen(true);
@@ -283,7 +283,7 @@ export const CommandPalette: React.FC = () => {
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey && (e.key === 'k' || e.key === 'K')) || e.key === 'F1') {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
         setIsOpen((prev) => !prev);
         setQuery('');
@@ -333,11 +333,14 @@ export const CommandPalette: React.FC = () => {
   return (
     <div
       onClick={() => setIsOpen(false)}
-      className="fixed inset-0 z-120 bg-black/60 backdrop-blur-xs flex items-start justify-center pt-4 sm:pt-24 px-3 sm:px-4 select-none"
+      className="fixed inset-0 z-modal bg-black/60 backdrop-blur-xs flex items-start justify-center pt-4 sm:pt-24 px-3 sm:px-4 select-none animate-backdrop-enter"
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
         onClick={(e) => e.stopPropagation()}
-        className="w-[580px] max-w-full max-h-[92dvh] bg-pea-panel border border-pea-border shadow-2xl rounded-sm overflow-hidden flex flex-col text-pea-text"
+        className="w-[580px] max-w-full max-h-[92dvh] bg-pea-panel border border-pea-border shadow-2xl rounded-sm overflow-hidden flex flex-col text-pea-text animate-modal-enter"
       >
         {/* Search Input Box */}
         <div className="flex items-center px-3.5 py-2.5 bg-pea-darkest border-b border-pea-border">

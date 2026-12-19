@@ -1,6 +1,6 @@
 import { SHAPE_KINDS, isCustomShapeId } from '../shapeGeometry';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
-import { Layer } from '../Layer';
+import { Layer, cloneAdjustmentData } from '../Layer';
 import { BlendMode, LayerType, TextData, LayerStyles, LayerColorLabel, AdjustmentData, ShapeData } from '../../types/editor';
 import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 import { yieldToMainThread } from '../../utils/scheduling';
@@ -103,8 +103,8 @@ const MAX_AGGREGATE_PIXELS = 64_000_000;
 const SUPPORTED_MAJOR_VERSION = 1;
 const MAX_TEXT_LENGTH = 20_000;
 
-/** Layer pixels (mask counted twice) an incremental autosave will encode (raised to 120 MP for multi-layer pro projects). */
-export const AUTOSAVE_MAX_PIXELS = 120_000_000;
+/** Layer pixels (mask counted twice) an incremental autosave will encode — aligned with deserialize budget so every autosave can be recovered. */
+export const AUTOSAVE_MAX_PIXELS = MAX_AGGREGATE_PIXELS;
 
 /**
  * Thrown before any encoding work when a document is too large to snapshot on
@@ -163,11 +163,26 @@ export class ProjectSerializer {
         ? raw.fontFamily.slice(0, 120)
         : 'Arial, sans-serif';
 
+    const safeColor = (v: unknown, fallback?: string): string | undefined => {
+      if (typeof v !== 'string') return fallback;
+      const trimmed = v.trim();
+      if (
+        trimmed === 'transparent' ||
+        /^#[0-9a-fA-F]{3,8}$/.test(trimmed) ||
+        /^rgba?\(\s*[\d.,\s%]+\)$/i.test(trimmed) ||
+        /^hsla?\(\s*[\d.,\s%deg]+\)$/i.test(trimmed) ||
+        /^[a-zA-Z]{3,24}$/.test(trimmed)
+      ) {
+        return trimmed;
+      }
+      return fallback;
+    };
+
     return {
       text,
       fontSize,
       fontFamily,
-      color: typeof raw.color === 'string' ? raw.color.slice(0, 40) : '#ffffff',
+      color: safeColor(raw.color, '#ffffff') ?? '#ffffff',
       align:
         raw.align === 'center' || raw.align === 'right' || raw.align === 'left'
           ? raw.align
@@ -209,12 +224,12 @@ export class ProjectSerializer {
         typeof raw.warpDistortV === 'number' && Number.isFinite(raw.warpDistortV)
           ? Math.max(-100, Math.min(100, raw.warpDistortV))
           : undefined,
-      strokeColor: typeof raw.strokeColor === 'string' ? raw.strokeColor.slice(0, 40) : undefined,
+      strokeColor: safeColor(raw.strokeColor),
       strokeWidth:
         typeof raw.strokeWidth === 'number' && Number.isFinite(raw.strokeWidth)
           ? Math.max(0, Math.min(200, raw.strokeWidth))
           : undefined,
-      shadowColor: typeof raw.shadowColor === 'string' ? raw.shadowColor.slice(0, 40) : undefined,
+      shadowColor: safeColor(raw.shadowColor),
       shadowBlur:
         typeof raw.shadowBlur === 'number' && Number.isFinite(raw.shadowBlur)
           ? Math.max(0, Math.min(200, raw.shadowBlur))
@@ -386,6 +401,45 @@ export class ProjectSerializer {
     return out;
   }
 
+  /** Restores curve LUT byte tables (saved as JSON arrays or legacy indexed objects) into Uint8Arrays. */
+  private static sanitizeAdjustment(value: unknown): AdjustmentData | undefined {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    const raw = value as { type?: unknown; params?: unknown };
+    if (typeof raw.type !== 'string' || !raw.type) return undefined;
+    const rawParams =
+      raw.params && typeof raw.params === 'object' && !Array.isArray(raw.params)
+        ? (raw.params as Record<string, unknown>)
+        : {};
+    const params: Record<string, unknown> = {};
+    const lutKeys = new Set(['masterLut', 'rLut', 'gLut', 'bLut']);
+    for (const [key, entry] of Object.entries(rawParams)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+      if (lutKeys.has(key)) {
+        if (entry instanceof Uint8Array) {
+          params[key] = new Uint8Array(entry);
+        } else if (Array.isArray(entry) && entry.length === 256) {
+          params[key] = Uint8Array.from(entry, (n) => Math.max(0, Math.min(255, Number(n) || 0)));
+        } else if (entry && typeof entry === 'object') {
+          const obj = entry as Record<string, unknown>;
+          const lut = new Uint8Array(256);
+          let valid = true;
+          for (let i = 0; i < 256; i++) {
+            const v = obj[String(i)];
+            if (typeof v !== 'number' || !Number.isFinite(v)) {
+              valid = false;
+              break;
+            }
+            lut[i] = Math.max(0, Math.min(255, Math.round(v)));
+          }
+          if (valid) params[key] = lut;
+        }
+        continue;
+      }
+      params[key] = entry;
+    }
+    return { type: raw.type as AdjustmentData['type'], params };
+  }
+
   /** Layer metadata without pixel payloads, shared by the sync and async paths. */
   private static serializeLayerProps(layer: Layer): SerializedLayer {
     return {
@@ -413,7 +467,19 @@ export class ProjectSerializer {
       groupId: layer.groupId,
       expanded: layer.expanded,
       maskEnabled: layer.maskEnabled,
-      adjustment: layer.adjustment ? JSON.parse(JSON.stringify(layer.adjustment)) : undefined,
+      adjustment: (() => {
+        const cloned = cloneAdjustmentData(layer.adjustment);
+        if (!cloned) return undefined;
+        const jsonParams: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(cloned.params || {})) {
+          if (value instanceof Uint8Array || value instanceof Uint8ClampedArray) {
+            jsonParams[key] = Array.from(value);
+          } else {
+            jsonParams[key] = value;
+          }
+        }
+        return { type: cloned.type, params: jsonParams };
+      })(),
       filters: layer.filters.length
         ? layer.filters.map((filter) => ({
             id: filter.id,
@@ -662,7 +728,7 @@ export class ProjectSerializer {
         groupId: typeof sLayer.groupId === 'string' ? sLayer.groupId : null,
         expanded: sLayer.expanded ?? true,
         maskEnabled: sLayer.maskEnabled ?? true,
-        adjustment: sLayer.adjustment,
+        adjustment: this.sanitizeAdjustment(sLayer.adjustment),
         filters: this.sanitizeFilters(sLayer.filters),
       });
 
@@ -682,11 +748,23 @@ export class ProjectSerializer {
       loadedLayers.push(layer);
     }
 
-    // Drop dangling group references so a corrupted file cannot hide layers.
+    // Drop dangling or cyclic group references so a corrupted file cannot hide layers or hang exporters.
     const validIds = new Set(loadedLayers.map((l) => l.id));
+    const byId = new Map(loadedLayers.map((l) => [l.id, l]));
     for (const layer of loadedLayers) {
       if (layer.groupId && !validIds.has(layer.groupId)) {
         layer.groupId = null;
+        continue;
+      }
+      const visited = new Set<string>([layer.id]);
+      let gid = layer.groupId;
+      while (gid) {
+        if (visited.has(gid)) {
+          layer.groupId = null;
+          break;
+        }
+        visited.add(gid);
+        gid = byId.get(gid)?.groupId ?? null;
       }
     }
 

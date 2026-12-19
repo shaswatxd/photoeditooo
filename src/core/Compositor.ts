@@ -202,6 +202,12 @@ export class Compositor {
     }
   }
 
+  private static readonly MAX_STROKE_SIZE = 50;
+
+  private static clampStrokeSize(rawSize: number): number {
+    return Math.max(1, Math.min(this.MAX_STROKE_SIZE, Math.round(rawSize)));
+  }
+
   /**
    * Renders the outline stroke for a given layer.
    * Caches rendered stroke canvas to avoid expensive convolution every frame.
@@ -212,11 +218,11 @@ export class Compositor {
     }
 
     const stroke = layer.styles.stroke;
-    const size = Math.max(1, Math.min(50, Math.round(stroke.size)));
+    const size = this.clampStrokeSize(stroke.size);
     const color = stroke.color || '#ff0000';
-    // The cached stroke depends on the layer's pixels, so the content version is
-    // part of the key: painting a layer can no longer serve a stale outline.
-    const key = `${layer.width}_${layer.height}_${size}_${color}_v${layer.contentVersion}`;
+    // The cached stroke depends on the layer's rendered pixels (including mask & smart filters).
+    const renderCanvas = layer.getRenderCanvas();
+    const key = `${layer.width}_${layer.height}_${size}_${color}_v${layer.contentVersion}_m${layer.maskEnabled ? 1 : 0}`;
 
     if (!forceRefresh) {
       const cached = this.strokeCache.get(layer);
@@ -234,14 +240,14 @@ export class Compositor {
       const angle = (i / steps) * Math.PI * 2;
       const ox = size + Math.cos(angle) * size;
       const oy = size + Math.sin(angle) * size;
-      sctx.drawImage(layer.canvas, ox, oy);
+      sctx.drawImage(renderCanvas, ox, oy);
     }
     sctx.globalCompositeOperation = 'source-in';
     sctx.fillStyle = color;
     sctx.fillRect(0, 0, strokeCanvas.width, strokeCanvas.height);
 
     sctx.globalCompositeOperation = 'destination-out';
-    sctx.drawImage(layer.canvas, size, size);
+    sctx.drawImage(renderCanvas, size, size);
 
     this.strokeCache.set(layer, {
       canvas: strokeCanvas,
@@ -542,7 +548,7 @@ export class Compositor {
           } else {
             clipCtx.clearRect(0, 0, docWidth, docHeight);
           }
-          this.renderSingleLayer(layer, renderCanvas, clipCtx);
+          this.renderSingleLayer(layer, renderCanvas, clipCtx, 1, 'source-over');
 
           // Clip to base layer's alpha contour
           clipCtx.save();
@@ -661,11 +667,20 @@ export class Compositor {
   private static renderSingleLayer(
     layer: Layer,
     renderCanvas: HTMLCanvasElement,
-    ctx: CanvasRenderingContext2D
+    ctx: CanvasRenderingContext2D,
+    opacityOverride?: number,
+    blendModeOverride?: GlobalCompositeOperation,
+    offsetX = 0,
+    offsetY = 0
   ): void {
+    const layerOpacity = opacityOverride ?? layer.opacity;
+    const layerBlend = blendModeOverride ?? layer.blendMode;
+    const drawX = layer.x + offsetX;
+    const drawY = layer.y + offsetY;
+
     ctx.save();
-    ctx.globalAlpha = layer.opacity;
-    ctx.globalCompositeOperation = layer.blendMode;
+    ctx.globalAlpha = layerOpacity;
+    ctx.globalCompositeOperation = layerBlend;
 
     // 1. Drop Shadow Layer Style
     if (layer.styles?.dropShadow?.enabled) {
@@ -675,8 +690,8 @@ export class Compositor {
       ctx.shadowBlur = Math.max(0, ds.blur ?? 8);
       ctx.shadowOffsetX = ds.offsetX ?? 4;
       ctx.shadowOffsetY = ds.offsetY ?? 4;
-      ctx.globalAlpha = layer.opacity * Math.max(0, Math.min(1, ds.opacity ?? 0.75));
-      ctx.drawImage(renderCanvas, layer.x, layer.y);
+      ctx.globalAlpha = layerOpacity * Math.max(0, Math.min(1, ds.opacity ?? 0.75));
+      ctx.drawImage(renderCanvas, drawX, drawY);
       ctx.restore();
     }
 
@@ -688,80 +703,99 @@ export class Compositor {
       ctx.shadowBlur = Math.max(1, og.blur ?? 12);
       ctx.shadowOffsetX = 0;
       ctx.shadowOffsetY = 0;
-      ctx.globalAlpha = layer.opacity * Math.max(0, Math.min(1, og.opacity ?? 0.8));
-      ctx.drawImage(renderCanvas, layer.x, layer.y);
+      ctx.globalAlpha = layerOpacity * Math.max(0, Math.min(1, og.opacity ?? 0.8));
+      ctx.drawImage(renderCanvas, drawX, drawY);
       ctx.restore();
     }
 
-    // 3. Base Layer Image (with fillOpacity and Color Overlay)
+    // 3. Base Layer Image (with fillOpacity and isolated Color/Gradient Overlay + Inner Shadow)
     const fill = layer.fillOpacity !== undefined ? layer.fillOpacity : 1.0;
+    const hasIsolatedStyle = Boolean(
+      layer.styles?.colorOverlay?.enabled ||
+      layer.styles?.gradientOverlay?.enabled ||
+      layer.styles?.innerShadow?.enabled
+    );
     if (fill > 0) {
-      ctx.save();
-      ctx.globalAlpha = layer.opacity * fill;
-      ctx.drawImage(renderCanvas, layer.x, layer.y);
+      if (hasIsolatedStyle && layer.width > 0 && layer.height > 0) {
+        // Isolate `source-atop` effects on a layer-sized scratch canvas so they
+        // only affect this layer's pixels and never tint lower layers.
+        const isoCanvas = createCanvas(layer.width, layer.height);
+        const isoCtx = isoCanvas.getContext('2d');
+        if (isoCtx) {
+          isoCtx.drawImage(renderCanvas, 0, 0);
 
-      // Color Overlay
-      if (layer.styles?.colorOverlay?.enabled) {
-        const co = layer.styles.colorOverlay;
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = co.color || '#ff0000';
-        ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, co.opacity ?? 1.0));
-        ctx.fillRect(layer.x, layer.y, layer.width, layer.height);
-        ctx.restore();
-      }
+          if (layer.styles?.colorOverlay?.enabled) {
+            const co = layer.styles.colorOverlay;
+            isoCtx.save();
+            isoCtx.globalCompositeOperation = 'source-atop';
+            isoCtx.fillStyle = co.color || '#ff0000';
+            isoCtx.globalAlpha = Math.max(0, Math.min(1, co.opacity ?? 1.0));
+            isoCtx.fillRect(0, 0, layer.width, layer.height);
+            isoCtx.restore();
+          }
 
-      // Gradient Overlay
-      if (layer.styles?.gradientOverlay?.enabled) {
-        const go = layer.styles.gradientOverlay;
-        const colors = go.colors && go.colors.length >= 2 ? go.colors : ['#3b82f6', '#9333ea'];
-        const angleRad = ((go.angle ?? 90) * Math.PI) / 180;
-        const cx = layer.x + layer.width / 2;
-        const cy = layer.y + layer.height / 2;
-        const length = Math.hypot(layer.width, layer.height) / 2;
-        const x1 = cx - Math.cos(angleRad) * length;
-        const y1 = cy - Math.sin(angleRad) * length;
-        const x2 = cx + Math.cos(angleRad) * length;
-        const y2 = cy + Math.sin(angleRad) * length;
+          if (layer.styles?.gradientOverlay?.enabled) {
+            const go = layer.styles.gradientOverlay;
+            const colors = go.colors && go.colors.length >= 2 ? go.colors : ['#3b82f6', '#9333ea'];
+            const angleRad = ((go.angle ?? 90) * Math.PI) / 180;
+            const cx = layer.width / 2;
+            const cy = layer.height / 2;
+            const length = Math.hypot(layer.width, layer.height) / 2;
+            const grad = isoCtx.createLinearGradient(
+              cx - Math.cos(angleRad) * length,
+              cy - Math.sin(angleRad) * length,
+              cx + Math.cos(angleRad) * length,
+              cy + Math.sin(angleRad) * length
+            );
+            for (let i = 0; i < colors.length; i++) {
+              grad.addColorStop(i / (colors.length - 1), colors[i]);
+            }
+            isoCtx.save();
+            isoCtx.globalCompositeOperation = 'source-atop';
+            isoCtx.fillStyle = grad;
+            isoCtx.globalAlpha = Math.max(0, Math.min(1, go.opacity ?? 1.0));
+            isoCtx.fillRect(0, 0, layer.width, layer.height);
+            isoCtx.restore();
+          }
 
-        const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-        for (let i = 0; i < colors.length; i++) {
-          grad.addColorStop(i / (colors.length - 1), colors[i]);
-        }
+          if (layer.styles?.innerShadow?.enabled) {
+            const is = layer.styles.innerShadow;
+            const shadowCanvas = this.renderInnerShadow(layer, renderCanvas);
+            if (shadowCanvas) {
+              isoCtx.save();
+              isoCtx.globalCompositeOperation = 'source-atop';
+              isoCtx.globalAlpha = Math.max(0, Math.min(1, is.opacity ?? 0.75));
+              isoCtx.drawImage(shadowCanvas, 0, 0);
+              isoCtx.restore();
+            }
+          }
 
-        ctx.save();
-        ctx.globalCompositeOperation = 'source-atop';
-        ctx.fillStyle = grad;
-        ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, go.opacity ?? 1.0));
-        ctx.fillRect(layer.x, layer.y, layer.width, layer.height);
-        ctx.restore();
-      }
-
-      // Inner Shadow
-      if (layer.styles?.innerShadow?.enabled) {
-        const is = layer.styles.innerShadow;
-        const shadowCanvas = this.renderInnerShadow(layer, renderCanvas);
-        if (shadowCanvas) {
           ctx.save();
-          ctx.globalCompositeOperation = 'source-atop';
-          ctx.globalAlpha = layer.opacity * fill * Math.max(0, Math.min(1, is.opacity ?? 0.75));
-          ctx.drawImage(shadowCanvas, layer.x, layer.y);
+          ctx.globalAlpha = layerOpacity * fill;
+          ctx.drawImage(isoCanvas, drawX, drawY);
           ctx.restore();
         }
+        try {
+          isoCanvas.width = 0;
+          isoCanvas.height = 0;
+        } catch {}
+      } else {
+        ctx.save();
+        ctx.globalAlpha = layerOpacity * fill;
+        ctx.drawImage(renderCanvas, drawX, drawY);
+        ctx.restore();
       }
-
-      ctx.restore();
     }
 
     // 4. Stroke Layer Style
     if (layer.styles?.stroke?.enabled && (layer.styles.stroke.size ?? 0) > 0) {
       const strokeCanvas = this.renderStroke(layer);
       if (strokeCanvas) {
-        const size = Math.max(1, Math.min(100, Math.round(layer.styles.stroke.size)));
+        const size = this.clampStrokeSize(layer.styles.stroke.size);
         ctx.save();
         ctx.globalAlpha =
-          layer.opacity * Math.max(0, Math.min(1, layer.styles.stroke.opacity ?? 1.0));
-        ctx.drawImage(strokeCanvas, layer.x - size, layer.y - size);
+          layerOpacity * Math.max(0, Math.min(1, layer.styles.stroke.opacity ?? 1.0));
+        ctx.drawImage(strokeCanvas, drawX - size, drawY - size);
         ctx.restore();
       }
     }
@@ -823,11 +857,19 @@ export class Compositor {
     let topPadBottom = 0;
 
     if (top.styles?.stroke?.enabled && (top.styles.stroke.size ?? 0) > 0) {
-      const strokeSize = Math.max(1, Math.min(100, Math.round(top.styles.stroke.size)));
+      const strokeSize = this.clampStrokeSize(top.styles.stroke.size);
       topPadLeft = Math.max(topPadLeft, strokeSize);
       topPadRight = Math.max(topPadRight, strokeSize);
       topPadTop = Math.max(topPadTop, strokeSize);
       topPadBottom = Math.max(topPadBottom, strokeSize);
+    }
+
+    if (top.styles?.outerGlow?.enabled) {
+      const glowBlur = Math.max(1, top.styles.outerGlow.blur ?? 12);
+      topPadLeft = Math.max(topPadLeft, glowBlur);
+      topPadRight = Math.max(topPadRight, glowBlur);
+      topPadTop = Math.max(topPadTop, glowBlur);
+      topPadBottom = Math.max(topPadBottom, glowBlur);
     }
 
     if (top.styles?.dropShadow?.enabled) {
@@ -854,44 +896,13 @@ export class Compositor {
     const mCtx = mergedCanvas.getContext('2d');
     if (!mCtx) return;
 
-    // 3. Draw bottom layer onto mergedCanvas
-    mCtx.drawImage(bottom.canvas, bottom.x - minX, bottom.y - minY);
+    // 3. Draw bottom layer (preserving mask & smart filters) onto mergedCanvas
+    const bottomRender = bottom.getRenderCanvas();
+    mCtx.drawImage(bottomRender, bottom.x - minX, bottom.y - minY);
 
-    // 4. Draw top layer with opacity, blend mode, and styles
-    mCtx.save();
-    mCtx.globalAlpha = top.opacity;
-    mCtx.globalCompositeOperation = top.blendMode;
-
-    // Drop shadow
-    if (top.styles?.dropShadow?.enabled) {
-      const ds = top.styles.dropShadow;
-      mCtx.save();
-      mCtx.shadowColor = ds.color || 'rgba(0,0,0,0.5)';
-      mCtx.shadowBlur = Math.max(0, ds.blur ?? 8);
-      mCtx.shadowOffsetX = ds.offsetX ?? 4;
-      mCtx.shadowOffsetY = ds.offsetY ?? 4;
-      mCtx.globalAlpha = top.opacity * Math.max(0, Math.min(1, ds.opacity ?? 0.75));
-      mCtx.drawImage(top.canvas, top.x - minX, top.y - minY);
-      mCtx.restore();
-    }
-
-    // Top base canvas
-    mCtx.drawImage(top.canvas, top.x - minX, top.y - minY);
-
-    // Stroke
-    if (top.styles?.stroke?.enabled && (top.styles.stroke.size ?? 0) > 0) {
-      const strokeCanvas = this.renderStroke(top);
-      if (strokeCanvas) {
-        const size = Math.max(1, Math.min(100, Math.round(top.styles.stroke.size)));
-        mCtx.save();
-        mCtx.globalAlpha =
-          top.opacity * Math.max(0, Math.min(1, top.styles.stroke.opacity ?? 1.0));
-        mCtx.drawImage(strokeCanvas, top.x - minX - size, top.y - minY - size);
-        mCtx.restore();
-      }
-    }
-
-    mCtx.restore();
+    // 4. Draw top layer with mask, smart filters, opacity, blend mode, and all styles
+    const topRender = top.getRenderCanvas();
+    this.renderSingleLayer(top, topRender, mCtx, top.opacity, top.blendMode, -minX, -minY);
 
     // Release bottom's previous canvas
     try {
@@ -906,6 +917,9 @@ export class Compositor {
     bottom.height = unionH;
     bottom.x = minX;
     bottom.y = minY;
+    // Bottom's mask and smart filters are now baked into the merged pixels.
+    bottom.removeMask();
+    bottom.filters = [];
     // New pixels and bounds: invalidate cached stroke/render buffers.
     bottom.invalidateRenderCache();
   }

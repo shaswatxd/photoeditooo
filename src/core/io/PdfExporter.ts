@@ -175,9 +175,10 @@ export class PdfExporter {
     push(content);
     push('\nendstream\nendobj\n');
 
+    const safeSoftware = new TextDecoder().decode(ascii(params.software));
     beginObject(6);
     push(
-      `<< /Producer (${params.software}) /Creator (${params.software}) /Title (${new TextDecoder().decode(
+      `<< /Producer (${safeSoftware}) /Creator (${safeSoftware}) /Title (${new TextDecoder().decode(
         ascii(params.title)
       )}) /CreationDate (${pdfDate(params.createdAt)}) >>\nendobj\n`
     );
@@ -233,10 +234,22 @@ export class PdfExporter {
   ): Promise<Uint8Array> {
     const { width, height } = canvas;
 
-    // Older iOS Safari has no CompressionStream: a JPEG stream keeps the file
-    // small enough to build and download on a phone.
+    // Older iOS Safari has no CompressionStream: flatten onto white and use a JPEG stream
+    // so transparent regions match `toRgb()` instead of turning black.
     if (!hasCompressionStream()) {
-      const jpeg = await canvasToJpeg(canvas, options.jpegQuality ?? 0.95);
+      const flat = document.createElement('canvas');
+      flat.width = width;
+      flat.height = height;
+      const fCtx = flat.getContext('2d');
+      let jpeg: Uint8Array | null = null;
+      if (fCtx) {
+        fCtx.fillStyle = '#ffffff';
+        fCtx.fillRect(0, 0, width, height);
+        fCtx.drawImage(canvas, 0, 0);
+        jpeg = await canvasToJpeg(flat, options.jpegQuality ?? 0.95);
+      }
+      flat.width = 0;
+      flat.height = 0;
       if (jpeg && jpeg.length > 0) {
         return this.assemble({
           width,

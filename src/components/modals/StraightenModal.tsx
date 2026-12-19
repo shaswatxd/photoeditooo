@@ -5,6 +5,7 @@ import { Compositor } from '../../core/Compositor';
 import { MAX_STRAIGHTEN_DEG, straightenCropRect } from '../../core/straighten';
 import { createCanvas } from '../../utils/canvasHelper';
 import { runWithProgress } from '../../store/useProgressStore';
+import { EscapeToCancel } from '../common/EscapeToCancel';
 
 const PREVIEW_W = 560;
 const PREVIEW_H = 360;
@@ -111,6 +112,7 @@ export const StraightenModal: React.FC = () => {
       onClick={close}
       role="presentation"
     >
+      <EscapeToCancel onEscape={close} />
       <form
         role="dialog"
         aria-modal="true"

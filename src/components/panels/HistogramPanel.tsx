@@ -26,6 +26,8 @@ export const HistogramPanel: React.FC = () => {
     if (!hasDocument) return null;
 
     let targetCanvas: HTMLCanvasElement | null = null;
+    let tempComp: HTMLCanvasElement | null = null;
+    let downsampleCanvas: HTMLCanvasElement | null = null;
     let width = 0;
     let height = 0;
 
@@ -35,7 +37,7 @@ export const HistogramPanel: React.FC = () => {
       height = activeLayer.height;
     } else if (layers.length > 0) {
       // Document composite
-      const tempComp = createCanvas(documentState.width, documentState.height);
+      tempComp = createCanvas(documentState.width, documentState.height);
       const tempCtx = tempComp.getContext('2d');
       if (tempCtx) {
         Compositor.compositeLayers(layers, tempCtx, documentState.width, documentState.height);
@@ -45,7 +47,13 @@ export const HistogramPanel: React.FC = () => {
       }
     }
 
-    if (!targetCanvas || width <= 0 || height <= 0) return null;
+    if (!targetCanvas || width <= 0 || height <= 0) {
+      if (tempComp) {
+        tempComp.width = 0;
+        tempComp.height = 0;
+      }
+      return null;
+    }
 
     try {
       const ctx = targetCanvas.getContext('2d');
@@ -61,13 +69,13 @@ export const HistogramPanel: React.FC = () => {
         const scale = maxDim / Math.max(width, height);
         sw = Math.max(1, Math.round(width * scale));
         sh = Math.max(1, Math.round(height * scale));
-        const tempCanvas = document.createElement('canvas');
-        tempCanvas.width = sw;
-        tempCanvas.height = sh;
-        const tempCtx = tempCanvas.getContext('2d');
+        downsampleCanvas = document.createElement('canvas');
+        downsampleCanvas.width = sw;
+        downsampleCanvas.height = sh;
+        const tempCtx = downsampleCanvas.getContext('2d');
         if (tempCtx) {
           tempCtx.drawImage(targetCanvas, 0, 0, sw, sh);
-          sampleCanvas = tempCanvas;
+          sampleCanvas = downsampleCanvas;
         }
       }
 
@@ -123,6 +131,15 @@ export const HistogramPanel: React.FC = () => {
       };
     } catch {
       return null;
+    } finally {
+      if (downsampleCanvas) {
+        downsampleCanvas.width = 0;
+        downsampleCanvas.height = 0;
+      }
+      if (tempComp) {
+        tempComp.width = 0;
+        tempComp.height = 0;
+      }
     }
   }, [layers, documentState.width, documentState.height, hasDocument, scope, activeLayer]);
 

@@ -107,7 +107,7 @@ export const MobileBottomToolbar: React.FC = () => {
                 aria-label={tool.label}
                 aria-pressed={isActive}
                 title={tool.label}
-                className={`min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-transform transition-colors cursor-pointer touch-manipulation ${
+                className={`min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-[transform,background-color,color,border-color] cursor-pointer touch-manipulation ${
                   isActive
                     ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
                     : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'
@@ -148,7 +148,7 @@ export const MobileBottomToolbar: React.FC = () => {
             aria-label="More tools"
             aria-expanded={moreOpen}
             title="More tools"
-            className={`min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-transform transition-colors cursor-pointer touch-manipulation ${
+            className={`min-w-[46px] min-h-[46px] shrink-0 flex items-center justify-center rounded-md active:scale-90 transition-[transform,background-color,color,border-color] cursor-pointer touch-manipulation ${
               moreOpen
                 ? 'bg-pea-hover text-pea-bright border border-pea-accent/60'
                 : 'text-pea-text hover:bg-pea-hover/60 hover:text-pea-bright'

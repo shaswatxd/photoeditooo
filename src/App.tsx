@@ -175,13 +175,26 @@ const ExportModal = retryableLazy(() =>
 );
 
 export const App: React.FC = () => {
-  const store = useEditorStore();
+  const hasDocument = useEditorStore((s) => s.hasDocument);
+  const docWidth = useEditorStore((s) => s.document.width);
+  const docHeight = useEditorStore((s) => s.document.height);
+  const zoom = useEditorStore((s) => s.zoom);
+  const activeChannel = useEditorStore((s) => s.activeChannel);
+  const activeTool = useEditorStore((s) => s.activeTool);
+  const modalOpen = useEditorStore((s) => s.modalOpen);
+  const colorPickerOpen = useEditorStore((s) => s.colorPickerOpen);
+  const discardOpen = useEditorStore((s) => Boolean(s.discardConfirmation?.isOpen));
+  const promptOpen = useEditorStore((s) => Boolean(s.promptModal?.isOpen));
+  const contextMenuOpen = useEditorStore((s) => Boolean(s.contextMenu));
+  const useWorkerForFilters = useSettingsStore((s) => s.useWorkerForFilters);
+  const historySteps = useSettingsStore((s) => s.historySteps);
+  const autosaveEnabled = useSettingsStore((s) => s.autosaveEnabled);
+  const autosaveIntervalMs = useSettingsStore((s) => s.autosaveIntervalMs);
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Lets the global paste listener reach the current URL handler without
   // re-binding the listener on every render.
   const openUrlRef = useRef<((url: string) => Promise<void>) | null>(null);
   const processFileRef = useRef<((file: File) => Promise<void>) | null>(null);
-  const settings = useSettingsStore();
   const { isOnline } = usePwaInstall();
   useActiveDialogFocusTrap();
 
@@ -277,20 +290,20 @@ export const App: React.FC = () => {
 
   // Apply runtime-affecting preferences.
   useEffect(() => {
-    filterRunner.setWorkerEnabled(settings.useWorkerForFilters);
-  }, [settings.useWorkerForFilters]);
+    filterRunner.setWorkerEnabled(useWorkerForFilters);
+  }, [useWorkerForFilters]);
 
   useEffect(() => {
     const history = useEditorStore.getState().history;
-    history.setMaxEntries(settings.historySteps);
+    history.setMaxEntries(historySteps);
     useEditorStore.setState({ historyEntries: history.getEntries() });
-  }, [settings.historySteps]);
+  }, [historySteps]);
 
   // Autosave the live document locally (never uploaded) while it is dirty.
   useEffect(() => {
-    autosave.setIntervalMs(settings.autosaveIntervalMs);
+    autosave.setIntervalMs(autosaveIntervalMs);
 
-    if (!settings.autosaveEnabled) {
+    if (!autosaveEnabled) {
       autosave.stop();
     } else {
       autosave.start(() => {
@@ -329,7 +342,7 @@ export const App: React.FC = () => {
       unsubscribe();
       autosave.stop();
     };
-  }, [settings.autosaveEnabled, settings.autosaveIntervalMs]);
+  }, [autosaveEnabled, autosaveIntervalMs]);
 
   // Native warning when closing the tab with unsaved work.
   useEffect(() => {
@@ -498,7 +511,7 @@ export const App: React.FC = () => {
         async ({ report }) => {
           const { layer, reduced } = await pdf.renderPage(pageNumber, dpi);
           report(90, 'Loading workspace…');
-          store.openDocumentSafe({
+          useEditorStore.getState().openDocumentSafe({
             name: layer.name,
             width: layer.width,
             height: layer.height,
@@ -573,7 +586,7 @@ export const App: React.FC = () => {
               const parsed = await PsdHandler.parsePsd(buffer);
               report(90, 'Loading workspace…');
 
-              store.openDocumentSafe({
+              useEditorStore.getState().openDocumentSafe({
                 name: file.name,
                 width: parsed.width,
                 height: parsed.height,
@@ -595,7 +608,7 @@ export const App: React.FC = () => {
               const project = await ProjectSerializer.deserialize(text);
               report(90, 'Loading workspace…');
 
-              store.openDocumentSafe({
+              useEditorStore.getState().openDocumentSafe({
                 name: project.name,
                 width: project.width,
                 height: project.height,
@@ -613,7 +626,7 @@ export const App: React.FC = () => {
             report(45, 'Decoding image pixels…');
             const layer = await ImageLoader.loadFileToLayer(file);
             report(90, 'Loading workspace…');
-            store.openDocumentSafe({
+            useEditorStore.getState().openDocumentSafe({
               name: file.name,
               width: layer.width,
               height: layer.height,
@@ -638,7 +651,7 @@ export const App: React.FC = () => {
     const parsedName = layerNameFromUrl(url);
 
     const applyLayer = (layer: Awaited<ReturnType<typeof ImageLoader.loadUrlToLayer>>) => {
-      store.openDocumentSafe({
+      useEditorStore.getState().openDocumentSafe({
         name: parsedName,
         width: layer.width,
         height: layer.height,
@@ -690,7 +703,8 @@ export const App: React.FC = () => {
   const handleSaveFile = async (
     format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json' | 'tiff' | 'pdf'
   ) => {
-    const { document: doc, layers } = store;
+    const liveState = useEditorStore.getState();
+    const { document: doc, layers, activeLayerId, selectionMask, savedSelections } = liveState;
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
 
     try {
@@ -747,11 +761,11 @@ export const App: React.FC = () => {
               width: doc.width,
               height: doc.height,
               layers,
-              activeLayerId: store.activeLayerId,
-              selection: store.selectionMask.hasSelection()
-                ? store.selectionMask.getMaskData(doc.width, doc.height)
+              activeLayerId,
+              selection: selectionMask.hasSelection()
+                ? selectionMask.getMaskData(doc.width, doc.height)
                 : null,
-              savedSelections: store.savedSelections,
+              savedSelections,
             });
           } else {
             await reportAndYield(55, `Encoding ${format.toUpperCase()} image…`);
@@ -766,7 +780,11 @@ export const App: React.FC = () => {
           report(95, 'Starting download…');
         }
       );
-      store.setDirty(false);
+      // Only a lossless project file saves layers, masks, and selections.
+      // Flattened or lossy exports must keep the unsaved-changes guard active.
+      if (format === 'json' && useEditorStore.getState().activeDocumentId === liveState.activeDocumentId) {
+        useEditorStore.getState().setDirty(false);
+      }
       // Keep the crash-recovery slot: exporting is not a guarantee that the tab
       // survives the next minute, and the snapshot is the only copy of unsaved work.
       notify(`Exported successfully as ${format.toUpperCase()}`, 'success');
@@ -821,7 +839,7 @@ export const App: React.FC = () => {
         />
 
         {/* Contextual Tool Options Bar */}
-        {store.hasDocument && <ToolOptionsBar />}
+        {hasDocument && <ToolOptionsBar />}
 
         {/* Main Workspace: Left Tool Dock, Central Canvas / Welcome Screen, Right Panels */}
         <div className="flex-1 flex overflow-hidden relative">
@@ -831,7 +849,7 @@ export const App: React.FC = () => {
             onFileSelect={(file) => void processIncomingFile(file)}
             onOpenUrl={handleOpenUrl}
           />
-          {store.hasDocument && <RightSidebar />}
+          {hasDocument && <RightSidebar />}
         </div>
 
         {/* Mobile Bottom Toolbar (replaces left ToolDock below 768px) */}
@@ -841,9 +859,9 @@ export const App: React.FC = () => {
       {/* Bottom Status Bar */}
       <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-ui-xs text-pea-text/75 select-none">
         <div className="flex items-center space-x-3 font-mono">
-          <span>{store.hasDocument ? `${store.document.width} × ${store.document.height} px` : 'PhotoEditooo'}</span>
+          <span>{hasDocument ? `${docWidth} × ${docHeight} px` : 'PhotoEditooo'}</span>
           <span className="text-pea-border">|</span>
-          {store.hasDocument ? (
+          {hasDocument ? (
             <span className="inline-flex items-center font-sans">
               <button
                 type="button"
@@ -860,7 +878,7 @@ export const App: React.FC = () => {
                 title="Fit on screen"
                 className="min-w-12 h-4 px-1 rounded-2xs font-mono tabular-nums hover:bg-pea-hover hover:text-pea-bright cursor-pointer"
               >
-                {Math.round(store.zoom * 100)}%
+                {Math.round(zoom * 100)}%
               </button>
               <button
                 type="button"
@@ -876,7 +894,7 @@ export const App: React.FC = () => {
             <span>Ready</span>
           )}
           <span className="text-pea-border">|</span>
-          <span>{store.activeChannel === 'rgb' ? 'RGB' : store.activeChannel.toUpperCase()} / 8-bit</span>
+          <span>{activeChannel === 'rgb' ? 'RGB' : activeChannel.toUpperCase()} / 8-bit</span>
           {!isOnline && (
             <>
               <span className="text-pea-border">|</span>
@@ -891,59 +909,59 @@ export const App: React.FC = () => {
         </div>
         <div className="flex items-center space-x-3 text-ui-xs text-pea-text/75 min-w-0">
           <StatusBarProgress />
-          <span key={store.activeTool} className="hidden sm:inline truncate animate-menu-pop">
-            {store.hasDocument
-              ? TOOL_INFO[store.activeTool].howTo
+          <span key={activeTool} className="hidden sm:inline truncate animate-menu-pop">
+            {hasDocument
+              ? TOOL_INFO[activeTool].howTo
               : 'Hold Space and drag to move around. Scroll to zoom.'}
           </span>
         </div>
       </div>
 
       {/* Instant interactive overlays (eagerly loaded so first click never suspends) */}
-      {store.modalOpen === 'new-doc' && <NewDocumentModal />}
-      {store.discardConfirmation?.isOpen && <ConfirmDiscardModal />}
-      {store.promptModal?.isOpen && <PromptModal />}
-      {store.contextMenu && <GlobalContextMenu />}
+      {modalOpen === 'new-doc' && <NewDocumentModal />}
+      {discardOpen && <ConfirmDiscardModal />}
+      {promptOpen && <PromptModal />}
+      {contextMenuOpen && <GlobalContextMenu />}
 
       {/* Floating Dialog Modals (lazy-loaded on demand) */}
       <ModalLoadBoundary
-        resetKey={`${store.modalOpen ?? ''}|${store.colorPickerOpen ? 'color' : ''}`}
+        resetKey={`${modalOpen ?? ''}|${colorPickerOpen ? 'color' : ''}`}
         onClose={cancelLoadingModal}
       >
         <Suspense
           fallback={
-            store.modalOpen || store.colorPickerOpen ? <ModalLoading onCancel={cancelLoadingModal} /> : null
+            modalOpen || colorPickerOpen ? <ModalLoading onCancel={cancelLoadingModal} /> : null
           }
         >
-          {store.modalOpen === 'adjustments' && <AdjustmentsModal />}
-          {store.modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
-          {store.modalOpen === 'watermark' && <WatermarkModal />}
-          {store.modalOpen === 'textures' && <TextureModal />}
-          {store.modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
-          {store.modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
-          {store.modalOpen === 'background-studio' && <BackgroundStudioModal />}
-          {store.modalOpen === 'batch-process' && <BatchProcessModal />}
-          {store.modalOpen === 'stickers' && <StickersModal />}
-          {store.modalOpen === 'levels' && <LevelsModal />}
-          {store.modalOpen === 'curves' && <CurvesModal />}
-          {store.modalOpen === 'looks' && <LooksModal />}
-          {store.modalOpen === 'color-grading' && <ColorGradingModal />}
-          {store.modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
-          {store.modalOpen === 'liquify' && <LiquifyModal />}
-          {store.modalOpen === 'canvas-size' && <CanvasSizeModal />}
-          {store.modalOpen === 'perspective' && <PerspectiveModal />}
-          {store.modalOpen === 'straighten' && <StraightenModal />}
-          {store.modalOpen === 'image-size' && <ImageSizeModal />}
-          {store.modalOpen === 'fill' && <FillModal />}
-          {store.modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
-          {store.colorPickerOpen && <ColorPickerModal />}
-          {store.modalOpen === 'layer-styles' && <LayerStylesModal />}
-          {store.modalOpen === 'filter-gallery' && <FilterGalleryModal />}
-          {store.modalOpen === 'color-range' && <ColorRangeModal />}
-          {store.modalOpen === 'text-editor' && <TextEditorModal />}
-          {store.modalOpen === 'about' && <AboutModal />}
-          {store.modalOpen === 'stock-photos' && <StockPhotosModal />}
-          {store.modalOpen === 'social-resizer' && <SocialResizerModal />}
+          {modalOpen === 'adjustments' && <AdjustmentsModal />}
+          {modalOpen === 'detail-enhance' && <DetailEnhanceModal />}
+          {modalOpen === 'watermark' && <WatermarkModal />}
+          {modalOpen === 'textures' && <TextureModal />}
+          {modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
+          {modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
+          {modalOpen === 'background-studio' && <BackgroundStudioModal />}
+          {modalOpen === 'batch-process' && <BatchProcessModal />}
+          {modalOpen === 'stickers' && <StickersModal />}
+          {modalOpen === 'levels' && <LevelsModal />}
+          {modalOpen === 'curves' && <CurvesModal />}
+          {modalOpen === 'looks' && <LooksModal />}
+          {modalOpen === 'color-grading' && <ColorGradingModal />}
+          {modalOpen === 'select-and-mask' && <SelectAndMaskModal />}
+          {modalOpen === 'liquify' && <LiquifyModal />}
+          {modalOpen === 'canvas-size' && <CanvasSizeModal />}
+          {modalOpen === 'perspective' && <PerspectiveModal />}
+          {modalOpen === 'straighten' && <StraightenModal />}
+          {modalOpen === 'image-size' && <ImageSizeModal />}
+          {modalOpen === 'fill' && <FillModal />}
+          {modalOpen === 'shortcuts' && <KeyboardShortcutsModal />}
+          {colorPickerOpen && <ColorPickerModal />}
+          {modalOpen === 'layer-styles' && <LayerStylesModal />}
+          {modalOpen === 'filter-gallery' && <FilterGalleryModal />}
+          {modalOpen === 'color-range' && <ColorRangeModal />}
+          {modalOpen === 'text-editor' && <TextEditorModal />}
+          {modalOpen === 'about' && <AboutModal />}
+          {modalOpen === 'stock-photos' && <StockPhotosModal />}
+          {modalOpen === 'social-resizer' && <SocialResizerModal />}
           {pendingPdf && (
             <PdfPagePickerModal
               pdf={pendingPdf}
@@ -958,7 +976,7 @@ export const App: React.FC = () => {
               }}
             />
           )}
-          {store.modalOpen === 'open-url' && (
+          {modalOpen === 'open-url' && (
             <OpenUrlModal onOpenUrl={handleOpenUrl} onOpenFile={triggerOpenFile} />
           )}
           {recoverySnapshot && (
@@ -970,8 +988,8 @@ export const App: React.FC = () => {
               onDiscard={handleDiscardRecovery}
             />
           )}
-          {store.modalOpen === 'settings' && <SettingsModal />}
-          {store.modalOpen === 'export-as' && <ExportModal />}
+          {modalOpen === 'settings' && <SettingsModal />}
+          {modalOpen === 'export-as' && <ExportModal />}
           <CommandPalette />
         </Suspense>
       </ModalLoadBoundary>

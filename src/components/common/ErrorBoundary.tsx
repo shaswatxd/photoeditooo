@@ -45,7 +45,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private renderUpdateAvailable(): ReactNode {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-pea-darkest text-pea-text p-4">
+      <div className="fixed inset-0 z-modal flex items-center justify-center bg-pea-darkest text-pea-text p-4">
         <div
           role="alertdialog"
           aria-labelledby="update-available-title"
@@ -84,7 +84,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
     if (this.state.hasError) {
       return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-pea-darkest text-pea-text p-4">
+        <div className="fixed inset-0 z-modal flex items-center justify-center bg-pea-darkest text-pea-text p-4">
           <div className="max-w-md w-full bg-pea-panel border border-red-500/40 rounded-lg p-6 shadow-2xl space-y-4">
             <div className="flex items-center space-x-3 text-red-400">
               <AlertTriangle size={24} />

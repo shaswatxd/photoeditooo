@@ -45,9 +45,9 @@ export class EraserTool extends BaseTool {
     if (!this.isErasing || layer.locked) return;
     if (pressure !== undefined) this.pressure = Math.max(0, Math.min(1, pressure));
 
-    // A light stylus press erases a narrower band: stamp dabs so the width can
-    // taper instead of one constant-width line.
-    if (this.pressure < 0.999) {
+    const hardness = Math.max(0, Math.min(1, this.options.hardness ?? 1));
+    // A light stylus press or soft tip stamps dabs so width/feathering render accurately.
+    if (this.pressure < 0.999 || hardness < 0.95) {
       const dist = Math.hypot(x - this.lastX, y - this.lastY);
       const step = Math.max(0.5, (this.getEffectiveSize() / 2) * 0.25);
       const numSteps = Math.max(1, Math.ceil(dist / step));
@@ -100,6 +100,7 @@ export class EraserTool extends BaseTool {
 
   public onPointerUp(_layer: Layer): void {
     this.isErasing = false;
+    this.pressure = 1;
   }
 
   public override reset(): void {
@@ -129,8 +130,19 @@ export class EraserTool extends BaseTool {
     }
     ctx.globalAlpha = this.options.opacity;
 
+    const lx = x - layer.x;
+    const ly = y - layer.y;
+    const r = this.getEffectiveSize() / 2;
+    const hardness = Math.max(0, Math.min(1, this.options.hardness ?? 1));
+    if (hardness < 0.95 && r > 0.5) {
+      const rgb = isMask ? '255,255,255' : '0,0,0';
+      const grad = ctx.createRadialGradient(lx, ly, r * hardness, lx, ly, r);
+      grad.addColorStop(0, `rgba(${rgb},1)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = grad;
+    }
     ctx.beginPath();
-    ctx.arc(x - layer.x, y - layer.y, this.getEffectiveSize() / 2, 0, Math.PI * 2);
+    ctx.arc(lx, ly, r, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.restore();

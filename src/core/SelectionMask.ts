@@ -360,13 +360,15 @@ export class SelectionMask {
     const maskData = new Uint8Array(docWidth * docHeight);
     for (let y = 0; y < docHeight; y++) {
       for (let x = 0; x < docWidth; x++) {
-        maskData[y * docWidth + x] = this.isInside(x, y) ? 0 : 1;
+        maskData[y * docWidth + x] = this.isInside(x, y) ? 0 : 255;
       }
     }
 
     this.type = 'mask';
     this.rect = { x: 0, y: 0, width: docWidth, height: docHeight };
     this.maskData = maskData;
+    this.maskCanvas = null;
+    this.shapeCache = null;
     this.points = [];
     this.active = true;
   }

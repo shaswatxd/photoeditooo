@@ -527,7 +527,7 @@ export const PropertiesPanel: React.FC = () => {
                   type="button"
                   disabled={activeLayer.locked}
                   onClick={() => startTransform()}
-                  title="Free transform (Ctrl+Alt+T)"
+                  title="Free transform (Ctrl+T)"
                   className="p-1.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border rounded-2xs flex items-center justify-center text-pea-text hover:text-pea-bright cursor-pointer disabled:opacity-40"
                 >
                   <Move size={12} />

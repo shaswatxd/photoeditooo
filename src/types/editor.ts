@@ -413,6 +413,10 @@ export interface DocumentSession {
     height: number;
     createdAt: number;
   }>;
+  selectionSnapshot?: Uint8Array | null;
+  paths?: VectorPath[];
+  activePathId?: string | null;
+  activeChannel?: 'rgb' | 'red' | 'green' | 'blue';
 }
 
 export interface ContextMenuItem {

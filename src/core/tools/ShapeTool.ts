@@ -69,6 +69,23 @@ export class ShapeTool extends BaseTool {
     ctx.beginPath();
     if (this.options.type === 'rect') {
       ctx.rect(rx - layer.x, ry - layer.y, rw, rh);
+    } else if (this.options.type === 'rounded-rect') {
+      const radius = Math.max(
+        0,
+        Math.min(this.options.cornerRadius ?? 8, Math.min(rw, rh) / 2)
+      );
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(rx - layer.x, ry - layer.y, rw, rh, radius);
+      } else {
+        const lx = rx - layer.x;
+        const ly = ry - layer.y;
+        ctx.moveTo(lx + radius, ly);
+        ctx.arcTo(lx + rw, ly, lx + rw, ly + rh, radius);
+        ctx.arcTo(lx + rw, ly + rh, lx, ly + rh, radius);
+        ctx.arcTo(lx, ly + rh, lx, ly, radius);
+        ctx.arcTo(lx, ly, lx + rw, ly, radius);
+        ctx.closePath();
+      }
     } else if (this.options.type === 'ellipse') {
       const cx = rx - layer.x + rw / 2;
       const cy = ry - layer.y + rh / 2;

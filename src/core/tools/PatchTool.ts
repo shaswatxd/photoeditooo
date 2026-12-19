@@ -1,6 +1,5 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
-import { createCanvas } from '../../utils/canvasHelper';
 import { SelectionMask } from '../SelectionMask';
 
 export interface PatchToolOptions {
@@ -102,6 +101,7 @@ export class PatchTool extends BaseTool {
     const lw = layer.width;
     const lh = layer.height;
 
+    if (layer.locked || layer.lockPixels) return;
     const selMask = selection.getMaskData(docWidth, docHeight);
     const bounds = selection.getBounds();
     if (!bounds) return;
@@ -111,13 +111,7 @@ export class PatchTool extends BaseTool {
 
     const layerImg = lctx.getImageData(0, 0, lw, lh);
     const data = layerImg.data;
-
-    const tempCanvas = createCanvas(lw, lh);
-    const tempCtx = tempCanvas.getContext('2d');
-    if (!tempCtx) return;
-    tempCtx.putImageData(layerImg, 0, 0);
-    const srcImg = tempCtx.getImageData(0, 0, lw, lh);
-    const srcData = srcImg.data;
+    const srcData = new Uint8ClampedArray(data);
 
     const minX = Math.max(0, Math.floor(bounds.x));
     const maxX = Math.min(docWidth - 1, Math.ceil(bounds.x + bounds.width));
@@ -126,6 +120,50 @@ export class PatchTool extends BaseTool {
     const bw = maxX - minX + 1;
     const bh = maxY - minY + 1;
     if (bw <= 0 || bh <= 0) return;
+
+    // Optional soft feather over the bounding-box mask when `options.feather > 0`.
+    const featherRadius = Math.max(0, Math.min(20, Math.round(this.options.feather ?? 0)));
+    const boxMask = new Uint8Array(bw * bh);
+    for (let gy = 0; gy < bh; gy++) {
+      const rowOff = (minY + gy) * docWidth + minX;
+      for (let gx = 0; gx < bw; gx++) {
+        boxMask[gy * bw + gx] = selMask[rowOff + gx];
+      }
+    }
+    let blendMask: Uint8Array = boxMask;
+    if (featherRadius > 0) {
+      const horiz = new Float32Array(bw * bh);
+      const outMask = new Uint8Array(bw * bh);
+      for (let gy = 0; gy < bh; gy++) {
+        const row = gy * bw;
+        for (let gx = 0; gx < bw; gx++) {
+          let sum = 0;
+          let count = 0;
+          const x0 = Math.max(0, gx - featherRadius);
+          const x1 = Math.min(bw - 1, gx + featherRadius);
+          for (let kx = x0; kx <= x1; kx++) {
+            sum += boxMask[row + kx];
+            count++;
+          }
+          horiz[row + gx] = count > 0 ? sum / count : 0;
+        }
+      }
+      for (let gx = 0; gx < bw; gx++) {
+        for (let gy = 0; gy < bh; gy++) {
+          let sum = 0;
+          let count = 0;
+          const y0 = Math.max(0, gy - featherRadius);
+          const y1 = Math.min(bh - 1, gy + featherRadius);
+          for (let ky = y0; ky <= y1; ky++) {
+            sum += horiz[ky * bw + gx];
+            count++;
+          }
+          const orig = boxMask[gy * bw + gx];
+          outMask[gy * bw + gx] = orig > 0 ? Math.min(orig, Math.round(count > 0 ? sum / count : 0)) : 0;
+        }
+      }
+      blendMask = outMask;
+    }
 
     // Seamless blending: on the patch's edge the correction is exactly "destination
     // minus source", and inside it is spread smoothly (a membrane / Laplace solve). Edges
@@ -209,7 +247,7 @@ export class PatchTool extends BaseTool {
         const d = layerIdx(gx, gy);
         const sIx = srcIdx(gx, gy);
         if (d < 0 || sIx < 0) continue;
-        const alpha = selMask[(minY + gy) * docWidth + minX + gx] / 255;
+        const alpha = blendMask[g] / 255;
         const pr = Math.max(0, Math.min(255, srcData[sIx * 4] + fR[g]));
         const pg = Math.max(0, Math.min(255, srcData[sIx * 4 + 1] + fG[g]));
         const pb = Math.max(0, Math.min(255, srcData[sIx * 4 + 2] + fB[g]));
@@ -219,6 +257,14 @@ export class PatchTool extends BaseTool {
       }
 
     lctx.putImageData(layerImg, 0, 0);
-    layer.invalidateRenderCache();
+    const dirtyX = Math.max(0, Math.floor(minX - layer.x));
+    const dirtyY = Math.max(0, Math.floor(minY - layer.y));
+    const dirtyW = Math.min(lw - dirtyX, bw);
+    const dirtyH = Math.min(lh - dirtyY, bh);
+    if (dirtyW > 0 && dirtyH > 0) {
+      layer.markPixelsDirty(dirtyX, dirtyY, dirtyW, dirtyH);
+    } else {
+      layer.invalidateRenderCache();
+    }
   }
 }

@@ -138,9 +138,10 @@ export class TiffEncoder {
       return out;
     };
     const rational = (value: number): Uint8Array => {
+      const safe = Math.max(1, Math.min(4_000_000, Math.round(value * 1000)));
       const out = new Uint8Array(8);
       const view = new DataView(out.buffer);
-      view.setUint32(0, Math.round(value * 1000), true);
+      view.setUint32(0, safe, true);
       view.setUint32(4, 1000, true);
       return out;
     };
@@ -163,12 +164,8 @@ export class TiffEncoder {
     pushPayload(TAG.Y_RESOLUTION, TYPE.RATIONAL, 1, rational(dpi));
     pushInline(TAG.PLANAR_CONFIG, TYPE.SHORT, 1);
     pushInline(TAG.RESOLUTION_UNIT, TYPE.SHORT, 2);
-    pushPayload(
-      TAG.SOFTWARE,
-      TYPE.ASCII,
-      (options.software ?? 'PhotoEditooo').length + 1,
-      new TextEncoder().encode(`${options.software ?? 'PhotoEditooo'}\0`)
-    );
+    const softwareBytes = new TextEncoder().encode(`${options.software ?? 'PhotoEditooo'}\0`);
+    pushPayload(TAG.SOFTWARE, TYPE.ASCII, softwareBytes.length, softwareBytes);
     if (withAlpha) {
       // 2 = unassociated alpha (alpha is not premultiplied).
       pushInline(TAG.EXTRA_SAMPLES, TYPE.SHORT, 2);

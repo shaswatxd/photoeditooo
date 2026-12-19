@@ -34,7 +34,7 @@ export const FillModal: React.FC = () => {
 
   const handleApply = () => {
     const activeLayer = layers.find((l) => l.id === activeLayerId);
-    if (!activeLayer || activeLayer.locked) {
+    if (!activeLayer || activeLayer.locked || activeLayer.lockPixels) {
       openModal(null);
       return;
     }
@@ -46,25 +46,52 @@ export const FillModal: React.FC = () => {
     else if (contents === 'gray') fillColor = '#808080';
     else if (contents === 'custom') fillColor = customColor;
 
+    const alpha = Math.max(0, Math.min(1, opacity / 100));
     const ctx = activeLayer.ctx;
-    ctx.save();
 
-    if (preserveTransparency) {
-      ctx.globalCompositeOperation = 'source-atop';
+    if (preserveTransparency && blendMode !== 'source-over') {
+      // Blend the fill against the existing pixels on a scratch canvas, then
+      // mask back by the layer's original alpha so both blend mode and alpha hold.
+      const scratch = document.createElement('canvas');
+      scratch.width = activeLayer.width;
+      scratch.height = activeLayer.height;
+      const sCtx = scratch.getContext('2d');
+      if (sCtx) {
+        sCtx.drawImage(activeLayer.canvas, 0, 0);
+        sCtx.save();
+        sCtx.globalCompositeOperation = blendMode as GlobalCompositeOperation;
+        sCtx.globalAlpha = alpha;
+        if (selectionMask.hasSelection()) {
+          selectionMask.applyClip(sCtx, activeLayer.x, activeLayer.y);
+        }
+        sCtx.fillStyle = fillColor;
+        sCtx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+        sCtx.restore();
+        sCtx.globalCompositeOperation = 'destination-in';
+        sCtx.drawImage(activeLayer.canvas, 0, 0);
+
+        ctx.save();
+        ctx.clearRect(0, 0, activeLayer.width, activeLayer.height);
+        ctx.drawImage(scratch, 0, 0);
+        ctx.restore();
+      }
+      scratch.width = 0;
+      scratch.height = 0;
     } else {
-      ctx.globalCompositeOperation = blendMode as GlobalCompositeOperation;
+      ctx.save();
+      ctx.globalCompositeOperation = preserveTransparency
+        ? 'source-atop'
+        : (blendMode as GlobalCompositeOperation);
+      ctx.globalAlpha = alpha;
+      if (selectionMask.hasSelection()) {
+        selectionMask.applyClip(ctx, activeLayer.x, activeLayer.y);
+      }
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+      ctx.restore();
     }
 
-    ctx.globalAlpha = Math.max(0, Math.min(1, opacity / 100));
-
-    if (selectionMask.hasSelection()) {
-      selectionMask.applyClip(ctx, activeLayer.x, activeLayer.y);
-    }
-
-    ctx.fillStyle = fillColor;
-    ctx.fillRect(0, 0, activeLayer.width, activeLayer.height);
-    ctx.restore();
-
+    activeLayer.invalidateRenderCache();
     useEditorStore.setState({
       layers: [...layers],
       isDirty: true,
@@ -86,6 +113,8 @@ export const FillModal: React.FC = () => {
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
           <span className="font-semibold text-pea-bright text-xs">Fill</span>
           <button
+            type="button"
+            aria-label="Close fill dialog"
             onClick={() => openModal(null)}
             className="text-pea-text hover:text-pea-bright p-0.5 cursor-pointer"
           >

@@ -334,7 +334,7 @@ export function selectionMenuItems(
     { divider: true },
     {
       label: 'Free transform',
-      shortcut: 'Ctrl+Alt+T',
+      shortcut: 'Ctrl+T',
       disabled: !activeLayer,
       onClick: () => activeLayer && state.startTransform(),
     },

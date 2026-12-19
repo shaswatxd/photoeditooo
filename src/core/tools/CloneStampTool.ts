@@ -1,5 +1,6 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
+import { createCanvas } from '../../utils/canvasHelper';
 
 export interface CloneStampOptions {
   size: number;
@@ -129,13 +130,7 @@ export class CloneStampTool extends BaseTool {
     }
 
     const r = this.options.size / 2;
-
-    // Hardness / Feathering
-    ctx.beginPath();
-    ctx.arc(dstLayerX, dstLayerY, r, 0, Math.PI * 2);
-    ctx.clip();
-
-    ctx.globalAlpha = this.options.opacity;
+    const hardness = Math.max(0, Math.min(1, (this.options.hardness ?? 100) / 100));
 
     let sx = srcX - r;
     let sy = srcY - r;
@@ -174,17 +169,34 @@ export class CloneStampTool extends BaseTool {
 
     if (sw > 0 && sh > 0 && dw > 0 && dh > 0) {
       try {
-        ctx.drawImage(
-          sourceEl,
-          sx,
-          sy,
-          sw,
-          sh,
-          dxPos,
-          dyPos,
-          dw,
-          dh
-        );
+        if (hardness < 0.99 && r > 0.5) {
+          // Soft feathered dab via radial alpha mask on a dab-sized scratch canvas.
+          const diam = Math.max(1, Math.ceil(this.options.size));
+          const dab = createCanvas(diam, diam);
+          const dCtx = dab.getContext('2d');
+          if (dCtx) {
+            const localX = dxPos - (dstLayerX - r);
+            const localY = dyPos - (dstLayerY - r);
+            dCtx.drawImage(sourceEl, sx, sy, sw, sh, localX, localY, dw, dh);
+            dCtx.globalCompositeOperation = 'destination-in';
+            const inner = r * hardness;
+            const grad = dCtx.createRadialGradient(r, r, inner, r, r, r);
+            grad.addColorStop(0, 'rgba(0,0,0,1)');
+            grad.addColorStop(1, 'rgba(0,0,0,0)');
+            dCtx.fillStyle = grad;
+            dCtx.fillRect(0, 0, diam, diam);
+            ctx.globalAlpha = this.options.opacity;
+            ctx.drawImage(dab, dstLayerX - r, dstLayerY - r);
+          }
+          dab.width = 0;
+          dab.height = 0;
+        } else {
+          ctx.beginPath();
+          ctx.arc(dstLayerX, dstLayerY, r, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.globalAlpha = this.options.opacity;
+          ctx.drawImage(sourceEl, sx, sy, sw, sh, dxPos, dyPos, dw, dh);
+        }
       } catch {
         // Ignore boundary errors
       }
