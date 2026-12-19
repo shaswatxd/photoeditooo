@@ -397,6 +397,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           cp2: a.cp2 ? { ...a.cp2 } : undefined,
         }));
         toolsRef.current.pen.closed = activePath.closed;
+      } else {
+        // Clear stale in-memory anchors after deleting the active path or switching docs.
+        toolsRef.current.pen.clear();
       }
       const tol = Math.max(8, (e.pointerType === 'touch' ? 18 : 11) / Math.max(0.25, store.zoom));
       toolsRef.current.pen.setPointerOptions({
