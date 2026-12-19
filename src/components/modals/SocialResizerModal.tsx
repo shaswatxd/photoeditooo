@@ -192,7 +192,12 @@ export const SocialResizerModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/70 backdrop-blur-[2px] z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) openModal(null);
+      }}
+      className="fixed inset-0 z-modal bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 animate-backdrop-enter"
+    >
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div role="dialog" aria-modal="true" aria-label="Resize for social media" className="bg-pea-panel border border-pea-border rounded-lg shadow-2xl w-full max-w-4xl max-h-[92dvh] text-pea-text overflow-hidden flex flex-col">
         {/* Header */}

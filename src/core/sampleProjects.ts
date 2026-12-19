@@ -35,47 +35,42 @@ function withStyles(layer: Layer, styles: LayerStyles): Layer {
   return layer;
 }
 
-const LAKE = '/stock/moraine-lake.jpg';
 const COFFEE = '/stock/pouring-coffee.jpg';
 const BRIDGE = '/stock/bridge-night.jpg';
 const PORTRAIT = '/stock/flower-crown.jpg';
 
 export const SAMPLE_PROJECTS: SampleProject[] = [
   {
-    id: 'sample-lake-poster',
-    name: 'Mountain Lake Poster',
+    id: 'sample-bloom-portrait',
+    name: 'Bloom Portrait',
     category: 'Sample',
     width: 1600,
-    height: 1064,
+    height: 1067,
     previewBadge: '3:2',
-    photo: LAKE,
-    tone: '#1c2026',
-    features: 'Adjustment layer, soft light glow, editable text',
-    layerCount: 6,
+    photo: PORTRAIT,
+    tone: '#e9b54a',
+    features: 'Portrait retouch layers, try Select Subject & Remove Background',
+    layerCount: 5,
     buildLayers: () => {
       const w = 1600;
-      const h = 1064;
-      const photo = makePhotoLayer(LAKE, '#1c2026', w, h, { x: 0, y: 0, w, h }, 0.5, 0.5, 'Photo');
-      const glow = makeLayer('Morning Glow', w, h, (ctx) => {
-        const grad = ctx.createRadialGradient(1180, 220, 40, 1180, 220, 900);
-        grad.addColorStop(0, 'rgba(255, 186, 120, 0.95)');
-        grad.addColorStop(1, 'rgba(255, 186, 120, 0)');
+      const h = 1067;
+      const photo = makePhotoLayer(PORTRAIT, '#e9b54a', w, h, { x: 0, y: 0, w, h }, 0.5, 0.5, 'Photo');
+      const lift = makeAdjustment('Brightness/Contrast', w, h, {
+        type: 'brightness-contrast',
+        params: { brightness: 5, contrast: 8 },
+      });
+      const glow = makeLayer('Soft Glow', w, h, (ctx) => {
+        const grad = ctx.createRadialGradient(820, 420, 60, 820, 420, 760);
+        grad.addColorStop(0, 'rgba(255, 236, 200, 0.9)');
+        grad.addColorStop(1, 'rgba(255, 236, 200, 0)');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
       });
-      glow.blendMode = 'soft-light';
-      glow.opacity = 0.7;
-      const vivid = makeAdjustment('Hue/Saturation', w, h, {
-        type: 'hue-saturation',
-        params: { hue: 0, saturation: 14 },
-      });
-      const shade = makeShade(w, h, [0, h], [0, 640], 0.85);
-      const title = withStyles(
-        makeTextLayer(w, h, 'Title', { text: 'MORAINE LAKE', fontFamily: SANS, fontSize: 124, bold: true, color: '#ffffff', align: 'center' }, 0, 772, w, 150),
-        { dropShadow: { enabled: true, color: '#000000', blur: 24, offsetX: 0, offsetY: 6, opacity: 0.45 } }
-      );
-      const subtitle = makeTextLayer(w, h, 'Subtitle', { text: 'Banff National Park, Canada', fontFamily: SANS, fontSize: 40, color: '#e8edf2', align: 'center' }, 0, 920, w, 60);
-      return [photo, glow, vivid, shade, title, subtitle];
+      glow.blendMode = 'screen';
+      glow.opacity = 0.35;
+      const title = makeTextLayer(w, h, 'Title', { text: 'Bloom', fontFamily: SERIF, fontSize: 168, italic: true, color: '#3b2508' }, 72, 360, 470, 200);
+      const caption = makeTextLayer(w, h, 'Caption', { text: 'Spring portraits', fontFamily: SANS, fontSize: 38, color: '#4d3412' }, 80, 568, 460, 60);
+      return [photo, lift, glow, title, caption];
     },
   },
   {
@@ -165,39 +160,6 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
       );
       const caption = makeTextLayer(w, h, 'Caption', { text: 'City lights after sunset', fontFamily: SANS, fontSize: 42, color: '#d9e6ff' }, 96, 280, 900, 60);
       return [photo, grade, neon, vignette, title, caption];
-    },
-  },
-  {
-    id: 'sample-bloom-portrait',
-    name: 'Bloom Portrait',
-    category: 'Sample',
-    width: 1600,
-    height: 1067,
-    previewBadge: '3:2',
-    photo: PORTRAIT,
-    tone: '#e9b54a',
-    features: 'Portrait retouch layers, try Select Subject',
-    layerCount: 5,
-    buildLayers: () => {
-      const w = 1600;
-      const h = 1067;
-      const photo = makePhotoLayer(PORTRAIT, '#e9b54a', w, h, { x: 0, y: 0, w, h }, 0.5, 0.5, 'Photo');
-      const lift = makeAdjustment('Brightness/Contrast', w, h, {
-        type: 'brightness-contrast',
-        params: { brightness: 5, contrast: 8 },
-      });
-      const glow = makeLayer('Soft Glow', w, h, (ctx) => {
-        const grad = ctx.createRadialGradient(820, 420, 60, 820, 420, 760);
-        grad.addColorStop(0, 'rgba(255, 236, 200, 0.9)');
-        grad.addColorStop(1, 'rgba(255, 236, 200, 0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-      });
-      glow.blendMode = 'screen';
-      glow.opacity = 0.35;
-      const title = makeTextLayer(w, h, 'Title', { text: 'Bloom', fontFamily: SERIF, fontSize: 168, italic: true, color: '#3b2508' }, 72, 360, 470, 200);
-      const caption = makeTextLayer(w, h, 'Caption', { text: 'Spring portraits', fontFamily: SANS, fontSize: 38, color: '#4d3412' }, 80, 568, 460, 60);
-      return [photo, lift, glow, title, caption];
     },
   },
   {

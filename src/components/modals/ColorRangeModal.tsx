@@ -220,7 +220,12 @@ export const ColorRangeModal: React.FC = () => {
   if (modalOpen !== 'color-range') return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 select-none">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) openModal(null);
+      }}
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
+    >
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div role="dialog" aria-modal="true" aria-label="Select by color" className="w-[94vw] max-w-[380px] max-h-[92dvh] bg-pea-darker border border-pea-border rounded-xs shadow-2xl flex flex-col overflow-y-auto text-pea-text text-xs">
         {/* Header */}

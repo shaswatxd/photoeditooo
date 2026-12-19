@@ -609,7 +609,7 @@ export const StockPhotosModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label="Stock photos search"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none touch-manipulation"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/75 backdrop-blur-xs p-2 sm:p-4 select-none touch-manipulation animate-backdrop-enter"
       onClick={() => openModal(null)}
     >
       <EscapeToCancel onEscape={() => openModal(null)} />

@@ -424,10 +424,10 @@ export interface EditorStore {
   aiBusy: boolean;
   selectSubject: () => Promise<boolean>;
   removeBackground: () => Promise<boolean>;
-  blurBackground: (radius?: number) => boolean;
-  replaceBackground: (r?: number, g?: number, b?: number) => boolean;
+  blurBackground: (radius?: number) => Promise<boolean>;
+  replaceBackground: (r?: number, g?: number, b?: number) => Promise<boolean>;
   blurFaces: (radius?: number) => Promise<boolean>;
-  createMaskFromSubject: () => boolean;
+  createMaskFromSubject: () => Promise<boolean>;
   contentAwareFill: () => boolean;
   /** Removes whatever lies inside the loop (document points) from the active image layer. */
   /**

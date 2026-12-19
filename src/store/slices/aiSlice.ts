@@ -292,44 +292,142 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
       }
     },
 
-    blurBackground: (radius = 8) => {
+    blurBackground: async (radius = 8) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || !canMutateRasterLayerForAi(activeLayer) || !state.document) {
         return false;
       }
-      const success = SmartSegmentation.blurBackground(
-        activeLayer,
-        state.document.width,
-        state.document.height,
-        radius
-      );
-      if (success) {
-        set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Blur background (AI)');
+
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          {
+            label: 'Blurring background',
+            detail: 'Starting on-device AI segmentation…',
+            percent: 8,
+            completeDetail: 'Background bokeh applied',
+          },
+          async ({ report, reportAndYield }) => {
+            try {
+              const matte = await computeSubjectMatte(activeLayer, (pct, detail) => report(pct, detail));
+              if (matte) {
+                const { mask, hasPixels } = matteToDocumentMask(
+                  matte,
+                  activeLayer.x,
+                  activeLayer.y,
+                  state.document.width,
+                  state.document.height
+                );
+                if (hasPixels) {
+                  await reportAndYield(90, 'Applying portrait bokeh blur…');
+                  const success = SmartSegmentation.blurBackground(
+                    activeLayer,
+                    state.document.width,
+                    state.document.height,
+                    radius,
+                    mask
+                  );
+                  if (success) {
+                    set({ layers: [...get().layers], isDirty: true });
+                    get().pushHistory('Blur background (AI)');
+                  }
+                  return success;
+                }
+              }
+              return false;
+            } catch {
+              // Model unavailable — fall back to heuristic pass.
+            }
+
+            await reportAndYield(70, 'Applying portrait bokeh blur…');
+            const success = SmartSegmentation.blurBackground(
+              activeLayer,
+              state.document.width,
+              state.document.height,
+              radius
+            );
+            if (success) {
+              set({ layers: [...get().layers], isDirty: true });
+              get().pushHistory('Blur background (AI)');
+            }
+            return success;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
       }
-      return success;
     },
 
-    replaceBackground: (r = 240, g = 240, b = 240) => {
+    replaceBackground: async (r = 240, g = 240, b = 240) => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || !canMutateRasterLayerForAi(activeLayer) || !state.document) {
         return false;
       }
-      const success = SmartSegmentation.replaceBackground(
-        activeLayer,
-        state.document.width,
-        state.document.height,
-        r,
-        g,
-        b
-      );
-      if (success) {
-        set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Replace background (AI)');
+
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          {
+            label: 'Replacing background',
+            detail: 'Starting on-device AI segmentation…',
+            percent: 8,
+            completeDetail: 'Studio backdrop applied',
+          },
+          async ({ report, reportAndYield }) => {
+            try {
+              const matte = await computeSubjectMatte(activeLayer, (pct, detail) => report(pct, detail));
+              if (matte) {
+                const { mask, hasPixels } = matteToDocumentMask(
+                  matte,
+                  activeLayer.x,
+                  activeLayer.y,
+                  state.document.width,
+                  state.document.height
+                );
+                if (hasPixels) {
+                  await reportAndYield(92, 'Compositing studio backdrop…');
+                  const success = SmartSegmentation.replaceBackground(
+                    activeLayer,
+                    state.document.width,
+                    state.document.height,
+                    r,
+                    g,
+                    b,
+                    mask
+                  );
+                  if (success) {
+                    set({ layers: [...get().layers], isDirty: true });
+                    get().pushHistory('Replace background (AI)');
+                  }
+                  return success;
+                }
+              }
+              return false;
+            } catch {
+              // Model unavailable — fall back to heuristic pass.
+            }
+
+            await reportAndYield(70, 'Compositing studio backdrop…');
+            const success = SmartSegmentation.replaceBackground(
+              activeLayer,
+              state.document.width,
+              state.document.height,
+              r,
+              g,
+              b
+            );
+            if (success) {
+              set({ layers: [...get().layers], isDirty: true });
+              get().pushHistory('Replace background (AI)');
+            }
+            return success;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
       }
-      return success;
     },
 
     blurFaces: async (radius = 12) => {
@@ -382,22 +480,69 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
       }
     },
 
-    createMaskFromSubject: () => {
+    createMaskFromSubject: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
       if (!activeLayer || activeLayer.locked || !canInspectLayerForAi(activeLayer) || !state.document) {
         return false;
       }
-      const success = SmartSegmentation.createMaskFromSubject(
-        activeLayer,
-        state.document.width,
-        state.document.height
-      );
-      if (success) {
-        set({ layers: [...state.layers], isDirty: true });
-        get().pushHistory('Subject to layer mask');
+
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          {
+            label: 'Masking the subject',
+            detail: 'Starting on-device AI segmentation…',
+            percent: 8,
+            completeDetail: 'Layer mask created',
+          },
+          async ({ report, reportAndYield }) => {
+            try {
+              const matte = await computeSubjectMatte(activeLayer, (pct, detail) => report(pct, detail));
+              if (matte) {
+                const { mask, hasPixels } = matteToDocumentMask(
+                  matte,
+                  activeLayer.x,
+                  activeLayer.y,
+                  state.document.width,
+                  state.document.height
+                );
+                if (hasPixels) {
+                  await reportAndYield(92, 'Generating layer mask…');
+                  const success = SmartSegmentation.createMaskFromSubject(
+                    activeLayer,
+                    state.document.width,
+                    state.document.height,
+                    mask
+                  );
+                  if (success) {
+                    set({ layers: [...get().layers], isDirty: true });
+                    get().pushHistory('Subject to layer mask');
+                  }
+                  return success;
+                }
+              }
+              return false;
+            } catch {
+              // Model unavailable — fall back to heuristic pass.
+            }
+
+            await reportAndYield(70, 'Generating layer mask…');
+            const success = SmartSegmentation.createMaskFromSubject(
+              activeLayer,
+              state.document.width,
+              state.document.height
+            );
+            if (success) {
+              set({ layers: [...get().layers], isDirty: true });
+              get().pushHistory('Subject to layer mask');
+            }
+            return success;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
       }
-      return success;
     },
   };
 };

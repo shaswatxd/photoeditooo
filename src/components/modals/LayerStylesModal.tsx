@@ -328,7 +328,10 @@ export const LayerStylesModal: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleCancel();
+      }}
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
       onKeyDown={(e) => {
         if (e.key === 'Escape') handleCancel();
         if (e.key === 'Enter') {
@@ -1308,6 +1311,7 @@ export const LayerStylesModal: React.FC = () => {
         {/* Footer */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-t border-pea-border">
           <button
+            type="button"
             onClick={handleReset}
             className="flex items-center space-x-1 text-xs text-pea-text/75 hover:text-pea-bright cursor-pointer"
           >
@@ -1316,12 +1320,14 @@ export const LayerStylesModal: React.FC = () => {
           </button>
           <div className="flex items-center space-x-2">
             <button
+              type="button"
               onClick={handleCancel}
               className="dlg-btn"
             >
               Cancel
             </button>
             <button
+              type="button"
               onClick={handleApply}
               className="dlg-btn dlg-btn-primary"
             >

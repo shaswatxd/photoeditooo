@@ -387,15 +387,27 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
-    // Pen Tool - vector path drawing & anchor placement
+    // Pen Tool - vector path drawing & direct selection anchor/handle editing
     if (store.activeTool === 'pen') {
       const activePath = store.paths.find((p) => p.id === store.activePathId);
       if (activePath) {
-        toolsRef.current.pen.anchors = [...activePath.anchors];
+        toolsRef.current.pen.anchors = activePath.anchors.map((a) => ({
+          ...a,
+          cp1: a.cp1 ? { ...a.cp1 } : undefined,
+          cp2: a.cp2 ? { ...a.cp2 } : undefined,
+        }));
         toolsRef.current.pen.closed = activePath.closed;
       }
+      const tol = Math.max(8, (e.pointerType === 'touch' ? 18 : 11) / Math.max(0.25, store.zoom));
+      toolsRef.current.pen.setPointerOptions({
+        tolerance: tol,
+        breakHandle: e.altKey,
+      });
       toolsRef.current.pen.onPointerDown(docPos.x, docPos.y, activeLayer);
-      store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
+      store.updateActivePathAnchors(
+        toolsRef.current.pen.anchors.map((a) => ({ ...a })),
+        toolsRef.current.pen.closed
+      );
       return;
     }
 
@@ -1110,7 +1122,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       setGradientLine({ start: startPoint, end: docPos });
     } else if (store.activeTool === 'pen') {
       toolsRef.current.pen.onPointerMove(docPos.x, docPos.y, activeLayer);
-      store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
+      store.updateActivePathAnchors(
+        toolsRef.current.pen.anchors.map((a) => ({ ...a })),
+        toolsRef.current.pen.closed
+      );
     } else if (store.activeTool === 'marquee-rect' || store.activeTool === 'marquee-ellipse') {
       setDragSelectionRect({
         x: Math.min(startPoint.x, docPos.x),
@@ -1348,7 +1363,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       store.pushHistory('Gradient tool');
     } else if (store.activeTool === 'pen') {
       toolsRef.current.pen.onPointerUp(activeLayer);
-      store.updateActivePathAnchors(toolsRef.current.pen.anchors, toolsRef.current.pen.closed);
+      store.updateActivePathAnchors(
+        toolsRef.current.pen.anchors.map((a) => ({ ...a })),
+        toolsRef.current.pen.closed
+      );
+      store.pushHistory('Edit vector path');
     } else if (store.activeTool === 'marquee-rect' && dragSelectionRect) {
       const draft = new SelectionMask();
       draft.setRect(

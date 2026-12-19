@@ -64,7 +64,7 @@ export const PdfPagePickerModal: React.FC<PdfPagePickerModalProps> = ({ pdf, onO
       onClick={(e) => {
         if (e.target === e.currentTarget) onCancel();
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 animate-backdrop-enter"
     >
       <EscapeToCancel onEscape={onCancel} />
       <div

@@ -360,40 +360,20 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Blur background…',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
-        void runWithProgress(
-          {
-            label: 'Blurring background',
-            detail: 'Isolating foreground subject…',
-            percent: 25,
-            completeDetail: 'Background bokeh applied',
-          },
-          async ({ reportAndYield }) => {
-            await reportAndYield(60, 'Applying portrait bokeh blur…');
-            const ok = store.blurBackground(10);
-            if (ok) notify('Portrait background blur applied', 'success');
-            else notify('Could not detect distinct background', 'warn');
-          }
-        );
+        void store.blurBackground(10).then((ok) => {
+          if (ok) notify('Portrait background blur applied', 'success');
+          else notify('Could not detect distinct background', 'warn');
+        });
       },
     },
     {
       label: 'Replace background with a studio backdrop…',
       disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
       onClick: () => {
-        void runWithProgress(
-          {
-            label: 'Replacing background',
-            detail: 'Detecting subject silhouette…',
-            percent: 25,
-            completeDetail: 'Studio backdrop applied',
-          },
-          async ({ reportAndYield }) => {
-            await reportAndYield(62, 'Compositing studio backdrop…');
-            const ok = store.replaceBackground(245, 245, 248);
-            if (ok) notify('Replaced background with studio backdrop', 'success');
-            else notify('Could not detect distinct subject', 'warn');
-          }
-        );
+        void store.replaceBackground(245, 245, 248).then((ok) => {
+          if (ok) notify('Replaced background with studio backdrop', 'success');
+          else notify('Could not detect distinct subject', 'warn');
+        });
       },
     },
     {
@@ -938,20 +918,10 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Mask the subject',
       disabled: !store.hasDocument || isLayerLocked || !isLayerInspectable,
       onClick: () => {
-        void runWithProgress(
-          {
-            label: 'Masking the subject',
-            detail: 'Detecting primary subject…',
-            percent: 28,
-            completeDetail: 'Layer mask created',
-          },
-          async ({ reportAndYield }) => {
-            await reportAndYield(68, 'Generating layer mask…');
-            const ok = store.createMaskFromSubject();
-            if (ok) notify('Layer mask created from subject', 'success');
-            else notify('No clear subject found to select', 'warn');
-          }
-        );
+        void store.createMaskFromSubject().then((ok) => {
+          if (ok) notify('Layer mask created from subject', 'success');
+          else notify('No clear subject found to select', 'warn');
+        });
       },
     },
     {

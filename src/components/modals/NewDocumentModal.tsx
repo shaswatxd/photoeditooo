@@ -126,7 +126,7 @@ export const NewDocumentModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none animate-backdrop-enter"
     >
       <form
         role="dialog"

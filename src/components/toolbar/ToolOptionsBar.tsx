@@ -7,6 +7,7 @@ import {
   type WarpPreset,
 } from '../../core/transform/warpGrid';
 import type { Quad } from '../../core/transform/perspective';
+import { BLEND_MODE_OPTIONS } from '../../core/blendModes';
 import {
   ZoomIn,
   ZoomOut,
@@ -1437,17 +1438,11 @@ export const ToolOptionsBar: React.FC = () => {
                 onChange={(e) => setToolOptions({ gradientBlendMode: e.target.value as BlendMode })}
                 className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
               >
-                <option value="source-over">Normal</option>
-                <option value="multiply">Multiply</option>
-                <option value="screen">Screen</option>
-                <option value="overlay">Overlay</option>
-                <option value="darken">Darken</option>
-                <option value="lighten">Lighten</option>
-                <option value="color-dodge">Color dodge</option>
-                <option value="color-burn">Color burn</option>
-                <option value="hard-light">Hard light</option>
-                <option value="soft-light">Soft light</option>
-                <option value="difference">Difference</option>
+                {BLEND_MODE_OPTIONS.map((b) => (
+                  <option key={b.value} value={b.value}>
+                    {b.label}
+                  </option>
+                ))}
               </select>
             </div>
 

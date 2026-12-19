@@ -169,7 +169,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
 
   return (
     <div
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4 select-none animate-in fade-in duration-150"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
       onKeyDown={handleKeyDown}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();

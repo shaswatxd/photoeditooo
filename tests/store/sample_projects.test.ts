@@ -58,7 +58,7 @@ describe('sample projects', () => {
 
   it('get tidy file names', () => {
     expect(sampleFileName({ name: 'Café Promo Post' })).toBe('sample-caf-promo-post');
-    expect(sampleFileName({ name: 'Mountain Lake Poster' })).toBe('sample-mountain-lake-poster');
+    expect(sampleFileName({ name: 'Bloom Portrait' })).toBe('sample-bloom-portrait');
   });
 });
 

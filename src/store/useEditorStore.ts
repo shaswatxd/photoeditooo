@@ -1934,6 +1934,11 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         'sepia': 'Sepia',
         'threshold': 'Threshold',
         'posterize': 'Posterize',
+        'color-balance': 'Color Balance',
+        'channel-mixer': 'Channel Mixer',
+        'selective-color': 'Selective Color',
+        'gradient-map': 'Gradient Map',
+        'lookup': 'Color Lookup',
       };
       const label = typeLabels[type] || 'Adjustment';
 

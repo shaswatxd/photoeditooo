@@ -3,14 +3,16 @@
  * when such a file is opened, so they add nothing to the editor's first load.
  */
 import type { HeicWorkerRequest, HeicWorkerResponse } from '../workers/heicDecode.worker';
+import { RAW_FILE_EXTENSION } from './rawImport';
 
-export type ExtraImageFormat = 'heic' | 'tiff';
+export type ExtraImageFormat = 'heic' | 'tiff' | 'raw';
 
 /** File names of formats the browser may not label as images. */
-export const EXTRA_IMAGE_EXTENSION = /\.(heic|heif|tiff?)$/i;
+export const EXTRA_IMAGE_EXTENSION = /\.(heic|heif|tiff?|dng|cr2|cr3|nef|nrw|arw|srf|sr2|orf|rw2|pef|srw|raf)$/i;
 
-/** What the open-file dialogs accept: any image, HEIC and TIFF by name, PDF, PSD and projects. */
-export const IMAGE_FILE_ACCEPT = 'image/*,.heic,.heif,.tif,.tiff,.pdf,application/pdf,.psd,.json,.photoeditooo';
+/** What the open-file dialogs accept: any image, HEIC, TIFF, RAW/DNG, PDF, PSD and projects. */
+export const IMAGE_FILE_ACCEPT =
+  'image/*,.heic,.heif,.tif,.tiff,.dng,.cr2,.cr3,.nef,.nrw,.arw,.orf,.rw2,.pef,.srw,.raf,.pdf,application/pdf,.psd,.json,.photoeditooo';
 
 /** HEIF brands used by phone photos. AVIF shares the container but browsers decode it. */
 const HEIF_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1']);
@@ -21,8 +23,10 @@ function ascii(bytes: Uint8Array, start: number, end: number): string {
   return out;
 }
 
-/** Recognises HEIC and TIFF from a file's first bytes, then its name or type. */
+/** Recognises RAW/DNG, HEIC and TIFF from a file's extension/bytes. */
 export function detectExtraFormat(head: Uint8Array, name = '', mime = ''): ExtraImageFormat | null {
+  const lowerName = name.toLowerCase();
+  if (RAW_FILE_EXTENSION.test(lowerName)) return 'raw';
   if (head.length >= 4) {
     const isLittleTiff = head[0] === 0x49 && head[1] === 0x49 && head[2] === 0x2a && head[3] === 0x00;
     const isBigTiff = head[0] === 0x4d && head[1] === 0x4d && head[2] === 0x00 && head[3] === 0x2a;
@@ -39,7 +43,6 @@ export function detectExtraFormat(head: Uint8Array, name = '', mime = ''): Extra
     }
   }
   if (head.length > 0) return null;
-  const lowerName = name.toLowerCase();
   const lowerMime = mime.toLowerCase();
   if (/\.(heic|heif)$/.test(lowerName) || /image\/hei[cf]/.test(lowerMime)) return 'heic';
   if (/\.tiff?$/.test(lowerName) || lowerMime === 'image/tiff') return 'tiff';

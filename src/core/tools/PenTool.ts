@@ -4,28 +4,87 @@ import { PathAnchor, VectorPath } from '../../types/editor';
 import { SelectionMask } from '../SelectionMask';
 import { createCanvas } from '../../utils/canvasHelper';
 
+export type PenDragMode = 'none' | 'new-handle' | 'anchor' | 'cp1' | 'cp2';
+
+export interface PenHitResult {
+  index: number;
+  part: 'anchor' | 'cp1' | 'cp2';
+}
+
 export class PenTool extends BaseTool {
   public readonly name = 'pen';
   public anchors: PathAnchor[] = [];
   public closed: boolean = false;
   public isDraggingHandle: boolean = false;
+  public dragMode: PenDragMode = 'none';
   public activeAnchorIndex: number | null = null;
   public mode: 'path' | 'shape' = 'path';
+  public hitTolerance = 12;
+  public breakHandle: boolean = false;
+  private dragLastX = 0;
+  private dragLastY = 0;
 
-  public onPointerDown(x: number, y: number, _layer: Layer): void {
-    // Check if clicking near the first point to close the path
-    if (this.anchors.length >= 3 && !this.closed) {
-      const first = this.anchors[0];
-      const distToFirst = Math.hypot(x - first.x, y - first.y);
-      if (distToFirst <= 12) {
-        this.closed = true;
-        this.activeAnchorIndex = 0;
+  /** Configures hit tolerance and handle-breaking mode before `onPointerDown`. */
+  public setPointerOptions(options?: { tolerance?: number; breakHandle?: boolean }): void {
+    if (options?.tolerance !== undefined) this.hitTolerance = options.tolerance;
+    if (options?.breakHandle !== undefined) this.breakHandle = options.breakHandle;
+  }
+
+  /** Finds the nearest Bezier handle or anchor point within `tolerance` document pixels. */
+  public hitTest(x: number, y: number, tolerance = 10): PenHitResult | null {
+    // Check tangent handles first so users can grab them even when close to anchors.
+    for (let i = 0; i < this.anchors.length; i++) {
+      const a = this.anchors[i];
+      if (a.cp1 && (a.cp1.x !== a.x || a.cp1.y !== a.y)) {
+        if (Math.hypot(x - a.cp1.x, y - a.cp1.y) <= tolerance) {
+          return { index: i, part: 'cp1' };
+        }
+      }
+      if (a.cp2 && (a.cp2.x !== a.x || a.cp2.y !== a.y)) {
+        if (Math.hypot(x - a.cp2.x, y - a.cp2.y) <= tolerance) {
+          return { index: i, part: 'cp2' };
+        }
+      }
+    }
+    for (let i = 0; i < this.anchors.length; i++) {
+      const a = this.anchors[i];
+      if (Math.hypot(x - a.x, y - a.y) <= tolerance) {
+        return { index: i, part: 'anchor' };
+      }
+    }
+    return null;
+  }
+
+  public onPointerDown(x: number, y: number, _layer: Layer, _pressure?: number): void {
+    const tolerance = this.hitTolerance;
+    this.dragLastX = x;
+    this.dragLastY = y;
+
+    // 1. Direct Selection: drag existing Bezier handles or anchor vertices.
+    const hit = this.hitTest(x, y, tolerance);
+    if (hit) {
+      if (hit.part === 'cp1' || hit.part === 'cp2') {
+        this.activeAnchorIndex = hit.index;
+        this.dragMode = hit.part;
+        this.isDraggingHandle = true;
         return;
       }
+      // Close an open path when clicking the first anchor with 3+ points
+      if (hit.index === 0 && this.anchors.length >= 3 && !this.closed) {
+        this.closed = true;
+        this.activeAnchorIndex = 0;
+        this.dragMode = 'none';
+        this.isDraggingHandle = false;
+        return;
+      }
+      this.activeAnchorIndex = hit.index;
+      this.dragMode = 'anchor';
+      this.isDraggingHandle = false;
+      return;
     }
 
     if (this.closed) {
-      // If path was already closed, start a new path
+      // If path was already closed and user clicked empty canvas, start a new path
       this.anchors = [];
       this.closed = false;
     }
@@ -40,27 +99,57 @@ export class PenTool extends BaseTool {
 
     this.anchors.push(newAnchor);
     this.activeAnchorIndex = this.anchors.length - 1;
+    this.dragMode = 'new-handle';
     this.isDraggingHandle = true;
   }
 
   public onPointerMove(x: number, y: number, _layer: Layer): void {
-    if (!this.isDraggingHandle || this.activeAnchorIndex === null) return;
-
+    if (this.activeAnchorIndex === null || this.dragMode === 'none') return;
     const anchor = this.anchors[this.activeAnchorIndex];
     if (!anchor) return;
 
-    // Pull out control handle 2 at cursor, and reflect control handle 1 symmetrically
+    if (this.dragMode === 'anchor') {
+      const dx = x - this.dragLastX;
+      const dy = y - this.dragLastY;
+      this.dragLastX = x;
+      this.dragLastY = y;
+      anchor.x += dx;
+      anchor.y += dy;
+      if (anchor.cp1) {
+        anchor.cp1 = { x: anchor.cp1.x + dx, y: anchor.cp1.y + dy };
+      }
+      if (anchor.cp2) {
+        anchor.cp2 = { x: anchor.cp2.x + dx, y: anchor.cp2.y + dy };
+      }
+      return;
+    }
+
+    if (this.dragMode === 'cp1') {
+      anchor.cp1 = { x, y };
+      if (!this.breakHandle) {
+        const dx = x - anchor.x;
+        const dy = y - anchor.y;
+        anchor.cp2 = { x: anchor.x - dx, y: anchor.y - dy };
+      }
+      return;
+    }
+
+    // 'cp2' or 'new-handle'
     anchor.cp2 = { x, y };
-    const dx = x - anchor.x;
-    const dy = y - anchor.y;
-    anchor.cp1 = {
-      x: anchor.x - dx,
-      y: anchor.y - dy,
-    };
+    if (!this.breakHandle || this.dragMode === 'new-handle') {
+      const dx = x - anchor.x;
+      const dy = y - anchor.y;
+      anchor.cp1 = {
+        x: anchor.x - dx,
+        y: anchor.y - dy,
+      };
+    }
   }
 
   public onPointerUp(_layer: Layer): void {
     this.isDraggingHandle = false;
+    this.dragMode = 'none';
+    this.breakHandle = false;
   }
 
   public clear(): void {
@@ -68,6 +157,8 @@ export class PenTool extends BaseTool {
     this.closed = false;
     this.activeAnchorIndex = null;
     this.isDraggingHandle = false;
+    this.dragMode = 'none';
+    this.breakHandle = false;
   }
 
   public toVectorPath(name = 'Work Path'): VectorPath {

@@ -21,7 +21,7 @@ const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: 'E', desc: 'Eraser tool' },
       { keys: 'G', desc: 'Gradient tool / paint bucket' },
       { keys: 'T', desc: 'Horizontal type tool' },
-      { keys: 'P', desc: 'Pen / vector path tool' },
+      { keys: 'P', desc: 'Pen tool (drag anchors, Alt+drag Bezier handle)' },
       { keys: 'H', desc: 'Hand tool (pan canvas)' },
       { keys: 'Z', desc: 'Zoom tool' },
       { keys: 'X', desc: 'Swap foreground / background colors' },
@@ -136,7 +136,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 animate-backdrop-enter"
     >
       <div role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" className="bg-pea-panel border border-pea-border w-[94vw] max-w-[620px] max-h-[85vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs overflow-hidden">
         {/* Header */}

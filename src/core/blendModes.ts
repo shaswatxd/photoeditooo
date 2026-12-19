@@ -1,5 +1,35 @@
 import type { BlendMode } from '../types/editor';
 
+export const BLEND_MODE_OPTIONS: readonly { label: string; value: BlendMode }[] = [
+  { label: 'Normal', value: 'source-over' },
+  { label: 'Dissolve', value: 'dissolve' },
+  { label: 'Darken', value: 'darken' },
+  { label: 'Multiply', value: 'multiply' },
+  { label: 'Color burn', value: 'color-burn' },
+  { label: 'Linear burn', value: 'linear-burn' },
+  { label: 'Darker color', value: 'darker-color' },
+  { label: 'Lighten', value: 'lighten' },
+  { label: 'Screen', value: 'screen' },
+  { label: 'Color dodge', value: 'color-dodge' },
+  { label: 'Linear dodge (Add)', value: 'linear-dodge' },
+  { label: 'Lighter color', value: 'lighter-color' },
+  { label: 'Overlay', value: 'overlay' },
+  { label: 'Soft light', value: 'soft-light' },
+  { label: 'Hard light', value: 'hard-light' },
+  { label: 'Vivid light', value: 'vivid-light' },
+  { label: 'Linear light', value: 'linear-light' },
+  { label: 'Pin light', value: 'pin-light' },
+  { label: 'Hard mix', value: 'hard-mix' },
+  { label: 'Difference', value: 'difference' },
+  { label: 'Exclusion', value: 'exclusion' },
+  { label: 'Subtract', value: 'subtract' },
+  { label: 'Divide', value: 'divide' },
+  { label: 'Hue', value: 'hue' },
+  { label: 'Saturation', value: 'saturation' },
+  { label: 'Color', value: 'color' },
+  { label: 'Luminosity', value: 'luminosity' },
+];
+
 /**
  * The 11 Photoshop blend modes that Canvas 2D's `globalCompositeOperation` does
  * not provide natively. PhotoEditooo composites these in pixel space so all 27

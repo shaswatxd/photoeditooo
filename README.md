@@ -15,8 +15,8 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | Layers and compositing | Raster, text, vector shape, smart object (lossless transforms), adjustment, and nested group layers; 27 blend modes; opacity and fill opacity; layer masks, clipping masks, Alpha channels, and group compositing; 9 layer styles | Vector masks, WebGL/WebGPU compositing |
 | Selection | Marquee, polygon lasso, magic wand, quick selection, color range, on-device Select Subject and Remove Background, Select and Mask, saved selections, quick mask | Cloud generative fill |
 | Painting and retouching | Brush (pressure dynamics, spacing, .ABR brush import), eraser, clone stamp, spot healing, patch, remove object (on-device texture fill, with an optional AI fill on devices with at least 4 GB memory), dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Puppet warp |
-| Filters and color | Web Worker filter gallery (23 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Non-destructive RAW (.cr2/.nef/.dng) decoding |
-| Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths, boolean path operations | Editable line and custom shapes |
+| Filters and color | Web Worker filter gallery (23 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Full sensor demosaicing (RAW/DNG opens embedded preview or TIFF layer) |
+| Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths with direct anchor & Bezier handle editing, boolean path operations | Editable line and custom shapes |
 | Workspace | Multi-document tabs, copy-on-write undo history, actions/macros recorder (with built-in presets and JSON import/export), rulers, guides, snapping, command palette, IndexedDB autosave and crash recovery, responsive mobile layout | Custom dockable panel layouts |
 
 ## Supported file formats
@@ -31,6 +31,7 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | PSD | Supported (layers, groups, masks, clipping, editable text, adjustment layers) | Supported (layers, groups, masks, clipping, editable text, layer effects, adjustment layers) |
 | SVG | Supported (rasterized on import) | Supported (vector shapes and text, embedded raster layers) |
 | HEIC / HEIF | Supported (first image, decoded on device) | Not supported |
+| RAW / DNG (CR2, NEF, ARW, ORF, RW2) | Supported (embedded JPEG preview or TIFF fallback) | Not supported |
 | TIFF | Supported (largest page) | Supported (baseline RGBA, 300 DPI) |
 | PDF | Supported (one page at a time at 72, 150 or 300 DPI, rendered on device with PDF.js) | Supported (single-page flattened image) |
 | `.photoeditooo` | Supported (v1.0 to v1.5) | Supported (v1.5) |

@@ -2,6 +2,7 @@ import { Layer } from '../Layer';
 import { clampDimensions, MAX_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { normalizeUrlInput } from './urlInput';
 import { convertHeicToPng, decodeTiff, sniffExtraFormat, type ExtraImageFormat } from './imageFormats';
+import { extractRawPreview } from './rawImport';
 
 /**
  * Loads a remote image without ever forwarding its URL to a third party.
@@ -136,11 +137,33 @@ export class ImageLoader {
       }
     }
 
-    const label = format === 'heic' ? 'HEIC' : 'TIFF';
+    const label = format === 'heic' ? 'HEIC' : format === 'raw' ? 'RAW' : 'TIFF';
     try {
       if (format === 'heic') {
         const { png } = await convertHeicToPng(file);
         return await this.loadFileToLayer(png, layerName);
+      }
+      if (format === 'raw') {
+        const buffer = await file.arrayBuffer();
+        const preview = extractRawPreview(buffer);
+        if (preview) {
+          return await this.loadFileToLayer(preview.blob, layerName);
+        }
+        // Fallback: uncompressed DNG/TIFF RAW container without embedded JPEG preview.
+        const pixels = await decodeTiff(buffer);
+        const imageData = new ImageData(pixels.rgba, pixels.width, pixels.height);
+        const clamped = clampDimensions(pixels.width, pixels.height);
+        if (clamped.width === pixels.width && clamped.height === pixels.height) {
+          const layer = new Layer({ name: layerName, width: pixels.width, height: pixels.height });
+          layer.ctx.putImageData(imageData, 0, 0);
+          return layer;
+        }
+        const bitmap = await createImageBitmap(imageData);
+        try {
+          return this.layerFromSource(bitmap, pixels.width, pixels.height, layerName);
+        } finally {
+          bitmap.close?.();
+        }
       }
       const pixels = await decodeTiff(await file.arrayBuffer());
       const imageData = new ImageData(pixels.rgba, pixels.width, pixels.height);

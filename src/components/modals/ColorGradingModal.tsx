@@ -246,7 +246,7 @@ export const ColorGradingModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget && !previewDocked()) handleCancel();
       }}
-      className="preview-dock fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none"
+      className="preview-dock fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 select-none animate-backdrop-enter"
     >
       <EscapeToCancel onEscape={handleCancel} />
       <div role="dialog" aria-modal="true" aria-label="Color grading" className="bg-pea-panel border border-pea-border w-[94vw] max-w-[480px] max-h-[92vh] flex flex-col shadow-2xl text-pea-text text-xs rounded-xs">

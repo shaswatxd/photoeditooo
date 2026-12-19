@@ -329,11 +329,12 @@ export class SmartSegmentation {
     layer: Layer,
     docWidth: number,
     docHeight: number,
-    blurRadius: number = 8
+    blurRadius: number = 8,
+    providedMask?: Uint8Array | Uint8ClampedArray
   ): boolean {
     if (!layer || layer.locked || layer.lockPixels || layer.type !== 'raster') return false;
-    const res = this.selectSubject(layer, docWidth, docHeight);
-    if (!res) return false;
+    const mask = providedMask ?? this.selectSubject(layer, docWidth, docHeight)?.maskData;
+    if (!mask) return false;
 
     const lw = layer.width;
     const lh = layer.height;
@@ -345,7 +346,6 @@ export class SmartSegmentation {
 
     const orig = origImg.data;
     const bg = bgImg.data;
-    const mask = res.maskData;
 
     for (let y = 0; y < lh; y++) {
       const dy = y + layer.y;
@@ -382,17 +382,17 @@ export class SmartSegmentation {
     docHeight: number,
     colorR = 240,
     colorG = 240,
-    colorB = 240
+    colorB = 240,
+    providedMask?: Uint8Array | Uint8ClampedArray
   ): boolean {
     if (!layer || layer.locked || layer.lockPixels || layer.type !== 'raster') return false;
-    const res = this.selectSubject(layer, docWidth, docHeight);
-    if (!res) return false;
+    const mask = providedMask ?? this.selectSubject(layer, docWidth, docHeight)?.maskData;
+    if (!mask) return false;
 
     const lw = layer.width;
     const lh = layer.height;
     const imgData = layer.ctx.getImageData(0, 0, lw, lh);
     const d = imgData.data;
-    const mask = res.maskData;
 
     for (let y = 0; y < lh; y++) {
       const dy = y + layer.y;
@@ -564,10 +564,11 @@ export class SmartSegmentation {
   public static createMaskFromSubject(
     layer: Layer,
     docWidth: number,
-    docHeight: number
+    docHeight: number,
+    providedMask?: Uint8Array | Uint8ClampedArray
   ): boolean {
-    const res = this.selectSubject(layer, docWidth, docHeight);
-    if (!res) return false;
+    const mask = providedMask ?? this.selectSubject(layer, docWidth, docHeight)?.maskData;
+    if (!mask) return false;
 
     if (!layer.maskCanvas) {
       layer.addMask(false);
@@ -578,7 +579,6 @@ export class SmartSegmentation {
     const lh = layer.height;
     const maskImg = layer.maskCtx.createImageData(lw, lh);
     const md = maskImg.data;
-    const mask = res.maskData;
 
     for (let y = 0; y < lh; y++) {
       const dy = y + layer.y;

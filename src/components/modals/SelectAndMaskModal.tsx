@@ -296,7 +296,7 @@ export const SelectAndMaskModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
+    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 select-none animate-backdrop-enter">
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div role="dialog" aria-modal="true" aria-label="Refine edges" className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[820px] max-w-[95vw] max-h-[92dvh] md:h-[560px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}

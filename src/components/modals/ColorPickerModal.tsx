@@ -344,7 +344,7 @@ export const ColorPickerModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) closeColorPicker();
       }}
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4 select-none"
+      className="fixed inset-0 z-modal bg-black/70 backdrop-blur-xs flex items-center justify-center p-3 select-none animate-backdrop-enter"
     >
       <div role="dialog" aria-modal="true" aria-label="Color picker" className="bg-pea-panel border border-pea-border rounded-xs shadow-2xl w-full max-w-[540px] text-xs text-pea-text animate-fade-in">
         {/* Header */}

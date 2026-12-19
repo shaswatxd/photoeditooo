@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode } from '../../types/editor';
+import { BLEND_MODE_OPTIONS, compositeCustomBlend, isCustomBlendMode } from '../../core/blendModes';
 import { X } from 'lucide-react';
 
 export const FillModal: React.FC = () => {
@@ -49,7 +50,26 @@ export const FillModal: React.FC = () => {
     const alpha = Math.max(0, Math.min(1, opacity / 100));
     const ctx = activeLayer.ctx;
 
-    if (preserveTransparency && blendMode !== 'source-over') {
+    if (isCustomBlendMode(blendMode)) {
+      const fillCanvas = document.createElement('canvas');
+      fillCanvas.width = activeLayer.width;
+      fillCanvas.height = activeLayer.height;
+      const fCtx = fillCanvas.getContext('2d');
+      if (fCtx) {
+        if (selectionMask.hasSelection()) {
+          selectionMask.applyClip(fCtx, activeLayer.x, activeLayer.y);
+        }
+        fCtx.fillStyle = fillColor;
+        fCtx.fillRect(0, 0, activeLayer.width, activeLayer.height);
+        if (preserveTransparency) {
+          fCtx.globalCompositeOperation = 'destination-in';
+          fCtx.drawImage(activeLayer.canvas, 0, 0);
+        }
+        compositeCustomBlend(ctx, fillCanvas, 0, 0, blendMode, alpha);
+      }
+      fillCanvas.width = 0;
+      fillCanvas.height = 0;
+    } else if (preserveTransparency && blendMode !== 'source-over') {
       // Blend the fill against the existing pixels on a scratch canvas, then
       // mask back by the layer's original alpha so both blend mode and alpha hold.
       const scratch = document.createElement('canvas');
@@ -106,7 +126,7 @@ export const FillModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 animate-backdrop-enter"
     >
       <div role="dialog" aria-modal="true" aria-label="Fill" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[360px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
@@ -163,17 +183,11 @@ export const FillModal: React.FC = () => {
                   onChange={(e) => setBlendMode(e.target.value as BlendMode)}
                   className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent cursor-pointer"
                 >
-                  <option value="source-over">Normal</option>
-                  <option value="multiply">Multiply</option>
-                  <option value="screen">Screen</option>
-                  <option value="overlay">Overlay</option>
-                  <option value="darken">Darken</option>
-                  <option value="lighten">Lighten</option>
-                  <option value="color-dodge">Color dodge</option>
-                  <option value="color-burn">Color burn</option>
-                  <option value="hard-light">Hard light</option>
-                  <option value="soft-light">Soft light</option>
-                  <option value="difference">Difference</option>
+                  {BLEND_MODE_OPTIONS.map((b) => (
+                    <option key={b.value} value={b.value}>
+                      {b.label}
+                    </option>
+                  ))}
                 </select>
               </div>
 

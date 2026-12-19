@@ -394,7 +394,7 @@ export const ExportModal: React.FC = () => {
       onClick={(e) => {
         if (e.target === e.currentTarget) openModal(null);
       }}
-      className="fixed inset-0 z-200 flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 select-none"
+      className="fixed inset-0 z-modal flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
     >
       <div role="dialog" aria-modal="true" aria-label="Export" className="bg-pea-panel border border-pea-border w-[96vw] max-w-[900px] h-[85vh] max-h-[720px] shadow-2xl flex flex-col rounded-sm overflow-hidden text-xs text-pea-text">
         {/* Header */}

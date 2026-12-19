@@ -594,7 +594,7 @@ export const LiquifyModal: React.FC = () => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs select-none">
+    <div className="fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 select-none animate-backdrop-enter">
       <EscapeToCancel onEscape={() => openModal(null)} />
       <div role="dialog" aria-modal="true" aria-label="Liquify and warp" className="bg-pea-panel border border-pea-border shadow-2xl rounded-sm w-[900px] max-w-[96vw] max-h-[92dvh] md:h-[600px] flex flex-col text-pea-text overflow-hidden">
         {/* Header */}
@@ -653,9 +653,9 @@ export const LiquifyModal: React.FC = () => {
 
           {/* Right Toolbar & Properties */}
           <div className="w-full md:w-72 flex flex-col flex-1 md:flex-none min-h-0 bg-pea-panel border-l border-pea-border">
-            <div className="flex-1 overflow-y-auto p-3 space-y-3.5">
+            <div className="flex-1 overflow-y-auto p-3 space-y-2.5">
               {/* Tool Selection */}
-              <div className="space-y-1.5">
+              <div className="space-y-1">
                 <div className="text-ui-xs font-bold text-pea-bright">
                   Warp tools
                 </div>
@@ -665,9 +665,10 @@ export const LiquifyModal: React.FC = () => {
                     return (
                       <button
                         key={t.id}
+                        type="button"
                         title={toolTitle(t.id, t.label)}
                         onClick={() => setSelectedTool(t.id)}
-                        className={`px-2 py-1.5 text-xs text-left rounded-xs transition-colors truncate border flex items-center space-x-1.5 ${
+                        className={`px-2 py-1 text-xs text-left rounded-xs transition-colors truncate border flex items-center space-x-1.5 cursor-pointer ${
                           isSel
                             ? 'bg-pea-accent/20 border-pea-accent text-pea-bright font-medium'
                             : 'bg-pea-darker border-pea-border/50 hover:bg-pea-hover text-pea-text'
@@ -682,7 +683,7 @@ export const LiquifyModal: React.FC = () => {
               </div>
 
               {/* Brush Options */}
-              <div className="space-y-2.5 pt-2 border-t border-pea-border/50">
+              <div className="space-y-1.5 pt-2 border-t border-pea-border/50">
                 <div className="text-ui-xs font-bold text-pea-bright">
                   Brush parameters
                 </div>
@@ -774,15 +775,17 @@ export const LiquifyModal: React.FC = () => {
               {/* Action Buttons */}
               <div className="pt-2 border-t border-pea-border/50 space-y-1.5">
                 <button
+                  type="button"
                   onClick={handleReconstructAll}
-                  className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1"
+                  className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1 cursor-pointer"
                 >
                   <RotateCcw size={11} />
                   <span>Reconstruct all (reset)</span>
                 </button>
                 <button
+                  type="button"
                   onClick={handleClearFreeze}
-                  className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1"
+                  className="w-full py-1 text-xs bg-pea-darker border border-pea-border hover:bg-pea-hover text-pea-text rounded-xs flex items-center justify-center space-x-1 cursor-pointer"
                 >
                   <Shield size={11} className="text-red-400" />
                   <span>Clear freeze mask</span>
@@ -791,14 +794,16 @@ export const LiquifyModal: React.FC = () => {
             </div>
 
             {/* Modal Footer */}
-            <div className="p-3 bg-pea-darker border-t border-pea-border flex items-center justify-end space-x-2">
+            <div className="p-2.5 bg-pea-darker border-t border-pea-border flex items-center justify-end space-x-2 shrink-0">
               <button
+                type="button"
                 onClick={() => openModal(null)}
                 className="dlg-btn"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={handleApply}
                 disabled={isApplying}
                 className="dlg-btn dlg-btn-primary"

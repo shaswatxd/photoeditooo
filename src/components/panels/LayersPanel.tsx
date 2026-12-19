@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode, LayerColorLabel } from '../../types/editor';
+import { BLEND_MODE_OPTIONS } from '../../core/blendModes';
 import { Layer } from '../../core/Layer';
 import { sanitizeFilename } from '../../utils/canvasHelper';
 import { cropCanvas, opaqueBounds, renderLayerAlone } from '../../core/io/exportRender';
@@ -40,35 +41,7 @@ const COLOR_LABEL_BORDER: Record<LayerColorLabel, string> = {
   gray: 'border-l-4 border-l-gray-500',
 };
 
-const BLEND_MODES: { label: string; value: BlendMode }[] = [
-  { label: 'Normal', value: 'source-over' },
-  { label: 'Dissolve', value: 'dissolve' },
-  { label: 'Darken', value: 'darken' },
-  { label: 'Multiply', value: 'multiply' },
-  { label: 'Color burn', value: 'color-burn' },
-  { label: 'Linear burn', value: 'linear-burn' },
-  { label: 'Darker color', value: 'darker-color' },
-  { label: 'Lighten', value: 'lighten' },
-  { label: 'Screen', value: 'screen' },
-  { label: 'Color dodge', value: 'color-dodge' },
-  { label: 'Linear dodge (Add)', value: 'linear-dodge' },
-  { label: 'Lighter color', value: 'lighter-color' },
-  { label: 'Overlay', value: 'overlay' },
-  { label: 'Soft light', value: 'soft-light' },
-  { label: 'Hard light', value: 'hard-light' },
-  { label: 'Vivid light', value: 'vivid-light' },
-  { label: 'Linear light', value: 'linear-light' },
-  { label: 'Pin light', value: 'pin-light' },
-  { label: 'Hard mix', value: 'hard-mix' },
-  { label: 'Difference', value: 'difference' },
-  { label: 'Exclusion', value: 'exclusion' },
-  { label: 'Subtract', value: 'subtract' },
-  { label: 'Divide', value: 'divide' },
-  { label: 'Hue', value: 'hue' },
-  { label: 'Saturation', value: 'saturation' },
-  { label: 'Color', value: 'color' },
-  { label: 'Luminosity', value: 'luminosity' },
-];
+const BLEND_MODES = BLEND_MODE_OPTIONS;
 
 // Live mini-canvas thumbnail of the actual layer raster buffer
 const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
