@@ -46,10 +46,41 @@ function toShadow(
   };
 }
 
+const PSD_BLEND_MODE_MAP: Record<string, AgBlendMode> = {
+  'source-over': 'normal',
+  'color-dodge': 'color dodge',
+  'color-burn': 'color burn',
+  'linear-burn': 'linear burn',
+  'linear-dodge': 'linear dodge',
+  'darker-color': 'darker color',
+  'lighter-color': 'lighter color',
+  'hard-light': 'hard light',
+  'soft-light': 'soft light',
+  'vivid-light': 'vivid light',
+  'linear-light': 'linear light',
+  'pin-light': 'pin light',
+  'hard-mix': 'hard mix',
+};
+
+function toPsdBlendMode(mode: string | undefined): AgBlendMode {
+  if (!mode) return 'normal';
+  return PSD_BLEND_MODE_MAP[mode] ?? (mode as AgBlendMode);
+}
+
 export function toPsdEffects(styles: LayerStyles | undefined): LayerEffectsInfo | undefined {
   if (!styles) return undefined;
   const effects: LayerEffectsInfo = {};
-  const { dropShadow, innerShadow, outerGlow, stroke, colorOverlay, gradientOverlay } = styles;
+  const {
+    dropShadow,
+    innerShadow,
+    outerGlow,
+    innerGlow,
+    satin,
+    bevelEmboss,
+    stroke,
+    colorOverlay,
+    gradientOverlay,
+  } = styles;
 
   if (dropShadow?.enabled) effects.dropShadow = [toShadow(dropShadow, 'normal')];
   if (innerShadow?.enabled) effects.innerShadow = [toShadow(innerShadow, 'normal')];
@@ -60,6 +91,45 @@ export function toPsdEffects(styles: LayerStyles | undefined): LayerEffectsInfo 
       opacity: unit(outerGlow.opacity, 0.8),
       size: px(outerGlow.blur ?? 12),
       blendMode: 'normal',
+    };
+  }
+  if (innerGlow?.enabled) {
+    effects.innerGlow = {
+      ...LISTED,
+      color: toRgb(innerGlow.color, '#ffff99'),
+      opacity: unit(innerGlow.opacity, 0.75),
+      size: px(innerGlow.blur ?? 10),
+      blendMode: 'screen',
+      source: 'edge',
+    };
+  }
+  if (satin?.enabled) {
+    effects.satin = {
+      ...LISTED,
+      color: toRgb(satin.color, '#000000'),
+      opacity: unit(satin.opacity, 0.45),
+      size: px(satin.blur ?? 12),
+      distance: px(satin.distance ?? 10),
+      angle: satin.angle ?? 19,
+      blendMode: 'multiply',
+    };
+  }
+  if (bevelEmboss?.enabled) {
+    effects.bevel = {
+      ...LISTED,
+      style: 'inner bevel',
+      technique: 'smooth',
+      strength: Math.max(0.01, Math.min(10, (bevelEmboss.depth ?? 100) / 100)),
+      direction: 'up',
+      size: px(bevelEmboss.size ?? 5),
+      angle: bevelEmboss.angle ?? 120,
+      useGlobalLight: false,
+      highlightColor: toRgb(bevelEmboss.highlightColor, '#ffffff'),
+      highlightOpacity: unit(bevelEmboss.highlightOpacity, 0.75),
+      highlightBlendMode: 'screen',
+      shadowColor: toRgb(bevelEmboss.shadowColor, '#000000'),
+      shadowOpacity: unit(bevelEmboss.shadowOpacity, 0.6),
+      shadowBlendMode: 'multiply',
     };
   }
   if (stroke?.enabled && stroke.size > 0) {
@@ -81,7 +151,7 @@ export function toPsdEffects(styles: LayerStyles | undefined): LayerEffectsInfo 
         ...LISTED,
         color: toRgb(colorOverlay.color, '#ff0000'),
         opacity: unit(colorOverlay.opacity, 1),
-        blendMode: (colorOverlay.blendMode === 'source-over' ? 'normal' : colorOverlay.blendMode ?? 'normal') as AgBlendMode,
+        blendMode: toPsdBlendMode(colorOverlay.blendMode),
       },
     ];
   }

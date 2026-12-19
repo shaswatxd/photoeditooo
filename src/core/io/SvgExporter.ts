@@ -122,7 +122,13 @@ export class SvgExporter {
       const attrs: string[] = [];
       if (layer.opacity < 1) attrs.push(`opacity="${num(layer.opacity)}"`);
       const blend = BLEND_MODE_CSS[layer.blendMode];
-      if (blend && blend !== 'normal') attrs.push(`style="mix-blend-mode:${blend}"`);
+      if (blend && blend !== 'normal') {
+        attrs.push(`style="mix-blend-mode:${blend}"`);
+      } else if (!blend && layer.blendMode !== 'source-over') {
+        warnings.push(
+          `Blend mode "${layer.blendMode}" on "${layer.name}" has no SVG equivalent and was exported as normal.`
+        );
+      }
       return attrs.join(' ');
     };
 

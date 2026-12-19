@@ -48,9 +48,9 @@ const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
 ];
 
 const FEATURES = [
-  'Layers with 16 blend modes',
+  'Layers with 27 blend modes',
   'Select several layers, groups and clipping masks',
-  'Layer styles and adjustment layers you can edit later',
+  '9 layer styles and adjustment layers you can edit later',
   'Opens and saves PSD files with groups and masks',
   '23 filters and 12 ready-made looks',
   'Autosave, so you can recover your work after a crash',

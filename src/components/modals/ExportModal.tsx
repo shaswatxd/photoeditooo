@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
 import { createCanvas, sanitizeFilename } from '../../utils/canvasHelper';
 import { TiffEncoder } from '../../core/io/TiffEncoder';
+import { BmpEncoder } from '../../core/io/BmpEncoder';
 import { PdfExporter } from '../../core/io/PdfExporter';
 import { SvgExporter } from '../../core/io/SvgExporter';
 import { downloadBytes } from '../../core/io/download';
@@ -18,13 +19,14 @@ import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
 
-export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'tiff' | 'pdf' | 'svg';
+export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'avif' | 'bmp' | 'tiff' | 'pdf' | 'svg';
 export type ExportScope = 'entire-document' | 'active-layer' | 'selection-area';
 
-const MIME: Record<'png' | 'jpeg' | 'webp', string> = {
+const MIME: Record<'png' | 'jpeg' | 'webp' | 'avif', string> = {
   png: 'image/png',
   jpeg: 'image/jpeg',
   webp: 'image/webp',
+  avif: 'image/avif',
 };
 
 /** `source` drawn on a solid matte, for formats or settings without transparency. */
@@ -81,6 +83,7 @@ export const ExportModal: React.FC = () => {
   const [dpi, setDpi] = useState<number>(300);
   const [filename, setFilename] = useState<string>('');
   const [estimatedSize, setEstimatedSize] = useState<number | null>(null);
+  const [avifUnsupported, setAvifUnsupported] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -189,7 +192,7 @@ export const ExportModal: React.FC = () => {
     [flatten, matte]
   );
 
-  const saveRaster = async (canvas: HTMLCanvasElement, fmt: 'png' | 'jpeg' | 'webp', q: number, name: string) => {
+  const saveRaster = async (canvas: HTMLCanvasElement, fmt: 'png' | 'jpeg' | 'webp' | 'avif', q: number, name: string) => {
     const blob = await encodeCanvas(canvas, MIME[fmt], q);
     let bytes: Uint8Array = new Uint8Array(await blob.arrayBuffer());
     if (fmt === 'png') bytes = withPngDpi(bytes, dpi);
@@ -225,9 +228,14 @@ export const ExportModal: React.FC = () => {
     // Calculate approximate file size
     const timer = setTimeout(async () => {
       try {
+        setAvifUnsupported(false);
         if (format === 'svg') {
           const { svg } = SvgExporter.exportToSvg(layers, doc.width, doc.height, { width, height });
           setEstimatedSize(new TextEncoder().encode(svg).length);
+        } else if (format === 'bmp') {
+          const bytesPerPix = useMatte ? 3 : 4;
+          const rowStride = (width * bytesPerPix + 3) & ~3;
+          setEstimatedSize(54 + rowStride * height);
         } else if (format === 'tiff') {
           // Uncompressed RGBA / RGB estimate
           const bytesPerPix = useMatte ? 3 : 4;
@@ -238,11 +246,15 @@ export const ExportModal: React.FC = () => {
         } else if (typeof source.toBlob === 'function') {
           source.toBlob(
             (b) => {
-              if (b) {
-                // Scale estimated size based on width/height scale factor vs the 1x source
-                const scaleArea = (width * height) / Math.max(1, source.width * source.height);
-                setEstimatedSize(Math.round(b.size * Math.sqrt(scaleArea)));
+              if (!b) return;
+              if (format === 'avif' && b.type && b.type !== MIME.avif) {
+                setAvifUnsupported(true);
+                setEstimatedSize(null);
+                return;
               }
+              // Scale estimated size based on width/height scale factor vs the 1x source
+              const scaleArea = (width * height) / Math.max(1, source.width * source.height);
+              setEstimatedSize(Math.round(b.size * Math.sqrt(scaleArea)));
             },
             MIME[format],
             quality / 100
@@ -290,7 +302,13 @@ export const ExportModal: React.FC = () => {
           const q = Math.max(0.01, Math.min(1.0, quality / 100));
           await reportAndYield(74, `Encoding ${format.toUpperCase()}…`);
 
-          if (format === 'tiff') {
+          if (format === 'bmp') {
+            const bytes = BmpEncoder.encodeCanvas(targetCanvas, {
+              dpi,
+              alpha: !useMatte,
+            });
+            downloadBytes(bytes, `${safeBase}.bmp`, 'image/bmp');
+          } else if (format === 'tiff') {
             const bytes = TiffEncoder.encodeCanvas(targetCanvas, {
               dpi,
               alpha: !useMatte,
@@ -323,7 +341,7 @@ export const ExportModal: React.FC = () => {
   };
 
   const handleBatchRetinaExport = async () => {
-    if (isExporting || (format !== 'png' && format !== 'jpeg' && format !== 'webp')) return;
+    if (isExporting || (format !== 'png' && format !== 'jpeg' && format !== 'webp' && format !== 'avif')) return;
     const rasterFormat = format;
     setIsExporting(true);
     try {
@@ -420,8 +438,8 @@ export const ExportModal: React.FC = () => {
               <label className="text-ui-xs font-semibold text-pea-bright block mb-1.5">
                 Format
               </label>
-              <div className="grid grid-cols-3 gap-1 bg-pea-darker p-1 rounded-lg border border-pea-border">
-                {(['png', 'jpeg', 'webp', 'tiff', 'pdf', 'svg'] as ExportFormatType[]).map((fmt) => (
+              <div className="grid grid-cols-4 gap-1 bg-pea-darker p-1 rounded-lg border border-pea-border">
+                {(['png', 'jpeg', 'webp', 'avif', 'bmp', 'tiff', 'pdf', 'svg'] as ExportFormatType[]).map((fmt) => (
                   <button
                     key={fmt}
                     type="button"
@@ -439,10 +457,15 @@ export const ExportModal: React.FC = () => {
                   </button>
                 ))}
               </div>
+              {format === 'avif' && avifUnsupported && (
+                <p className="mt-1.5 text-ui-xs text-amber-400" role="status">
+                  This browser cannot encode AVIF files. Try WebP, PNG, or JPEG.
+                </p>
+              )}
             </div>
 
             {/* Quality Slider (for lossy formats) */}
-            {['jpeg', 'webp', 'pdf'].includes(format) && (
+            {['jpeg', 'webp', 'avif', 'pdf'].includes(format) && (
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-ui-xs font-medium text-pea-bright">Quality</label>
@@ -621,7 +644,7 @@ export const ExportModal: React.FC = () => {
             )}
 
             {/* Resolution DPI (Print) */}
-            {['tiff', 'pdf', 'png'].includes(format) && (
+            {['tiff', 'pdf', 'png', 'bmp'].includes(format) && (
               <div>
                 <label className="text-ui-xs font-medium text-pea-bright block mb-1">
                   Resolution (DPI)
@@ -664,41 +687,41 @@ export const ExportModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="px-4 py-3 bg-pea-darker border-t border-pea-border flex items-center justify-between">
-          <div className="flex items-center space-x-2 text-ui-xs">
+        <div className="px-4 py-3 bg-pea-darker border-t border-pea-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex items-center space-x-2 text-ui-xs whitespace-nowrap">
             <span className="text-pea-text/60">Estimated:</span>
             <span className="font-mono text-pea-bright font-semibold">
               {formatFileSize(estimatedSize)}
             </span>
           </div>
 
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center justify-end gap-2 flex-wrap sm:flex-nowrap">
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="dlg-btn"
+              className="dlg-btn whitespace-nowrap"
             >
               Cancel
             </button>
-            {['png', 'jpeg', 'webp'].includes(format) && (
+            {['png', 'jpeg', 'webp', 'avif'].includes(format) && (
               <button
                 type="button"
                 onClick={handleBatchRetinaExport}
-                disabled={isExporting}
+                disabled={isExporting || (format === 'avif' && avifUnsupported)}
                 title="Batch export both @1x and @2x Retina versions"
-                className="flex items-center space-x-1 px-3 py-1.5 rounded bg-pea-panel hover:bg-pea-hover border border-pea-accent/50 text-pea-bright text-xs cursor-pointer transition-colors disabled:opacity-50"
+                className="flex items-center space-x-1 px-2.5 sm:px-3 py-1.5 rounded bg-pea-panel hover:bg-pea-hover border border-pea-accent/50 text-pea-bright text-xs cursor-pointer transition-colors disabled:opacity-50 whitespace-nowrap"
               >
-                <Download size={12} className="text-pea-accent" />
-                <span>Export 1x and 2x</span>
+                <Download size={12} className="text-pea-accent shrink-0" />
+                <span>Export 1x &amp; 2x</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleExport}
-              disabled={isExporting}
-              className="dlg-btn dlg-btn-primary"
+              disabled={isExporting || (format === 'avif' && avifUnsupported)}
+              className="dlg-btn dlg-btn-primary whitespace-nowrap"
             >
-              <Download size={13} />
+              <Download size={13} className="shrink-0" />
               <span>{isExporting ? 'Exporting…' : 'Export'}</span>
             </button>
           </div>

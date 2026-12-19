@@ -78,12 +78,29 @@ export function canvasToPsdBlendMode(mode: BlendMode): AgBlendMode {
       return 'color dodge';
     case 'color-burn':
       return 'color burn';
+    case 'linear-burn':
+      return 'linear burn';
+    case 'linear-dodge':
+      return 'linear dodge';
+    case 'darker-color':
+      return 'darker color';
+    case 'lighter-color':
+      return 'lighter color';
     case 'hard-light':
       return 'hard light';
     case 'soft-light':
       return 'soft light';
+    case 'vivid-light':
+      return 'vivid light';
+    case 'linear-light':
+      return 'linear light';
+    case 'pin-light':
+      return 'pin light';
+    case 'hard-mix':
+      return 'hard mix';
     case 'source-over':
       return 'normal';
+    case 'dissolve':
     case 'multiply':
     case 'screen':
     case 'overlay':
@@ -91,6 +108,8 @@ export function canvasToPsdBlendMode(mode: BlendMode): AgBlendMode {
     case 'lighten':
     case 'difference':
     case 'exclusion':
+    case 'subtract':
+    case 'divide':
     case 'hue':
     case 'saturation':
     case 'color':
@@ -114,10 +133,27 @@ export function psdToCanvasBlendMode(mode?: string): BlendMode {
       return 'color-dodge';
     case 'color burn':
       return 'color-burn';
+    case 'linear burn':
+      return 'linear-burn';
+    case 'linear dodge':
+      return 'linear-dodge';
+    case 'darker color':
+      return 'darker-color';
+    case 'lighter color':
+      return 'lighter-color';
     case 'hard light':
       return 'hard-light';
     case 'soft light':
       return 'soft-light';
+    case 'vivid light':
+      return 'vivid-light';
+    case 'linear light':
+      return 'linear-light';
+    case 'pin light':
+      return 'pin-light';
+    case 'hard mix':
+      return 'hard-mix';
+    case 'dissolve':
     case 'multiply':
     case 'screen':
     case 'overlay':
@@ -125,6 +161,8 @@ export function psdToCanvasBlendMode(mode?: string): BlendMode {
     case 'lighten':
     case 'difference':
     case 'exclusion':
+    case 'subtract':
+    case 'divide':
     case 'hue':
     case 'saturation':
     case 'color':

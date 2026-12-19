@@ -7,13 +7,15 @@ import { HistoryPanel } from './HistoryPanel';
 import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { HistogramPanel } from './HistogramPanel';
+import { ActionsPanel } from './ActionsPanel';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { Layers, X, Eye, Spline, ChevronUp, ChevronDown } from 'lucide-react';
 
-type SecondaryTab = 'history' | 'color' | 'properties' | 'histogram';
+type SecondaryTab = 'history' | 'color' | 'properties' | 'histogram' | 'actions';
 
 const SECONDARY_TABS: [SecondaryTab, string][] = [
   ['history', 'History'],
+  ['actions', 'Actions'],
   ['color', 'Color'],
   ['properties', 'Info'],
   ['histogram', 'Histogram'],
@@ -134,7 +136,8 @@ export const RightSidebar: React.FC = () => {
         className={`flex flex-col min-h-0 border-b border-pea-border shrink-0 ${secondaryCollapsed ? '' : 'h-56'}`}
       >
         {/* Tabs header */}
-        <div role="tablist" aria-label="Info panels" className="flex min-w-0 overflow-hidden bg-pea-darker border-b border-pea-border text-ui-sm">
+        <div role="tablist" aria-label="Info panels" className="flex min-w-0 bg-pea-darker border-b border-pea-border text-ui-sm">
+          <div className="flex flex-1 min-w-0 overflow-x-auto no-scrollbar">
           {SECONDARY_TABS.map(([id, label]) => (
             <PanelTab
               key={id}
@@ -145,6 +148,7 @@ export const RightSidebar: React.FC = () => {
               {label}
             </PanelTab>
           ))}
+          </div>
           <button
             type="button"
             onClick={() => setSecondaryCollapsed(!secondaryCollapsed)}
@@ -167,6 +171,8 @@ export const RightSidebar: React.FC = () => {
         >
           {secondaryTab === 'history' ? (
             <HistoryPanel />
+          ) : secondaryTab === 'actions' ? (
+            <ActionsPanel />
           ) : secondaryTab === 'color' ? (
             <ColorPanel />
           ) : secondaryTab === 'properties' ? (

@@ -12,12 +12,12 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 
 | Area | Supported | Not supported |
 | :--- | :--- | :--- |
-| Layers and compositing | Raster, text, vector shape, adjustment, and nested group layers; 16 blend modes; opacity and fill opacity; layer masks, clipping masks, and group compositing; 6 layer styles | Vector masks, smart objects, WebGL/WebGPU compositing |
+| Layers and compositing | Raster, text, vector shape, smart object (lossless transforms), adjustment, and nested group layers; 27 blend modes; opacity and fill opacity; layer masks, clipping masks, Alpha channels, and group compositing; 9 layer styles | Vector masks, WebGL/WebGPU compositing |
 | Selection | Marquee, polygon lasso, magic wand, quick selection, color range, on-device Select Subject and Remove Background, Select and Mask, saved selections, quick mask | Cloud generative fill |
-| Painting and retouching | Brush (pressure dynamics and spacing), eraser, clone stamp, spot healing, patch, remove object (on-device texture fill, with an optional AI fill on devices with at least 4 GB memory), dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Custom brush preset import (.abr), puppet warp |
-| Filters and color | Web Worker filter gallery (12 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Non-destructive RAW (.cr2/.nef/.dng) decoding |
+| Painting and retouching | Brush (pressure dynamics, spacing, .ABR brush import), eraser, clone stamp, spot healing, patch, remove object (on-device texture fill, with an optional AI fill on devices with at least 4 GB memory), dodge/burn/sponge, blur/sharpen/smudge, paint bucket, gradient, liquify, red-eye removal | Puppet warp |
+| Filters and color | Web Worker filter gallery (23 filters), non-destructive smart filters, 14 adjustment layer types, levels, curves, color balance, selective color, gradient map, histogram panel | Non-destructive RAW (.cr2/.nef/.dng) decoding |
 | Typography and vector | Editable text layers, curved/warped text, Google Fonts loader, custom font upload, editable rectangle and ellipse shape layers, pen paths, boolean path operations | Editable line and custom shapes |
-| Workspace | Multi-document tabs, copy-on-write undo history, rulers, guides, snapping, command palette, IndexedDB autosave and crash recovery, responsive mobile layout | Custom dockable panel layouts |
+| Workspace | Multi-document tabs, copy-on-write undo history, actions/macros recorder (with built-in presets and JSON import/export), rulers, guides, snapping, command palette, IndexedDB autosave and crash recovery, responsive mobile layout | Custom dockable panel layouts |
 
 ## Supported file formats
 
@@ -26,6 +26,8 @@ Additional screenshots: [Welcome screen](docs/screenshots/welcome.png) · [Setti
 | PNG | Supported | Supported (with alpha) |
 | JPEG | Supported | Supported (quality, matte) |
 | WebP | Supported | Supported (quality) |
+| AVIF | Supported (browser dependent) | Supported (browser dependent, quality) |
+| BMP | Supported (browser dependent) | Supported (24-bit BGR / 32-bit BGRA, DPI header) |
 | PSD | Supported (layers, groups, masks, clipping, editable text, adjustment layers) | Supported (layers, groups, masks, clipping, editable text, layer effects, adjustment layers) |
 | SVG | Supported (rasterized on import) | Supported (vector shapes and text, embedded raster layers) |
 | HEIC / HEIF | Supported (first image, decoded on device) | Not supported |

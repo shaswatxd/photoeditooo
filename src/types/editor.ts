@@ -38,17 +38,28 @@ export type SelectionMode = 'new' | 'add' | 'subtract' | 'intersect';
 
 export type BlendMode =
   | 'source-over'
-  | 'multiply'
-  | 'screen'
-  | 'overlay'
+  | 'dissolve'
   | 'darken'
-  | 'lighten'
-  | 'color-dodge'
+  | 'multiply'
   | 'color-burn'
-  | 'hard-light'
+  | 'linear-burn'
+  | 'darker-color'
+  | 'lighten'
+  | 'screen'
+  | 'color-dodge'
+  | 'linear-dodge'
+  | 'lighter-color'
+  | 'overlay'
   | 'soft-light'
+  | 'hard-light'
+  | 'vivid-light'
+  | 'linear-light'
+  | 'pin-light'
+  | 'hard-mix'
   | 'difference'
   | 'exclusion'
+  | 'subtract'
+  | 'divide'
   | 'hue'
   | 'saturation'
   | 'color'
@@ -121,6 +132,33 @@ export interface OuterGlowStyle {
   opacity: number;
 }
 
+export interface InnerGlowStyle {
+  enabled: boolean;
+  color: string;
+  blur: number;
+  opacity: number;
+}
+
+export interface SatinStyle {
+  enabled: boolean;
+  color: string;
+  blur: number;
+  distance: number;
+  angle: number;
+  opacity: number;
+}
+
+export interface BevelEmbossStyle {
+  enabled: boolean;
+  size: number;
+  depth: number;
+  angle: number;
+  highlightColor: string;
+  highlightOpacity: number;
+  shadowColor: string;
+  shadowOpacity: number;
+}
+
 export interface ColorOverlayStyle {
   enabled: boolean;
   color: string;
@@ -154,6 +192,9 @@ export interface LayerStyles {
   stroke?: StrokeStyle;
   innerShadow?: InnerShadowStyle;
   outerGlow?: OuterGlowStyle;
+  innerGlow?: InnerGlowStyle;
+  satin?: SatinStyle;
+  bevelEmboss?: BevelEmbossStyle;
   colorOverlay?: ColorOverlayStyle;
   gradientOverlay?: GradientOverlayStyle;
 }

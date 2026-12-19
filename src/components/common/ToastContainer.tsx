@@ -52,7 +52,7 @@ export const ToastContainer: React.FC = () => {
     <div
       role="status"
       aria-live="polite"
-      className="fixed bottom-24 right-3 md:bottom-8 md:right-6 z-toast flex flex-col space-y-2 pointer-events-none select-none"
+      className="fixed bottom-24 left-3 right-3 sm:left-auto sm:right-3 md:bottom-8 md:right-[17rem] z-toast flex flex-col items-stretch sm:items-end space-y-2 pointer-events-none select-none"
     >
       {toasts.map((toast) => {
         const isSuccess = toast.type === 'success';

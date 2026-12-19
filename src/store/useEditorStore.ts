@@ -24,6 +24,7 @@ import { createViewUiSlice } from './slices/viewUiSlice';
 import type { EditorStore, SavedSelection } from './editorStoreTypes';
 import { createAiSlice } from './slices/aiSlice';
 import { createTransformSlice } from './slices/transformSlice';
+import { emitRecordedAction } from './actionRecorder';
 
 export type { EditorStore, HistoryPushOptions, ObjectRemoval, SampleDocument, SavedSelection } from './editorStoreTypes';
 
@@ -1185,6 +1186,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         isDirty: true,
       });
 
+      emitRecordedAction({ type: 'add-layer', name: typeof nameOrLayer === 'string' ? nameOrLayer : undefined, label: `New layer: ${layer.name}` });
       return layer;
     },
 
@@ -1211,6 +1213,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: history.getEntries(),
         isDirty: true,
       });
+      emitRecordedAction({ type: 'duplicate-layer', label: `Duplicate ${target.name}` });
     },
 
     duplicateSelectedLayers: () => {
@@ -1423,6 +1426,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
           historyEntries: history.getEntries(),
           isDirty: true,
         });
+        emitRecordedAction({ type: 'set-opacity', opacity: layer.opacity, label: `Set opacity: ${Math.round(layer.opacity * 100)}%` });
       }
     },
 
@@ -1468,6 +1472,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
           historyEntries: history.getEntries(),
           isDirty: true,
         });
+        emitRecordedAction({ type: 'set-blend-mode', blendMode, label: `Set blend mode: ${blendMode}` });
       }
     },
 
@@ -1541,6 +1546,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Flip ${direction === 'horizontal' ? 'horizontal' : 'vertical'} (${layer.name})`);
+      emitRecordedAction({ type: 'flip-layer', direction, label: `Flip ${direction}` });
     },
 
     rotateLayer90: (clockwise = true, id) => {
@@ -1554,6 +1560,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
 
       set({ layers: [...state.layers], isDirty: true });
       get().pushHistory(`Rotate 90° ${clockwise ? 'clockwise' : 'counterclockwise'} (${layer.name})`);
+      emitRecordedAction({ type: 'rotate-layer-90', clockwise, label: `Rotate 90° ${clockwise ? 'CW' : 'CCW'}` });
     },
 
     alignLayer: (type) => {
@@ -1677,6 +1684,13 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
 
       set({ layers: [...state.layers], isDirty: true });
       state.pushHistory(`Smart filter (${entry.name})`);
+      emitRecordedAction({
+        type: 'add-smart-filter',
+        filter: filter as import('../core/workers/filterJob').FilterId,
+        params,
+        name: entry.name,
+        label: `Smart filter: ${entry.name}`,
+      });
       return true;
     },
 
@@ -1762,6 +1776,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: history.getEntries(),
         isDirty: true,
       });
+      emitRecordedAction({ type: 'add-layer-mask', fillWhite, label: fillWhite ? 'Add white mask' : 'Add black mask' });
     },
 
     removeLayerMask: (layerId) => {
@@ -1952,6 +1967,12 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: history.getEntries(),
         isDirty: true,
       });
+      emitRecordedAction({
+        type: 'add-adjustment-layer',
+        adjustmentType: type,
+        params,
+        label: `Adjustment: ${label}`,
+      });
       return adjLayer;
     },
 
@@ -2052,6 +2073,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: history.getEntries(),
         isDirty: true,
       });
+      emitRecordedAction({ type: 'merge-visible', label: 'Merge visible layers' });
     },
 
     mergeSelectedLayers: () => {
@@ -2135,6 +2157,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: history.getEntries(),
         isDirty: true,
       });
+      emitRecordedAction({ type: 'flatten-image', label: 'Flatten image' });
     },
 
     copyLayerStyles: (id?: string) => {
@@ -2374,6 +2397,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         historyEntries: history.getEntries(),
         isDirty: true,
       });
+      emitRecordedAction({ type: 'fill-selection', color: fillColor, label: `Fill selection (${fillColor})` });
     },
 
     strokeSelection: (color?: string, strokeWidth: number = 2) => {
@@ -2664,6 +2688,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       });
 
       state.pushHistory(`Trim canvas: ${nw}×${nh}`, { guidesBefore });
+      emitRecordedAction({ type: 'trim-document', basedOn, label: `Trim canvas (${basedOn})` });
       state.fitToScreen();
       return 'trimmed';
     },
@@ -2947,6 +2972,37 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       });
     },
 
+    convertToSmartObject: (layerId?: string) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === id);
+      if (!layer || layer.type === 'group' || layer.type === 'adjustment' || layer.type === 'smart-object') return;
+
+      layer.convertToSmartObject();
+      history.pushState(`Convert to Smart Object (${layer.name})`, state.layers, layer.id);
+
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
+    resetSmartObjectSize: (layerId?: string) => {
+      const state = get();
+      const id = layerId || state.activeLayerId;
+      const layer = state.layers.find((l) => l.id === id);
+      if (!layer || !layer.resetSmartObjectSize()) return;
+
+      history.pushState(`Reset Smart Object size (${layer.name})`, state.layers, layer.id);
+
+      set({
+        layers: [...state.layers],
+        historyEntries: history.getEntries(),
+        isDirty: true,
+      });
+    },
+
     setZoom: (zoom) => {
       const z = Math.max(0.01, Math.min(25, zoom));
       set((state) => ({
@@ -3060,6 +3116,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       state.selectionMask.clear();
       set({ selectionMask: state.selectionMask });
       get().pushHistory('Deselect');
+      emitRecordedAction({ type: 'deselect', label: 'Deselect' });
     },
 
     commitSelection: (label) => {

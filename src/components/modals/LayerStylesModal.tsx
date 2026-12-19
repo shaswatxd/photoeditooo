@@ -8,7 +8,17 @@ export const LayerStylesModal: React.FC = () => {
   const { modalOpen, openModal, layers, activeLayerId, setLayerStyles } = useEditorStore();
   const activeLayer = layers.find((l) => l.id === activeLayerId);
 
-  const [activeTab, setActiveTab] = useState<'dropShadow' | 'innerShadow' | 'outerGlow' | 'stroke' | 'colorOverlay' | 'gradientOverlay'>('dropShadow');
+  const [activeTab, setActiveTab] = useState<
+    | 'dropShadow'
+    | 'innerShadow'
+    | 'outerGlow'
+    | 'innerGlow'
+    | 'satin'
+    | 'bevelEmboss'
+    | 'stroke'
+    | 'colorOverlay'
+    | 'gradientOverlay'
+  >('dropShadow');
 
   // Drop Shadow options
   const [dsEnabled, setDsEnabled] = useState(false);
@@ -37,6 +47,30 @@ export const LayerStylesModal: React.FC = () => {
   const [ogColor, setOgColor] = useState('#ffff00');
   const [ogBlur, setOgBlur] = useState(12);
   const [ogOpacity, setOgOpacity] = useState(0.8);
+
+  // Inner Glow options
+  const [igEnabled, setIgEnabled] = useState(false);
+  const [igColor, setIgColor] = useState('#ffff99');
+  const [igBlur, setIgBlur] = useState(10);
+  const [igOpacity, setIgOpacity] = useState(0.75);
+
+  // Satin options
+  const [saEnabled, setSaEnabled] = useState(false);
+  const [saColor, setSaColor] = useState('#000000');
+  const [saBlur, setSaBlur] = useState(12);
+  const [saDistance, setSaDistance] = useState(10);
+  const [saAngle, setSaAngle] = useState(19);
+  const [saOpacity, setSaOpacity] = useState(0.45);
+
+  // Bevel & Emboss options
+  const [beEnabled, setBeEnabled] = useState(false);
+  const [beSize, setBeSize] = useState(5);
+  const [beDepth, setBeDepth] = useState(100);
+  const [beAngle, setBeAngle] = useState(120);
+  const [beHighlightColor, setBeHighlightColor] = useState('#ffffff');
+  const [beHighlightOpacity, setBeHighlightOpacity] = useState(0.75);
+  const [beShadowColor, setBeShadowColor] = useState('#000000');
+  const [beShadowOpacity, setBeShadowOpacity] = useState(0.6);
 
   // Color Overlay options
   const [coEnabled, setCoEnabled] = useState(false);
@@ -82,6 +116,27 @@ export const LayerStylesModal: React.FC = () => {
       setOgBlur(s.outerGlow?.blur ?? 12);
       setOgOpacity(s.outerGlow?.opacity ?? 0.8);
 
+      setIgEnabled(s.innerGlow?.enabled ?? false);
+      setIgColor(s.innerGlow?.color ?? '#ffff99');
+      setIgBlur(s.innerGlow?.blur ?? 10);
+      setIgOpacity(s.innerGlow?.opacity ?? 0.75);
+
+      setSaEnabled(s.satin?.enabled ?? false);
+      setSaColor(s.satin?.color ?? '#000000');
+      setSaBlur(s.satin?.blur ?? 12);
+      setSaDistance(s.satin?.distance ?? 10);
+      setSaAngle(s.satin?.angle ?? 19);
+      setSaOpacity(s.satin?.opacity ?? 0.45);
+
+      setBeEnabled(s.bevelEmboss?.enabled ?? false);
+      setBeSize(s.bevelEmboss?.size ?? 5);
+      setBeDepth(s.bevelEmboss?.depth ?? 100);
+      setBeAngle(s.bevelEmboss?.angle ?? 120);
+      setBeHighlightColor(s.bevelEmboss?.highlightColor ?? '#ffffff');
+      setBeHighlightOpacity(s.bevelEmboss?.highlightOpacity ?? 0.75);
+      setBeShadowColor(s.bevelEmboss?.shadowColor ?? '#000000');
+      setBeShadowOpacity(s.bevelEmboss?.shadowOpacity ?? 0.6);
+
       setCoEnabled(s.colorOverlay?.enabled ?? false);
       setCoColor(s.colorOverlay?.color ?? '#3b82f6');
       setCoOpacity(s.colorOverlay?.opacity ?? 0.8);
@@ -101,6 +156,18 @@ export const LayerStylesModal: React.FC = () => {
       innerShadow: { enabled: isEnabled, color: isColor, opacity: isOpacity, offsetX: isOffsetX, offsetY: isOffsetY, blur: isBlur },
       stroke: { enabled: strokeEnabled, color: strokeColor, size: strokeSize, opacity: strokeOpacity },
       outerGlow: { enabled: ogEnabled, color: ogColor, blur: ogBlur, opacity: ogOpacity },
+      innerGlow: { enabled: igEnabled, color: igColor, blur: igBlur, opacity: igOpacity },
+      satin: { enabled: saEnabled, color: saColor, blur: saBlur, distance: saDistance, angle: saAngle, opacity: saOpacity },
+      bevelEmboss: {
+        enabled: beEnabled,
+        size: beSize,
+        depth: beDepth,
+        angle: beAngle,
+        highlightColor: beHighlightColor,
+        highlightOpacity: beHighlightOpacity,
+        shadowColor: beShadowColor,
+        shadowOpacity: beShadowOpacity,
+      },
       colorOverlay: { enabled: coEnabled, color: coColor, opacity: coOpacity },
       gradientOverlay: { enabled: goEnabled, colors: goColors, angle: goAngle, opacity: goOpacity },
     }));
@@ -111,6 +178,9 @@ export const LayerStylesModal: React.FC = () => {
     isEnabled, isColor, isOpacity, isOffsetX, isOffsetY, isBlur,
     strokeEnabled, strokeColor, strokeSize, strokeOpacity,
     ogEnabled, ogColor, ogBlur, ogOpacity,
+    igEnabled, igColor, igBlur, igOpacity,
+    saEnabled, saColor, saBlur, saDistance, saAngle, saOpacity,
+    beEnabled, beSize, beDepth, beAngle, beHighlightColor, beHighlightOpacity, beShadowColor, beShadowOpacity,
     coEnabled, coColor, coOpacity,
     goEnabled, goColors, goAngle, goOpacity,
   ]);
@@ -137,6 +207,30 @@ export const LayerStylesModal: React.FC = () => {
       color: ogColor,
       blur: ogBlur,
       opacity: ogOpacity,
+    },
+    innerGlow: {
+      enabled: igEnabled,
+      color: igColor,
+      blur: igBlur,
+      opacity: igOpacity,
+    },
+    satin: {
+      enabled: saEnabled,
+      color: saColor,
+      blur: saBlur,
+      distance: saDistance,
+      angle: saAngle,
+      opacity: saOpacity,
+    },
+    bevelEmboss: {
+      enabled: beEnabled,
+      size: beSize,
+      depth: beDepth,
+      angle: beAngle,
+      highlightColor: beHighlightColor,
+      highlightOpacity: beHighlightOpacity,
+      shadowColor: beShadowColor,
+      shadowOpacity: beShadowOpacity,
     },
     innerShadow: {
       enabled: isEnabled,
@@ -200,6 +294,27 @@ export const LayerStylesModal: React.FC = () => {
     setOgColor('#ffff00');
     setOgBlur(12);
     setOgOpacity(0.8);
+
+    setIgEnabled(false);
+    setIgColor('#ffff99');
+    setIgBlur(10);
+    setIgOpacity(0.75);
+
+    setSaEnabled(false);
+    setSaColor('#000000');
+    setSaBlur(12);
+    setSaDistance(10);
+    setSaAngle(19);
+    setSaOpacity(0.45);
+
+    setBeEnabled(false);
+    setBeSize(5);
+    setBeDepth(100);
+    setBeAngle(120);
+    setBeHighlightColor('#ffffff');
+    setBeHighlightOpacity(0.75);
+    setBeShadowColor('#000000');
+    setBeShadowOpacity(0.6);
 
     setCoEnabled(false);
     setCoColor('#3b82f6');
@@ -309,6 +424,69 @@ export const LayerStylesModal: React.FC = () => {
                 className="accent-pea-accent rounded-xs cursor-pointer"
               />
               <span>Outer glow</span>
+            </div>
+
+            {/* Inner Glow Tab */}
+            <div
+              onClick={() => setActiveTab('innerGlow')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'innerGlow'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={igEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setIgEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Inner glow</span>
+            </div>
+
+            {/* Satin Tab */}
+            <div
+              onClick={() => setActiveTab('satin')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'satin'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={saEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setSaEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Satin</span>
+            </div>
+
+            {/* Bevel & Emboss Tab */}
+            <div
+              onClick={() => setActiveTab('bevelEmboss')}
+              className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
+                activeTab === 'bevelEmboss'
+                  ? 'bg-pea-accent text-white font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={beEnabled}
+                onChange={(e) => {
+                  e.stopPropagation();
+                  setBeEnabled(e.target.checked);
+                }}
+                className="accent-pea-accent rounded-xs cursor-pointer"
+              />
+              <span>Bevel &amp; emboss</span>
             </div>
 
             {/* Stroke Tab */}
@@ -642,6 +820,273 @@ export const LayerStylesModal: React.FC = () => {
                     onChange={(e) => setOgOpacity(Number(e.target.value))}
                     className="w-full accent-pea-accent cursor-pointer"
                   />
+                </div>
+              </div>
+            ) : activeTab === 'innerGlow' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Inner glow settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
+                    <input
+                      type="checkbox"
+                      checked={igEnabled}
+                      onChange={(e) => setIgEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Glow color</label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={igColor}
+                        onChange={(e) => setIgColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={igColor}
+                        onChange={(e) => setIgColor(e.target.value)}
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Blur (size)</span>
+                      <span>{igBlur} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="50"
+                      value={igBlur}
+                      onChange={(e) => setIgBlur(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                    <span>Opacity</span>
+                    <span>{Math.round(igOpacity * 100)}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={igOpacity}
+                    onChange={(e) => setIgOpacity(Number(e.target.value))}
+                    className="w-full accent-pea-accent cursor-pointer"
+                  />
+                </div>
+              </div>
+            ) : activeTab === 'satin' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Satin settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
+                    <input
+                      type="checkbox"
+                      checked={saEnabled}
+                      onChange={(e) => setSaEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Color</label>
+                    <div className="flex items-center space-x-2">
+                      <input
+                        type="color"
+                        value={saColor}
+                        onChange={(e) => setSaColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <input
+                        type="text"
+                        value={saColor}
+                        onChange={(e) => setSaColor(e.target.value)}
+                        className="w-20 px-2 py-1 bg-pea-input border border-pea-border rounded text-ui-xs font-mono text-pea-bright"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Opacity</span>
+                      <span>{Math.round(saOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={saOpacity}
+                      onChange={(e) => setSaOpacity(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Distance</span>
+                      <span>{saDistance} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="60"
+                      value={saDistance}
+                      onChange={(e) => setSaDistance(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Size</span>
+                      <span>{saBlur} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="60"
+                      value={saBlur}
+                      onChange={(e) => setSaBlur(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Angle</span>
+                      <span>{saAngle}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="360"
+                      value={saAngle}
+                      onChange={(e) => setSaAngle(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+              </div>
+            ) : activeTab === 'bevelEmboss' ? (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b border-pea-border pb-2">
+                  <span className="font-semibold text-pea-bright">Bevel &amp; emboss settings</span>
+                  <label className="flex items-center space-x-1.5 cursor-pointer text-ui-xs">
+                    <input
+                      type="checkbox"
+                      checked={beEnabled}
+                      onChange={(e) => setBeEnabled(e.target.checked)}
+                      className="accent-pea-accent rounded-xs"
+                    />
+                    <span>Enable</span>
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Size</span>
+                      <span>{beSize} px</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="40"
+                      value={beSize}
+                      onChange={(e) => setBeSize(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Depth</span>
+                      <span>{beDepth}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="10"
+                      max="250"
+                      value={beDepth}
+                      onChange={(e) => setBeDepth(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex justify-between text-ui-xs text-pea-text/75 mb-1">
+                      <span>Angle</span>
+                      <span>{beAngle}°</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="360"
+                      value={beAngle}
+                      onChange={(e) => setBeAngle(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Highlight</label>
+                    <div className="flex items-center space-x-2 mb-1.5">
+                      <input
+                        type="color"
+                        value={beHighlightColor}
+                        onChange={(e) => setBeHighlightColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <span className="text-ui-xs text-pea-text/75">{Math.round(beHighlightOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={beHighlightOpacity}
+                      onChange={(e) => setBeHighlightOpacity(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow</label>
+                    <div className="flex items-center space-x-2 mb-1.5">
+                      <input
+                        type="color"
+                        value={beShadowColor}
+                        onChange={(e) => setBeShadowColor(e.target.value)}
+                        className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
+                      />
+                      <span className="text-ui-xs text-pea-text/75">{Math.round(beShadowOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={beShadowOpacity}
+                      onChange={(e) => setBeShadowOpacity(Number(e.target.value))}
+                      className="w-full accent-pea-accent cursor-pointer"
+                    />
+                  </div>
                 </div>
               </div>
             ) : activeTab === 'colorOverlay' ? (

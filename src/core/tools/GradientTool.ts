@@ -1,6 +1,7 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
 import { BlendMode, Point } from '../../types/editor';
+import { compositeCustomBlend, isCustomBlendMode } from '../blendModes';
 
 export interface GradientStop {
   offset: number;
@@ -71,19 +72,44 @@ export class GradientTool extends BaseTool {
     const isMask = layer.editingTarget === 'mask' && !!layer.maskCtx;
     layer.invalidateRenderCache();
     const ctx = isMask && layer.maskCtx ? layer.maskCtx : layer.ctx;
-    ctx.save();
+    const opacity = Math.max(0, Math.min(1, this.options.opacity));
+    const useCustomBlend = !isMask && isCustomBlendMode(this.options.blendMode);
+
+    let targetCtx: CanvasRenderingContext2D = ctx;
+    let customScratch: HTMLCanvasElement | null = null;
+    if (useCustomBlend) {
+      customScratch = document.createElement('canvas');
+      customScratch.width = layer.width;
+      customScratch.height = layer.height;
+      const sc = customScratch.getContext('2d');
+      if (sc) {
+        targetCtx = sc;
+      } else {
+        customScratch.width = 0;
+        customScratch.height = 0;
+        customScratch = null;
+      }
+    }
+
+    targetCtx.save();
 
     // Apply active selection clipping if present
     if (this.selectionMask?.hasSelection()) {
-      this.selectionMask.applyClip(ctx, layer.x, layer.y);
+      this.selectionMask.applyClip(targetCtx, layer.x, layer.y);
     }
 
-    ctx.globalAlpha = Math.max(0, Math.min(1, this.options.opacity));
-    ctx.globalCompositeOperation = isMask
-      ? 'source-over'
-      : layer.lockTransparent
-        ? 'source-atop'
-        : this.options.blendMode;
+    if (customScratch) {
+      targetCtx.globalAlpha = 1;
+      targetCtx.globalCompositeOperation = 'source-over';
+    } else {
+      targetCtx.globalAlpha = opacity;
+      const mode: BlendMode = this.options.blendMode;
+      targetCtx.globalCompositeOperation = isMask
+        ? 'source-over'
+        : layer.lockTransparent
+          ? 'source-atop'
+          : (isCustomBlendMode(mode) ? 'source-over' : mode);
+    }
 
     let stops = this.options.stops && this.options.stops.length >= 2
       ? this.options.stops
@@ -167,7 +193,7 @@ export class GradientTool extends BaseTool {
             }
           }
           tCtx.putImageData(out, 0, 0);
-          ctx.drawImage(tmp, 0, 0);
+          targetCtx.drawImage(tmp, 0, 0);
         }
         tmp.width = 0;
         tmp.height = 0;
@@ -177,7 +203,7 @@ export class GradientTool extends BaseTool {
     } else {
       let grad: CanvasGradient;
       if (this.options.type === 'radial') {
-        grad = ctx.createRadialGradient(
+        grad = targetCtx.createRadialGradient(
           localStartX,
           localStartY,
           0,
@@ -185,12 +211,12 @@ export class GradientTool extends BaseTool {
           localStartY,
           dist
         );
-      } else if (this.options.type === 'angle' && typeof ctx.createConicGradient === 'function') {
+      } else if (this.options.type === 'angle' && typeof targetCtx.createConicGradient === 'function') {
         const angle = Math.atan2(dy, dx);
-        grad = ctx.createConicGradient(angle, localStartX, localStartY);
+        grad = targetCtx.createConicGradient(angle, localStartX, localStartY);
       } else if (this.options.type === 'reflected') {
         // Mirrored reflection on both sides of the start point
-        grad = ctx.createLinearGradient(
+        grad = targetCtx.createLinearGradient(
           localStartX - dx,
           localStartY - dy,
           localEndX,
@@ -199,7 +225,7 @@ export class GradientTool extends BaseTool {
       } else {
         // Linear gradient
         const ex = dx === 0 && dy === 0 ? localEndX + 1 : localEndX;
-        grad = ctx.createLinearGradient(localStartX, localStartY, ex, localEndY);
+        grad = targetCtx.createLinearGradient(localStartX, localStartY, ex, localEndY);
       }
 
       if (this.options.type === 'reflected') {
@@ -219,14 +245,14 @@ export class GradientTool extends BaseTool {
         }
       }
 
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, layer.width, layer.height);
+      targetCtx.fillStyle = grad;
+      targetCtx.fillRect(0, 0, layer.width, layer.height);
     }
 
     // Apply subtle dithering if requested to eliminate 8-bit banding
     if (this.options.dither) {
       try {
-        const imgData = ctx.getImageData(0, 0, layer.width, layer.height);
+        const imgData = targetCtx.getImageData(0, 0, layer.width, layer.height);
         const data = imgData.data;
         for (let i = 0; i < data.length; i += 4) {
           const noise = (Math.random() - 0.5) * 3;
@@ -234,12 +260,24 @@ export class GradientTool extends BaseTool {
           data[i + 1] = Math.max(0, Math.min(255, data[i + 1] + noise));
           data[i + 2] = Math.max(0, Math.min(255, data[i + 2] + noise));
         }
-        ctx.putImageData(imgData, 0, 0);
+        targetCtx.putImageData(imgData, 0, 0);
       } catch {
         // Safe fallback in test or cross-origin canvas
       }
     }
 
-    ctx.restore();
+    targetCtx.restore();
+
+    if (customScratch && isCustomBlendMode(this.options.blendMode)) {
+      if (layer.lockTransparent) {
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'destination-in';
+        targetCtx.drawImage(layer.canvas, 0, 0);
+        targetCtx.restore();
+      }
+      compositeCustomBlend(ctx, customScratch, 0, 0, this.options.blendMode, opacity);
+      customScratch.width = 0;
+      customScratch.height = 0;
+    }
   }
 }

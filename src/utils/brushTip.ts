@@ -3,13 +3,119 @@
  * A tip is an alpha shape: the paint takes the foreground colour.
  */
 import { createCanvas } from './canvasHelper';
+import { parseAbrFile } from '../core/io/AbrParser';
 
 const STORAGE_KEY = 'photoeditooo-brush-tip';
 export const MAX_TIP_SIZE = 256;
 const MAX_TIP_FILE_BYTES = 10 * 1024 * 1024;
 
+export interface ImportedBrushTip {
+  name: string;
+  canvas: HTMLCanvasElement;
+  spacing?: number;
+}
+
 let tip: HTMLCanvasElement | null = null;
 let restoring: Promise<void> | null = null;
+let importedAbrTips: ImportedBrushTip[] = [];
+let activeAbrIndex = -1;
+const abrListeners = new Set<() => void>();
+
+function notifyAbrListeners(): void {
+  abrListeners.forEach((listener) => listener());
+}
+
+export function getImportedAbrTips(): ImportedBrushTip[] {
+  return importedAbrTips;
+}
+
+export function getActiveAbrTipIndex(): number {
+  return activeAbrIndex;
+}
+
+export function subscribeAbrTips(listener: () => void): () => void {
+  abrListeners.add(listener);
+  return () => {
+    abrListeners.delete(listener);
+  };
+}
+
+function scaleCanvasToTip(src: HTMLCanvasElement): HTMLCanvasElement {
+  const scale = Math.min(1, MAX_TIP_SIZE / Math.max(src.width, src.height));
+  if (scale >= 1) return src;
+  const out = createCanvas(
+    Math.max(1, Math.round(src.width * scale)),
+    Math.max(1, Math.round(src.height * scale))
+  );
+  const ctx = out.getContext('2d');
+  if (ctx) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(src, 0, 0, out.width, out.height);
+  }
+  src.width = 0;
+  src.height = 0;
+  return out;
+}
+
+function persistActiveTip(canvas: HTMLCanvasElement): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, canvas.toDataURL('image/png'));
+  } catch {
+    // Quota or private mode: the tip still works until the page is closed.
+  }
+}
+
+export function selectImportedAbrTip(index: number): ImportedBrushTip | null {
+  const entry = importedAbrTips[index];
+  if (!entry) return null;
+  activeAbrIndex = index;
+  tip = entry.canvas;
+  persistActiveTip(tip);
+  notifyAbrListeners();
+  return entry;
+}
+
+/** Loads an Adobe Photoshop `.abr` brush pack and activates its first tip. */
+export async function loadAbrBrushFile(file: File): Promise<ImportedBrushTip[]> {
+  if (file.size > MAX_TIP_FILE_BYTES) {
+    throw new Error('ABR brush files must be 10 MB or smaller.');
+  }
+  const buffer = await file.arrayBuffer();
+  const parsed = parseAbrFile(buffer);
+  const nextTips: ImportedBrushTip[] = [];
+
+  for (const rawTip of parsed) {
+    const rawCanvas = createCanvas(rawTip.width, rawTip.height);
+    const ctx = rawCanvas.getContext('2d');
+    if (!ctx) continue;
+    const img = ctx.createImageData(rawTip.width, rawTip.height);
+    img.data.set(rawTip.rgba);
+    ctx.putImageData(img, 0, 0);
+    nextTips.push({
+      name: rawTip.name,
+      canvas: scaleCanvasToTip(rawCanvas),
+      spacing: rawTip.spacing,
+    });
+  }
+
+  if (nextTips.length === 0) {
+    throw new Error('Could not decode any brush tips from this .ABR file.');
+  }
+
+  // Release previously imported ABR canvases
+  for (const old of importedAbrTips) {
+    old.canvas.width = 0;
+    old.canvas.height = 0;
+  }
+
+  importedAbrTips = nextTips;
+  activeAbrIndex = 0;
+  tip = nextTips[0].canvas;
+  persistActiveTip(tip);
+  notifyAbrListeners();
+  return nextTips;
+}
 
 /**
  * Turns RGBA pixels into a tip shape. An image with transparency keeps its own

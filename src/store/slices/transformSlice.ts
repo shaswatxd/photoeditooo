@@ -371,6 +371,11 @@ export const createTransformSlice = (set: EditorSet, get: EditorGet): TransformS
       const tanY = Math.tan(transformState.skewY || 0);
       const nw = Math.max(1, Math.round(Math.abs(transformState.width * transformState.scaleX)));
       const nh = Math.max(1, Math.round(Math.abs(transformState.height * transformState.scaleY)));
+      // Smart Objects always resample from their immutable full-resolution source canvas.
+      const drawSource =
+        layer.type === 'smart-object' && layer.smartSourceCanvas && layer.smartSourceCanvas.width > 0
+          ? layer.smartSourceCanvas
+          : transformState.originalSnapshot;
 
       if (Math.abs(rad) < 0.001 && Math.abs(tanX) < 0.001 && Math.abs(tanY) < 0.001) {
         const newCanvas = createCanvas(nw, nh);
@@ -378,7 +383,7 @@ export const createTransformSlice = (set: EditorSet, get: EditorGet): TransformS
         if (nCtx) {
           nCtx.imageSmoothingEnabled = true;
           nCtx.imageSmoothingQuality = 'high';
-          nCtx.drawImage(transformState.originalSnapshot, 0, 0, nw, nh);
+          nCtx.drawImage(drawSource, 0, 0, nw, nh);
         }
         layer.canvas = newCanvas;
         layer.ctx = nCtx!;
@@ -421,7 +426,7 @@ export const createTransformSlice = (set: EditorSet, get: EditorGet): TransformS
           nCtx.translate(bbW / 2, bbH / 2);
           if (rad) nCtx.rotate(rad);
           if (tanX || tanY) nCtx.transform(1, tanY, tanX, 1, 0, 0);
-          nCtx.drawImage(transformState.originalSnapshot, -nw / 2, -nh / 2, nw, nh);
+          nCtx.drawImage(drawSource, -nw / 2, -nh / 2, nw, nh);
         }
         const centerX = transformState.x + nw / 2;
         const centerY = transformState.y + nh / 2;

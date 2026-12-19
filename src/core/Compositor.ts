@@ -1,7 +1,8 @@
 import { Layer } from './Layer';
 import { createCanvas } from '../utils/canvasHelper';
 import { Adjustments } from './filters/Adjustments';
-import { Rect } from '../types/editor';
+import { BlendMode, Rect } from '../types/editor';
+import { compositeCustomBlend, isCustomBlendMode } from './blendModes';
 
 interface AdjustmentCacheEntry {
   canvas: HTMLCanvasElement;
@@ -557,25 +558,49 @@ export class Compositor {
           clipCtx.restore();
 
           // Draw clipped result to target
-          ctx.save();
-          ctx.globalAlpha = layer.opacity;
-          ctx.globalCompositeOperation = layer.blendMode;
-          if (dirtyRect) {
-            ctx.drawImage(
-              clipCanvas,
-              dirtyRect.x,
-              dirtyRect.y,
-              dirtyRect.width,
-              dirtyRect.height,
-              dirtyRect.x,
-              dirtyRect.y,
-              dirtyRect.width,
-              dirtyRect.height
-            );
+          if (isCustomBlendMode(layer.blendMode)) {
+            if (dirtyRect) {
+              const slice = createCanvas(dirtyRect.width, dirtyRect.height);
+              const sliceCtx = slice.getContext('2d');
+              if (sliceCtx) {
+                sliceCtx.drawImage(
+                  clipCanvas,
+                  dirtyRect.x,
+                  dirtyRect.y,
+                  dirtyRect.width,
+                  dirtyRect.height,
+                  0,
+                  0,
+                  dirtyRect.width,
+                  dirtyRect.height
+                );
+                compositeCustomBlend(ctx, slice, dirtyRect.x, dirtyRect.y, layer.blendMode, layer.opacity);
+              }
+              this.releaseCanvas(slice);
+            } else {
+              compositeCustomBlend(ctx, clipCanvas, 0, 0, layer.blendMode, layer.opacity);
+            }
           } else {
-            ctx.drawImage(clipCanvas, 0, 0);
+            ctx.save();
+            ctx.globalAlpha = layer.opacity;
+            ctx.globalCompositeOperation = layer.blendMode;
+            if (dirtyRect) {
+              ctx.drawImage(
+                clipCanvas,
+                dirtyRect.x,
+                dirtyRect.y,
+                dirtyRect.width,
+                dirtyRect.height,
+                dirtyRect.x,
+                dirtyRect.y,
+                dirtyRect.width,
+                dirtyRect.height
+              );
+            } else {
+              ctx.drawImage(clipCanvas, 0, 0);
+            }
+            ctx.restore();
           }
-          ctx.restore();
         }
       } else {
         // Direct layer rendering onto the target context
@@ -640,47 +665,95 @@ export class Compositor {
     }
     bufferCtx.restore();
 
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.globalCompositeOperation = group.blendMode;
-    if (dirtyRect) {
-      ctx.drawImage(
-        buffer,
-        dirtyRect.x,
-        dirtyRect.y,
-        dirtyRect.width,
-        dirtyRect.height,
-        dirtyRect.x,
-        dirtyRect.y,
-        dirtyRect.width,
-        dirtyRect.height
-      );
+    if (isCustomBlendMode(group.blendMode)) {
+      if (dirtyRect) {
+        const slice = createCanvas(dirtyRect.width, dirtyRect.height);
+        const sliceCtx = slice.getContext('2d');
+        if (sliceCtx) {
+          sliceCtx.drawImage(
+            buffer,
+            dirtyRect.x,
+            dirtyRect.y,
+            dirtyRect.width,
+            dirtyRect.height,
+            0,
+            0,
+            dirtyRect.width,
+            dirtyRect.height
+          );
+          compositeCustomBlend(ctx, slice, dirtyRect.x, dirtyRect.y, group.blendMode, opacity);
+        }
+        this.releaseCanvas(slice);
+      } else {
+        compositeCustomBlend(ctx, buffer, 0, 0, group.blendMode, opacity);
+      }
     } else {
-      ctx.drawImage(buffer, 0, 0);
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.globalCompositeOperation = group.blendMode;
+      if (dirtyRect) {
+        ctx.drawImage(
+          buffer,
+          dirtyRect.x,
+          dirtyRect.y,
+          dirtyRect.width,
+          dirtyRect.height,
+          dirtyRect.x,
+          dirtyRect.y,
+          dirtyRect.width,
+          dirtyRect.height
+        );
+      } else {
+        ctx.drawImage(buffer, 0, 0);
+      }
+      ctx.restore();
     }
-    ctx.restore();
   }
 
   /**
-   * Helper to render a single layer with its styles (shadow, stroke, overlays) onto a context.
+   * Helper to render a single layer with its styles (shadow, glow, bevel, satin, stroke, overlays) onto a context.
    */
   private static renderSingleLayer(
     layer: Layer,
     renderCanvas: HTMLCanvasElement,
     ctx: CanvasRenderingContext2D,
     opacityOverride?: number,
-    blendModeOverride?: GlobalCompositeOperation,
+    blendModeOverride?: BlendMode,
     offsetX = 0,
     offsetY = 0
   ): void {
     const layerOpacity = opacityOverride ?? layer.opacity;
-    const layerBlend = blendModeOverride ?? layer.blendMode;
+    const layerBlend: BlendMode = blendModeOverride ?? layer.blendMode;
     const drawX = layer.x + offsetX;
     const drawY = layer.y + offsetY;
 
+    // Non-native Photoshop blend modes are rendered onto a padded scratch canvas
+    // first, then pixel-blended onto `ctx` so styles + fill opacity blend as one unit.
+    if (isCustomBlendMode(layerBlend) && layer.width > 0 && layer.height > 0) {
+      const pad = this.computeStylePadding(layer);
+      const bufW = Math.max(1, layer.width + pad.left + pad.right);
+      const bufH = Math.max(1, layer.height + pad.top + pad.bottom);
+      const buf = createCanvas(bufW, bufH);
+      const bCtx = buf.getContext('2d');
+      if (bCtx) {
+        this.renderSingleLayer(
+          layer,
+          renderCanvas,
+          bCtx,
+          1,
+          'source-over',
+          pad.left - layer.x,
+          pad.top - layer.y
+        );
+        compositeCustomBlend(ctx, buf, drawX - pad.left, drawY - pad.top, layerBlend, layerOpacity);
+      }
+      this.releaseCanvas(buf);
+      return;
+    }
+
     ctx.save();
     ctx.globalAlpha = layerOpacity;
-    ctx.globalCompositeOperation = layerBlend;
+    ctx.globalCompositeOperation = layerBlend as GlobalCompositeOperation;
 
     // 1. Drop Shadow Layer Style
     if (layer.styles?.dropShadow?.enabled) {
@@ -708,12 +781,15 @@ export class Compositor {
       ctx.restore();
     }
 
-    // 3. Base Layer Image (with fillOpacity and isolated Color/Gradient Overlay + Inner Shadow)
+    // 3. Base Layer Image (with fillOpacity and isolated overlays / inner effects)
     const fill = layer.fillOpacity !== undefined ? layer.fillOpacity : 1.0;
     const hasIsolatedStyle = Boolean(
       layer.styles?.colorOverlay?.enabled ||
       layer.styles?.gradientOverlay?.enabled ||
-      layer.styles?.innerShadow?.enabled
+      layer.styles?.innerShadow?.enabled ||
+      layer.styles?.innerGlow?.enabled ||
+      layer.styles?.satin?.enabled ||
+      layer.styles?.bevelEmboss?.enabled
     );
     if (fill > 0) {
       if (hasIsolatedStyle && layer.width > 0 && layer.height > 0) {
@@ -758,6 +834,47 @@ export class Compositor {
             isoCtx.restore();
           }
 
+          if (layer.styles?.satin?.enabled) {
+            const satin = layer.styles.satin;
+            const angleRad = ((satin.angle ?? 19) * Math.PI) / 180;
+            const dist = Math.max(0, satin.distance ?? 10);
+            const ox = Math.cos(angleRad) * dist;
+            const oy = Math.sin(angleRad) * dist;
+            const s1 = this.renderInnerSilhouette(renderCanvas, layer.width, layer.height, satin.color || '#000000', Math.max(1, satin.blur ?? 12), ox, oy);
+            const s2 = this.renderInnerSilhouette(renderCanvas, layer.width, layer.height, satin.color || '#000000', Math.max(1, satin.blur ?? 12), -ox, -oy);
+            if (s1 && s2) {
+              isoCtx.save();
+              isoCtx.globalCompositeOperation = 'source-atop';
+              isoCtx.globalAlpha = Math.max(0, Math.min(1, satin.opacity ?? 0.45)) * 0.5;
+              isoCtx.drawImage(s1, 0, 0);
+              isoCtx.drawImage(s2, 0, 0);
+              isoCtx.restore();
+            }
+            if (s1) this.releaseCanvas(s1);
+            if (s2) this.releaseCanvas(s2);
+          }
+
+          if (layer.styles?.innerGlow?.enabled) {
+            const ig = layer.styles.innerGlow;
+            const glowCanvas = this.renderInnerSilhouette(
+              renderCanvas,
+              layer.width,
+              layer.height,
+              ig.color || '#ffff99',
+              Math.max(1, ig.blur ?? 10),
+              0,
+              0
+            );
+            if (glowCanvas) {
+              isoCtx.save();
+              isoCtx.globalCompositeOperation = 'source-atop';
+              isoCtx.globalAlpha = Math.max(0, Math.min(1, ig.opacity ?? 0.75));
+              isoCtx.drawImage(glowCanvas, 0, 0);
+              isoCtx.restore();
+              this.releaseCanvas(glowCanvas);
+            }
+          }
+
           if (layer.styles?.innerShadow?.enabled) {
             const is = layer.styles.innerShadow;
             const shadowCanvas = this.renderInnerShadow(layer, renderCanvas);
@@ -770,15 +887,55 @@ export class Compositor {
             }
           }
 
+          if (layer.styles?.bevelEmboss?.enabled) {
+            const be = layer.styles.bevelEmboss;
+            const size = Math.max(1, Math.min(40, be.size ?? 5));
+            const depthFactor = Math.max(0, Math.min(1, (be.depth ?? 100) / 100));
+            const angleRad = ((be.angle ?? 120) * Math.PI) / 180;
+            const ox = Math.cos(angleRad) * size * 0.6;
+            const oy = Math.sin(angleRad) * size * 0.6;
+            const hi = this.renderInnerSilhouette(
+              renderCanvas,
+              layer.width,
+              layer.height,
+              be.highlightColor || '#ffffff',
+              size,
+              ox,
+              oy
+            );
+            const sh = this.renderInnerSilhouette(
+              renderCanvas,
+              layer.width,
+              layer.height,
+              be.shadowColor || '#000000',
+              size,
+              -ox,
+              -oy
+            );
+            if (hi) {
+              isoCtx.save();
+              isoCtx.globalCompositeOperation = 'source-atop';
+              isoCtx.globalAlpha = Math.max(0, Math.min(1, be.highlightOpacity ?? 0.75)) * depthFactor;
+              isoCtx.drawImage(hi, 0, 0);
+              isoCtx.restore();
+              this.releaseCanvas(hi);
+            }
+            if (sh) {
+              isoCtx.save();
+              isoCtx.globalCompositeOperation = 'source-atop';
+              isoCtx.globalAlpha = Math.max(0, Math.min(1, be.shadowOpacity ?? 0.6)) * depthFactor;
+              isoCtx.drawImage(sh, 0, 0);
+              isoCtx.restore();
+              this.releaseCanvas(sh);
+            }
+          }
+
           ctx.save();
           ctx.globalAlpha = layerOpacity * fill;
           ctx.drawImage(isoCanvas, drawX, drawY);
           ctx.restore();
         }
-        try {
-          isoCanvas.width = 0;
-          isoCanvas.height = 0;
-        } catch {}
+        this.releaseCanvas(isoCanvas);
       } else {
         ctx.save();
         ctx.globalAlpha = layerOpacity * fill;
@@ -841,6 +998,70 @@ export class Compositor {
     return shadowCanvas;
   }
 
+  /** Renders a blurred inverted-alpha edge mask used by inner glow, satin, and bevel & emboss. */
+  private static renderInnerSilhouette(
+    renderCanvas: HTMLCanvasElement,
+    width: number,
+    height: number,
+    color: string,
+    blur: number,
+    offsetX: number,
+    offsetY: number
+  ): HTMLCanvasElement | null {
+    const out = createCanvas(width, height);
+    const octx = out.getContext('2d');
+    if (!octx) {
+      this.releaseCanvas(out);
+      return null;
+    }
+    octx.save();
+    octx.drawImage(renderCanvas, 0, 0);
+    octx.globalCompositeOperation = 'source-out';
+    octx.fillStyle = color;
+    octx.fillRect(0, 0, width, height);
+    octx.globalCompositeOperation = 'source-in';
+    octx.shadowColor = color;
+    octx.shadowBlur = Math.max(1, blur);
+    octx.shadowOffsetX = offsetX;
+    octx.shadowOffsetY = offsetY;
+    octx.drawImage(renderCanvas, 0, 0);
+    octx.restore();
+    return out;
+  }
+
+  /** Computes outer pixel padding required by a layer's stroke, glow, and shadow styles. */
+  private static computeStylePadding(layer: Layer): { left: number; right: number; top: number; bottom: number } {
+    let left = 0;
+    let right = 0;
+    let top = 0;
+    let bottom = 0;
+    if (layer.styles?.stroke?.enabled && (layer.styles.stroke.size ?? 0) > 0) {
+      const strokeSize = this.clampStrokeSize(layer.styles.stroke.size);
+      left = Math.max(left, strokeSize);
+      right = Math.max(right, strokeSize);
+      top = Math.max(top, strokeSize);
+      bottom = Math.max(bottom, strokeSize);
+    }
+    if (layer.styles?.outerGlow?.enabled) {
+      const glowBlur = Math.max(1, layer.styles.outerGlow.blur ?? 12);
+      left = Math.max(left, glowBlur);
+      right = Math.max(right, glowBlur);
+      top = Math.max(top, glowBlur);
+      bottom = Math.max(bottom, glowBlur);
+    }
+    if (layer.styles?.dropShadow?.enabled) {
+      const ds = layer.styles.dropShadow;
+      const blur = Math.max(0, ds.blur ?? 8);
+      const ox = ds.offsetX ?? 4;
+      const oy = ds.offsetY ?? 4;
+      left = Math.max(left, Math.max(0, blur - ox));
+      right = Math.max(right, Math.max(0, blur + ox));
+      top = Math.max(top, Math.max(0, blur - oy));
+      bottom = Math.max(bottom, Math.max(0, blur + oy));
+    }
+    return { left, right, top, bottom };
+  }
+
   /**
    * Merges top layer into bottom layer preserving appearance, styles, offsets, opacity, and blend modes.
    */
@@ -851,37 +1072,11 @@ export class Compositor {
     }
 
     // 1. Calculate style expansion padding for top layer
-    let topPadLeft = 0;
-    let topPadRight = 0;
-    let topPadTop = 0;
-    let topPadBottom = 0;
-
-    if (top.styles?.stroke?.enabled && (top.styles.stroke.size ?? 0) > 0) {
-      const strokeSize = this.clampStrokeSize(top.styles.stroke.size);
-      topPadLeft = Math.max(topPadLeft, strokeSize);
-      topPadRight = Math.max(topPadRight, strokeSize);
-      topPadTop = Math.max(topPadTop, strokeSize);
-      topPadBottom = Math.max(topPadBottom, strokeSize);
-    }
-
-    if (top.styles?.outerGlow?.enabled) {
-      const glowBlur = Math.max(1, top.styles.outerGlow.blur ?? 12);
-      topPadLeft = Math.max(topPadLeft, glowBlur);
-      topPadRight = Math.max(topPadRight, glowBlur);
-      topPadTop = Math.max(topPadTop, glowBlur);
-      topPadBottom = Math.max(topPadBottom, glowBlur);
-    }
-
-    if (top.styles?.dropShadow?.enabled) {
-      const ds = top.styles.dropShadow;
-      const blur = Math.max(0, ds.blur ?? 8);
-      const ox = ds.offsetX ?? 4;
-      const oy = ds.offsetY ?? 4;
-      topPadLeft = Math.max(topPadLeft, Math.max(0, blur - ox));
-      topPadRight = Math.max(topPadRight, Math.max(0, blur + ox));
-      topPadTop = Math.max(topPadTop, Math.max(0, blur - oy));
-      topPadBottom = Math.max(topPadBottom, Math.max(0, blur + oy));
-    }
+    const pad = this.computeStylePadding(top);
+    const topPadLeft = pad.left;
+    const topPadRight = pad.right;
+    const topPadTop = pad.top;
+    const topPadBottom = pad.bottom;
 
     // 2. Compute union bounding box
     const minX = Math.min(bottom.x, top.x - topPadLeft);

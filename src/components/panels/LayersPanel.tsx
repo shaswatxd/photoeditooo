@@ -42,17 +42,28 @@ const COLOR_LABEL_BORDER: Record<LayerColorLabel, string> = {
 
 const BLEND_MODES: { label: string; value: BlendMode }[] = [
   { label: 'Normal', value: 'source-over' },
-  { label: 'Multiply', value: 'multiply' },
-  { label: 'Screen', value: 'screen' },
-  { label: 'Overlay', value: 'overlay' },
+  { label: 'Dissolve', value: 'dissolve' },
   { label: 'Darken', value: 'darken' },
-  { label: 'Lighten', value: 'lighten' },
-  { label: 'Color dodge', value: 'color-dodge' },
+  { label: 'Multiply', value: 'multiply' },
   { label: 'Color burn', value: 'color-burn' },
-  { label: 'Hard light', value: 'hard-light' },
+  { label: 'Linear burn', value: 'linear-burn' },
+  { label: 'Darker color', value: 'darker-color' },
+  { label: 'Lighten', value: 'lighten' },
+  { label: 'Screen', value: 'screen' },
+  { label: 'Color dodge', value: 'color-dodge' },
+  { label: 'Linear dodge (Add)', value: 'linear-dodge' },
+  { label: 'Lighter color', value: 'lighter-color' },
+  { label: 'Overlay', value: 'overlay' },
   { label: 'Soft light', value: 'soft-light' },
+  { label: 'Hard light', value: 'hard-light' },
+  { label: 'Vivid light', value: 'vivid-light' },
+  { label: 'Linear light', value: 'linear-light' },
+  { label: 'Pin light', value: 'pin-light' },
+  { label: 'Hard mix', value: 'hard-mix' },
   { label: 'Difference', value: 'difference' },
   { label: 'Exclusion', value: 'exclusion' },
+  { label: 'Subtract', value: 'subtract' },
+  { label: 'Divide', value: 'divide' },
   { label: 'Hue', value: 'hue' },
   { label: 'Saturation', value: 'saturation' },
   { label: 'Color', value: 'color' },
@@ -177,6 +188,37 @@ export const LayersPanel: React.FC = () => {
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
   const activeIndex = layers.findIndex((l) => l.id === activeLayerId);
+  const replaceSmartInputRef = useRef<HTMLInputElement>(null);
+  const replaceTargetIdRef = useRef<string | null>(null);
+
+  const handleReplaceSmartFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = replaceTargetIdRef.current;
+    e.target.value = '';
+    replaceTargetIdRef.current = null;
+    if (!file || !targetId) return;
+
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Could not decode that image file.'));
+        el.src = url;
+      });
+      const state = useEditorStore.getState();
+      const target = state.layers.find((l) => l.id === targetId);
+      if (target && target.replaceSmartObjectContents(img)) {
+        useEditorStore.setState({ layers: [...state.layers], isDirty: true });
+        state.pushHistory(`Replace Smart Object contents (${target.name})`);
+        notify(`Replaced contents of "${target.name}"`, 'success');
+      }
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Failed to replace Smart Object image.', 'error');
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
 
   // Reversed for top-down layer stack display (top layer at top of UI list)
   const displayLayers = [...layers].reverse();
@@ -339,6 +381,34 @@ export const LayersPanel: React.FC = () => {
               },
             ]
           : []),
+        ...(layer.type === 'smart-object'
+          ? [
+              { divider: true },
+              {
+                label: 'Replace contents…',
+                onClick: () => {
+                  replaceTargetIdRef.current = layer.id;
+                  replaceSmartInputRef.current?.click();
+                },
+              },
+              {
+                label: 'Reset to original size',
+                onClick: () => store.resetSmartObjectSize(layer.id),
+              },
+              {
+                label: 'Rasterize Smart Object',
+                onClick: () => store.rasterizeLayer(layer.id),
+              },
+            ]
+          : layer.type !== 'group' && layer.type !== 'adjustment'
+            ? [
+                { divider: true },
+                {
+                  label: 'Convert to Smart Object',
+                  onClick: () => store.convertToSmartObject(layer.id),
+                },
+              ]
+            : []),
         { divider: true },
         {
           label: 'Merge down',
@@ -807,13 +877,26 @@ export const LayersPanel: React.FC = () => {
               )}
 
               {/* Title & Stats */}
-              <span className="flex-1 min-w-0 truncate text-xs" title={layer.type === 'adjustment' ? 'Adjustment layer' : undefined}>
+              <span className="flex-1 min-w-0 truncate text-xs" title={layer.type === 'adjustment' ? 'Adjustment layer' : layer.type === 'smart-object' ? 'Smart Object (lossless transforms)' : undefined}>
                 {layer.name}
               </span>
+              {layer.type === 'smart-object' && (
+                <span
+                  className="text-ui-xs font-bold text-sky-300 px-1 bg-pea-darkest rounded border border-sky-500/40 mr-1"
+                  title="Smart Object — transforms stay crisp from original source pixels"
+                >
+                  SO
+                </span>
+              )}
               {(layer.styles?.dropShadow?.enabled ||
+                layer.styles?.innerShadow?.enabled ||
+                layer.styles?.outerGlow?.enabled ||
+                layer.styles?.innerGlow?.enabled ||
+                layer.styles?.satin?.enabled ||
+                layer.styles?.bevelEmboss?.enabled ||
                 layer.styles?.stroke?.enabled ||
                 layer.styles?.colorOverlay?.enabled ||
-                layer.styles?.outerGlow?.enabled) && (
+                layer.styles?.gradientOverlay?.enabled) && (
                 <span
                   className="text-ui-xs font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1"
                   title="Active layer styles"
@@ -836,6 +919,14 @@ export const LayersPanel: React.FC = () => {
         })}
       </div>
 
+      {/* Hidden file input for Smart Object Replace Contents */}
+      <input
+        ref={replaceSmartInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleReplaceSmartFile}
+      />
       {/* Footer Action Buttons with Layer Up/Down Reorder */}
       <div className="h-8 bg-pea-darker border-t border-pea-border flex items-center justify-between px-2">
         {/* Layer order adjustments */}

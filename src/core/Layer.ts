@@ -167,6 +167,8 @@ export class Layer {
   public shapeData?: ShapeData;
   /** Non-destructive filter stack, applied in order before the layer mask. */
   public filters: SmartFilter[] = [];
+  /** Original full-resolution pixel source for non-destructive Smart Object transforms. */
+  public smartSourceCanvas: HTMLCanvasElement | null = null;
   public canvas: HTMLCanvasElement;
   private _ctx!: CanvasRenderingContext2D;
   /** Every context assigned here is write-tracked, whoever assigns it. */
@@ -259,6 +261,7 @@ export class Layer {
       this.maskEnabled = shared.maskEnabled;
       this.contentVersion = shared.contentVersion;
       this.contentCanvas = shared.canvas;
+      this.smartSourceCanvas = shared.smartSourceCanvas;
       this.markWritesSettled();
       return;
     }
@@ -1098,12 +1101,105 @@ export class Layer {
   }
 
   /**
-   * Rasterizes text layer into ordinary pixels.
+   * Converts the layer into a non-destructive Smart Object, snapshotting its
+   * current pixels as the immutable full-resolution transform source.
+   */
+  public convertToSmartObject(): void {
+    if (this.type === 'group' || this.type === 'adjustment') return;
+    if (!this.smartSourceCanvas) {
+      const src = createCanvas(this.width, this.height);
+      const sCtx = src.getContext('2d');
+      if (sCtx) {
+        sCtx.drawImage(this.canvas, 0, 0);
+      }
+      this.smartSourceCanvas = src;
+    }
+    this.type = 'smart-object';
+    this.textData = undefined;
+    this.shapeData = undefined;
+  }
+
+  /**
+   * Restores a Smart Object's live canvas back to its immutable full-resolution
+   * source dimensions (centered on its current position).
+   */
+  public resetSmartObjectSize(): boolean {
+    if (this.type !== 'smart-object' || !this.smartSourceCanvas) return false;
+    const srcW = this.smartSourceCanvas.width;
+    const srcH = this.smartSourceCanvas.height;
+    if (srcW <= 0 || srcH <= 0) return false;
+
+    const cx = this.x + this.width / 2;
+    const cy = this.y + this.height / 2;
+    const next = createCanvas(srcW, srcH);
+    const nCtx = next.getContext('2d');
+    if (!nCtx) return false;
+    nCtx.drawImage(this.smartSourceCanvas, 0, 0);
+
+    this.canvas = next;
+    this.ctx = nCtx;
+    this.width = srcW;
+    this.height = srcH;
+    this.x = Math.round(cx - srcW / 2);
+    this.y = Math.round(cy - srcH / 2);
+    this.invalidateRenderCache();
+    return true;
+  }
+
+  /**
+   * Replaces a Smart Object's source image while keeping masks, styles, blend
+   * mode, opacity, smart filters, and current display position/size.
+   */
+  public replaceSmartObjectContents(source: HTMLCanvasElement | HTMLImageElement): boolean {
+    if (this.type !== 'smart-object') return false;
+    const srcW = 'naturalWidth' in source ? source.naturalWidth || source.width : source.width;
+    const srcH = 'naturalHeight' in source ? source.naturalHeight || source.height : source.height;
+    if (srcW <= 0 || srcH <= 0) return false;
+
+    const clamped = clampDimensions(srcW, srcH);
+    const nextSource = createCanvas(clamped.width, clamped.height);
+    const sCtx = nextSource.getContext('2d');
+    if (!sCtx) return false;
+    sCtx.drawImage(source, 0, 0, clamped.width, clamped.height);
+
+    const nextLive = createCanvas(this.width, this.height);
+    const lCtx = nextLive.getContext('2d');
+    if (!lCtx) return false;
+    lCtx.imageSmoothingEnabled = true;
+    lCtx.imageSmoothingQuality = 'high';
+    lCtx.drawImage(nextSource, 0, 0, this.width, this.height);
+
+    if (this.smartSourceCanvas) {
+      try {
+        this.smartSourceCanvas.width = 0;
+        this.smartSourceCanvas.height = 0;
+      } catch {
+        // Mock canvas in tests
+      }
+    }
+    this.smartSourceCanvas = nextSource;
+    this.canvas = nextLive;
+    this.ctx = lCtx;
+    this.invalidateRenderCache();
+    return true;
+  }
+
+  /**
+   * Rasterizes text, shape, or smart object layer into ordinary pixels.
    */
   public rasterize(): void {
     this.type = 'raster';
     this.textData = undefined;
     this.shapeData = undefined;
+    if (this.smartSourceCanvas) {
+      try {
+        this.smartSourceCanvas.width = 0;
+        this.smartSourceCanvas.height = 0;
+      } catch {
+        // Mock canvas in tests
+      }
+      this.smartSourceCanvas = null;
+    }
   }
 
   /** Every user-visible property (not pixels), for "did anything change?" checks. */
@@ -1161,6 +1257,15 @@ export class Layer {
     clone.ctx.clearRect(0, 0, clone.width, clone.height);
     clone.ctx.drawImage(this.canvas, 0, 0);
     clone.contentVersion = this.contentVersion;
+
+    if (this.smartSourceCanvas && this.smartSourceCanvas.width > 0 && this.smartSourceCanvas.height > 0) {
+      const srcCopy = createCanvas(this.smartSourceCanvas.width, this.smartSourceCanvas.height);
+      const sCtx = srcCopy.getContext('2d');
+      if (sCtx) {
+        sCtx.drawImage(this.smartSourceCanvas, 0, 0);
+      }
+      clone.smartSourceCanvas = srcCopy;
+    }
 
     if (this.maskCanvas && this.maskCtx) {
       clone.addMask(true);
@@ -1268,6 +1373,15 @@ export class Layer {
       } catch {
         // Mock canvas in tests
       }
+      try {
+        if (layer.smartSourceCanvas && layer.smartSourceCanvas.width > 0) {
+          layer.smartSourceCanvas.width = 0;
+          layer.smartSourceCanvas.height = 0;
+        }
+      } catch {
+        // Mock canvas in tests
+      }
+      layer.smartSourceCanvas = null;
     }
   }
 }

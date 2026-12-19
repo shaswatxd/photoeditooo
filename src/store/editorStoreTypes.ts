@@ -257,6 +257,8 @@ export interface EditorStore {
   addTextLayer: (text?: string, x?: number, y?: number, options?: Partial<TextData>) => string;
   updateTextLayer: (layerId: string, updates: Partial<TextData>) => void;
   rasterizeLayer: (layerId: string) => void;
+  convertToSmartObject: (layerId?: string) => void;
+  resetSmartObjectSize: (layerId?: string) => void;
   addShapeLayer: (params: {
     kind: ShapeKind;
     x: number;
