@@ -142,7 +142,9 @@ export const PortraitRetouchModal: React.FC = () => {
               onPointerDown={() => setShowOriginal(true)}
               onPointerUp={() => setShowOriginal(false)}
               onPointerLeave={() => setShowOriginal(false)}
-              className="absolute bottom-2 right-2 rounded bg-black/60 px-2 py-1 text-ui-xs text-white cursor-pointer"
+              onPointerCancel={() => setShowOriginal(false)}
+              onContextMenu={(e) => e.preventDefault()}
+              className="absolute bottom-2 right-2 rounded bg-black/60 px-2 py-1 text-ui-xs text-white cursor-pointer select-none touch-none [-webkit-touch-callout:none]"
             >
               Hold to see before
             </button>
