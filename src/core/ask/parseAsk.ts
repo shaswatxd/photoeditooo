@@ -178,6 +178,7 @@ const rules: Rule[] = [
       ? { kind: 'flip', direction: 'vertical', label: 'Flip vertical' }
       : { kind: 'flip', direction: 'horizontal', label: 'Flip horizontal (mirror)' };
   },
+  (p) => (has(p, /\b(puppet|bend|reshape|pose)\b/) ? { kind: 'modal', modal: 'puppet-warp', label: 'Puppet warp…' } : null),
   (p) => (has(p, /\b(straighten|level the horizon|tilted|crooked)\b/) ? { kind: 'command', command: 'image-straighten', label: 'Straighten…' } : null),
 
   // Colour looks

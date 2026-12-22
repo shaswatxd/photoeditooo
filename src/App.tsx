@@ -84,6 +84,9 @@ const TextureModal = retryableLazy(() =>
 const ColorMatchLutModal = retryableLazy(() =>
   import('./components/modals/ColorMatchLutModal').then((m) => ({ default: m.ColorMatchLutModal }))
 );
+const PuppetWarpModal = retryableLazy(() =>
+  import('./components/modals/PuppetWarpModal').then((m) => ({ default: m.PuppetWarpModal }))
+);
 const RawDevelopModal = retryableLazy(() =>
   import('./components/modals/RawDevelopModal').then((m) => ({ default: m.RawDevelopModal }))
 );
@@ -962,6 +965,7 @@ export const App: React.FC = () => {
           {modalOpen === 'depth-blur' && <DepthBlurModal />}
           {modalOpen === 'portrait-retouch' && <PortraitRetouchModal />}
           {modalOpen === 'raw-develop' && <RawDevelopModal />}
+          {modalOpen === 'puppet-warp' && <PuppetWarpModal />}
           {modalOpen === 'background-studio' && <BackgroundStudioModal />}
           {modalOpen === 'batch-process' && <BatchProcessModal />}
           {modalOpen === 'stickers' && <StickersModal />}

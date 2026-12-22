@@ -227,6 +227,7 @@ export interface EditorStore {
     | 'depth-blur'
     | 'portrait-retouch'
     | 'raw-develop'
+    | 'puppet-warp'
     | 'background-studio'
     | 'batch-process'
     | 'stickers'

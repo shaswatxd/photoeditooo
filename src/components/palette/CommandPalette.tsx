@@ -94,6 +94,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'edit-redo', title: 'Redo', category: 'Edit', shortcut: 'Ctrl+Y', action: () => store.redo() },
     { id: 'edit-free-transform', title: 'Free transform', category: 'Edit', shortcut: 'Ctrl+T', action: () => store.startTransform() },
     { id: 'edit-perspective', title: 'Perspective and distort', category: 'Edit', action: () => store.startTransform('layer', 'perspective') },
+    { id: 'edit-puppet-warp', title: 'Puppet warp (pin and bend)…', category: 'Edit', action: () => store.openModal('puppet-warp') },
     { id: 'edit-warp', title: 'Warp grid transform', category: 'Edit', action: () => store.startTransform('layer', 'warp') },
     { id: 'edit-transform-selection', title: 'Transform selection', category: 'Edit', action: () => store.startTransformSelection() },
     { id: 'edit-clear-sel', title: 'Delete selected pixels', category: 'Edit', shortcut: 'Del', action: () => store.clearSelectionContent() },
