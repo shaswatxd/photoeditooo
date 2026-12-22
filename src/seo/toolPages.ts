@@ -143,13 +143,13 @@ export const TOOL_PAGES: ToolPage[] = [
     features: [
       'Resize by pixels or percent with proportions locked',
       'Ready sizes for social media posts and covers',
-      'Smart upscale to 2× or 4×',
+      'AI upscale to 2× or 4×',
       'Canvas size, crop and trim tools',
     ],
     faq: [
       {
         q: 'Can I make an image bigger without it going blurry?',
-        a: 'Image > Smart upscale enlarges a photo 2× or 4× and keeps edges sharper than a plain resize.',
+        a: 'Image > Smart upscale with AI detail enlarges a photo 2× or 4× and rebuilds sharp edges, much better than a plain resize.',
       },
       PRIVACY_FAQ,
       PRICE_FAQ,
@@ -622,30 +622,33 @@ export const TOOL_PAGES: ToolPage[] = [
   {
     slug: 'upscale-image',
     name: 'Upscale image',
-    title: 'Upscale an Image 2× or 4× Online | PhotoEditooo',
+    title: 'AI Image Upscaler: Enlarge Photos 2× or 4× Online | PhotoEditooo',
     description:
-      'Make a small picture two or four times bigger with careful resampling and edge sharpening, right in your browser. No upload and no sign-up.',
-    heading: 'Make a small image bigger',
+      'Make a small or blurry picture two or four times bigger with an AI upscaler that runs on your device. Sharper than a plain resize. No upload, no sign-up.',
+    heading: 'Upscale an image with AI',
     intro:
-      'A plain resize makes a small picture soft and blocky. Smart upscale enlarges it 2× or 4× with high-quality resampling, then sharpens the edges so the result stays crisp.',
+      'A plain resize makes a small picture soft and blocky. The AI detail method in Smart upscale uses Real-ESRGAN to rebuild crisp edges and texture as it enlarges, right in your browser. A fast method is there too, for when you just need the size.',
     steps: [
       'Open the editor and drop in your image.',
-      'Choose Image > Smart upscale and pick 2× or 4×.',
+      'Choose Image > Smart upscale, pick AI detail, and choose 2× or 4×.',
       'Check it at 100% zoom and export.',
     ],
     features: [
-      'Enlarge 2× or 4× in one step',
-      'Edge sharpening without bright halos',
+      'AI detail with Real-ESRGAN, on your device',
+      'Uses your graphics chip through WebGPU when it can',
+      'Fast method with Lanczos resampling and edge sharpening',
       'Transparent edges stay clean',
-      'Image size for any other exact size',
     ],
     faq: [
       {
-        q: 'Does it invent new detail?',
-        a: 'No. It enlarges what is there and keeps the edges sharp. It does not paint in detail the photo never had.',
+        q: 'How big an image can the AI upscale?',
+        a: 'Up to 1.5 megapixels in, such as 1500 × 1000, which comes out as 6000 × 4000 at 4×. Larger images use the fast method.',
+      },
+      {
+        q: 'Is it fast?',
+        a: 'With a graphics chip that supports WebGPU it takes seconds. Without one it runs on the processor, and a large image can take a few minutes.',
       },
       PRIVACY_FAQ,
-      PRICE_FAQ,
     ],
   },
   {
