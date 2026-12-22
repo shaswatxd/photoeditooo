@@ -155,6 +155,57 @@ export function cleanConfidence(
   return hard;
 }
 
+/**
+ * Keeps only the region the user clicked: the confident component under the
+ * point (or the nearest one), plus its soft edge. Click-to-segment models
+ * often light up look-alike patches elsewhere (other fruit, bowl glints);
+ * those are zeroed. `px`/`py` are 0..1 image coordinates. Returns null when
+ * nothing confident is near the click.
+ */
+export function keepClickedRegion(
+  conf: Float32Array,
+  width: number,
+  height: number,
+  px: number,
+  py: number
+): Float32Array | null {
+  const n = width * height;
+  // Components are cut at the confident core, so a thin hazy bridge cannot
+  // join the clicked object to the table or wall behind it.
+  const hard = new Uint8Array(n);
+  for (let i = 0; i < n; i++) hard[i] = conf[i] >= STRONG_CORE ? 1 : 0;
+  const fg = labelComponents(hard, 1, width, height);
+  if (fg.sizes.length === 0) return null;
+
+  const cx = Math.min(width - 1, Math.max(0, Math.floor(px * width)));
+  const cy = Math.min(height - 1, Math.max(0, Math.floor(py * height)));
+  let target = fg.labels[cy * width + cx];
+  if (target < 0) {
+    // Clicked just off the object: take the nearest component within reach.
+    const limit = Math.max(4, Math.round(Math.max(width, height) / 24));
+    let best = Infinity;
+    for (let y = Math.max(0, cy - limit); y <= Math.min(height - 1, cy + limit); y++) {
+      for (let x = Math.max(0, cx - limit); x <= Math.min(width - 1, cx + limit); x++) {
+        const id = fg.labels[y * width + x];
+        if (id < 0) continue;
+        const d = (x - cx) * (x - cx) + (y - cy) * (y - cy);
+        if (d < best) { best = d; target = id; }
+      }
+    }
+    if (target < 0) return null;
+  }
+
+  const region = new Uint8Array(n);
+  for (let i = 0; i < n; i++) region[i] = fg.labels[i] === target ? 1 : 0;
+  const reach = Math.max(2, Math.round(Math.max(width, height) / 128));
+  const dist = chessDistance(region, width, height, reach);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (region[i] || dist[i] <= reach) out[i] = conf[i];
+  }
+  return out;
+}
+
 /** In-place mean filter over a (2r+1)^2 window with edge-normalised counts. */
 function boxMean(src: Float32Array, width: number, height: number, r: number, out: Float32Array): void {
   const tmp = new Float32Array(src.length);

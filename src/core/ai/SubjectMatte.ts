@@ -17,6 +17,7 @@ import {
   OBJECT_PROBES,
   objectScore,
   plausibleObjectMask,
+  keepClickedRegion,
   refineMatte,
 } from './MatteRefine';
 import { segmentPersonOnCpu } from './CpuSelfieSegmenter';
@@ -434,6 +435,60 @@ export async function computeSubjectMatte(
     engine: best.engine,
     coverage: best.coverage,
   };
+}
+
+/**
+ * Cuts out the object under one point of the layer (layer pixel coordinates),
+ * with the click-to-segment model. Any kind of object, not only people.
+ * Returns null when the point is outside the layer or nothing clear was found;
+ * throws when the model is unavailable.
+ */
+export async function computeObjectMatteAt(
+  layer: Layer,
+  layerX: number,
+  layerY: number,
+  onProgress?: SubjectMatteProgress
+): Promise<SubjectMatte | null> {
+  const width = layer.width;
+  const height = layer.height;
+  if (!width || !height) return null;
+  if (layerX < 0 || layerY < 0 || layerX >= width || layerY >= height) return null;
+
+  onProgress?.(15, 'Preparing image…');
+  await yieldToPaint();
+  const prepared = prepareModelCanvas(layer);
+  if (!prepared) return null;
+  const source = prepared.canvas;
+
+  const click = { x: (layerX + 0.5) / width, y: (layerY + 0.5) / height };
+  const raw = await segmentAtPoints(source, [click], (stage) =>
+    onProgress?.(stage === 'loading-model' ? 30 : 60, stage === 'loading-model' ? 'Loading on-device AI model…' : 'Finding the object…')
+  );
+  if (!raw || raw.coverage < GIVE_UP_COVERAGE) return null;
+  const clicked = keepClickedRegion(raw.alpha, raw.width, raw.height, click.x, click.y);
+  if (!clicked) return null;
+  raw.alpha = clicked;
+
+  onProgress?.(78, 'Refining edges…');
+  await yieldToPaint();
+  let alpha: Uint8ClampedArray | null;
+  try {
+    const guide = guideLuma(source, raw.width, raw.height);
+    const rgba = layer.ctx.getImageData(0, 0, width, height).data;
+    alpha = refineMatte(raw.alpha, guide, raw.width, raw.height, rgba, width, height);
+  } catch {
+    alpha = null;
+  }
+  if (!alpha) {
+    alpha = upsampleAlpha(raw.alpha, raw.width, raw.height, width, height);
+    refineAlpha(alpha, width, height, Math.max(width, height));
+  }
+
+  let solid = 0;
+  for (let i = 0; i < alpha.length; i++) if (alpha[i] >= 128) solid++;
+  if (solid === 0 || solid >= alpha.length * MAX_SUBJECT_SHARE) return null;
+
+  return { alpha, width, height, engine: raw.engine, coverage: raw.coverage };
 }
 
 /** Multiplies the layer's existing alpha by the matte (non-destructive to colour). */

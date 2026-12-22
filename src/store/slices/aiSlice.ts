@@ -10,6 +10,7 @@ import { SmartSegmentation } from '../../core/ai/SmartSegmentation';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import {
   computeSubjectMatte,
+  computeObjectMatteAt,
   applySubjectMatte,
   matteToDocumentMask,
   detectSubjectFaces,
@@ -27,6 +28,7 @@ function removalFingerprint(layer: Layer, hole: Uint8Array, box: ObjectRemoval['
 export type AiSlice = Pick<
   EditorStore,
   | 'selectSubject'
+  | 'selectObjectAt'
   | 'removeBackground'
   | 'contentAwareFill'
   | 'removeObjectArea'
@@ -116,6 +118,48 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
             set({ selectionMask: state.selectionMask, isDirty: true });
             get().pushHistory('Select subject');
             return true;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
+      }
+    },
+
+    selectObjectAt: async (docX, docY, mode) => {
+      const state = get();
+      const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!activeLayer || !canInspectLayerForAi(activeLayer) || state.aiBusy) return 'none';
+      const lx = Math.floor(docX - activeLayer.x);
+      const ly = Math.floor(docY - activeLayer.y);
+
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          {
+            label: 'Selecting Object',
+            detail: 'Starting on-device AI…',
+            percent: 8,
+            completeDetail: 'Object selected',
+          },
+          async ({ report, reportAndYield }) => {
+            let matte;
+            try {
+              matte = await computeObjectMatteAt(activeLayer, lx, ly, (pct, detail) => report(pct, detail));
+            } catch {
+              return 'unavailable' as const;
+            }
+            if (!matte) return 'none' as const;
+            await reportAndYield(94, 'Building selection…');
+            const current = get();
+            const { width: dw, height: dh } = current.document;
+            const { mask, hasPixels } = matteToDocumentMask(matte, activeLayer.x, activeLayer.y, dw, dh);
+            if (!hasPixels) return 'none' as const;
+            const draft = new SelectionMask();
+            draft.syncFromMaskData(mask, dw, dh);
+            current.selectionMask.combine(draft, mode, dw, dh);
+            set({ selectionMask: current.selectionMask, isDirty: true });
+            get().pushHistory('Object select');
+            return 'selected' as const;
           }
         );
       } finally {

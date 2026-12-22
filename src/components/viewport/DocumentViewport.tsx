@@ -535,6 +535,16 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Object select: one click, on-device AI finds the object under it
+    if (store.activeTool === 'object-select') {
+      const mode = resolveSelectionMode(e);
+      void store.selectObjectAt(docPos.x, docPos.y, mode).then((result) => {
+        if (result === 'none') showToast('No clear object found there. Try clicking nearer its middle.');
+        else if (result === 'unavailable') showToast('The AI model could not load on this device. Try Quick selection.');
+      });
+      return;
+    }
+
     // Quick Selection tool
     if (store.activeTool === 'quick-selection') {
       toolsRef.current.quickSelection.quickSelectDown(

@@ -46,6 +46,11 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
     description: 'Paint over an object to select it',
     howTo: `Drag over the object you want to select. ${SELECTION_KEYS}`,
   },
+  'object-select': {
+    name: 'Object select',
+    description: 'Click an object to select it with on-device AI',
+    howTo: `Click any object: a person, pet, product or thing. ${SELECTION_KEYS}`,
+  },
   crop: {
     name: 'Crop',
     description: 'Cut the image to a new size',

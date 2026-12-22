@@ -3,6 +3,7 @@ import {
   cleanConfidence,
   corePoint,
   edgeBand,
+  keepClickedRegion,
   looksLikePerson,
   maskCrispness,
   mergeConfidence,
@@ -187,5 +188,34 @@ describe('MatteRefine', () => {
     const sure = new Float32Array(100).fill(0);
     sure.fill(0.98, 0, 50); // someone photographed from behind
     expect(looksLikePerson(sure, 0)).toBe(true);
+  });
+});
+
+describe('keepClickedRegion', () => {
+  // Two confident squares: left (x 2..7) and right (x 22..27), rows 2..7.
+  const w = 32;
+  const h = 10;
+  const conf = new Float32Array(w * h);
+  for (let y = 2; y < 8; y++) {
+    for (let x = 2; x < 8; x++) conf[y * w + x] = 0.95;
+    for (let x = 22; x < 28; x++) conf[y * w + x] = 0.95;
+  }
+  const at = (m: Float32Array, x: number, y: number) => m[y * w + x];
+
+  it('keeps only the clicked object', () => {
+    const out = keepClickedRegion(conf, w, h, 4.5 / w, 4.5 / h)!;
+    expect(at(out, 4, 4)).toBeCloseTo(0.95);
+    expect(at(out, 24, 4)).toBe(0);
+  });
+
+  it('snaps to the nearest object when the click lands just outside', () => {
+    const out = keepClickedRegion(conf, w, h, 20.5 / w, 4.5 / h)!;
+    expect(at(out, 24, 4)).toBeCloseTo(0.95);
+    expect(at(out, 4, 4)).toBe(0);
+  });
+
+  it('returns null when nothing confident is near the click', () => {
+    expect(keepClickedRegion(conf, w, h, 15 / w, 4.5 / h)).toBeNull();
+    expect(keepClickedRegion(new Float32Array(w * h), w, h, 0.5, 0.5)).toBeNull();
   });
 });
