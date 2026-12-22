@@ -982,7 +982,7 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Privacy & data"
-                      subtitle="Your files stay on your device. No accounts and no tracking."
+                      subtitle="Your files stay on your device. No accounts, no cookies and no ads."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -1007,10 +1007,11 @@ export const SettingsModal: React.FC = () => {
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
                           <EyeOff size={14} className="text-pea-text" />
-                          <span>No tracking</span>
+                          <span>No tracking of you or your photos</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          No analytics, no cookies and no tracking of your images or edits.
+                          No cookies and nothing about your images or edits leaves the device. The site counts page visits
+                          anonymously (Vercel Web Analytics), with no cookies and no personal data.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
