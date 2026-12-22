@@ -13,4 +13,5 @@ export const MODEL_BYTES: Record<string, number> = {
   'migan.onnx': 29546882,
   'realesrgan-x4.onnx': 4866394,
   'depth_anything_v2_small_int8.onnx': 27258801,
+  'depth_anything_v2_small_fp16.onnx': 49642442,
 };

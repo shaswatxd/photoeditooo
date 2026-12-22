@@ -5,6 +5,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Performance
+
+- **Depth blur and Select sky on the graphics chip:** on computers with WebGPU, measuring depth takes about 0.5 s instead of 5–6 s once the model is loaded, and sky edges are more accurate. The first use downloads a 50 MB model instead of 27 MB. Phones, data-saver connections and computers without WebGPU keep the CPU version, which also takes over if the GPU fails.
+
 ### Photos
 
 - Start-screen templates are built from real CC0 photos.

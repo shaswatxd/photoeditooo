@@ -1,15 +1,21 @@
 /**
  * On-device depth estimation with Depth Anything V2 Small (Apache-2.0, see
- * public/models). The 27 MB model and its runtime are downloaded only when a
- * depth tool is first used, and the photo never leaves the device.
+ * public/models). The model and its runtime are downloaded only when a depth
+ * tool is first used, and the photo never leaves the device.
+ *
+ * Computers with WebGPU run the 16-bit model (50 MB) on the GPU, which is over ten
+ * times faster and more accurate. Everything else runs the 8-bit one (27 MB) on the
+ * CPU; the GPU cannot speed that one up.
  */
 import type { Layer } from '../Layer';
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
 import { createDownloadReporter } from './modelDownloadProgress';
+import { hasWebGpu, prefersSmallDownloads } from '../gpu/webgpuSupport';
 import { depthInputSize } from './depthMaps';
 import type { DepthRequest, DepthResponse } from '../workers/depth.worker';
 
-const MODEL_URL = '/models/depth_anything_v2_small_int8.onnx';
+const CPU_MODEL_URL = '/models/depth_anything_v2_small_int8.onnx';
+const GPU_MODEL_URL = '/models/depth_anything_v2_small_fp16.onnx';
 const MEAN = [0.485, 0.456, 0.406];
 const STD = [0.229, 0.224, 0.225];
 
@@ -45,6 +51,9 @@ export function canRunDepth(
 
 const IDLE_MS = 5 * 60_000;
 let worker: Worker | null = null;
+let workerOnGpu = false;
+/** Set once the GPU has failed, so later runs go straight to the CPU. */
+let gpuBroken = false;
 let workerHasModel = false;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -54,13 +63,30 @@ function stopWorker() {
   workerHasModel = false;
 }
 
-function run(request: DepthRequest): Promise<Float32Array> {
+async function ensureWorker(): Promise<void> {
   if (idleTimer) clearTimeout(idleTimer);
-  if (!worker) {
-    worker = new Worker(new URL('../workers/depth.worker.ts', import.meta.url), { type: 'module' });
-    workerHasModel = false;
+  if (worker) return;
+  workerOnGpu = !gpuBroken && !prefersSmallDownloads() && (await hasWebGpu(['shader-f16']));
+  worker = workerOnGpu
+    ? new Worker(new URL('../workers/depth-gpu.worker.ts', import.meta.url), { type: 'module' })
+    : new Worker(new URL('../workers/depth.worker.ts', import.meta.url), { type: 'module' });
+  workerHasModel = false;
+}
+
+/** False for output no photo gives: a GPU driver fault shows up as NaN or one flat value. */
+export function isUsableDepth(raw: Float32Array): boolean {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const v of raw) {
+    if (!Number.isFinite(v)) return false;
+    if (v < min) min = v;
+    if (v > max) max = v;
   }
-  const current = worker;
+  return max > min;
+}
+
+function send(request: DepthRequest): Promise<Float32Array> {
+  const current = worker!;
   return new Promise<Float32Array>((resolve, reject) => {
     current.onmessage = (event: MessageEvent<DepthResponse>) => {
       if (event.data.ok) {
@@ -75,10 +101,41 @@ function run(request: DepthRequest): Promise<Float32Array> {
       stopWorker();
       reject(new Error(event.message || 'The AI engine could not start'));
     };
-    current.postMessage(request, [request.image.buffer]);
+    // The image is copied, not moved, so a GPU failure can send it again to the CPU.
+    current.postMessage(request);
   }).finally(() => {
     if (worker) idleTimer = setTimeout(stopWorker, IDLE_MS);
   });
+}
+
+async function loadModel(onProgress?: DepthProgress): Promise<Uint8Array> {
+  onProgress?.(20, 'Loading on-device depth model…');
+  const download = createDownloadReporter();
+  try {
+    return await loadCachedModelBuffer(workerOnGpu ? GPU_MODEL_URL : CPU_MODEL_URL, download.report);
+  } finally {
+    download.done();
+  }
+}
+
+/** Runs the model; when the GPU cannot, it is dropped for the session and the CPU takes over. */
+async function run(request: DepthRequest, onProgress?: DepthProgress): Promise<Float32Array> {
+  const attempt = async () => {
+    await ensureWorker();
+    const model = workerHasModel ? undefined : await loadModel(onProgress);
+    onProgress?.(55, 'Measuring depth…');
+    return send({ ...request, model });
+  };
+  try {
+    const raw = await attempt();
+    if (workerOnGpu && !isUsableDepth(raw)) throw new Error('The GPU returned no usable depth');
+    return raw;
+  } catch (error) {
+    if (!workerOnGpu) throw error;
+    gpuBroken = true;
+    stopWorker();
+    return attempt();
+  }
 }
 
 let queue: Promise<unknown> = Promise.resolve();
@@ -106,16 +163,6 @@ export function estimateLayerDepth(layer: Layer, onProgress?: DepthProgress): Pr
 }
 
 async function estimate(layer: Layer, onProgress?: DepthProgress): Promise<DepthMap> {
-  let model: Uint8Array | undefined;
-  if (!workerHasModel) {
-    onProgress?.(20, 'Loading on-device depth model…');
-    const download = createDownloadReporter();
-    try {
-      model = await loadCachedModelBuffer(MODEL_URL, download.report);
-    } finally {
-      download.done();
-    }
-  }
   const { width, height } = depthInputSize(layer.width, layer.height);
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -133,7 +180,6 @@ async function estimate(layer: Layer, onProgress?: DepthProgress): Promise<Depth
   for (let p = 0; p < plane; p++) {
     for (let c = 0; c < 3; c++) image[c * plane + p] = (data[p * 4 + c] / 255 - MEAN[c]) / STD[c];
   }
-  onProgress?.(55, 'Measuring depth…');
-  const raw = await run({ model, image, width, height });
+  const raw = await run({ image, width, height }, onProgress);
   return { raw, width, height };
 }
