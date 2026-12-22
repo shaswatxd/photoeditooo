@@ -54,6 +54,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'tool-rect', title: 'Rectangle select tool', category: 'Tools', shortcut: 'M', action: () => store.setActiveTool('marquee-rect') },
     { id: 'tool-ellipse', title: 'Ellipse select tool', category: 'Tools', shortcut: 'M', action: () => store.setActiveTool('marquee-ellipse') },
     { id: 'tool-lasso', title: 'Lasso tool', category: 'Tools', shortcut: 'L', action: () => store.setActiveTool('lasso') },
+    { id: 'tool-object-select', title: 'Object select tool (AI click to select)', category: 'Tools', action: () => store.setActiveTool('object-select') },
     { id: 'tool-wand', title: 'Magic wand tool', category: 'Tools', shortcut: 'W', action: () => store.setActiveTool('magic-wand') },
     { id: 'tool-crop', title: 'Crop tool', category: 'Tools', shortcut: 'C', action: () => store.setActiveTool('crop') },
     { id: 'tool-eyedropper', title: 'Eyedropper tool', category: 'Tools', shortcut: 'I', action: () => store.setActiveTool('eyedropper') },

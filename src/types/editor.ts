@@ -5,6 +5,7 @@ export type ToolType =
   | 'move'
   | 'magic-wand'
   | 'quick-selection'
+  | 'object-select'
   | 'marquee-rect'
   | 'marquee-ellipse'
   | 'lasso'

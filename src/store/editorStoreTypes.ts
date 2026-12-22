@@ -423,6 +423,16 @@ export interface EditorStore {
   /** True while an on-device model is loading or segmenting. */
   aiBusy: boolean;
   selectSubject: () => Promise<boolean>;
+  /**
+   * Selects the object under a document point with the click-to-segment model,
+   * combined with the current selection by `mode`. Resolves to 'selected',
+   * 'none' (nothing clear there) or 'unavailable' (no model on this device).
+   */
+  selectObjectAt: (
+    docX: number,
+    docY: number,
+    mode: import('../types/editor').SelectionMode
+  ) => Promise<'selected' | 'none' | 'unavailable'>;
   removeBackground: () => Promise<boolean>;
   blurBackground: (radius?: number) => Promise<boolean>;
   replaceBackground: (r?: number, g?: number, b?: number) => Promise<boolean>;

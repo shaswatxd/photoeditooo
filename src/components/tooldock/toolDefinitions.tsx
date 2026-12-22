@@ -7,6 +7,7 @@ import {
   SquareDashed,
   Lasso,
   Wand2,
+  MousePointerClick,
   Crop,
   Pipette,
   Bandage,
@@ -40,7 +41,7 @@ export interface ToolItem {
 }
 
 const TOOL_GROUP: Partial<Record<ToolType, number>> = {
-  move: 0, 'marquee-rect': 0, lasso: 0, 'magic-wand': 0, 'quick-selection': 0, crop: 0,
+  move: 0, 'marquee-rect': 0, lasso: 0, 'magic-wand': 0, 'quick-selection': 0, 'object-select': 0, crop: 0,
   eyedropper: 1, healing: 1, patch: 1, brush: 1, 'clone-stamp': 1, eraser: 1, dodge: 1, blur: 1, gradient: 1,
   pen: 2, text: 2, 'shape-rect': 2,
   hand: 3, zoom: 3,
@@ -73,10 +74,11 @@ function buildToolItems(activeTool: ToolType, iconSize: number): ToolItem[] {
     { id: 'marquee-rect', label: '', hotkey: 'M', icon: <SquareDashed size={iconSize} />, hasSubTools: true },
     { id: 'lasso', label: '', hotkey: 'L', icon: <Lasso size={iconSize} /> },
     {
-      id: activeTool === 'quick-selection' ? 'quick-selection' : 'magic-wand',
+      id:
+        activeTool === 'quick-selection' || activeTool === 'object-select' ? activeTool : 'magic-wand',
       label: '',
       hotkey: 'W',
-      icon: <Wand2 size={iconSize} />,
+      icon: activeTool === 'object-select' ? <MousePointerClick size={iconSize} /> : <Wand2 size={iconSize} />,
       hasSubTools: true,
     },
     { id: 'crop', label: '', hotkey: 'C', icon: <Crop size={iconSize} /> },
@@ -149,7 +151,7 @@ function buildToolItems(activeTool: ToolType, iconSize: number): ToolItem[] {
 /** The other tools in each dock group, after the group's first tool. */
 const SUB_TOOLS: Partial<Record<ToolType, ToolType[]>> = {
   'marquee-rect': ['marquee-ellipse'],
-  'magic-wand': ['quick-selection'],
+  'magic-wand': ['quick-selection', 'object-select'],
   healing: ['remove-object', 'patch'],
   eraser: ['magic-eraser'],
   dodge: ['burn', 'sponge'],
@@ -203,7 +205,7 @@ export function resolveToolSelection(itemId: ToolType, activeTool: ToolType): To
 const TOOL_MENUS: { title: string; tools: [ToolType, string][] }[] = [
   {
     title: 'Selection tools',
-    tools: [['marquee-rect', 'M'], ['marquee-ellipse', 'M'], ['lasso', 'L'], ['magic-wand', 'W'], ['quick-selection', 'W']],
+    tools: [['marquee-rect', 'M'], ['marquee-ellipse', 'M'], ['lasso', 'L'], ['magic-wand', 'W'], ['quick-selection', 'W'], ['object-select', 'W']],
   },
   { title: 'Healing tools', tools: [['healing', 'J'], ['remove-object', 'J'], ['patch', 'J']] },
   { title: 'Painting tools', tools: [['brush', 'B'], ['clone-stamp', 'S'], ['eraser', 'E'], ['magic-eraser', 'E']] },

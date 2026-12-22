@@ -767,7 +767,8 @@ export const ToolOptionsBar: React.FC = () => {
           activeTool === 'marquee-ellipse' ||
           activeTool === 'lasso' ||
           activeTool === 'magic-wand' ||
-          activeTool === 'quick-selection') && (
+          activeTool === 'quick-selection' ||
+          activeTool === 'object-select') && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 sm:gap-y-1">
             <span>Mode</span>
             <SelectionModePicker
