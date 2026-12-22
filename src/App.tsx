@@ -88,6 +88,9 @@ const ColorMatchLutModal = retryableLazy(() =>
 const PuppetWarpModal = retryableLazy(() =>
   import('./components/modals/PuppetWarpModal').then((m) => ({ default: m.PuppetWarpModal }))
 );
+const GenerativeExpandModal = retryableLazy(() =>
+  import('./components/modals/GenerativeExpandModal').then((m) => ({ default: m.GenerativeExpandModal }))
+);
 const RawDevelopModal = retryableLazy(() =>
   import('./components/modals/RawDevelopModal').then((m) => ({ default: m.RawDevelopModal }))
 );
@@ -972,6 +975,7 @@ export const App: React.FC = () => {
           {modalOpen === 'portrait-retouch' && <PortraitRetouchModal />}
           {modalOpen === 'raw-develop' && <RawDevelopModal />}
           {modalOpen === 'puppet-warp' && <PuppetWarpModal />}
+          {modalOpen === 'generative-expand' && <GenerativeExpandModal />}
           {modalOpen === 'background-studio' && <BackgroundStudioModal />}
           {modalOpen === 'batch-process' && <BatchProcessModal />}
           {modalOpen === 'stickers' && <StickersModal />}

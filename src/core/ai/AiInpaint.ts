@@ -183,10 +183,12 @@ export function fillColorShift(
  */
 export async function aiInpaint(
   source: HTMLCanvasElement | OffscreenCanvas,
-  hole: Uint8Array
+  hole: Uint8Array,
+  /** The area the model looks at; by default chosen around the hole. */
+  window?: Box
 ): Promise<{ box: Box; pixels: ImageData } | null> {
   const { width, height } = source;
-  const box = cropAroundHole(hole, width, height);
+  const box = window ?? cropAroundHole(hole, width, height);
   if (!box) return null;
 
   // The worker keeps the model once it has it: read it again only when it does not.

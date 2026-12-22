@@ -23,7 +23,11 @@ import {
   detectSubjectFaces,
 } from '../../core/ai/SubjectMatte';
 import { runWithProgress } from '../useProgressStore';
-import { aiInpaint, holeFingerprint } from '../../core/ai/AiInpaint';
+import { aiInpaint, canRunAiInpaint, holeFingerprint } from '../../core/ai/AiInpaint';
+import { ExpandCancelled, fillByWindows, MAX_EXPAND_PIXELS } from '../../core/ai/generativeExpand';
+import { Compositor } from '../../core/Compositor';
+import { reframeLayers, shiftGuides } from '../../core/canvasReframe';
+import { createCanvas } from '../../utils/canvasHelper';
 import type { EditorGet, EditorSet, EditorStore, ObjectRemoval } from '../editorStoreTypes';
 
 /** Fingerprint of a layer's hole pixels, reading only the hole's box. */
@@ -40,6 +44,7 @@ export type AiSlice = Pick<
   | 'selectPeople'
   | 'applyDepthBlur'
   | 'applyPortraitRetouch'
+  | 'generativeExpand'
   | 'removeBackground'
   | 'contentAwareFill'
   | 'removeObjectArea'
@@ -267,6 +272,79 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
             set({ layers: [...get().layers], isDirty: true });
             get().pushHistory('Depth blur');
             return 'applied' as const;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
+      }
+    },
+
+    generativeExpand: async (plan) => {
+      const state = get();
+      if (!state.hasDocument || state.aiBusy) return 'unavailable';
+      if (!canRunAiInpaint()) return 'unavailable';
+      if (plan.width * plan.height > MAX_EXPAND_PIXELS) return 'too-large';
+      const { width: oldW, height: oldH } = state.document;
+      let cancelled = false;
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          {
+            label: 'Generative expand',
+            detail: 'Loading on-device AI…',
+            percent: 5,
+            completeDetail: `Expanded to ${plan.width} × ${plan.height} px`,
+            cancellable: true,
+            onCancel: () => {
+              cancelled = true;
+            },
+          },
+          async ({ report }) => {
+            const flat = createCanvas(oldW, oldH);
+            const flatCtx = flat.getContext('2d');
+            if (!flatCtx) return 'unavailable' as const;
+            Compositor.compositeLayers(state.layers, flatCtx, oldW, oldH, true);
+            const work = createCanvas(plan.width, plan.height);
+            const workCtx = work.getContext('2d', { willReadFrequently: true });
+            if (!workCtx) return 'unavailable' as const;
+            workCtx.drawImage(flat, plan.dx, plan.dy);
+            const hole = new Uint8Array(plan.width * plan.height);
+            for (let y = 0; y < plan.height; y++)
+              for (let x = 0; x < plan.width; x++) {
+                const inside = x >= plan.dx && x < plan.dx + oldW && y >= plan.dy && y < plan.dy + oldH;
+                if (!inside) hole[y * plan.width + x] = 1;
+              }
+            try {
+              await fillByWindows(
+                work,
+                hole,
+                (f) => report(8 + Math.round(f * 88), `Painting the new edges… ${Math.round(f * 100)}%`),
+                () => cancelled
+              );
+            } catch (error) {
+              if (error instanceof ExpandCancelled) return 'cancelled' as const;
+              return 'unavailable' as const;
+            }
+
+            // The new layer holds only the painted border; the photo's own layers stay on top.
+            workCtx.clearRect(plan.dx, plan.dy, oldW, oldH);
+            const border = new Layer({ name: 'Generative expand', width: plan.width, height: plan.height });
+            border.ctx.drawImage(work, 0, 0);
+
+            const current = get();
+            const guidesBefore = current.guides;
+            reframeLayers(current.layers, oldW, oldH, plan.width, plan.height, plan.dx, plan.dy);
+            current.selectionMask.clear();
+            set({
+              document: { ...current.document, width: plan.width, height: plan.height },
+              layers: [border, ...current.layers],
+              guides: shiftGuides(guidesBefore, plan.dx, plan.dy, plan.width, plan.height),
+              selectionMask: current.selectionMask,
+              isDirty: true,
+            });
+            get().pushHistory('Generative expand', { guidesBefore });
+            get().fitToScreen();
+            return 'expanded' as const;
           }
         );
       } finally {

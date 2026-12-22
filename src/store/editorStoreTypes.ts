@@ -228,6 +228,7 @@ export interface EditorStore {
     | 'portrait-retouch'
     | 'raw-develop'
     | 'puppet-warp'
+    | 'generative-expand'
     | 'background-studio'
     | 'batch-process'
     | 'stickers'
@@ -453,6 +454,10 @@ export interface EditorStore {
    */
   applyDepthBlur: (focus: number, radius: number) => Promise<'applied' | 'unavailable'>;
   /** Smooths, evens and brightens skin on the active layer. */
+  /** Grows the canvas to `plan` and paints the new border with on-device AI, as one undo step. */
+  generativeExpand: (
+    plan: import('../core/ai/generativeExpand').ExpandPlan
+  ) => Promise<'expanded' | 'cancelled' | 'unavailable' | 'too-large'>;
   applyPortraitRetouch: (
     settings: import('../core/filters/portraitRetouch').RetouchSettings
   ) => Promise<'applied' | 'no-skin' | 'unavailable'>;

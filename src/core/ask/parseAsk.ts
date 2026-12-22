@@ -146,6 +146,10 @@ const rules: Rule[] = [
     return null;
   },
   (p) =>
+    has(p, /\b(expand|extend|outpaint|uncrop|zoom out)\b|\b(add|more) (room|space|background)\b|\bmake (it|the photo|the image) wider\b/)
+      ? { kind: 'modal', modal: 'generative-expand', label: 'Generative expand (AI paints more around the photo)' }
+      : null,
+  (p) =>
     has(p, /\b(upscale|enlarge|bigger|higher resolution|increase resolution|super resolution|double the size|2x|4x)\b/)
       ? { kind: 'modal', modal: 'smart-upscale', label: 'Upscale with AI (Smart upscale)' }
       : null,
