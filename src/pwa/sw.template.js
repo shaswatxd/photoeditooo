@@ -51,6 +51,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/')) return;
+  // Vercel Web Analytics (script and page-view beacons) always go to the network.
+  if (url.pathname.startsWith('/_vercel/')) return;
 
   // Cache-first for immutable hashed bundles, AI models, MediaPipe WASM, PDF.js data and static data.
   if (
