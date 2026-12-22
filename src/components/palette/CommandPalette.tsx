@@ -61,6 +61,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'tool-crop', title: 'Crop tool', category: 'Tools', shortcut: 'C', action: () => store.setActiveTool('crop') },
     { id: 'tool-eyedropper', title: 'Eyedropper tool', category: 'Tools', shortcut: 'I', action: () => store.setActiveTool('eyedropper') },
     { id: 'tool-healing', title: 'Spot healing tool', category: 'Tools', shortcut: 'J', action: () => store.setActiveTool('healing') },
+    { id: 'tool-history-brush', title: 'History brush (paint an earlier version back)', category: 'Tools', shortcut: 'Y', action: () => store.setActiveTool('history-brush') },
     { id: 'tool-clone', title: 'Clone stamp tool', category: 'Tools', shortcut: 'S', action: () => store.setActiveTool('clone-stamp') },
     { id: 'tool-gradient', title: 'Gradient tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('gradient') },
     { id: 'tool-bucket', title: 'Paint bucket tool', category: 'Tools', shortcut: 'G', action: () => store.setActiveTool('paint-bucket') },

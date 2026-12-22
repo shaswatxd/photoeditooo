@@ -830,7 +830,7 @@ export const ToolOptionsBar: React.FC = () => {
         )}
 
         {/* Brush & Clone Stamp Controls */}
-        {(activeTool === 'brush' || activeTool === 'clone-stamp') && (
+        {(activeTool === 'brush' || activeTool === 'clone-stamp' || activeTool === 'history-brush') && (
           <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             {activeTool === 'brush' && <BrushPresetMenu />}
             <label className="flex items-center space-x-1.5 shrink-0">

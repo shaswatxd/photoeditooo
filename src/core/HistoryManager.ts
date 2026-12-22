@@ -479,6 +479,17 @@ export class HistoryManager {
     return this.materialize(this.currentIndex);
   }
 
+  /**
+   * A layer's exact pixels as they were at the history step `entryId`, or null
+   * when the step is gone or the layer did not exist then. Used by the History brush.
+   */
+  public layerAtEntry(entryId: string, layerId: string): Layer | null {
+    const index = this.entries.findIndex((e) => e.id === entryId);
+    if (index < 0) return null;
+    const snapshot = this.entries[index].layers.find((l) => l.id === layerId);
+    return snapshot ? this.materializeLayer(snapshot, index) : null;
+  }
+
   public getEntries(): HistoryEntry[] {
     return [...this.entries];
   }

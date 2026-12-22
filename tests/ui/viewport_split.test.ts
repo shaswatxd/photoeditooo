@@ -158,7 +158,7 @@ describe('viewport tools', () => {
   it('makes a separate set of tools each time', () => {
     const a = createViewportTools();
     const b = createViewportTools();
-    expect(Object.keys(a)).toHaveLength(17);
+    expect(Object.keys(a)).toHaveLength(18);
     expect(a.brush).not.toBe(b.brush);
   });
 

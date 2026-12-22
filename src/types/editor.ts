@@ -16,6 +16,7 @@ export type ToolType =
   | 'remove-object'
   | 'brush'
   | 'clone-stamp'
+  | 'history-brush'
   | 'eraser'
   | 'magic-eraser'
   | 'dodge'

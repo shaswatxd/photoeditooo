@@ -432,6 +432,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         (state.activeTool === 'brush' ||
           state.activeTool === 'eraser' ||
           state.activeTool === 'clone-stamp' ||
+          state.activeTool === 'history-brush' ||
           state.activeTool === 'healing' ||
           state.activeTool === 'dodge' ||
           state.activeTool === 'burn' ||

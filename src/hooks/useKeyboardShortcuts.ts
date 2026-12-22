@@ -515,6 +515,9 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
         case 's':
           store.setActiveTool('clone-stamp');
           break;
+        case 'y':
+          store.setActiveTool('history-brush');
+          break;
         case 'e':
           store.setActiveTool('eraser');
           break;

@@ -9,6 +9,7 @@ import { TextTool } from '../../core/tools/TextTool';
 import { TransformTool } from '../../core/tools/TransformTool';
 import { CropTool } from '../../core/tools/CropTool';
 import { CloneStampTool } from '../../core/tools/CloneStampTool';
+import { HistoryBrushTool } from '../../core/tools/HistoryBrushTool';
 import { PatchTool } from '../../core/tools/PatchTool';
 import { MagicWandTool } from '../../core/tools/MagicWandTool';
 import { HealingBrushTool } from '../../core/tools/HealingBrushTool';
@@ -30,6 +31,7 @@ export function createViewportTools() {
     transform: new TransformTool(),
     crop: new CropTool(),
     clone: new CloneStampTool(),
+    historyBrush: new HistoryBrushTool(),
     patch: new PatchTool(),
     magicWand: new MagicWandTool(),
     healing: new HealingBrushTool(),
