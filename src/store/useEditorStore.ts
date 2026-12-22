@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { Layer } from '../core/Layer';
 import { Compositor } from '../core/Compositor';
+import { makeVectorMask, renderVectorMask } from '../core/vectorMask';
 import { HistoryManager, type HistoryEntry, PixelPatchSource } from '../core/HistoryManager';
 import { SelectionMask } from '../core/SelectionMask';
 import { lineLayerBox, renameForShape, shapeBaseName } from '../core/shapeGeometry';
@@ -820,6 +821,10 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       get().pushHistory(`Add path (${path.name})`);
     },
     deletePath: (id) => {
+      // Masks drawn from this path keep their shape but stop following it.
+      for (const layer of get().layers) {
+        if (layer.vectorMask?.pathId === id) layer.vectorMask = { ...layer.vectorMask, pathId: null };
+      }
       set((s) => ({
         paths: s.paths.filter((p) => p.id !== id),
         activePathId: s.activePathId === id ? null : s.activePathId,
@@ -857,8 +862,49 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         const updated = paths.map((p) =>
           p.id === activePathId ? { ...p, anchors, closed } : p
         );
-        set({ paths: updated });
+        // Layers whose vector mask follows this path redraw it sharp.
+        let redrew = false;
+        if (closed) {
+          for (const layer of get().layers) {
+            if (layer.vectorMask?.pathId !== activePathId) continue;
+            layer.vectorMask = { ...layer.vectorMask, anchors: anchors.map((a) => ({ ...a, cp1: a.cp1 && { ...a.cp1 }, cp2: a.cp2 && { ...a.cp2 } })) };
+            redrew = renderVectorMask(layer) || redrew;
+          }
+        }
+        set(redrew ? { paths: updated, layers: [...get().layers], isDirty: true } : { paths: updated });
       }
+    },
+    addVectorMaskFromPath: (pathId) => {
+      const { paths, activePathId, layers, activeLayerId } = get();
+      const path = paths.find((p) => p.id === (pathId || activePathId));
+      if (!path || path.anchors.length < 3) return 'no-path';
+      if (!path.closed) return 'not-closed';
+      const layer = layers.find((l) => l.id === activeLayerId);
+      if (!layer || layer.isGroup || layer.locked) return 'no-layer';
+      layer.vectorMask = makeVectorMask(path.anchors, path.id);
+      renderVectorMask(layer);
+      set({ layers: [...layers], isDirty: true });
+      get().pushHistory('Add vector mask');
+      return 'added';
+    },
+    setVectorMaskOptions: (patch) => {
+      const { layers, activeLayerId } = get();
+      const layer = layers.find((l) => l.id === activeLayerId);
+      if (!layer?.vectorMask) return;
+      layer.vectorMask = { ...layer.vectorMask, ...patch };
+      renderVectorMask(layer);
+      set({ layers: [...layers], isDirty: true });
+      get().pushHistory(patch.invert !== undefined ? 'Invert vector mask' : 'Vector mask feather');
+    },
+    removeVectorMask: (keepPixels) => {
+      const { layers, activeLayerId } = get();
+      const layer = layers.find((l) => l.id === activeLayerId);
+      if (!layer?.vectorMask) return;
+      layer.vectorMask = null;
+      if (!keepPixels) layer.removeMask();
+      else layer.invalidateRenderCache();
+      set({ layers: [...layers], isDirty: true });
+      get().pushHistory(keepPixels ? 'Vector mask to pixel mask' : 'Delete vector mask');
     },
     convertPathToSelection: (pathId) => {
       const { paths, activePathId, document } = get();

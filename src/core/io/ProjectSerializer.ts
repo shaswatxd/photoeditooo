@@ -5,7 +5,7 @@ import { BlendMode, LayerType, TextData, LayerStyles, LayerColorLabel, Adjustmen
 import { clampDimensions, sanitizeFilename } from '../../utils/canvasHelper';
 import { yieldToMainThread } from '../../utils/scheduling';
 import { FILTER_IDS } from '../workers/filterJob';
-import type { SmartFilter } from '../../types/editor';
+import type { PathAnchor, SmartFilter, VectorMaskData } from '../../types/editor';
 import { encodeMask, decodeMask } from './selectionCodec';
 import { loadGoogleFont } from '../../utils/fontLoader';
 import {
@@ -39,6 +39,8 @@ export interface SerializedLayer {
   groupId?: string | null;
   expanded?: boolean;
   maskEnabled?: boolean;
+  /** Vector mask path (optional); what it draws is already in the mask pixels. */
+  vectorMask?: VectorMaskData;
   adjustment?: AdjustmentData;
   /** Non-destructive filter stack (project format 1.4+). */
   filters?: Array<{
@@ -141,6 +143,32 @@ export class ProjectSizeError extends Error {
 }
 
 export class ProjectSerializer {
+  /** Keeps only a well-formed vector mask: finite numbers, a sane number of points. */
+  private static sanitizeVectorMask(raw: unknown): VectorMaskData | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const v = raw as Partial<VectorMaskData>;
+    if (!Array.isArray(v.anchors) || v.anchors.length < 3 || v.anchors.length > 20000) return null;
+    const num = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(-1e6, Math.min(1e6, n)) : null);
+    const point = (p: unknown) => {
+      if (!p || typeof p !== 'object') return undefined;
+      const x = num((p as { x?: unknown }).x);
+      const y = num((p as { y?: unknown }).y);
+      return x === null || y === null ? undefined : { x, y };
+    };
+    const anchors: PathAnchor[] = [];
+    for (const a of v.anchors) {
+      const at = point(a);
+      if (!at) return null;
+      anchors.push({ ...at, cp1: point((a as PathAnchor).cp1), cp2: point((a as PathAnchor).cp2) });
+    }
+    return {
+      anchors,
+      pathId: typeof v.pathId === 'string' ? v.pathId : null,
+      feather: Math.max(0, Math.min(250, num(v.feather) ?? 0)),
+      invert: v.invert === true,
+    };
+  }
+
   public static parseOpacity(val: unknown): number {
     if (typeof val === 'number' && Number.isFinite(val)) {
       return Math.max(0, Math.min(1, val));
@@ -478,6 +506,7 @@ export class ProjectSerializer {
       groupId: layer.groupId,
       expanded: layer.expanded,
       maskEnabled: layer.maskEnabled,
+      vectorMask: layer.vectorMask ?? undefined,
       adjustment: (() => {
         const cloned = cloneAdjustmentData(layer.adjustment);
         if (!cloned) return undefined;
@@ -739,6 +768,7 @@ export class ProjectSerializer {
         groupId: typeof sLayer.groupId === 'string' ? sLayer.groupId : null,
         expanded: sLayer.expanded ?? true,
         maskEnabled: sLayer.maskEnabled ?? true,
+        vectorMask: this.sanitizeVectorMask(sLayer.vectorMask),
         adjustment: this.sanitizeAdjustment(sLayer.adjustment),
         filters: this.sanitizeFilters(sLayer.filters),
       });

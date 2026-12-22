@@ -810,6 +810,40 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         else store.addLayerMask(activeLayer.id, true);
       },
     },
+    {
+      label: 'Vector mask',
+      disabled: !activeLayer || activeLayer.isGroup,
+      submenu: activeLayer?.vectorMask
+        ? [
+            {
+              label: activeLayer.vectorMask.invert ? 'Show inside the path' : 'Show outside the path (invert)',
+              onClick: () => store.setVectorMaskOptions({ invert: !activeLayer.vectorMask?.invert }),
+            },
+            ...[0, 2, 5, 10, 25, 50].map((px) => ({
+              label: `Soft edge: ${px === 0 ? 'none' : `${px} px`}${activeLayer.vectorMask?.feather === px ? ' ✓' : ''}`,
+              onClick: () => store.setVectorMaskOptions({ feather: px }),
+            })),
+            { divider: true },
+            {
+              label: 'Convert to pixel mask (paint on it)',
+              onClick: () => store.removeVectorMask(true),
+            },
+            { label: 'Delete vector mask', onClick: () => store.removeVectorMask(false) },
+          ]
+        : [
+            {
+              label: 'Add from the active path',
+              disabled: !store.activePathId,
+              onClick: () => {
+                const r = store.addVectorMaskFromPath();
+                if (r === 'not-closed') notify('Close the path first: click its first point with the Pen', 'warn');
+                else if (r === 'no-path') notify('Draw a closed path with the Pen first', 'warn');
+                else if (r === 'no-layer') notify('Pick an unlocked layer first', 'warn');
+                else notify('Vector mask added. Edit the path and the mask follows.', 'success');
+              },
+            },
+          ],
+    },
     { divider: true },
     {
       label: 'Layer style',

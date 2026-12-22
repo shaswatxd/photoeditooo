@@ -1,4 +1,4 @@
-import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, TextWarpStyle, ShapeData, SmartFilter, Rect } from '../types/editor';
+import { BlendMode, LayerStyles, LayerType, LayerColorLabel, AdjustmentData, TextData, TextWarpStyle, ShapeData, SmartFilter, Rect, VectorMaskData } from '../types/editor';
 import { layoutCurvedText, layoutWarpedText } from '../utils/textLayout';
 import { createCanvas, clampDimensions, CanvasBudgetError, getCanvasLimits } from '../utils/canvasHelper';
 import { applyFilterToPixels, type FilterId } from './workers/filterJob';
@@ -80,6 +80,7 @@ export interface LayerOptions {
   shapeData?: ShapeData;
   /** Non-destructive filter stack, applied when the layer is composited. */
   filters?: SmartFilter[];
+  vectorMask?: VectorMaskData | null;
   /**
    * History snapshots reuse the pixel buffers of an identical earlier snapshot
    * instead of copying them. Only set by `cloneForHistory`.
@@ -189,6 +190,8 @@ export class Layer {
    * keyed on this value so a stale mask can never be reused after an edit.
    */
   public contentVersion = 0;
+  /** Vector mask, rendered into maskCanvas by core/vectorMask.ts. */
+  public vectorMask: VectorMaskData | null = null;
   private maskAlphaCanvas: HTMLCanvasElement | null = null;
   private maskAlphaVersion = -1;
   /** Reused composite buffer for masked layers (never handed to callers to keep). */
@@ -238,6 +241,7 @@ export class Layer {
     this.textData = options.textData ? JSON.parse(JSON.stringify(options.textData)) : undefined;
     this.shapeData = options.shapeData ? { ...options.shapeData } : undefined;
     this.filters = options.filters ? options.filters.map((filter) => ({ ...filter })) : [];
+    this.vectorMask = copyVectorMask(options.vectorMask);
 
     const shared = options.sharedPixelsFrom;
     if (
@@ -1243,6 +1247,7 @@ export class Layer {
       expanded: this.expanded,
       clippingMask: this.clippingMask,
       colorLabel: this.colorLabel,
+      vectorMask: copyVectorMask(this.vectorMask),
       maskEnabled: this.maskEnabled,
       adjustment: cloneAdjustmentData(this.adjustment),
       textData: this.textData ? JSON.parse(JSON.stringify(this.textData)) : undefined,
@@ -1384,4 +1389,19 @@ export class Layer {
       layer.smartSourceCanvas = null;
     }
   }
+}
+
+function copyVectorMask(v: VectorMaskData | null | undefined): VectorMaskData | null {
+  if (!v) return null;
+  return {
+    pathId: v.pathId,
+    feather: v.feather,
+    invert: v.invert,
+    anchors: v.anchors.map((a) => ({
+      x: a.x,
+      y: a.y,
+      cp1: a.cp1 ? { ...a.cp1 } : undefined,
+      cp2: a.cp2 ? { ...a.cp2 } : undefined,
+    })),
+  };
 }

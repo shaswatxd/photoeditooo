@@ -305,6 +305,20 @@ export interface PathAnchor {
   cp2?: Point; // Out-handle control point
 }
 
+/**
+ * A layer's vector mask: a closed path (document coordinates) rendered into
+ * the layer mask, so it stays sharp and can be edited as a path.
+ */
+export interface VectorMaskData {
+  anchors: PathAnchor[];
+  /** Path in the Paths panel it follows, if still linked. */
+  pathId: string | null;
+  /** Soft edge, in px. */
+  feather: number;
+  /** Show outside the path instead of inside. */
+  invert: boolean;
+}
+
 export interface VectorPath {
   id: string;
   name: string;
