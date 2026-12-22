@@ -242,6 +242,10 @@ export const CommandPalette: React.FC = () => {
         if (aid) store.deleteLayer(aid);
       }
     } },
+    { id: 'layer-vector-mask', title: 'Vector mask from the active path', category: 'Layers', action: () => {
+      const r = store.addVectorMaskFromPath();
+      if (r !== 'added') notify(r === 'not-closed' ? 'Close the path first' : r === 'no-layer' ? 'Pick an unlocked layer first' : 'Draw a closed path with the Pen first', 'warn');
+    } },
     { id: 'layer-mask', title: 'Add layer mask', category: 'Layers', action: () => {
       const aid = store.activeLayerId;
       if (aid) store.addLayerMask(aid);

@@ -298,6 +298,12 @@ export interface EditorStore {
   setActivePath: (id: string | null) => void;
   updateActivePathAnchors: (anchors: PathAnchor[], closed?: boolean) => void;
   convertPathToSelection: (pathId?: string) => void;
+  /** Gives the active layer a vector mask from a closed path (the active one by default). */
+  addVectorMaskFromPath: (pathId?: string) => 'added' | 'no-path' | 'not-closed' | 'no-layer';
+  /** Changes the active layer's vector mask feather or invert. */
+  setVectorMaskOptions: (patch: { feather?: number; invert?: boolean }) => void;
+  /** Removes the vector mask; `keepPixels` keeps what it drew as a normal (paintable) mask. */
+  removeVectorMask: (keepPixels: boolean) => void;
   makeWorkPathFromSelection: () => void;
   fillPath: (pathId?: string, color?: string) => void;
   strokePath: (pathId?: string, color?: string, lineWidth?: number) => void;

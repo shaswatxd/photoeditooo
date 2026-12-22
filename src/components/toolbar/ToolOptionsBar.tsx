@@ -1519,6 +1519,20 @@ export const ToolOptionsBar: React.FC = () => {
             </button>
 
             <button
+              onClick={() => {
+                const r = useEditorStore.getState().addVectorMaskFromPath();
+                if (r === 'not-closed') notify('Close the path first: click its first point', 'warn');
+                else if (r === 'no-path') notify('Draw a closed path first', 'warn');
+                else if (r === 'no-layer') notify('Pick an unlocked layer first', 'warn');
+                else notify('Vector mask added. Edit the path and the mask follows.', 'success');
+              }}
+              title="Mask the active layer with this path; editing the path updates the mask"
+              className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+            >
+              <span>Vector mask</span>
+            </button>
+
+            <button
               onClick={() => fillPath()}
               className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
             >
