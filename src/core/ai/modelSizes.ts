@@ -11,4 +11,5 @@ export const MODEL_BYTES: Record<string, number> = {
   'deeplab_v3.tflite': 2780176,
   'magic_touch.tflite': 6227884,
   'migan.onnx': 29546882,
+  'realesrgan-x4.onnx': 4866394,
 };
