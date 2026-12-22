@@ -41,6 +41,7 @@ import {
 } from './components/common/OperationProgressOverlay';
 import { runWithProgress } from './store/useProgressStore';
 import { ImageLoader } from './core/io/ImageLoader';
+import { setGpuFiltersEnabled } from './core/gpu/gpuFilters';
 import { layerNameFromUrl } from './core/io/urlInput';
 import { EXTRA_IMAGE_EXTENSION, IMAGE_FILE_ACCEPT } from './core/io/imageFormats';
 import { DEFAULT_PDF_DPI, isPdfFile } from './core/io/pdfPages';
@@ -199,6 +200,7 @@ export const App: React.FC = () => {
   const promptOpen = useEditorStore((s) => Boolean(s.promptModal?.isOpen));
   const contextMenuOpen = useEditorStore((s) => Boolean(s.contextMenu));
   const useWorkerForFilters = useSettingsStore((s) => s.useWorkerForFilters);
+  const useGpuForFilters = useSettingsStore((s) => s.useGpuForFilters);
   const historySteps = useSettingsStore((s) => s.historySteps);
   const autosaveEnabled = useSettingsStore((s) => s.autosaveEnabled);
   const autosaveIntervalMs = useSettingsStore((s) => s.autosaveIntervalMs);
@@ -309,6 +311,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     filterRunner.setWorkerEnabled(useWorkerForFilters);
   }, [useWorkerForFilters]);
+
+  useEffect(() => {
+    setGpuFiltersEnabled(useGpuForFilters);
+  }, [useGpuForFilters]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {

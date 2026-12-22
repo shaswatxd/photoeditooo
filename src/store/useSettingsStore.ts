@@ -14,6 +14,8 @@ export interface SettingsValues {
   historySteps: number;
   /** Run filters/adjustments in a Web Worker when the browser supports it. */
   useWorkerForFilters: boolean;
+  /** Run the heaviest filters (lens and surface blur) on the graphics chip via WebGPU when available. */
+  useGpuForFilters: boolean;
   /** Opt in to the 16 MB multiclass segmentation model instead of the lightweight default. */
   highQualitySegmentation: boolean;
   /** Remove object fills with the AI model straight away instead of texture fill. */
@@ -38,6 +40,7 @@ export const DEFAULT_SETTINGS: SettingsValues = {
   autosaveIntervalMs: 20_000,
   historySteps: 25,
   useWorkerForFilters: true,
+  useGpuForFilters: true,
   highQualitySegmentation: false,
   aiRemoveObject: false,
   rulerVisible: false,
@@ -95,6 +98,7 @@ export function sanitizeSettings(input: Partial<SettingsValues> | undefined): Se
       ? Math.max(HISTORY_STEP_MIN, Math.min(HISTORY_STEP_MAX, Math.round(historySteps)))
       : DEFAULT_SETTINGS.historySteps,
     useWorkerForFilters: Boolean(merged.useWorkerForFilters),
+    useGpuForFilters: merged.useGpuForFilters !== false,
     highQualitySegmentation: Boolean(merged.highQualitySegmentation),
     aiRemoveObject: Boolean(merged.aiRemoveObject),
     rulerVisible: Boolean(merged.rulerVisible),
@@ -167,6 +171,7 @@ export const useSettingsStore = create<SettingsStore>()(
         autosaveIntervalMs: state.autosaveIntervalMs,
         historySteps: state.historySteps,
         useWorkerForFilters: state.useWorkerForFilters,
+        useGpuForFilters: state.useGpuForFilters,
         highQualitySegmentation: state.highQualitySegmentation,
         aiRemoveObject: state.aiRemoveObject,
         rulerVisible: state.rulerVisible,

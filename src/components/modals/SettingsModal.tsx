@@ -547,6 +547,26 @@ export const SettingsModal: React.FC = () => {
       ),
     },
     {
+      id: 'gpu-filters',
+      section: 'performance',
+      sectionLabel: 'Performance',
+      keywords: 'gpu webgpu graphics card chip filters lens blur surface blur speed performance',
+      render: (
+        <SettingRow
+          key="gpu-filters"
+          title="Use the graphics chip for heavy filters"
+          description="Runs Lens blur and Surface blur on the GPU (WebGPU) when this device has one, many times faster. Falls back to the processor by itself."
+          icon={<Cpu size={15} />}
+        >
+          <Toggle
+            checked={settings.useGpuForFilters}
+            onChange={(next) => updateSetting({ useGpuForFilters: next })}
+            label="Use the graphics chip for heavy filters"
+          />
+        </SettingRow>
+      ),
+    },
+    {
       id: 'history-steps',
       section: 'performance',
       sectionLabel: 'Performance',

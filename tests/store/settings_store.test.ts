@@ -18,6 +18,7 @@ describe('Settings store', () => {
     expect(state.autosaveIntervalMs).toBe(20_000);
     expect(state.historySteps).toBe(25);
     expect(state.useWorkerForFilters).toBe(true);
+    expect(state.useGpuForFilters).toBe(true);
     expect(state.snapToGuides).toBe(true);
   });
 
