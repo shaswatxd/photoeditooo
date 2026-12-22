@@ -323,6 +323,51 @@ export function segmentSubject(
   return task;
 }
 
+/** selfie_multiclass channels: 0 background, 1 hair, 2 body skin, 3 face skin, 4 clothes, 5 other. */
+const SKIN_CHANNELS = [2, 3];
+
+async function runSkin(
+  canvas: HTMLCanvasElement,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<RawAlphaMask | null> {
+  onStage?.('loading-model');
+  const segmenter = await getSegmenter('selfie-multiclass');
+  onStage?.('running-inference');
+  const result = segmenter.segment(canvas);
+  try {
+    const masks = result.confidenceMasks ?? [];
+    if (masks.length < 4) return null;
+    const { width, height } = masks[0];
+    const alpha = new Float32Array(width * height);
+    for (const c of SKIN_CHANNELS) {
+      const data = masks[c].getAsFloat32Array();
+      for (let i = 0; i < alpha.length; i++) alpha[i] += data[i];
+    }
+    let sum = 0;
+    for (let i = 0; i < alpha.length; i++) {
+      alpha[i] = Math.min(1, Math.max(0, alpha[i]));
+      sum += alpha[i];
+    }
+    return { alpha, width, height, engine: 'selfie-multiclass', coverage: alpha.length ? sum / alpha.length : 0 };
+  } finally {
+    result.close?.();
+  }
+}
+
+/** Face and body skin confidence, with the 16 MB people model, on the shared queue. */
+export function segmentSkin(
+  canvas: HTMLCanvasElement,
+  onStage?: (stage: 'loading-model' | 'running-inference') => void
+): Promise<RawAlphaMask | null> {
+  if (!mediaPipeAvailable()) return noMediaPipe();
+  const task = queue.then(
+    () => runSkin(canvas, onStage),
+    () => runSkin(canvas, onStage)
+  );
+  queue = task.catch(() => undefined);
+  return task;
+}
+
 /** Pre-loads the WASM runtime in the background (best effort). */
 export function warmUpSegmentation(engine: SegmentEngine): void {
   if (!mediaPipeAvailable()) return;

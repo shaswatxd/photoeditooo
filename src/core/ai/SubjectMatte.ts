@@ -1,6 +1,7 @@
 import { Layer } from '../Layer';
 import {
   segmentAtPoints,
+  segmentSkin,
   segmentSubject,
   detectFaces,
   SegmentEngine,
@@ -9,6 +10,7 @@ import {
   DetectedFace,
 } from './MediaPipeSegmenter';
 import {
+  boxMean,
   corePoint,
   flattenedLuma,
   looksLikePerson,
@@ -23,7 +25,7 @@ import {
   refineMatte,
 } from './MatteRefine';
 import { estimateLayerDepth } from './DepthEstimator';
-import { skyConfidence } from './depthMaps';
+import { resizeMap, skyConfidence } from './depthMaps';
 import { segmentPersonOnCpu } from './CpuSelfieSegmenter';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -624,4 +626,31 @@ export function matteToDocumentMask(
   }
 
   return { mask, hasPixels };
+}
+
+let skinCache: { key: string; skin: Float32Array } | null = null;
+
+/**
+ * Face and body skin, 0..1 per layer pixel with a soft edge, from the people
+ * model. Returns null when there is no visible skin; throws when the model is
+ * unavailable. The last result is kept for the same pixels.
+ */
+export async function computeSkinMask(layer: Layer, onProgress?: SubjectMatteProgress): Promise<Float32Array | null> {
+  layer.settlePixelWrites();
+  const key = `${layer.id}|${layer.contentVersion}|${layer.width}x${layer.height}`;
+  if (skinCache?.key === key) return skinCache.skin;
+  onProgress?.(15, 'Preparing image…');
+  await yieldToPaint();
+  const prepared = prepareModelCanvas(layer);
+  if (!prepared) return null;
+  const raw = await segmentSkin(prepared.canvas, (stage) =>
+    onProgress?.(stage === 'loading-model' ? 30 : 60, stage === 'loading-model' ? 'Loading on-device AI model…' : 'Finding skin…')
+  );
+  if (!raw || raw.coverage < 0.003) return null;
+  const { width, height } = layer;
+  const full = resizeMap(raw.alpha, raw.width, raw.height, width, height);
+  const skin = new Float32Array(full.length);
+  boxMean(full, width, height, Math.max(1, Math.round(Math.max(width, height) / 400)), skin);
+  skinCache = { key, skin };
+  return skin;
 }
