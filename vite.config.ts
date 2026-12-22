@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { seoFiles } from './src/seo/toolPages.ts';
 import { buildId, precacheList, renderServiceWorker } from './src/pwa/precache.ts';
+import { librawNoEval } from './scripts/librawNoEval.mjs';
 
 /**
  * `vite dev` does not run edge functions, so the same-origin image relay is
@@ -98,7 +99,9 @@ const serviceWorker = (): Plugin => ({
 
 export default defineConfig({
   base: './',
-  plugins: [react(), devImageRelay(), seoPages(), pdfjsData(), serviceWorker()],
+  plugins: [librawNoEval(), react(), devImageRelay(), seoPages(), pdfjsData(), serviceWorker()],
+  // libraw-wasm's worker is bundled separately, so it needs the patch too.
+  worker: { plugins: () => [librawNoEval()] },
   // Prebundled up front: found later, it makes `vite dev` reload the page mid-task.
   // libraw-wasm starts its own worker and finds its wasm next to it: keep it unbundled.
   optimizeDeps: { include: ['onnxruntime-web/wasm'], exclude: ['libraw-wasm'] },
