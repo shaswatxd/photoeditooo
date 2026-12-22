@@ -84,6 +84,9 @@ const TextureModal = retryableLazy(() =>
 const ColorMatchLutModal = retryableLazy(() =>
   import('./components/modals/ColorMatchLutModal').then((m) => ({ default: m.ColorMatchLutModal }))
 );
+const DepthBlurModal = retryableLazy(() =>
+  import('./components/modals/DepthBlurModal').then((m) => ({ default: m.DepthBlurModal }))
+);
 const SmartUpscaleModal = retryableLazy(() =>
   import('./components/modals/SmartUpscaleModal').then((m) => ({ default: m.SmartUpscaleModal }))
 );
@@ -950,6 +953,7 @@ export const App: React.FC = () => {
           {modalOpen === 'textures' && <TextureModal />}
           {modalOpen === 'color-match-lut' && <ColorMatchLutModal />}
           {modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
+          {modalOpen === 'depth-blur' && <DepthBlurModal />}
           {modalOpen === 'background-studio' && <BackgroundStudioModal />}
           {modalOpen === 'batch-process' && <BatchProcessModal />}
           {modalOpen === 'stickers' && <StickersModal />}

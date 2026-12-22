@@ -4,6 +4,7 @@ import {
   corePoint,
   edgeBand,
   keepClickedRegion,
+  keepSupportedRegions,
   looksLikePerson,
   maskCrispness,
   mergeConfidence,
@@ -217,5 +218,26 @@ describe('keepClickedRegion', () => {
   it('returns null when nothing confident is near the click', () => {
     expect(keepClickedRegion(conf, w, h, 15 / w, 4.5 / h)).toBeNull();
     expect(keepClickedRegion(new Float32Array(w * h), w, h, 0.5, 0.5)).toBeNull();
+  });
+});
+
+describe('keepSupportedRegions', () => {
+  it('drops regions the second model does not see', () => {
+    const w = 32;
+    const h = 10;
+    const conf = new Float32Array(w * h);
+    const support = new Float32Array(w * h);
+    for (let y = 2; y < 8; y++) {
+      for (let x = 2; x < 8; x++) { conf[y * w + x] = 0.9; support[y * w + x] = 0.9; } // person
+      for (let x = 22; x < 28; x++) conf[y * w + x] = 0.9; // wall blob
+    }
+    const out = keepSupportedRegions(conf, w, h, support, w, h);
+    expect(out[4 * w + 4]).toBeCloseTo(0.9);
+    expect(out[4 * w + 24]).toBe(0);
+  });
+
+  it('keeps everything when nothing is backed, rather than erase it all', () => {
+    const conf = new Float32Array(16).fill(0.9);
+    expect(keepSupportedRegions(conf, 4, 4, new Float32Array(4), 2, 2)).toBe(conf);
   });
 });

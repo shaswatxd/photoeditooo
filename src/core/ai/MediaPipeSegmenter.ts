@@ -11,6 +11,8 @@ import { createDownloadReporter } from './modelDownloadProgress';
 import { MODEL_BYTES } from './modelSizes';
 
 export type SegmentEngine = 'selfie-multiclass' | 'selfie' | 'deeplab' | 'magic-touch';
+/** What produced a mask: a segmentation model, or the depth model (sky). */
+export type MaskEngine = SegmentEngine | 'depth';
 
 export interface DetectedFace {
   x: number;
@@ -25,7 +27,7 @@ export interface RawAlphaMask {
   alpha: Float32Array;
   width: number;
   height: number;
-  engine: SegmentEngine;
+  engine: MaskEngine;
   /** Foreground share of the frame — used to detect "no subject found". */
   coverage: number;
 }

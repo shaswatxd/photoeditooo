@@ -206,6 +206,46 @@ export function keepClickedRegion(
   return out;
 }
 
+/**
+ * Drops regions of `conf` that a second model does not back up: a region
+ * (above the cut) is kept when at least `minShare` of it is also foreground
+ * in `support`. Both maps cover the same picture; `support` may be another
+ * size. Used to clear look-alike blobs one people model sees on plain walls.
+ */
+export function keepSupportedRegions(
+  conf: Float32Array,
+  width: number,
+  height: number,
+  support: Float32Array,
+  sw: number,
+  sh: number,
+  minShare = 0.3
+): Float32Array {
+  const n = width * height;
+  const hard = new Uint8Array(n);
+  for (let i = 0; i < n; i++) hard[i] = conf[i] >= FG_CUT ? 1 : 0;
+  const fg = labelComponents(hard, 1, width, height);
+  const backed = new Array<number>(fg.sizes.length).fill(0);
+  for (let y = 0; y < height; y++) {
+    const syy = Math.min(sh - 1, Math.floor(((y + 0.5) * sh) / height));
+    for (let x = 0; x < width; x++) {
+      const id = fg.labels[y * width + x];
+      if (id < 0) continue;
+      const sx = Math.min(sw - 1, Math.floor(((x + 0.5) * sw) / width));
+      if (support[syy * sw + sx] >= FG_CUT) backed[id]++;
+    }
+  }
+  const keep = fg.sizes.map((size, id) => backed[id] >= size * minShare);
+  if (!keep.some(Boolean)) return conf;
+  const region = new Uint8Array(n);
+  for (let i = 0; i < n; i++) if (fg.labels[i] >= 0 && keep[fg.labels[i]]) region[i] = 1;
+  const reach = Math.max(2, Math.round(Math.max(width, height) / 128));
+  const dist = chessDistance(region, width, height, reach);
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) if (region[i] || (dist[i] <= reach && !hard[i])) out[i] = conf[i];
+  return out;
+}
+
 /** In-place mean filter over a (2r+1)^2 window with edge-normalised counts. */
 function boxMean(src: Float32Array, width: number, height: number, r: number, out: Float32Array): void {
   const tmp = new Float32Array(src.length);
