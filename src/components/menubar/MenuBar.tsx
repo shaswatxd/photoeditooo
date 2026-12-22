@@ -8,7 +8,8 @@ import { autoEnhance } from '../../core/filters/autoEnhance';
 import { limitToSelection } from '../../core/filters/limitToSelection';
 import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
-import { flipLayerPixels, rotateLayerPixelsCW, rotatedLayerOrigin } from '../../core/layerGeometry';
+import { rotateLayerPixelsCW } from '../../core/layerGeometry';
+import { flipDocument, rotateDocument } from '../../core/documentTransforms';
 import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
@@ -182,35 +183,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     state.pushHistory(quarterTurns === 2 ? 'Rotate 180°' : quarterTurns === 1 ? 'Rotate 90° CW' : 'Rotate 90° CCW');
   };
 
-  const flipCanvas = (direction: 'horizontal' | 'vertical') => {
-    const state = useEditorStore.getState();
-    const { width: docW, height: docH } = state.document;
-    for (const l of state.layers) {
-      flipLayerPixels(l, direction);
-      if (direction === 'horizontal') l.x = docW - (l.x + l.width);
-      else l.y = docH - (l.y + l.height);
-    }
-    useEditorStore.setState({ layers: [...state.layers] });
-    state.pushHistory(`Flip canvas ${direction === 'horizontal' ? 'horizontal' : 'vertical'}`);
-  };
-
-  /** Turns the whole document clockwise by `quarterTurns` as one undo step. */
-  const rotateCanvas = (quarterTurns: 1 | 2 | 3) => {
-    const state = useEditorStore.getState();
-    const { width: docW, height: docH } = state.document;
-    for (const l of state.layers) {
-      const origin = rotatedLayerOrigin(l.x, l.y, l.width, l.height, docW, docH, quarterTurns);
-      for (let i = 0; i < quarterTurns; i++) rotateLayerPixelsCW(l);
-      l.x = origin.x;
-      l.y = origin.y;
-    }
-    const swap = quarterTurns % 2 === 1;
-    useEditorStore.setState({
-      document: { ...state.document, width: swap ? docH : docW, height: swap ? docW : docH },
-      layers: [...state.layers],
-    });
-    state.pushHistory(quarterTurns === 2 ? 'Rotate Canvas 180°' : quarterTurns === 1 ? 'Rotate Canvas 90° CW' : 'Rotate Canvas 90° CCW');
-  };
+  const flipCanvas = flipDocument;
+  const rotateCanvas = rotateDocument;
 
   // 1. File Menu
   const isMobile = isMobileOrTouchDevice();

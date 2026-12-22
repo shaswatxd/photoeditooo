@@ -2,7 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
-import { Search, Command, ArrowRight } from 'lucide-react';
+import { Search, Command, ArrowRight, Sparkles } from 'lucide-react';
+import { parseAsk } from '../../core/ask/parseAsk';
+import { runAsk } from './runAsk';
 import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { autoEnhance } from '../../core/filters/autoEnhance';
@@ -290,6 +292,24 @@ export const CommandPalette: React.FC = () => {
     );
   }, [commands, query]);
 
+  // Plain sentences ("make it brighter and crop to square") become one "Ask" row on top.
+  const askActions = useMemo(
+    () => parseAsk(query, { width: store.document.width, height: store.document.height }),
+    [query, store.document.width, store.document.height]
+  );
+  const askOffset = askActions.length > 0 ? 1 : 0;
+  const itemCount = askOffset + filteredCommands.length;
+
+  const runAskRow = () => {
+    setIsOpen(false);
+    void runAsk(askActions, (id) => {
+      const cmd = commands.find((c) => c.id === id);
+      if (!cmd) return false;
+      cmd.action();
+      return true;
+    });
+  };
+
   // Open with Ctrl/Cmd+K, or from the mobile command button / More menu (F1 is reserved for Keyboard Shortcuts)
   useEffect(() => {
     const openPalette = () => {
@@ -332,15 +352,14 @@ export const CommandPalette: React.FC = () => {
   const handleInputKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setSelectedIndex((idx) => (idx + 1) % Math.max(1, filteredCommands.length));
+      setSelectedIndex((idx) => (idx + 1) % Math.max(1, itemCount));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setSelectedIndex((idx) => (idx - 1 + filteredCommands.length) % Math.max(1, filteredCommands.length));
+      setSelectedIndex((idx) => (idx - 1 + itemCount) % Math.max(1, itemCount));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (filteredCommands[selectedIndex]) {
-        handleSelect(filteredCommands[selectedIndex]);
-      }
+      if (askOffset && selectedIndex === 0) runAskRow();
+      else if (filteredCommands[selectedIndex - askOffset]) handleSelect(filteredCommands[selectedIndex - askOffset]);
     }
   };
 
@@ -370,7 +389,7 @@ export const CommandPalette: React.FC = () => {
               setSelectedIndex(0);
             }}
             onKeyDown={handleInputKeyDown}
-            placeholder="Type a command or tool... (e.g. Brush, Filter, Levels, Mask)"
+            placeholder="Find a command, or just ask: make it brighter, resize to 1080x1080…"
             className="w-full bg-transparent text-sm text-pea-bright placeholder:text-pea-text/40 focus:outline-hidden"
           />
           <kbd className="text-ui-xs font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
@@ -380,12 +399,36 @@ export const CommandPalette: React.FC = () => {
 
         {/* Results List */}
         <div ref={listRef} className="max-h-80 overflow-y-auto overscroll-contain divide-y divide-pea-border/20 py-1" style={{ maxHeight: 'min(20rem, calc(92dvh - 4.5rem))' }}>
-          {filteredCommands.length === 0 ? (
-            <div className="p-6 text-center text-xs text-pea-text/50">
-              No matching commands found
+          {askOffset > 0 && (
+            <div
+              onClick={runAskRow}
+              onMouseEnter={() => setSelectedIndex(0)}
+              className={`flex items-center gap-2 px-3.5 py-2.5 cursor-pointer text-xs transition-colors ${
+                selectedIndex === 0
+                  ? 'bg-pea-accent/20 border-l-2 border-l-pea-accent text-pea-bright font-medium'
+                  : 'hover:bg-pea-hover text-pea-text'
+              }`}
+            >
+              <Sparkles size={13} className="text-pea-accent shrink-0" aria-hidden="true" />
+              <span className="text-ui-xs uppercase font-bold text-pea-accent tracking-wider shrink-0">Do</span>
+              <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                {askActions.map((a, i) => (
+                  <React.Fragment key={i}>
+                    {i > 0 && <ArrowRight size={10} className="text-pea-muted" aria-hidden="true" />}
+                    <span>{a.label}</span>
+                  </React.Fragment>
+                ))}
+              </span>
+            </div>
+          )}
+          {filteredCommands.length === 0 && askOffset === 0 ? (
+            <div className="p-6 text-center text-xs text-pea-text/50 space-y-1">
+              <div>No matching commands found</div>
+              <div className="text-pea-text/40">Try a sentence: "make it brighter", "remove background and crop to square"</div>
             </div>
           ) : (
-            filteredCommands.map((cmd, idx) => {
+            filteredCommands.map((cmd, i) => {
+              const idx = i + askOffset;
               const isSelected = idx === selectedIndex;
               return (
                 <div
