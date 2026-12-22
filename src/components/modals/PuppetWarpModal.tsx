@@ -4,11 +4,15 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { edgePins, Pin, warpImage } from '../../core/filters/puppetWarp';
 import { runWithProgress } from '../../store/useProgressStore';
 import { Button, Modal } from '../ui';
+import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { notify } from '../common/ToastContainer';
 
 const PREVIEW_EDGE = 620;
-/** Screen px within which a click grabs a pin. */
+/** Screen px within which a click grabs a pin (fingers get more room). */
 const GRAB = 12;
+const GRAB_TOUCH = 22;
+/** Holding a finger on a pin this long removes it, as Alt-click does with a mouse. */
+const LONG_PRESS_MS = 550;
 
 interface PinPair {
   from: Pin;
@@ -27,6 +31,8 @@ export const PuppetWarpModal: React.FC = () => {
   const [keepEdges, setKeepEdges] = useState(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const source = useRef<{ img: ImageData; scale: number } | null>(null);
+  const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
+  const touch = isMobileOrTouchDevice();
 
   useEffect(() => {
     if (!layer) return;
@@ -81,7 +87,8 @@ export const PuppetWarpModal: React.FC = () => {
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!layer) return;
     const { x, y, perPx } = toLayer(e);
-    const hit = pins.findIndex((p) => Math.hypot(p.to.x - x, p.to.y - y) * perPx <= GRAB);
+    const grab = e.pointerType === 'touch' ? GRAB_TOUCH : GRAB;
+    const hit = pins.findIndex((p) => Math.hypot(p.to.x - x, p.to.y - y) * perPx <= grab);
     if (hit >= 0 && (e.altKey || e.button === 2)) {
       setPins(pins.filter((_, i) => i !== hit));
       return;
@@ -89,19 +96,40 @@ export const PuppetWarpModal: React.FC = () => {
     e.currentTarget.setPointerCapture(e.pointerId);
     if (hit >= 0) {
       setDragging(hit);
+      // A finger has no Alt key: holding still on a pin removes it.
+      const pin = hit;
+      press.current = {
+        x: e.clientX,
+        y: e.clientY,
+        timer: setTimeout(() => {
+          press.current = null;
+          setDragging(null);
+          setPins((list) => list.filter((_, i) => i !== pin));
+          navigator.vibrate?.(20);
+        }, LONG_PRESS_MS),
+      };
       return;
     }
     setPins([...pins, { from: { x, y }, to: { x, y } }]);
     setDragging(pins.length);
   };
 
+  const cancelPress = () => {
+    if (press.current) clearTimeout(press.current.timer);
+    press.current = null;
+  };
+
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 6) cancelPress();
     if (dragging === null) return;
     const { x, y } = toLayer(e);
     setPins((list) => list.map((p, i) => (i === dragging ? { ...p, to: { x, y } } : p)));
   };
 
-  const onPointerUp = () => setDragging(null);
+  const onPointerUp = () => {
+    cancelPress();
+    setDragging(null);
+  };
 
   const moved = pins.some((p) => Math.hypot(p.to.x - p.from.x, p.to.y - p.from.y) > 0.5);
 
@@ -153,8 +181,9 @@ export const PuppetWarpModal: React.FC = () => {
     >
       <div className="space-y-3 text-xs text-pea-text">
         <p className="text-ui-xs text-pea-muted">
-          Click to pin the parts that should stay put (a shoulder, a foot, the ground), then drag a pin to bend the
-          layer around the others. Alt-click a pin to remove it.
+          {touch
+            ? 'Tap to pin the parts that should stay put (a shoulder, a foot, the ground), then drag a pin to bend the layer around the others. Hold a finger on a pin to remove it.'
+            : 'Click to pin the parts that should stay put (a shoulder, a foot, the ground), then drag a pin to bend the layer around the others. Alt-click a pin to remove it.'}
         </p>
         <div className="flex justify-center rounded-md bg-pea-darkest border border-pea-border p-2">
           <div

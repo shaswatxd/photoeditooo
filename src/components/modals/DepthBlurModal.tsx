@@ -4,6 +4,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { estimateLayerDepth } from '../../core/ai/DepthEstimator';
 import { blurAmountMap, depthBlur, normalizeDepth, resizeMap } from '../../core/ai/depthMaps';
 import { Button, Modal, Slider } from '../ui';
+import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { notify } from '../common/ToastContainer';
 
 /** Long edge of the live preview, in px. */
@@ -120,7 +121,7 @@ export const DepthBlurModal: React.FC = () => {
       <div className="space-y-4 text-xs text-pea-text">
         <p className="text-ui-xs text-pea-muted">
           On-device AI measures how far away each part of the photo is, then blurs more with distance, like a wide-open
-          lens. Click the preview to choose what stays sharp.
+          lens. {isMobileOrTouchDevice() ? 'Tap' : 'Click'} the preview to choose what stays sharp.
         </p>
 
         <div className="rounded-md bg-pea-darkest border border-pea-border min-h-[160px] flex items-center justify-center overflow-hidden">

@@ -1436,6 +1436,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     { label: 'Select all', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
     { label: 'Deselect', shortcut: 'Ctrl+D', onClick: () => selectItems[1]?.onClick?.() },
     { label: 'Invert selection', shortcut: 'Ctrl+Shift+I', onClick: () => selectItems[2]?.onClick?.() },
+    {
+      label: 'Select sky',
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
+      onClick: () => handleAutoSelect('sky'),
+    },
+    {
+      label: 'Select people',
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
+      onClick: () => handleAutoSelect('people'),
+    },
     { divider: true },
 
     // 3. View & Navigation

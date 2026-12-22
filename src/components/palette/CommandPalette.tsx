@@ -4,6 +4,7 @@ import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { Search, Command, ArrowRight, Sparkles } from 'lucide-react';
 import { parseAsk } from '../../core/ask/parseAsk';
+import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { runAsk } from './runAsk';
 import { Convolution } from '../../core/filters/Convolution';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -47,6 +48,8 @@ export const CommandPalette: React.FC = () => {
   const listRef = useRef<HTMLDivElement>(null);
 
   const store = useEditorStore();
+  // Phones and tablets have no arrow keys or Esc to point at.
+  const isTouch = useMemo(() => isMobileOrTouchDevice(), []);
   const { canInstall, showIosHint, promptInstall } = usePwaInstall();
 
   const commands: PaletteCommand[] = useMemo(() => [
@@ -398,9 +401,19 @@ export const CommandPalette: React.FC = () => {
             placeholder="Find a command, or just ask: make it brighter, resize to 1080x1080…"
             className="w-full bg-transparent text-sm text-pea-bright placeholder:text-pea-text/40 focus:outline-hidden"
           />
-          <kbd className="text-ui-xs font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
-            ESC
-          </kbd>
+          {isTouch ? (
+            <button
+              type="button"
+              onClick={() => setIsOpen(false)}
+              className="text-ui-xs bg-pea-panel px-2 py-1 rounded border border-pea-border text-pea-text cursor-pointer"
+            >
+              Close
+            </button>
+          ) : (
+            <kbd className="text-ui-xs font-mono bg-pea-panel px-1.5 py-0.5 rounded border border-pea-border text-pea-text/60">
+              ESC
+            </kbd>
+          )}
         </div>
 
         {/* Results List */}
@@ -468,7 +481,7 @@ export const CommandPalette: React.FC = () => {
 
         {/* Footer info */}
         <div className="h-7 px-3 bg-pea-darker border-t border-pea-border flex items-center justify-between text-ui-xs text-pea-text/50">
-          <div className="flex items-center space-x-2">
+          <div className={`items-center space-x-2 ${isTouch ? 'hidden' : 'flex'}`}>
             <span>↑↓ Navigate</span>
             <span>•</span>
             <span>↵ Select</span>
