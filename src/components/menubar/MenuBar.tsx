@@ -820,7 +820,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
               onClick: () => store.setVectorMaskOptions({ invert: !activeLayer.vectorMask?.invert }),
             },
             ...[0, 2, 5, 10, 25, 50].map((px) => ({
-              label: `Soft edge: ${px === 0 ? 'none' : `${px} px`}${activeLayer.vectorMask?.feather === px ? ' ✓' : ''}`,
+              label: `Soft edge: ${px === 0 ? 'none' : `${px} px`}${activeLayer.vectorMask?.feather === px ? ' (current)' : ''}`,
               onClick: () => store.setVectorMaskOptions({ feather: px }),
             })),
             { divider: true },
