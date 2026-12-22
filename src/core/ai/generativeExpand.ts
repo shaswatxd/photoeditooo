@@ -16,11 +16,19 @@ export interface ExpandPlan {
   /** Where the old picture's top-left corner lands. */
   dx: number;
   dy: number;
+  /** Largest new border on one side, as a share of the photo's size on that axis. */
+  perSide: number;
 }
 
 /** Larger results take too long and too much memory for the browser. */
 export const MAX_EXPAND_PIXELS = 20_000_000;
-const AROUND = 0.25;
+/**
+ * Beta limit: the model paints convincingly only close to real picture.
+ * Further out it starts inventing things (walls in a sky), so a preset that
+ * needs more than this much per side is not offered.
+ */
+export const MAX_PER_SIDE = 0.12;
+const AROUND = MAX_PER_SIDE;
 
 /**
  * New canvas for a preset: "around" adds a quarter of the size on every side;
@@ -49,7 +57,10 @@ export function planExpand(width: number, height: number, preset: ExpandPreset):
   }
   w = Math.max(width, w);
   h = Math.max(height, h);
-  return { width: w, height: h, dx: Math.floor((w - width) / 2), dy: Math.floor((h - height) / 2) };
+  const dx = Math.floor((w - width) / 2);
+  const dy = Math.floor((h - height) / 2);
+  const perSide = Math.max((w - width - dx) / width, (h - height - dy) / height);
+  return { width: w, height: h, dx, dy, perSide };
 }
 
 /** A grid of square windows of side `size`, `step` apart, covering the canvas. */

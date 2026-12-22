@@ -601,7 +601,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: () => store.openModal('canvas-size'),
     },
     {
-      label: 'Generative expand…',
+      label: 'Generative expand (Beta)…',
       disabled: !store.hasDocument || store.aiBusy,
       onClick: () => store.openModal('generative-expand'),
     },

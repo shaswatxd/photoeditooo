@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Expand } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { ExpandPreset, MAX_EXPAND_PIXELS, planExpand } from '../../core/ai/generativeExpand';
+import { ExpandPreset, MAX_EXPAND_PIXELS, MAX_PER_SIDE, planExpand } from '../../core/ai/generativeExpand';
 import { canRunAiInpaint } from '../../core/ai/AiInpaint';
 import { Button, Modal } from '../ui';
 import { notify } from '../common/ToastContainer';
@@ -21,6 +21,7 @@ export const GenerativeExpandModal: React.FC = () => {
   const [preset, setPreset] = useState<ExpandPreset>('around');
   const plan = planExpand(doc.width, doc.height, preset);
   const tooLarge = plan.width * plan.height > MAX_EXPAND_PIXELS;
+  const tooFar = (p: ExpandPreset) => planExpand(doc.width, doc.height, p).perSide > MAX_PER_SIDE + 0.005;
   const available = canRunAiInpaint();
 
   // Frame diagram: the new canvas, with the photo where it will sit.
@@ -45,6 +46,7 @@ export const GenerativeExpandModal: React.FC = () => {
         <span className="inline-flex items-center gap-2">
           <Expand size={15} className="text-pea-accent" aria-hidden="true" />
           <span>Generative expand</span>
+          <span className="px-1.5 py-0.5 rounded-xs text-ui-xs font-semibold bg-pea-accent/20 text-pea-accent">Beta</span>
         </span>
       }
       footer={
@@ -52,7 +54,7 @@ export const GenerativeExpandModal: React.FC = () => {
           <Button variant="secondary" onClick={() => openModal(null)}>
             Cancel
           </Button>
-          <Button variant="primary" onClick={apply} disabled={tooLarge || !available}>
+          <Button variant="primary" onClick={apply} disabled={tooLarge || !available || tooFar(preset)}>
             Expand
           </Button>
         </>
@@ -60,8 +62,9 @@ export const GenerativeExpandModal: React.FC = () => {
     >
       <div className="space-y-4 text-xs text-pea-text">
         <p className="text-ui-xs text-pea-muted">
-          Adds room around the photo and lets on-device AI paint it to match. Works best on skies, walls, grass,
-          water and other open backgrounds. The painted edges land on their own layer, under your photo.
+          Adds a little room around the photo (up to {Math.round(MAX_PER_SIDE * 100)}% on each side) and lets on-device
+          AI paint it to match. Works best on skies, walls, grass, water and other open backgrounds. The painted edges
+          land on their own layer, under your photo.
         </p>
 
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="New shape">
@@ -71,8 +74,10 @@ export const GenerativeExpandModal: React.FC = () => {
               type="button"
               role="radio"
               aria-checked={preset === p.id}
+              disabled={tooFar(p.id)}
+              title={tooFar(p.id) ? `Needs more than ${Math.round(MAX_PER_SIDE * 100)}% on a side, too far for good results` : undefined}
               onClick={() => setPreset(p.id)}
-              className={`py-2 rounded-md border text-center cursor-pointer ${
+              className={`py-2 rounded-md border text-center cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed ${
                 preset === p.id
                   ? 'bg-pea-accent/20 border-pea-accent text-pea-bright font-semibold'
                   : 'bg-pea-darkest border-pea-border text-pea-text hover:text-pea-bright'
@@ -82,6 +87,13 @@ export const GenerativeExpandModal: React.FC = () => {
             </button>
           ))}
         </div>
+
+        {PRESETS.some((p) => tooFar(p.id)) && (
+          <p className="text-ui-xs text-pea-muted -mt-2">
+            Greyed-out shapes would need more than {Math.round(MAX_PER_SIDE * 100)}% on a side. Crop the photo first,
+            or expand in a few small steps.
+          </p>
+        )}
 
         <div className="flex items-center gap-4">
           <div
