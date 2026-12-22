@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Aperture } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { estimateLayerDepth } from '../../core/ai/DepthEstimator';
+import { DepthUnsupported, estimateLayerDepth } from '../../core/ai/DepthEstimator';
 import { blurAmountMap, depthBlur, normalizeDepth, resizeMap } from '../../core/ai/depthMaps';
 import { Button, Modal, Slider } from '../ui';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
@@ -31,6 +31,7 @@ export const DepthBlurModal: React.FC = () => {
   const [radius, setRadius] = useState(14);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [detail, setDetail] = useState('Starting on-device AI…');
+  const [errorText, setErrorText] = useState('The depth model could not load on this device.');
   const preview = useRef<Preview | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -58,7 +59,11 @@ export const DepthBlurModal: React.FC = () => {
         setFocus(Math.round((1 - mid) * 100) / 100);
         setStatus('ready');
       })
-      .catch(() => alive && setStatus('error'));
+      .catch((e: unknown) => {
+        if (!alive) return;
+        if (e instanceof DepthUnsupported) setErrorText(e.message + '.');
+        setStatus('error');
+      });
     return () => {
       alive = false;
     };
@@ -127,7 +132,7 @@ export const DepthBlurModal: React.FC = () => {
         <div className="rounded-md bg-pea-darkest border border-pea-border min-h-[160px] flex items-center justify-center overflow-hidden">
           {status === 'loading' && <span className="text-pea-muted py-12">{detail}</span>}
           {status === 'error' && (
-            <span className="text-red-400 py-12 px-4 text-center">The depth model could not load on this device.</span>
+            <span className="text-red-400 py-12 px-4 text-center">{errorText}</span>
           )}
           <canvas
             ref={canvasRef}

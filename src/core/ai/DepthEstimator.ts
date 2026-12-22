@@ -22,6 +22,27 @@ export interface DepthMap {
 
 export type DepthProgress = (percent: number, detail: string) => void;
 
+/** Thrown when this device is too small to run the depth model. */
+export class DepthUnsupported extends Error {
+  constructor() {
+    super('The depth model needs a device with at least 4 GB of memory');
+  }
+}
+
+/**
+ * Whether this device should run the depth model: it needs a few hundred MB
+ * while it runs, which can close the tab on a phone with little memory. Same
+ * rule as Remove object and AI upscale. Browsers that do not report memory run it.
+ */
+export function canRunDepth(
+  nav: { deviceMemory?: number } | undefined = typeof navigator !== 'undefined'
+    ? (navigator as { deviceMemory?: number })
+    : undefined
+): boolean {
+  if (typeof WebAssembly === 'undefined') return false;
+  return !(nav && typeof nav.deviceMemory === 'number' && nav.deviceMemory < 4);
+}
+
 const IDLE_MS = 5 * 60_000;
 let worker: Worker | null = null;
 let workerHasModel = false;
@@ -69,6 +90,7 @@ let cache: { key: string; map: DepthMap } | null = null;
  * Throws when the model cannot run.
  */
 export function estimateLayerDepth(layer: Layer, onProgress?: DepthProgress): Promise<DepthMap> {
+  if (!canRunDepth()) return Promise.reject(new DepthUnsupported());
   layer.settlePixelWrites();
   const key = `${layer.id}|${layer.contentVersion}|${layer.width}x${layer.height}`;
   if (cache && cache.key === key) return Promise.resolve(cache.map);

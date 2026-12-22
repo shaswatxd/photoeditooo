@@ -15,6 +15,7 @@ import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { hasRawSource } from '../../core/io/rawSources';
+import { canRunDepth } from '../../core/ai/DepthEstimator';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { Layers, Settings, Search } from 'lucide-react';
 import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
@@ -307,7 +308,13 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     const run = what === 'sky' ? store.selectSky : store.selectPeople;
     void run('new').then((result) => {
       if (result === 'selected') notify(what === 'sky' ? 'Sky selected' : 'People selected', 'success');
-      else if (result === 'unavailable') notify('The AI model could not load on this device', 'warn');
+      else if (result === 'unavailable')
+        notify(
+          what === 'sky' && !canRunDepth()
+            ? 'Select sky needs a device with at least 4 GB of memory'
+            : 'The AI model could not load on this device',
+          'warn'
+        );
       else notify(what === 'sky' ? 'No sky found in this layer' : 'No people found in this layer', 'warn');
     });
   };
