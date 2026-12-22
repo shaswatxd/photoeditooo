@@ -225,6 +225,7 @@ export interface EditorStore {
     | 'color-match-lut'
     | 'smart-upscale'
     | 'depth-blur'
+    | 'portrait-retouch'
     | 'background-studio'
     | 'batch-process'
     | 'stickers'
@@ -443,6 +444,10 @@ export interface EditorStore {
    * blur grows with distance from it up to `radius` px.
    */
   applyDepthBlur: (focus: number, radius: number) => Promise<'applied' | 'unavailable'>;
+  /** Smooths, evens and brightens skin on the active layer. */
+  applyPortraitRetouch: (
+    settings: import('../core/filters/portraitRetouch').RetouchSettings
+  ) => Promise<'applied' | 'no-skin' | 'unavailable'>;
   removeBackground: () => Promise<boolean>;
   blurBackground: (radius?: number) => Promise<boolean>;
   replaceBackground: (r?: number, g?: number, b?: number) => Promise<boolean>;

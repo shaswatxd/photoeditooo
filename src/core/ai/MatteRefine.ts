@@ -247,7 +247,7 @@ export function keepSupportedRegions(
 }
 
 /** In-place mean filter over a (2r+1)^2 window with edge-normalised counts. */
-function boxMean(src: Float32Array, width: number, height: number, r: number, out: Float32Array): void {
+export function boxMean(src: Float32Array, width: number, height: number, r: number, out: Float32Array): void {
   const tmp = new Float32Array(src.length);
   for (let y = 0; y < height; y++) {
     const row = y * width;

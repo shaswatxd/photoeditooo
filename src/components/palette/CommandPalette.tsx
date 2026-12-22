@@ -122,6 +122,7 @@ export const CommandPalette: React.FC = () => {
     } },
 
     // Image & Filters
+    { id: 'filter-portrait-retouch', title: 'Portrait retouch (smooth skin)…', category: 'Image & Filters', action: () => store.openModal('portrait-retouch') },
     { id: 'filter-depth-blur', title: 'Depth blur (blur by distance)…', category: 'Image & Filters', action: () => store.openModal('depth-blur') },
     { id: 'filter-gallery', title: 'Filter gallery…', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },
     { id: 'filter-adjustments', title: 'Adjustments (exposure, temperature, tint, highlights, shadows, vibrance)…', category: 'Image & Filters', shortcut: 'Ctrl+U', action: () => store.openModal('adjustments') },

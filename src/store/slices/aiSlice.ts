@@ -9,6 +9,7 @@ import { Point, type SelectionMode } from '../../types/editor';
 import { estimateLayerDepth } from '../../core/ai/DepthEstimator';
 import { blurAmountMap, depthBlur, normalizeDepth, resizeMap } from '../../core/ai/depthMaps';
 import type { SubjectMatte } from '../../core/ai/SubjectMatte';
+import { retouchPortrait } from '../../core/filters/portraitRetouch';
 import { SmartSegmentation } from '../../core/ai/SmartSegmentation';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import {
@@ -16,6 +17,7 @@ import {
   computeObjectMatteAt,
   computePeopleMatte,
   computeSkyMatte,
+  computeSkinMask,
   applySubjectMatte,
   matteToDocumentMask,
   detectSubjectFaces,
@@ -37,6 +39,7 @@ export type AiSlice = Pick<
   | 'selectSky'
   | 'selectPeople'
   | 'applyDepthBlur'
+  | 'applyPortraitRetouch'
   | 'removeBackground'
   | 'contentAwareFill'
   | 'removeObjectArea'
@@ -263,6 +266,44 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
             layer.invalidateRenderCache();
             set({ layers: [...get().layers], isDirty: true });
             get().pushHistory('Depth blur');
+            return 'applied' as const;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
+      }
+    },
+
+    applyPortraitRetouch: async (settings) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!layer || !canMutateRasterLayerForAi(layer) || state.aiBusy) return 'unavailable';
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          { label: 'Portrait retouch', detail: 'Starting on-device AI…', percent: 8, completeDetail: 'Portrait retouched' },
+          async ({ report, reportAndYield }) => {
+            let skin;
+            try {
+              skin = await computeSkinMask(layer, (pct, detail) => report(Math.min(70, pct), detail));
+            } catch {
+              return 'unavailable' as const;
+            }
+            if (!skin) return 'no-skin' as const;
+            await reportAndYield(75, 'Retouching skin…');
+            const { width, height } = layer;
+            const mask = get().selectionMask;
+            if (mask.hasSelection()) {
+              skin = new Float32Array(skin);
+              for (let y = 0; y < height; y++)
+                for (let x = 0; x < width; x++) if (!mask.isInside(x + layer.x, y + layer.y)) skin[y * width + x] = 0;
+            }
+            const img = layer.ctx.getImageData(0, 0, width, height);
+            img.data.set(retouchPortrait(img.data, width, height, skin, settings));
+            layer.ctx.putImageData(img, 0, 0);
+            layer.invalidateRenderCache();
+            set({ layers: [...get().layers], isDirty: true });
+            get().pushHistory('Portrait retouch');
             return 'applied' as const;
           }
         );

@@ -554,6 +554,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Auto enhance', (d) => void autoEnhance(d)),
     },
+    {
+      label: 'Portrait retouch…',
+      disabled: !store.hasDocument || !isPixelEditable || store.aiBusy,
+      onClick: () => store.openModal('portrait-retouch'),
+    },
     { divider: true },
     {
       label: 'Adjustments…',
