@@ -4,6 +4,7 @@ import {
   ImageJobRequest,
   ImageJobResponse,
 } from './filterJob';
+import { GPU_FILTERS, runGpuFilter } from '../gpu/gpuFilters';
 
 interface PendingJob {
   resolve: (result: { pixels: Uint8ClampedArray; durationMs: number }) => void;
@@ -14,6 +15,8 @@ export interface FilterRunResult {
   pixels: Uint8ClampedArray;
   durationMs: number;
   usedWorker: boolean;
+  /** True when the graphics chip did the work. */
+  usedGpu?: boolean;
 }
 
 /**
@@ -128,6 +131,11 @@ export class FilterRunner {
     height: number,
     job: ImageJob
   ): Promise<FilterRunResult> {
+    if (job.kind === 'filter' && GPU_FILTERS.has(job.filter)) {
+      const startedAt = Date.now();
+      const out = await runGpuFilter(pixels, width, height, job.filter, job.params);
+      if (out) return { pixels: out, durationMs: Date.now() - startedAt, usedWorker: false, usedGpu: true };
+    }
     const worker = this.ensureWorker();
     if (!worker) {
       return this.runSync(pixels, width, height, job);

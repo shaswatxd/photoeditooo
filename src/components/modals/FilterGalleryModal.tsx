@@ -288,7 +288,7 @@ export const FilterGalleryModal: React.FC = () => {
       setLastDuration(result.durationMs);
       notify(
         `${selectedFilter.replace(/-/g, ' ')} applied in ${result.durationMs} ms${
-          result.usedWorker ? '' : ' (main thread fallback)'
+          result.usedGpu ? ' on the graphics chip' : result.usedWorker ? '' : ' (main thread fallback)'
         }`,
         'success'
       );
