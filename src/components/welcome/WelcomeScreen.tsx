@@ -18,7 +18,20 @@ import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/samp
 import { openSampleProject } from './openSample';
 import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
 import { TOOL_LINKS } from '../../seo/toolLinks';
-import { Download, FolderOpen, Globe, Image as ImageIcon, LayoutTemplate, Plus, RefreshCw, SquarePlus, Upload } from 'lucide-react';
+import {
+  Ban,
+  Download,
+  FolderOpen,
+  Globe,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Plus,
+  RefreshCw,
+  ShieldCheck,
+  SquarePlus,
+  Upload,
+  WifiOff,
+} from 'lucide-react';
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
@@ -215,6 +228,20 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
               <h1 className="m-0 text-2xl sm:text-[30px] leading-tight font-semibold tracking-tight text-pea-bright">
                 Open an image or start a new canvas
               </h1>
+              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-pea-muted" aria-label="Why PhotoEditooo">
+                <li className="inline-flex items-center gap-1.5" title="No ads anywhere in the editor">
+                  <Ban size={14} className="text-pea-accent" aria-hidden="true" />
+                  No ads
+                </li>
+                <li className="inline-flex items-center gap-1.5" title="Photos are opened and edited on this device; AI tools run here too">
+                  <ShieldCheck size={14} className="text-pea-accent" aria-hidden="true" />
+                  Photos stay on your device
+                </li>
+                <li className="inline-flex items-center gap-1.5" title="After the first visit the editor opens without internet">
+                  <WifiOff size={14} className="text-pea-accent" aria-hidden="true" />
+                  Works offline
+                </li>
+              </ul>
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -381,7 +408,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   </>
                 )}
                 <span className="text-[13px] text-pea-muted mt-2">
-                  Opens PSD, PNG, JPG, WEBP, SVG, HEIC, TIFF and PDF files, and PhotoEditooo projects.
+                  Opens PSD, PNG, JPG, WEBP, AVIF, SVG, HEIC, TIFF, camera RAW and PDF files, and PhotoEditooo projects.
                 </span>
               </div>
             </div>
