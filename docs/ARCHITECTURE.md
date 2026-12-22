@@ -54,6 +54,7 @@ Browser storage (IndexedDB autosave, localStorage settings) + /api/proxy (same-o
 | :--- | :--- | :--- |
 | Filter Gallery and Adjustments preview | Module Web Worker (`imageFilter.worker.ts`) | Synchronous main-thread execution |
 | Subject segmentation / Remove BG | On-device MediaPipe WASM/WebGL2 | CPU delegate in WASM |
+| Depth (Select sky, Depth blur) | ONNX Runtime on WebGPU, 16-bit model | ONNX Runtime in WASM, 8-bit model |
 | Compositing | Main thread, rAF-coalesced | None |
 | PSD parse/encode | Main thread (`ag-psd`) | None |
 | Autosave encoding | Incremental async `toBlob` per changed layer | Memory storage if IndexedDB is unavailable |

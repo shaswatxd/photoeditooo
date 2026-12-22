@@ -9,6 +9,7 @@
  */
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
 import { createDownloadReporter } from './modelDownloadProgress';
+import { hasWebGpu } from '../gpu/webgpuSupport';
 import { lanczosUpscale } from '../filters/smartUpscale';
 import type { EsrganRequest, EsrganResponse } from '../workers/esrgan.worker';
 
@@ -82,17 +83,6 @@ function stopWorker() {
   worker?.terminate();
   worker = null;
   workerHasModel = false;
-}
-
-/** True when the browser offers a WebGPU adapter. */
-async function hasWebGpu(): Promise<boolean> {
-  const gpu = (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
-  if (!gpu) return false;
-  try {
-    return (await gpu.requestAdapter()) != null;
-  } catch {
-    return false;
-  }
 }
 
 async function ensureWorker(): Promise<void> {

@@ -160,7 +160,10 @@ export const DepthBlurModal: React.FC = () => {
           value={radius}
           onChange={(e) => setRadius(Number(e.target.value))}
         />
-        <p className="text-ui-xs text-pea-muted">First use downloads a 27 MB model. It stays cached after that.</p>
+        <p className="text-ui-xs text-pea-muted">
+          First use downloads the depth model: 27 MB, or 50 MB on computers that can run it on the graphics chip. It stays
+          cached after that.
+        </p>
       </div>
     </Modal>
   );
