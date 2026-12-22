@@ -446,6 +446,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           label: 'Warp grid',
           onClick: () => store.startTransform('layer', 'warp'),
         },
+        {
+          label: 'Puppet warp…',
+          disabled: !isPixelEditable,
+          onClick: () => store.openModal('puppet-warp'),
+        },
         { divider: true },
         {
           label: 'Rotate 180°',
