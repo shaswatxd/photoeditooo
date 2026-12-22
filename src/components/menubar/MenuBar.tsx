@@ -328,6 +328,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     });
   };
 
+  const handleAutoSelect = (what: 'sky' | 'people') => {
+    const run = what === 'sky' ? store.selectSky : store.selectPeople;
+    void run('new').then((result) => {
+      if (result === 'selected') notify(what === 'sky' ? 'Sky selected' : 'People selected', 'success');
+      else if (result === 'unavailable') notify('The AI model could not load on this device', 'warn');
+      else notify(what === 'sky' ? 'No sky found in this layer' : 'No people found in this layer', 'warn');
+    });
+  };
+
   // 2. Edit Menu
   const editItems: MenuItem[] = [
     {
@@ -915,6 +924,16 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       onClick: handleSelectSubject,
     },
     {
+      label: 'Select sky',
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
+      onClick: () => handleAutoSelect('sky'),
+    },
+    {
+      label: 'Select people',
+      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
+      onClick: () => handleAutoSelect('people'),
+    },
+    {
       label: 'Mask the subject',
       disabled: !store.hasDocument || isLayerLocked || !isLayerInspectable,
       onClick: () => {
@@ -1072,6 +1091,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Blur',
       disabled: isLayerLocked,
       submenu: [
+        {
+          label: 'Depth blur…',
+          disabled: !isPixelEditable || store.aiBusy,
+          onClick: () => store.openModal('depth-blur'),
+        },
         {
           label: 'Gaussian blur',
           onClick: () => applyActiveLayerFilter('Gaussian Blur', (d) => Convolution.applyGaussianBlur(d)),

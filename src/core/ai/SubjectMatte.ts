@@ -4,6 +4,7 @@ import {
   segmentSubject,
   detectFaces,
   SegmentEngine,
+  MaskEngine,
   RawAlphaMask,
   DetectedFace,
 } from './MediaPipeSegmenter';
@@ -18,8 +19,11 @@ import {
   objectScore,
   plausibleObjectMask,
   keepClickedRegion,
+  keepSupportedRegions,
   refineMatte,
 } from './MatteRefine';
+import { estimateLayerDepth } from './DepthEstimator';
+import { skyConfidence } from './depthMaps';
 import { segmentPersonOnCpu } from './CpuSelfieSegmenter';
 import { yieldToPaint } from '../../store/useProgressStore';
 import { useSettingsStore } from '../../store/useSettingsStore';
@@ -31,7 +35,7 @@ export interface SubjectMatte {
   alpha: Uint8ClampedArray;
   width: number;
   height: number;
-  engine: SegmentEngine;
+  engine: MaskEngine;
   /** Foreground share of the frame as reported by the model. */
   coverage: number;
 }
@@ -471,6 +475,16 @@ export async function computeObjectMatteAt(
 
   onProgress?.(78, 'Refining edges…');
   await yieldToPaint();
+  return matteFromConfidence(layer, source, raw);
+}
+
+/**
+ * Turns model confidence into a full-size matte with edges snapped to the
+ * photo. `source` is the picture the model saw. Returns null when nothing,
+ * or nearly everything, ended up selected.
+ */
+function matteFromConfidence(layer: Layer, source: HTMLCanvasElement, raw: RawAlphaMask, maxShare = MAX_SUBJECT_SHARE): SubjectMatte | null {
+  const { width, height } = layer;
   let alpha: Uint8ClampedArray | null;
   try {
     const guide = guideLuma(source, raw.width, raw.height);
@@ -486,9 +500,53 @@ export async function computeObjectMatteAt(
 
   let solid = 0;
   for (let i = 0; i < alpha.length; i++) if (alpha[i] >= 128) solid++;
-  if (solid === 0 || solid >= alpha.length * MAX_SUBJECT_SHARE) return null;
+  if (solid === 0 || solid >= alpha.length * maxShare) return null;
 
   return { alpha, width, height, engine: raw.engine, coverage: raw.coverage };
+}
+
+/**
+ * Every person in the layer (not other objects), with the people model.
+ * Returns null when no one is found; throws when the model is unavailable.
+ */
+export async function computePeopleMatte(layer: Layer, onProgress?: SubjectMatteProgress): Promise<SubjectMatte | null> {
+  onProgress?.(15, 'Preparing image…');
+  await yieldToPaint();
+  const prepared = prepareModelCanvas(layer);
+  if (!prepared) return null;
+  const stage = (s: 'loading-model' | 'running-inference') =>
+    onProgress?.(s === 'loading-model' ? 30 : 60, s === 'loading-model' ? 'Loading on-device AI model…' : 'Finding people…');
+  const multi = await segmentSubject(prepared.canvas, 'selfie-multiclass', stage).catch(() => null);
+  const selfie = await segmentSubject(prepared.canvas, 'selfie', stage).catch((error) => {
+    if (!multi) throw error;
+    return null;
+  });
+  let raw = multi ?? selfie;
+  if (multi && selfie) {
+    // The detailed model sometimes sees people in plain walls; keep what the other model backs.
+    raw = { ...multi, alpha: keepSupportedRegions(multi.alpha, multi.width, multi.height, selfie.alpha, selfie.width, selfie.height) };
+  }
+  if (!raw || raw.coverage < GIVE_UP_COVERAGE) return null;
+  onProgress?.(78, 'Refining edges…');
+  await yieldToPaint();
+  return matteFromConfidence(layer, prepared.canvas, raw);
+}
+
+/**
+ * The sky, from the depth model: what lies "at infinity" and reaches the top
+ * edge. Returns null when the photo has no sky; throws when the model is unavailable.
+ */
+export async function computeSkyMatte(layer: Layer, onProgress?: SubjectMatteProgress): Promise<SubjectMatte | null> {
+  const depth = await estimateLayerDepth(layer, onProgress);
+  const conf = skyConfidence(depth.raw, depth.width, depth.height);
+  if (!conf) return null;
+  onProgress?.(78, 'Refining edges…');
+  await yieldToPaint();
+  const source = drawScaled(layer.canvas, depth.width, depth.height);
+  let sum = 0;
+  for (const v of conf) sum += v;
+  const raw: RawAlphaMask = { alpha: conf, width: depth.width, height: depth.height, engine: 'depth', coverage: sum / conf.length };
+  return matteFromConfidence(layer, source, raw, 0.995);
 }
 
 /** Multiplies the layer's existing alpha by the matte (non-destructive to colour). */

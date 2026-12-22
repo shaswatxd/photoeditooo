@@ -5,12 +5,17 @@
 import { Layer } from '../../core/Layer';
 import { SelectionMask } from '../../core/SelectionMask';
 import { growMask, strokeMask } from '../../core/removalMask';
-import { Point } from '../../types/editor';
+import { Point, type SelectionMode } from '../../types/editor';
+import { estimateLayerDepth } from '../../core/ai/DepthEstimator';
+import { blurAmountMap, depthBlur, normalizeDepth, resizeMap } from '../../core/ai/depthMaps';
+import type { SubjectMatte } from '../../core/ai/SubjectMatte';
 import { SmartSegmentation } from '../../core/ai/SmartSegmentation';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import {
   computeSubjectMatte,
   computeObjectMatteAt,
+  computePeopleMatte,
+  computeSkyMatte,
   applySubjectMatte,
   matteToDocumentMask,
   detectSubjectFaces,
@@ -29,6 +34,9 @@ export type AiSlice = Pick<
   EditorStore,
   | 'selectSubject'
   | 'selectObjectAt'
+  | 'selectSky'
+  | 'selectPeople'
+  | 'applyDepthBlur'
   | 'removeBackground'
   | 'contentAwareFill'
   | 'removeObjectArea'
@@ -41,6 +49,47 @@ export type AiSlice = Pick<
 >;
 
 export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
+  /** Runs a whole-layer matte and makes it the selection (combined by `mode`). */
+  const selectFromMatte = async (
+    label: string,
+    done: string,
+    historyName: string,
+    mode: SelectionMode,
+    compute: (layer: Layer, onProgress: (pct: number, detail: string) => void) => Promise<SubjectMatte | null>
+  ): Promise<'selected' | 'none' | 'unavailable'> => {
+    const state = get();
+    const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
+    if (!activeLayer || !canInspectLayerForAi(activeLayer) || state.aiBusy) return 'none';
+    set({ aiBusy: true });
+    try {
+      return await runWithProgress(
+        { label, detail: 'Starting on-device AI…', percent: 8, completeDetail: done },
+        async ({ report, reportAndYield }) => {
+          let matte: SubjectMatte | null;
+          try {
+            matte = await compute(activeLayer, (pct, detail) => report(pct, detail));
+          } catch {
+            return 'unavailable' as const;
+          }
+          if (!matte) return 'none' as const;
+          await reportAndYield(94, 'Building selection…');
+          const current = get();
+          const { width: dw, height: dh } = current.document;
+          const { mask, hasPixels } = matteToDocumentMask(matte, activeLayer.x, activeLayer.y, dw, dh);
+          if (!hasPixels) return 'none' as const;
+          const draft = new SelectionMask();
+          draft.syncFromMaskData(mask, dw, dh);
+          current.selectionMask.combine(draft, mode, dw, dh);
+          set({ selectionMask: current.selectionMask, isDirty: true });
+          get().pushHistory(historyName);
+          return 'selected' as const;
+        }
+      );
+    } finally {
+      set({ aiBusy: false });
+    }
+  };
+
   /** The layer, if it still holds the pixels that removal left. */
   const liveRemovalLayer = (removal: ObjectRemoval) => {
     const layer = get().layers.find((l) => l.id === removal.layerId);
@@ -160,6 +209,61 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
             set({ selectionMask: current.selectionMask, isDirty: true });
             get().pushHistory('Object select');
             return 'selected' as const;
+          }
+        );
+      } finally {
+        set({ aiBusy: false });
+      }
+    },
+
+    selectSky: (mode = 'new') =>
+      selectFromMatte('Selecting sky', 'Sky selected', 'Select sky', mode, computeSkyMatte),
+
+    selectPeople: (mode = 'new') =>
+      selectFromMatte('Selecting people', 'People selected', 'Select people', mode, computePeopleMatte),
+
+    applyDepthBlur: async (focus, radius) => {
+      const state = get();
+      const layer = state.layers.find((l) => l.id === state.activeLayerId);
+      if (!layer || !canMutateRasterLayerForAi(layer) || state.aiBusy) return 'unavailable';
+      set({ aiBusy: true });
+      try {
+        return await runWithProgress(
+          { label: 'Depth blur', detail: 'Starting on-device AI…', percent: 8, completeDetail: 'Depth blur applied' },
+          async ({ report, reportAndYield }) => {
+            let depth;
+            try {
+              depth = await estimateLayerDepth(layer, (pct, detail) => report(Math.min(60, pct), detail));
+            } catch {
+              return 'unavailable' as const;
+            }
+            await reportAndYield(65, 'Blurring by distance…');
+            const { width, height } = layer;
+            const near = resizeMap(normalizeDepth(depth.raw), depth.width, depth.height, width, height);
+            const amount = blurAmountMap(near, 1 - focus);
+            const img = layer.ctx.getImageData(0, 0, width, height);
+            const out = depthBlur(img.data, width, height, amount, radius, (done, total) =>
+              report(65 + Math.round((done / total) * 30), 'Blurring by distance…')
+            );
+            const mask = get().selectionMask;
+            if (mask.hasSelection()) {
+              // Only change pixels inside the selection.
+              for (let y = 0; y < height; y++)
+                for (let x = 0; x < width; x++) {
+                  if (mask.isInside(x + layer.x, y + layer.y)) continue;
+                  const o = (y * width + x) * 4;
+                  out[o] = img.data[o];
+                  out[o + 1] = img.data[o + 1];
+                  out[o + 2] = img.data[o + 2];
+                  out[o + 3] = img.data[o + 3];
+                }
+            }
+            img.data.set(out);
+            layer.ctx.putImageData(img, 0, 0);
+            layer.invalidateRenderCache();
+            set({ layers: [...get().layers], isDirty: true });
+            get().pushHistory('Depth blur');
+            return 'applied' as const;
           }
         );
       } finally {

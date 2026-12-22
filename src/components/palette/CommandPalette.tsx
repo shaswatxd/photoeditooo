@@ -108,8 +108,21 @@ export const CommandPalette: React.FC = () => {
         else notify('No clear subject found to select', 'warn');
       });
     } },
+    { id: 'sel-sky-ai', title: 'Select sky', category: 'Select', action: () => {
+      void store.selectSky('new').then((r) => {
+        if (r === 'selected') notify('Sky selected', 'success');
+        else notify(r === 'unavailable' ? 'The AI model could not load on this device' : 'No sky found in this layer', 'warn');
+      });
+    } },
+    { id: 'sel-people-ai', title: 'Select people', category: 'Select', action: () => {
+      void store.selectPeople('new').then((r) => {
+        if (r === 'selected') notify('People selected', 'success');
+        else notify(r === 'unavailable' ? 'The AI model could not load on this device' : 'No people found in this layer', 'warn');
+      });
+    } },
 
     // Image & Filters
+    { id: 'filter-depth-blur', title: 'Depth blur (blur by distance)…', category: 'Image & Filters', action: () => store.openModal('depth-blur') },
     { id: 'filter-gallery', title: 'Filter gallery…', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },
     { id: 'filter-adjustments', title: 'Adjustments (exposure, temperature, tint, highlights, shadows, vibrance)…', category: 'Image & Filters', shortcut: 'Ctrl+U', action: () => store.openModal('adjustments') },
     { id: 'filter-levels', title: 'Levels…', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },

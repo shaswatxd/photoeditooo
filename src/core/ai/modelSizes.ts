@@ -12,4 +12,5 @@ export const MODEL_BYTES: Record<string, number> = {
   'magic_touch.tflite': 6227884,
   'migan.onnx': 29546882,
   'realesrgan-x4.onnx': 4866394,
+  'depth_anything_v2_small_int8.onnx': 27258801,
 };

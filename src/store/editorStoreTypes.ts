@@ -224,6 +224,7 @@ export interface EditorStore {
     | 'textures'
     | 'color-match-lut'
     | 'smart-upscale'
+    | 'depth-blur'
     | 'background-studio'
     | 'batch-process'
     | 'stickers'
@@ -433,6 +434,15 @@ export interface EditorStore {
     docY: number,
     mode: import('../types/editor').SelectionMode
   ) => Promise<'selected' | 'none' | 'unavailable'>;
+  /** Selects the sky (from on-device depth), combined with the selection by `mode`. */
+  selectSky: (mode?: import('../types/editor').SelectionMode) => Promise<'selected' | 'none' | 'unavailable'>;
+  /** Selects every person in the active layer, combined with the selection by `mode`. */
+  selectPeople: (mode?: import('../types/editor').SelectionMode) => Promise<'selected' | 'none' | 'unavailable'>;
+  /**
+   * Blurs the active layer by depth: `focus` (0 near .. 1 far) stays sharp,
+   * blur grows with distance from it up to `radius` px.
+   */
+  applyDepthBlur: (focus: number, radius: number) => Promise<'applied' | 'unavailable'>;
   removeBackground: () => Promise<boolean>;
   blurBackground: (radius?: number) => Promise<boolean>;
   replaceBackground: (r?: number, g?: number, b?: number) => Promise<boolean>;
