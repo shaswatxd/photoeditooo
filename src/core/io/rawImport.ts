@@ -39,6 +39,11 @@ function findJpegEnd(bytes: Uint8Array, start: number): number {
     if (pos >= len) return -1;
     const marker = bytes[pos++];
 
+    // Frame types browsers decode: baseline, extended and progressive. Others,
+    // like the lossless JPEG (SOF3) Canon uses for the sensor data itself, are
+    // not pictures a browser can show.
+    if (marker >= 0xc3 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) return -1;
+
     if (marker === 0xd9) return sawSos ? pos : -1;
     if (marker === 0xda) {
       // Start of Scan: skip header, then scan entropy-coded data for EOI (FF D9).
@@ -122,4 +127,32 @@ export function extractRawPreview(buffer: ArrayBuffer | Uint8Array): RawPreviewR
     blob: new Blob([arrayBuffer], { type: 'image/jpeg' }),
     isThumbnailOnly: jpegBytes.byteLength < MIN_FULL_PREVIEW_BYTES,
   };
+}
+
+/**
+ * The camera's EXIF orientation (1..8) from IFD0 of a TIFF-based RAW (CR2,
+ * NEF, ARW, DNG, ORF, PEF…), or 1 when there is none. Embedded previews are
+ * stored sideways for portrait shots, so this says how to turn them.
+ */
+export function rawOrientation(buffer: ArrayBuffer | Uint8Array): number {
+  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+  if (bytes.length < 16) return 1;
+  const little = bytes[0] === 0x49 && bytes[1] === 0x49;
+  const big = bytes[0] === 0x4d && bytes[1] === 0x4d;
+  if (!little && !big) return 1;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const u16 = (o: number) => view.getUint16(o, little);
+  const u32 = (o: number) => view.getUint32(o, little);
+  const ifd = u32(4);
+  if (ifd + 2 > bytes.length) return 1;
+  const count = u16(ifd);
+  for (let i = 0; i < count; i++) {
+    const e = ifd + 2 + i * 12;
+    if (e + 12 > bytes.length) break;
+    if (u16(e) === 0x0112) {
+      const value = u16(e + 8);
+      return value >= 1 && value <= 8 ? value : 1;
+    }
+  }
+  return 1;
 }

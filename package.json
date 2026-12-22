@@ -27,6 +27,7 @@
     "ag-psd": "^34.2.5",
     "dompurify": "^3.5.1",
     "heic2any": "^0.0.4",
+    "libraw-wasm": "^1.6.0",
     "lucide-react": "^1.89.0",
     "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.5.438",

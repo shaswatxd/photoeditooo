@@ -226,6 +226,7 @@ export interface EditorStore {
     | 'smart-upscale'
     | 'depth-blur'
     | 'portrait-retouch'
+    | 'raw-develop'
     | 'background-studio'
     | 'batch-process'
     | 'stickers'
