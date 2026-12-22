@@ -13,6 +13,7 @@ describe('phone tool list', () => {
       'marquee-ellipse',
       'quick-selection',
       'object-select',
+      'history-brush',
       'magic-eraser',
       'burn',
       'sponge',

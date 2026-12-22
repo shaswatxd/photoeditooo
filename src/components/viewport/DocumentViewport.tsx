@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { getBrushTip } from '../../utils/brushTip';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useHistoryBrushStore } from '../../store/useHistoryBrushStore';
 import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
 import { CanvasRenderer } from './CanvasRenderer';
@@ -379,7 +380,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (
       activeLayer.lockPixels &&
-      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'sponge', 'blur', 'sharpen', 'smudge', 'gradient', 'paint-bucket'].includes(
+      ['brush', 'eraser', 'clone-stamp', 'history-brush', 'healing', 'dodge', 'burn', 'sponge', 'blur', 'sharpen', 'smudge', 'gradient', 'paint-bucket'].includes(
         store.activeTool
       )
     ) {
@@ -416,7 +417,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     }
 
     if (
-      ['brush', 'eraser', 'clone-stamp', 'healing', 'dodge', 'burn', 'sponge', 'blur', 'sharpen', 'smudge', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
+      ['brush', 'eraser', 'clone-stamp', 'history-brush', 'healing', 'dodge', 'burn', 'sponge', 'blur', 'sharpen', 'smudge', 'shape-rect', 'shape-ellipse', 'shape-line'].includes(
         store.activeTool
       )
     ) {
@@ -711,6 +712,30 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         activeLayer,
         stylusPressure(e)
       );
+      useEditorStore.setState({ layers: [...store.layers] });
+      return;
+    }
+
+    // History brush: paint the layer back as it was at the chosen history step
+    if (store.activeTool === 'history-brush') {
+      const entries = store.history.getEntries();
+      const sourceId = useHistoryBrushStore.getState().sourceId ?? entries[0]?.id;
+      const source = sourceId ? store.history.layerAtEntry(sourceId, activeLayer.id) : null;
+      if (!source) {
+        discardInProgressStroke();
+        setIsToolActive(false);
+        showToast('This layer did not exist at the history step the History brush paints from.');
+        return;
+      }
+      const hb = toolsRef.current.historyBrush;
+      hb.setSource(source);
+      hb.options = {
+        size: store.toolOptions.brushSize,
+        opacity: store.toolOptions.brushOpacity,
+        hardness: store.toolOptions.brushHardness,
+      };
+      hb.setSelectionMask(store.selectionMask);
+      hb.onPointerDown(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
@@ -1114,6 +1139,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'blur' || store.activeTool === 'sharpen' || store.activeTool === 'smudge') {
       toolsRef.current.blurSharpen.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
+    } else if (store.activeTool === 'history-brush') {
+      toolsRef.current.historyBrush.onPointerMove(docPos.x, docPos.y, activeLayer);
+      useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
@@ -1352,6 +1380,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
           ? 'Sharpen Tool'
           : 'Smudge Tool';
       pushPaintHistory(label);
+    } else if (store.activeTool === 'history-brush') {
+      toolsRef.current.historyBrush.onPointerUp(activeLayer);
+      toolsRef.current.historyBrush.setSource(null);
+      pushPaintHistory('History brush');
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
       pushPaintHistory('Clone stamp');

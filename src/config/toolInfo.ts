@@ -81,6 +81,11 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
     description: 'Paint with the foreground color',
     howTo: 'Drag to paint. Press [ or ] to change the brush size.',
   },
+  'history-brush': {
+    name: 'History brush',
+    description: 'Paint an earlier version of the photo back in',
+    howTo: 'Paint to bring back the layer as it was at the history step marked with the brush in the History panel (the first step unless you pick one).',
+  },
   'clone-stamp': {
     name: 'Clone stamp',
     description: 'Copy one part of the image onto another',

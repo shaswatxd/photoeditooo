@@ -564,7 +564,7 @@ export function openViewportContextMenu(
     return;
   }
 
-  if (state.activeTool === 'brush' || state.activeTool === 'eraser' || state.activeTool === 'clone-stamp') {
+  if (state.activeTool === 'brush' || state.activeTool === 'eraser' || state.activeTool === 'clone-stamp' || state.activeTool === 'history-brush') {
     state.openContextMenu({ x, y, isBrushPicker: true, items: [] });
     return;
   }
