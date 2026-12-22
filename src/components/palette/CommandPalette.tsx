@@ -122,6 +122,7 @@ export const CommandPalette: React.FC = () => {
     } },
 
     // Image & Filters
+    { id: 'filter-raw-develop', title: 'Develop RAW (camera raw)…', category: 'Image & Filters', action: () => store.openModal('raw-develop') },
     { id: 'filter-portrait-retouch', title: 'Portrait retouch (smooth skin)…', category: 'Image & Filters', action: () => store.openModal('portrait-retouch') },
     { id: 'filter-depth-blur', title: 'Depth blur (blur by distance)…', category: 'Image & Filters', action: () => store.openModal('depth-blur') },
     { id: 'filter-gallery', title: 'Filter gallery…', category: 'Image & Filters', shortcut: 'Alt+Ctrl+F', action: () => store.openModal('filter-gallery') },

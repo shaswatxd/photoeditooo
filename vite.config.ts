@@ -100,7 +100,8 @@ export default defineConfig({
   base: './',
   plugins: [react(), devImageRelay(), seoPages(), pdfjsData(), serviceWorker()],
   // Prebundled up front: found later, it makes `vite dev` reload the page mid-task.
-  optimizeDeps: { include: ['onnxruntime-web/wasm'] },
+  // libraw-wasm starts its own worker and finds its wasm next to it: keep it unbundled.
+  optimizeDeps: { include: ['onnxruntime-web/wasm'], exclude: ['libraw-wasm'] },
   build: {
     chunkSizeWarningLimit: 650,
     rollupOptions: {

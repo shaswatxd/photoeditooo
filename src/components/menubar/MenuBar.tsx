@@ -13,6 +13,7 @@ import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
+import { hasRawSource } from '../../core/io/rawSources';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { Layers, Settings, Search } from 'lucide-react';
 import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
@@ -553,6 +554,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Auto enhance',
       disabled: isLayerLocked,
       onClick: () => applyActiveLayerFilter('Auto enhance', (d) => void autoEnhance(d)),
+    },
+    {
+      label: 'Develop RAW…',
+      disabled: !store.hasDocument || !hasRawSource(store.activeLayerId) || isLayerLocked,
+      onClick: () => store.openModal('raw-develop'),
     },
     {
       label: 'Portrait retouch…',

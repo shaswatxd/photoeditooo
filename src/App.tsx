@@ -84,6 +84,9 @@ const TextureModal = retryableLazy(() =>
 const ColorMatchLutModal = retryableLazy(() =>
   import('./components/modals/ColorMatchLutModal').then((m) => ({ default: m.ColorMatchLutModal }))
 );
+const RawDevelopModal = retryableLazy(() =>
+  import('./components/modals/RawDevelopModal').then((m) => ({ default: m.RawDevelopModal }))
+);
 const PortraitRetouchModal = retryableLazy(() =>
   import('./components/modals/PortraitRetouchModal').then((m) => ({ default: m.PortraitRetouchModal }))
 );
@@ -958,6 +961,7 @@ export const App: React.FC = () => {
           {modalOpen === 'smart-upscale' && <SmartUpscaleModal />}
           {modalOpen === 'depth-blur' && <DepthBlurModal />}
           {modalOpen === 'portrait-retouch' && <PortraitRetouchModal />}
+          {modalOpen === 'raw-develop' && <RawDevelopModal />}
           {modalOpen === 'background-studio' && <BackgroundStudioModal />}
           {modalOpen === 'batch-process' && <BatchProcessModal />}
           {modalOpen === 'stickers' && <StickersModal />}

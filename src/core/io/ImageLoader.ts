@@ -2,7 +2,8 @@ import { Layer } from '../Layer';
 import { clampDimensions, MAX_FILE_SIZE_BYTES } from '../../utils/canvasHelper';
 import { normalizeUrlInput } from './urlInput';
 import { convertHeicToPng, decodeTiff, sniffExtraFormat, type ExtraImageFormat } from './imageFormats';
-import { extractRawPreview } from './rawImport';
+import { extractRawPreview, rawOrientation } from './rawImport';
+import { rememberRawSource } from './rawSources';
 
 /**
  * Loads a remote image without ever forwarding its URL to a third party.
@@ -146,24 +147,35 @@ export class ImageLoader {
       if (format === 'raw') {
         const buffer = await file.arrayBuffer();
         const preview = extractRawPreview(buffer);
+        let layer: Layer | null = null;
         if (preview) {
-          return await this.loadFileToLayer(preview.blob, layerName);
+          layer = await this.loadFileToLayer(preview.blob, layerName).catch(() => null);
+          if (layer) layer = this.orientLayer(layer, rawOrientation(buffer));
         }
-        // Fallback: uncompressed DNG/TIFF RAW container without embedded JPEG preview.
+        if (!layer) layer = await this.developRawToLayer(buffer, layerName).catch(() => null);
+        if (layer) {
+          // Kept so Image > Develop RAW can decode the real sensor data later.
+          rememberRawSource(layer.id, new Uint8Array(buffer));
+          return layer;
+        }
+        // Last try: an uncompressed DNG/TIFF RAW the decoder above could not read.
         const pixels = await decodeTiff(buffer);
         const imageData = new ImageData(pixels.rgba, pixels.width, pixels.height);
         const clamped = clampDimensions(pixels.width, pixels.height);
+        let tiffLayer: Layer;
         if (clamped.width === pixels.width && clamped.height === pixels.height) {
-          const layer = new Layer({ name: layerName, width: pixels.width, height: pixels.height });
-          layer.ctx.putImageData(imageData, 0, 0);
-          return layer;
+          tiffLayer = new Layer({ name: layerName, width: pixels.width, height: pixels.height });
+          tiffLayer.ctx.putImageData(imageData, 0, 0);
+        } else {
+          const bitmap = await createImageBitmap(imageData);
+          try {
+            tiffLayer = this.layerFromSource(bitmap, pixels.width, pixels.height, layerName);
+          } finally {
+            bitmap.close?.();
+          }
         }
-        const bitmap = await createImageBitmap(imageData);
-        try {
-          return this.layerFromSource(bitmap, pixels.width, pixels.height, layerName);
-        } finally {
-          bitmap.close?.();
-        }
+        rememberRawSource(tiffLayer.id, new Uint8Array(buffer));
+        return tiffLayer;
       }
       const pixels = await decodeTiff(await file.arrayBuffer());
       const imageData = new ImageData(pixels.rgba, pixels.width, pixels.height);
@@ -182,6 +194,37 @@ export class ImageLoader {
     } catch (error) {
       const reason = error instanceof Error && error.message ? ` ${error.message}` : '';
       throw new Error(`Could not open this ${label} file.${reason}`.trim(), { cause: error });
+    }
+  }
+
+  /** Turns a layer upright for an EXIF orientation (3 = 180°, 6 = 90° clockwise, 8 = 90° counterclockwise). */
+  private static orientLayer(layer: Layer, orientation: number): Layer {
+    if (orientation !== 3 && orientation !== 6 && orientation !== 8) return layer;
+    const swap = orientation !== 3;
+    const width = swap ? layer.height : layer.width;
+    const height = swap ? layer.width : layer.height;
+    const turned = new Layer({ name: layer.name, width, height });
+    const ctx = turned.ctx;
+    ctx.translate(width / 2, height / 2);
+    ctx.rotate(orientation === 3 ? Math.PI : orientation === 6 ? Math.PI / 2 : -Math.PI / 2);
+    ctx.drawImage(layer.canvas, -layer.width / 2, -layer.height / 2);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    return turned;
+  }
+
+  /** Decodes the sensor data with LibRaw when the file has no preview a browser can show. */
+  private static async developRawToLayer(buffer: ArrayBuffer, name: string): Promise<Layer> {
+    const [{ decodeRaw }, { developRaw, DEFAULT_DEVELOP }] = await Promise.all([
+      import('./rawDecode'),
+      import('../filters/rawDevelop'),
+    ]);
+    const raw = await decodeRaw(`open:${name}:${buffer.byteLength}`, new Uint8Array(buffer));
+    const imageData = new ImageData(developRaw(raw, raw.gain, DEFAULT_DEVELOP), raw.width, raw.height);
+    const bitmap = await createImageBitmap(imageData);
+    try {
+      return this.layerFromSource(bitmap, raw.width, raw.height, name);
+    } finally {
+      bitmap.close?.();
     }
   }
 
