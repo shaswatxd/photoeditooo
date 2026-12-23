@@ -1,8 +1,8 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { handleStaleChunk, isChunkLoadError, type StaleBuildEnv } from '../../src/utils/staleBuild';
+import { handleStaleChunk, installStaleBuildRecovery, isChunkLoadError, loadAhead, type StaleBuildEnv } from '../../src/utils/staleBuild';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '../..');
@@ -24,6 +24,46 @@ function env(overrides: Partial<StaleBuildEnv> = {}): StaleBuildEnv {
     ...overrides,
   };
 }
+
+describe('code loaded ahead', () => {
+  const reload = vi.fn();
+  let win: EventTarget;
+
+  /** An import that fails the way Vite's does: the event first, then the same error. */
+  const failing = () => async () => {
+    const error = new TypeError('Failed to fetch dynamically imported module: https://x/assets/A-1.js');
+    win.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload: error }));
+    throw error;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reload.mockClear();
+    win = Object.assign(new EventTarget(), { location: { reload }, sessionStorage: memoryStorage(), name: '' });
+    vi.stubGlobal('window', win);
+    installStaleBuildRecovery(() => false);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is asked for once more after a failure, without a reload or an error', async () => {
+    const load = vi.fn(failing());
+    const done = loadAhead(load);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('does not change what happens to code that is needed now', async () => {
+    void loadAhead(failing());
+    await failing()().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(reload).toHaveBeenCalledOnce();
+  });
+});
 
 describe('stale build recovery', () => {
   it('recognises chunk load failures from every major browser', () => {

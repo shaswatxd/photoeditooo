@@ -103,17 +103,42 @@ function sessionStorageOrNull(): Storage | null {
   }
 }
 
+/** Errors of code that was only being loaded ahead; nobody is waiting for it. */
+const quietErrors = new WeakSet<object>();
+const LOAD_AHEAD_RETRY_MS = 3000;
+
+/**
+ * Loads code before it is needed. A failure is retried once and then left alone:
+ * the page is not reloaded, and the code is asked for again when it is needed.
+ */
+export async function loadAhead(load: () => Promise<unknown>): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, LOAD_AHEAD_RETRY_MS));
+    try {
+      await load();
+      return;
+    } catch (error) {
+      if (typeof error === 'object' && error !== null) quietErrors.add(error);
+    }
+  }
+}
+
 /** Listens for Vite's `vite:preloadError`, fired when a lazy chunk fails to load. */
 export function installStaleBuildRecovery(hasUnsavedWork: () => boolean): void {
   // The event is never cancelled: a cancelled preload error makes the import
   // resolve to undefined, which React.lazy turns into a less clear error.
-  window.addEventListener('vite:preloadError', () => {
-    handleStaleChunk({
-      hasUnsavedWork,
-      reload: () => window.location.reload(),
-      storage: sessionStorageOrNull(),
-      now: Date.now,
-    });
+  window.addEventListener('vite:preloadError', (event) => {
+    // The event comes just before the import rejects with the same error, so
+    // `loadAhead` has marked it by the time this runs.
+    setTimeout(() => {
+      if (quietErrors.has(event.payload)) return;
+      handleStaleChunk({
+        hasUnsavedWork,
+        reload: () => window.location.reload(),
+        storage: sessionStorageOrNull(),
+        now: Date.now,
+      });
+    }, 0);
   });
 }
 

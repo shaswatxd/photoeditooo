@@ -282,6 +282,30 @@ const TESTS = {
     await page.waitForFunction(() => window.__editorStore.getState().activeTool === 'brush');
   },
 
+  async 'a failed download of code loaded ahead does not reload the page'(first) {
+    const page = await first.browserContext().newPage();
+    const errors = [];
+    let visits = 0;
+    let blocked = 0;
+    let tries = 0;
+    page.on('pageerror', (err) => errors.push(err.message));
+    page.on('framenavigated', (frame) => frame === page.mainFrame() && visits++);
+    await page.setViewport({ width: 1366, height: 768 });
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      if (/\/ToolOptionsBar-/.test(req.url()) && ++tries === 1) {
+        blocked++;
+        void req.abort('connectionreset');
+      } else void req.continue();
+    });
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.querySelector('[role="menubar"]'));
+    await new Promise((r) => setTimeout(r, 5000));
+    assert.deepEqual({ visits, blocked, errors }, { visits: 1, blocked: 1, errors: [] });
+    await clickText(page, 'button', /sample/i);
+    await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
+  },
+
   async 'phone: the panels open below the photo and fit the screen'(page) {
     await settledCanvas(page);
     await page.tap('button[aria-label="Toggle Layers & Panels"]');

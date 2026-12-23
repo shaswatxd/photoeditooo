@@ -64,7 +64,7 @@ import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
 import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
-import { isUnloadPromptSuppressed } from './utils/staleBuild';
+import { isUnloadPromptSuppressed, loadAhead } from './utils/staleBuild';
 import { fitView, zoomViewBy } from './components/viewport/viewAnimation';
 import { startFirstTimeTips } from './components/common/firstTimeTips';
 import { ModalLoading } from './components/common/ModalLoading';
@@ -255,10 +255,10 @@ export const App: React.FC = () => {
   useEffect(() => {
     const preload = () => {
       // Needed as soon as a photo opens; without them the tools have no settings.
-      void loadToolOptionsBar();
-      void loadRightSidebar();
-      void loadStockPhotosModal();
-      void loadOpenUrlModal();
+      void loadAhead(loadToolOptionsBar);
+      void loadAhead(loadRightSidebar);
+      void loadAhead(loadStockPhotosModal);
+      void loadAhead(loadOpenUrlModal);
     };
     const w = window as Window & {
       requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
