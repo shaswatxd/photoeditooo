@@ -31,7 +31,13 @@ function contextLikePuppeteer(browser, name) {
     async newPage() {
       const page = pageLikePuppeteer(self, async ({ width, height, isMobile = false, hasTouch = false }) => {
         // Firefox has touch, but no phone mode.
-        context ??= await browser.newContext({ viewport: { width, height }, hasTouch, ...(name === 'webkit' ? { isMobile } : {}) });
+        context ??= await browser.newContext({
+          viewport: { width, height },
+          hasTouch,
+          ...(name === 'webkit' ? { isMobile } : {}),
+          // Files from the offline copy never reach a request listener.
+          serviceWorkers: 'block',
+        });
         return context.newPage();
       });
       pages.push(page);
