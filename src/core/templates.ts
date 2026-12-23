@@ -54,7 +54,48 @@ async function loadPhoto(url: string): Promise<HTMLImageElement> {
 export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
   await loadFonts();
   if (!tpl.photo || photoCache.has(tpl.photo)) return;
-  photoCache.set(tpl.photo, await loadPhoto(tpl.photo));
+  const release = holdPreviews();
+  try {
+    photoCache.set(tpl.photo, await loadPhoto(tpl.photo));
+  } finally {
+    release();
+  }
+}
+
+const loadingPreviews = new Set<HTMLImageElement>();
+let holds = 0;
+let waiting: (() => void)[] = [];
+
+/** Stops the card photos still downloading, so the project being opened gets the connection. */
+function holdPreviews(): () => void {
+  holds++;
+  for (const img of loadingPreviews) img.src = '';
+  loadingPreviews.clear();
+  return () => {
+    if (--holds > 0) return;
+    const resume = waiting;
+    waiting = [];
+    for (const next of resume) next();
+  };
+}
+
+/** Loads a card photo, starting over after a hold. */
+async function loadPreviewPhoto(url: string): Promise<HTMLImageElement> {
+  for (;;) {
+    while (holds > 0) await new Promise<void>((resolve) => waiting.push(resolve));
+    const img = new Image();
+    loadingPreviews.add(img);
+    img.src = url;
+    try {
+      await img.decode();
+      return img;
+    } catch (err) {
+      // No longer listed: a hold stopped it, the photo itself is fine.
+      if (loadingPreviews.has(img)) throw err;
+    } finally {
+      loadingPreviews.delete(img);
+    }
+  }
 }
 
 /**
@@ -64,7 +105,7 @@ export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
 export async function loadTemplatePreview(tpl: ReadyTemplate): Promise<void> {
   await loadFonts();
   if (!tpl.photo || photoCache.has(tpl.photo) || previewPhotoCache.has(tpl.photo)) return;
-  previewPhotoCache.set(tpl.photo, await loadPhoto(previewPhotoPath(tpl.photo)));
+  previewPhotoCache.set(tpl.photo, await loadPreviewPhoto(previewPhotoPath(tpl.photo)));
 }
 
 export function makeLayer(
