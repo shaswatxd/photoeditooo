@@ -466,16 +466,21 @@ const TESTS = {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');
     await settledDialogs(page);
-    const place = () =>
-      page.evaluate(() => {
-        const r = document.querySelector('[role="dialog"]').getBoundingClientRect();
-        return { left: r.left, right: r.right, bottom: Math.round(r.bottom) };
-      });
-    const resting = { left: 0, right: 390, bottom: 844 };
-    assert.deepEqual(await place(), resting);
+    /** Waits for the sheet to lie along the bottom of the screen; says where it is if it never does. */
+    const rests = async (when) => {
+      const place = () =>
+        page.evaluate(() => {
+          const r = document.querySelector('[role="dialog"]')?.getBoundingClientRect();
+          return r && { left: r.left, right: r.right, bottom: Math.round(r.bottom) };
+        });
+      const resting = { left: 0, right: 390, bottom: 844 };
+      for (let i = 0; i < 50 && (await place())?.bottom !== resting.bottom; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(await place(), resting, when);
+    };
+    await rests('the sheet should open at the bottom');
 
     await pullSheet(page, 40);
-    assert.deepEqual(await place(), resting, 'a short pull should spring back');
+    await rests('a short pull should spring back');
 
     await pullSheet(page, 200);
     const left = await page.evaluate(() => document.querySelectorAll('[role="dialog"], [data-dialog-exit]').length);
