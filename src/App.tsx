@@ -15,9 +15,9 @@ import { NewDocumentModal } from './components/modals/NewDocumentModal';
 const MenuBar = retryableLazy(() =>
   import('./components/menubar/MenuBar').then((m) => ({ default: m.MenuBar }))
 );
-const ToolOptionsBar = retryableLazy(() =>
-  import('./components/toolbar/ToolOptionsBar').then((m) => ({ default: m.ToolOptionsBar }))
-);
+const loadToolOptionsBar = () =>
+  import('./components/toolbar/ToolOptionsBar').then((m) => ({ default: m.ToolOptionsBar }));
+const ToolOptionsBar = retryableLazy(loadToolOptionsBar);
 const ToolDock = retryableLazy(() =>
   import('./components/tooldock/ToolDock').then((m) => ({ default: m.ToolDock }))
 );
@@ -26,9 +26,9 @@ const MobileBottomToolbar = retryableLazy(() =>
     default: m.MobileBottomToolbar,
   }))
 );
-const RightSidebar = retryableLazy(() =>
-  import('./components/panels/RightSidebar').then((m) => ({ default: m.RightSidebar }))
-);
+const loadRightSidebar = () =>
+  import('./components/panels/RightSidebar').then((m) => ({ default: m.RightSidebar }));
+const RightSidebar = retryableLazy(loadRightSidebar);
 const DocumentViewport = retryableLazy(() =>
   import('./components/viewport/DocumentViewport').then((m) => ({ default: m.DocumentViewport }))
 );
@@ -254,6 +254,9 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const preload = () => {
+      // Needed as soon as a photo opens; without them the tools have no settings.
+      void loadToolOptionsBar();
+      void loadRightSidebar();
       void loadStockPhotosModal();
       void loadOpenUrlModal();
     };

@@ -83,9 +83,11 @@ const serviceWorker = (): Plugin => ({
       fileName: file.fileName,
       size: file.type === 'chunk' ? Buffer.byteLength(file.code) : Buffer.byteLength(file.source),
     }));
-    const templates = readdirSync('public/templates')
-      .filter((name) => /\.(jpe?g|png|webp)$/i.test(name))
-      .map((name) => `/templates/${name}`);
+    const templates = ['/templates', '/templates/thumbs'].flatMap((dir) =>
+      readdirSync(`public${dir}`)
+        .filter((name) => /\.(jpe?g|png|webp)$/i.test(name))
+        .map((name) => `${dir}/${name}`)
+    );
     const allAssets = built.filter((f) => f.fileName.startsWith('assets/')).map((f) => `/${f.fileName}`);
     const source = renderServiceWorker(
       readFileSync('src/pwa/sw.template.js', 'utf8'),

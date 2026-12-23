@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { READY_TEMPLATES } from '../../src/core/templates';
+import { existsSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { READY_TEMPLATES, previewPhotoPath } from '../../src/core/templates';
+import { SAMPLE_PROJECTS } from '../../src/core/sampleProjects';
 
 describe('Ready-made Start Screen templates', () => {
   it('provides at least 6 multi-layer templates with valid dimensions', () => {
@@ -20,6 +23,20 @@ describe('Ready-made Start Screen templates', () => {
       expect(bg.width).toBe(tpl.width);
       expect(bg.height).toBe(tpl.height);
     }
+  });
+});
+
+describe('Start screen cards', () => {
+  it('have a small copy of every photo, under 1 MB in all', () => {
+    const photos = new Set([...READY_TEMPLATES, ...SAMPLE_PROJECTS].flatMap((t) => t.photo ?? []));
+    let total = 0;
+    for (const photo of photos) {
+      const file = resolve(__dirname, '../../public', `.${previewPhotoPath(photo)}`);
+      expect(existsSync(file), previewPhotoPath(photo)).toBe(true);
+      total += statSync(file).size;
+    }
+    expect(photos.size).toBeGreaterThan(10);
+    expect(total).toBeLessThan(1_000_000);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   ReadyTemplate,
   renderTemplateThumbnailDataUrl,
   loadTemplateAssets,
+  loadTemplatePreview,
 } from '../../core/templates';
 import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
@@ -107,7 +108,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
     let cancelled = false;
     // Each preview appears as soon as its own photo and the fonts are ready.
     for (const tpl of READY_TEMPLATES) {
-      void loadTemplateAssets(tpl)
+      void loadTemplatePreview(tpl)
         .catch(() => undefined)
         .then(() => {
           if (cancelled) return;
@@ -123,7 +124,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   useEffect(() => {
     let cancelled = false;
     for (const sample of SAMPLE_PROJECTS) {
-      void loadTemplateAssets(sample)
+      void loadTemplatePreview(sample)
         .catch(() => undefined)
         .then(() => {
           if (cancelled) return;
