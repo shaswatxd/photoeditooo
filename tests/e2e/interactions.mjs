@@ -282,6 +282,65 @@ const TESTS = {
     await page.waitForFunction(() => window.__editorStore.getState().activeTool === 'brush');
   },
 
+  async 'number fields can be cleared, take a minus sign, and keep to their limits'(page) {
+    await settledCanvas(page);
+    const state = (read) => page.evaluate(`(${read})(window.__editorStore.getState())`);
+    /** Clears the field one key at a time, then types; returns what it shows before and after leaving it. */
+    const retype = async (label, scope, text) => {
+      const field = await page.waitForFunction(
+        (l, sc) =>
+          [...document.querySelectorAll(`${sc} input[type=number]`)].find(
+            (i) => i.offsetParent && (i.getAttribute('aria-label') ?? i.closest('label')?.textContent ?? '').trim().startsWith(l)
+          ),
+        {},
+        label,
+        scope
+      );
+      const shown = () => field.evaluate((e) => e.value);
+      await field.focus();
+      await page.keyboard.press('End');
+      for (let i = 0; i < 5; i++) await page.keyboard.press('Backspace');
+      assert.equal(await shown(), '', `${label}: not empty after clearing`);
+      await page.keyboard.type(text);
+      const typed = await shown();
+      await field.evaluate((e) => e.blur());
+      return [typed, await shown()];
+    };
+
+    await page.evaluate(() => {
+      const s = window.__editorStore.getState();
+      s.selectLayer(s.layers.find((l) => l.name === 'Title').id);
+    });
+    await clickText(page, 'button', /^Info$/);
+    const title = "(s) => s.layers.find((l) => l.name === 'Title')";
+    assert.deepEqual(await retype('Size', 'body', '45'), ['45', '45']);
+    assert.equal(await state(`(s) => (${title})(s).textData.fontSize`), 45);
+    const steps = await state('(s) => s.historyEntries.length');
+    assert.deepEqual(await retype('X', 'body', '-15'), ['-15', '-15']);
+    assert.equal(await state('(s) => s.historyEntries.length'), steps + 1);
+
+    await page.evaluate(() => window.__editorStore.getState().openModal('straighten'));
+    assert.deepEqual(await retype('Angle in degrees', '[role="dialog"]', '-15'), ['-15', '-15']);
+    assert.deepEqual(await retype('Angle in degrees', '[role="dialog"]', '90'), ['90', '45']);
+
+    // Enter submits the form with the number just typed.
+    await page.evaluate(() => window.__editorStore.getState().openModal('new-doc'));
+    assert.deepEqual(await retype('Width', '[role="dialog"]', '640'), ['640', '640']);
+    await retype('Height', '[role="dialog"]', '');
+    await page.keyboard.press('Tab');
+    const height = await page.evaluateHandle(() =>
+      [...document.querySelectorAll('[role="dialog"] label')].find((l) => /^Height/.test(l.textContent)).querySelector('input')
+    );
+    await height.focus();
+    await press(page, 'Control', 'a');
+    await page.keyboard.type('480');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => {
+      const { width, height: h } = window.__editorStore.getState().document;
+      return width === 640 && h === 480;
+    });
+  },
+
   async 'a failed download of code loaded ahead does not reload the page'(first) {
     const page = await first.browserContext().newPage();
     const errors = [];

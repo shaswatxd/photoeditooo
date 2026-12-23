@@ -1,6 +1,7 @@
 import { shapeBaseName, shapeHasFill } from '../../core/shapeGeometry';
 import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import { ShapeData } from '../../types/editor';
 import { Compositor } from '../../core/Compositor';
@@ -310,14 +311,13 @@ export const PropertiesPanel: React.FC = () => {
 
             <label className="flex items-center justify-between">
               <span className="text-pea-text/70">Stroke width</span>
-              <input
-                type="number"
+              <NumberField
+                key={activeLayer.id}
                 min={0}
-                max={100}
                 aria-label="Shape stroke width"
                 value={shape.strokeWidth}
-                onChange={(e) => updateShape({ strokeWidth: Math.max(0, Number(e.target.value)) })}
-                onBlur={commitShape}
+                onChange={(v) => updateShape({ strokeWidth: v })}
+                onCommit={commitShape}
                 className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
               />
             </label>
@@ -325,14 +325,13 @@ export const PropertiesPanel: React.FC = () => {
             {shape.kind === 'rect' && (
               <label className="flex items-center justify-between">
                 <span className="text-pea-text/70">Corner radius</span>
-                <input
-                  type="number"
+                <NumberField
+                  key={activeLayer.id}
                   min={0}
-                  max={500}
                   aria-label="Shape corner radius"
                   value={shape.cornerRadius ?? 0}
-                  onChange={(e) => updateShape({ cornerRadius: Math.max(0, Number(e.target.value)) })}
-                  onBlur={commitShape}
+                  onChange={(v) => updateShape({ cornerRadius: v })}
+                  onCommit={commitShape}
                   className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
                 />
               </label>
@@ -374,13 +373,11 @@ export const PropertiesPanel: React.FC = () => {
             <div className="flex items-center justify-between space-x-2">
               <label className="flex items-center space-x-1">
                 <span className="text-pea-text/70">Size:</span>
-                <input
-                  type="number"
+                <NumberField
+                  key={activeLayer.id}
                   min={6}
-                  max={300}
                   value={textData.fontSize}
-                  onChange={(e) => {
-                    const sz = Math.max(6, Number(e.target.value));
+                  onChange={(sz) => {
                     updateTextLayer(activeLayer.id, { fontSize: sz, lineHeight: Math.round(sz * 1.25) });
                   }}
                   className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs"
@@ -423,37 +420,29 @@ export const PropertiesPanel: React.FC = () => {
             <div className="grid grid-cols-2 gap-1.5">
               <label className="flex items-center justify-between bg-pea-darkest border border-pea-border rounded-2xs px-1.5 py-0.5">
                 <span className="text-pea-text/60 font-mono text-ui-xs">X</span>
-                <input
-                  type="number"
+                <NumberField
+                  key={activeLayer.id}
                   disabled={activeLayer.locked || activeLayer.lockPosition}
                   value={posX}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
+                  onChange={(v) => {
                     setPosX(v);
                     setLayerPosition(activeLayer.id, v, posY, false);
                   }}
-                  onBlur={() => setLayerPosition(activeLayer.id, posX, posY, true)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setLayerPosition(activeLayer.id, posX, posY, true);
-                  }}
+                  onCommit={() => setLayerPosition(activeLayer.id, posX, posY, true)}
                   className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-hidden disabled:opacity-50"
                 />
               </label>
               <label className="flex items-center justify-between bg-pea-darkest border border-pea-border rounded-2xs px-1.5 py-0.5">
                 <span className="text-pea-text/60 font-mono text-ui-xs">Y</span>
-                <input
-                  type="number"
+                <NumberField
+                  key={activeLayer.id}
                   disabled={activeLayer.locked || activeLayer.lockPosition}
                   value={posY}
-                  onChange={(e) => {
-                    const v = Number(e.target.value);
+                  onChange={(v) => {
                     setPosY(v);
                     setLayerPosition(activeLayer.id, posX, v, false);
                   }}
-                  onBlur={() => setLayerPosition(activeLayer.id, posX, posY, true)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') setLayerPosition(activeLayer.id, posX, posY, true);
-                  }}
+                  onCommit={() => setLayerPosition(activeLayer.id, posX, posY, true)}
                   className="w-14 bg-transparent text-right font-mono text-pea-bright text-ui-xs focus:outline-hidden disabled:opacity-50"
                 />
               </label>

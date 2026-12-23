@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { NumberField } from '../common/NumberField';
 import { RotateCcw, X } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Compositor } from '../../core/Compositor';
@@ -168,17 +169,13 @@ export const StraightenModal: React.FC = () => {
               onChange={(e) => setAngle(Number(e.target.value))}
               className="flex-1"
             />
-            <input
-              type="number"
+            <NumberField
               aria-label="Angle in degrees"
               min={-MAX_STRAIGHTEN_DEG}
               max={MAX_STRAIGHTEN_DEG}
               step={0.1}
               value={Number(angle.toFixed(1))}
-              onChange={(e) => {
-                const v = Number(e.target.value);
-                if (Number.isFinite(v)) setAngle(Math.max(-MAX_STRAIGHTEN_DEG, Math.min(MAX_STRAIGHTEN_DEG, v)));
-              }}
+              onChange={setAngle}
               className="w-20 h-8 px-2 rounded-xs border border-pea-border bg-pea-darkest text-pea-bright tabular-nums text-right"
             />
             <span aria-hidden="true">°</span>
