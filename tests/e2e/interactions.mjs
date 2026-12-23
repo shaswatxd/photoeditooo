@@ -21,7 +21,10 @@ async function openEditor(browser, url, phone = false) {
   page.on('pageerror', (err) => page.errors.push(err.message));
   await page.goto(url, { waitUntil: 'load' });
   await clickText(page, 'button', /sample/i);
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^(Actions|Panels)$/.test(b.textContent.trim())));
+  // The photo has to arrive first; the editor falls back to a drawn sample after 15 s.
+  const started = Date.now();
+  await page.waitForSelector('canvas.touch-none:not(.pointer-events-none)', { timeout: 25000 });
+  if (process.env.TIMES) console.log(`sample open after ${Date.now() - started} ms`);
   return page;
 }
 
@@ -86,7 +89,109 @@ async function pullSheet(page, distance) {
   await new Promise((r) => setTimeout(r, 500));
 }
 
+/** Screen point at a fraction of the photo as it is shown, and the color there. */
+async function photoPoint(page, fx, fy) {
+  return page.evaluate(
+    (x, y) => {
+      const r = document.querySelector('canvas.touch-none:not(.pointer-events-none)').getBoundingClientRect();
+      return { x: r.left + r.width * x, y: r.top + r.height * y };
+    },
+    fx,
+    fy
+  );
+}
+
+async function colorAt(page, at) {
+  await new Promise((r) => setTimeout(r, 200));
+  return page.evaluate(({ x, y }) => {
+    const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
+    const r = canvas.getBoundingClientRect();
+    const px = Math.round(((x - r.left) * canvas.width) / r.width);
+    const py = Math.round(((y - r.top) * canvas.height) / r.height);
+    return [...canvas.getContext('2d').getImageData(px, py, 1, 1).data].slice(0, 3);
+  }, at);
+}
+
+/** Sets a labelled field in the tool options bar. */
+async function setOption(page, label, value) {
+  await page.evaluate(
+    (text, v) => {
+      const input = [...document.querySelectorAll('.tool-options-bar input')].find(
+        (i) => i.getAttribute('aria-label') === text || i.closest('label')?.textContent.startsWith(text)
+      );
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, String(v));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    label,
+    value
+  );
+}
+
+async function drag(page, points) {
+  await page.mouse.move(points[0].x, points[0].y);
+  await page.mouse.down();
+  for (const p of points.slice(1)) await page.mouse.move(p.x, p.y, { steps: 6 });
+  await page.mouse.up();
+}
+
+/** Adds a white layer above everything, black as the paint color. */
+async function whiteTopLayer(page) {
+  await settledCanvas(page);
+  await runCommand(page, 'new layer');
+  await page.waitForFunction(() => document.activeElement?.tagName !== 'INPUT');
+  await page.keyboard.press('d');
+  await press(page, 'Control', 'Backspace');
+}
+
 const TESTS = {
+  async 'a see-through stroke stays at its opacity, and the clone stamp copies by clicking Set source'(page) {
+    await whiteTopLayer(page);
+    const mid = await photoPoint(page, 0.5, 0.5);
+    const at = (dx, dy = 0) => ({ x: mid.x + dx, y: mid.y + dy });
+    assert.deepEqual(await colorAt(page, mid), [255, 255, 255]);
+
+    await page.keyboard.press('b');
+    await setOption(page, 'Size in pixels', 80);
+    await setOption(page, 'Opacity', 0.5);
+    // Back and forth over the same spot: used to add up to solid black.
+    await drag(page, [at(-60), at(60), at(-60), at(60), at(-60)]);
+    const [gray] = await colorAt(page, mid);
+    assert.ok(Math.abs(gray - 128) <= 3, `50% black on white gave ${gray}`);
+
+    await page.keyboard.press('s');
+    await setOption(page, 'Opacity', 1);
+    await clickText(page, 'button', /^Set source$/);
+    await page.mouse.click(mid.x, mid.y);
+    assert.deepEqual(await colorAt(page, at(0, 130)), [255, 255, 255]);
+    await page.mouse.click(mid.x, mid.y + 130);
+    const [copied] = await colorAt(page, at(0, 130));
+    assert.ok(Math.abs(copied - gray) <= 2, `the copy is ${copied}, its source ${gray}`);
+
+    await page.keyboard.press('e');
+    await setOption(page, 'Size in pixels', 60);
+    await press(page, 'Control', 'z');
+    assert.deepEqual(await colorAt(page, at(0, 130)), [255, 255, 255], 'undo left the copy behind');
+  },
+
+  async 'the healing brush clears a mark even when the pointer moves fast'(page) {
+    await whiteTopLayer(page);
+    const mid = await photoPoint(page, 0.5, 0.5);
+    await page.keyboard.press('b');
+    await setOption(page, 'Size in pixels', 12);
+    await drag(page, [{ x: mid.x - 70, y: mid.y }, { x: mid.x + 70, y: mid.y }]);
+    assert.ok((await colorAt(page, mid))[0] < 20);
+    await page.keyboard.press('j');
+    await setOption(page, 'Size in pixels', 50);
+    // Two samples only, far apart: the area between them must be healed too.
+    await page.mouse.move(mid.x - 90, mid.y);
+    await page.mouse.down();
+    await page.mouse.move(mid.x + 90, mid.y);
+    await page.mouse.up();
+    for (const dx of [-40, 0, 40]) {
+      assert.ok((await colorAt(page, { x: mid.x + dx, y: mid.y }))[0] > 245, `a mark is left at ${dx}`);
+    }
+  },
+
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');
@@ -178,7 +283,9 @@ let results;
 try {
   // Each test gets its own private window, so they can run side by side.
   results = await Promise.all(
-    Object.entries(TESTS).map(async ([name, test]) => {
+    Object.entries(TESTS)
+      .filter(([name]) => name.includes(process.env.ONLY ?? ''))
+      .map(async ([name, test]) => {
       const context = await browser.createBrowserContext();
       try {
         const page = await openEditor(context, url, name.startsWith('phone:'));

@@ -4,6 +4,9 @@ import { Point, Rect } from '../../types/editor';
 import { evaluateWarpSurface } from '../../core/transform/warpGrid';
 import { PenTool } from '../../core/tools/PenTool';
 import { getCustomShape } from '../../utils/customShapes';
+import { useCloneSourceStore } from '../../store/useCloneSourceStore';
+import { toolSize } from '../../utils/brushSize';
+import { drawBrushRing, drawCloneSource, useSizePreview } from './brushOverlay';
 
 interface OverlayCanvasProps {
   cursorPos: Point | null;
@@ -23,7 +26,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   gradientLine = null,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, document: doc, beforeAfterMode, beforeAfterSplit } = useEditorStore();
+  const { activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, document: doc, beforeAfterMode, beforeAfterSplit, activeLayerId } = useEditorStore();
+  const cloneSource = useCloneSourceStore();
+  const sizePreview = useSizePreview(activeTool, toolSize(activeTool, toolOptions));
   // The selection mask is changed in place, so its reference never tells the
   // draw loop that a selection appeared (Select subject, magic wand, Select
   // all from a menu). This flag does, and the outline shows with every tool.
@@ -51,6 +56,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     doc,
     beforeAfterMode,
     beforeAfterSplit,
+    activeLayerId,
+    cloneSource,
+    sizePreview,
   });
 
   useEffect(() => {
@@ -76,8 +84,11 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       doc,
       beforeAfterMode,
       beforeAfterSplit,
+      activeLayerId,
+      cloneSource,
+      sizePreview,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, doc, beforeAfterMode, beforeAfterSplit]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, doc, beforeAfterMode, beforeAfterSplit, activeLayerId, cloneSource, sizePreview]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -206,12 +217,12 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
       // 2. Draw Live In-progress Selection / Shape Drag
       if (
-        state.activeTool === 'remove-object' &&
-        state.toolOptions.removeObjectMode === 'brush' &&
+        (state.activeTool === 'healing' ||
+          (state.activeTool === 'remove-object' && state.toolOptions.removeObjectMode === 'brush')) &&
         state.lassoPoints &&
         state.lassoPoints.length >= 1
       ) {
-        // Brush mode: the painted area, in the same red as the loop.
+        // The painted area: red for what will be removed, light for what will be healed.
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(state.lassoPoints[0].x, state.lassoPoints[0].y);
@@ -221,8 +232,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         if (state.lassoPoints.length === 1) ctx.lineTo(state.lassoPoints[0].x + 0.01, state.lassoPoints[0].y);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = state.toolOptions.brushSize || 40;
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.45)';
+        ctx.lineWidth = toolSize(state.activeTool, state.toolOptions);
+        ctx.strokeStyle = state.activeTool === 'healing' ? 'rgba(125, 211, 252, 0.4)' : 'rgba(239, 68, 68, 0.45)';
         ctx.stroke();
         ctx.restore();
       } else if (state.activeTool === 'remove-object' && state.lassoPoints && state.lassoPoints.length >= 2) {
@@ -442,28 +453,34 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           state.activeTool === 'smudge' ||
           (state.activeTool === 'remove-object' && state.toolOptions.removeObjectMode === 'brush'))
       ) {
-        const radius =
-          state.activeTool === 'eraser'
-            ? state.toolOptions.eraserSize / 2
-            : state.activeTool === 'healing'
-            ? (state.toolOptions.healingSize ?? 25) / 2
-            : state.activeTool === 'blur' || state.activeTool === 'sharpen' || state.activeTool === 'smudge'
-            ? (state.toolOptions.blurSharpenSize ?? 30) / 2
-            : state.toolOptions.brushSize / 2;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(state.cursorPos.x, state.cursorPos.y, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.2 / state.zoom;
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(state.cursorPos.x, state.cursorPos.y, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = '#000000';
-        ctx.lineWidth = 0.6 / state.zoom;
-        ctx.stroke();
-        ctx.restore();
+        const size = toolSize(state.activeTool, state.toolOptions);
+        if (state.activeTool === 'clone-stamp') {
+          const { layers } = useEditorStore.getState();
+          drawCloneSource(ctx, {
+            clone: state.cloneSource,
+            docId: state.doc.id,
+            cursor: state.cursorPos,
+            painting: state.startPoint !== null,
+            radius: size / 2,
+            zoom: state.zoom,
+            aligned: state.toolOptions.cloneAligned ?? true,
+            layer:
+              (state.toolOptions.cloneSample ?? 'current') === 'current'
+                ? layers.find((l) => l.id === state.activeLayerId) ?? null
+                : null,
+          });
+        }
+        drawBrushRing(ctx, state.cursorPos, size / 2, state.zoom);
+      } else if (state.sizePreview) {
+        // The size is being changed away from the canvas (a slider, or on a phone):
+        // show it in the middle of the view.
+        const view = canvas.getBoundingClientRect();
+        drawBrushRing(
+          ctx,
+          { x: (view.width / 2 - state.pan.x) / state.zoom, y: (view.height / 2 - state.pan.y) / state.zoom },
+          toolSize(state.activeTool, state.toolOptions) / 2,
+          state.zoom
+        );
       }
 
       // 4b. Draw Ruler Guides (Dashed Cyan Lines)
@@ -980,7 +997,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc]);
+  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc, activeLayerId, cloneSource, sizePreview]);
 
   return (
     <canvas

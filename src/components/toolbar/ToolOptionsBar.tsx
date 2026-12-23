@@ -48,6 +48,9 @@ import { CUSTOM_SHAPES } from '../../utils/customShapes';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
 import { FontPickerDropdown } from '../common/FontPickerDropdown';
 import { PercentInput } from './PercentInput';
+import { SizeControl } from './SizeControl';
+import { MoreOptions } from './MoreOptions';
+import { useCloneSourceStore } from '../../store/useCloneSourceStore';
 import { BrushPresetMenu } from './BrushPresetMenu';
 import { BrushTipSelect } from './BrushTipSelect';
 import { zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
@@ -389,6 +392,9 @@ export const ToolOptionsBar: React.FC = () => {
     undo,
     redo,
   } = useEditorStore();
+
+  const clonePicking = useCloneSourceStore((s) => s.picking);
+  const setClonePicking = useCloneSourceStore((s) => s.setPicking);
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
   const canSelectSubject = hasDocument && canInspectLayerForAi(activeLayer);
@@ -833,18 +839,7 @@ export const ToolOptionsBar: React.FC = () => {
         {(activeTool === 'brush' || activeTool === 'clone-stamp' || activeTool === 'history-brush') && (
           <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             {activeTool === 'brush' && <BrushPresetMenu />}
-            <label className="flex items-center space-x-1.5 shrink-0">
-              <span>Size</span>
-              <input
-                type="range"
-                min="1"
-                max="150"
-                value={toolOptions.brushSize}
-                onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
-                className="w-14 sm:w-20 accent-pea-accent cursor-pointer"
-              />
-              <span className="font-mono w-7 text-right">{toolOptions.brushSize}px</span>
-            </label>
+            <SizeControl value={toolOptions.brushSize ?? 30} onChange={(size) => setToolOptions({ brushSize: size })} />
 
             <label className="flex items-center space-x-1.5 shrink-0">
               <span>Opacity</span>
@@ -880,6 +875,19 @@ export const ToolOptionsBar: React.FC = () => {
 
             {activeTool === 'clone-stamp' && (
               <>
+                <button
+                  type="button"
+                  aria-pressed={clonePicking}
+                  onClick={() => setClonePicking(!clonePicking)}
+                  title="Then click the spot to copy from (or hold Alt and click)"
+                  className={`px-2 py-0.5 rounded-xs border text-ui-xs cursor-pointer transition-colors ${
+                    clonePicking
+                      ? 'bg-pea-accent text-white border-pea-accent'
+                      : 'bg-pea-darkest text-pea-bright border-pea-border hover:bg-pea-hover'
+                  }`}
+                >
+                  {clonePicking ? 'Click the photo…' : 'Set source'}
+                </button>
                 <label className="flex items-center space-x-1.5 cursor-pointer">
                   <input
                     type="checkbox"
@@ -908,7 +916,7 @@ export const ToolOptionsBar: React.FC = () => {
 
         {/* Brush dynamics: dab spacing and stylus pressure */}
         {activeTool === 'brush' && (
-          <div className="hidden sm:flex items-center space-x-3">
+          <MoreOptions label="More brush options">
             <PercentInput
               label="Flow"
               value={toolOptions.brushFlow ?? 1}
@@ -995,42 +1003,32 @@ export const ToolOptionsBar: React.FC = () => {
                 <option value="radial-6">6 ways (mandala)</option>
               </select>
             </label>
-          </div>
+          </MoreOptions>
         )}
 
         {/* Eraser Controls */}
         {activeTool === 'eraser' && (
           <div className="flex items-center space-x-3">
-            <label className="flex items-center space-x-1.5">
-              <span>Size</span>
-              <input
-                type="range"
-                min="1"
-                max="200"
-                value={toolOptions.eraserSize}
-                onChange={(e) => setToolOptions({ eraserSize: Number(e.target.value) })}
-                className="w-24 accent-pea-accent cursor-pointer"
-              />
-              <span className="font-mono w-7 text-right">{toolOptions.eraserSize}px</span>
-            </label>
+            <SizeControl value={toolOptions.eraserSize ?? 30} onChange={(size) => setToolOptions({ eraserSize: size })} />
+            <PercentInput
+              label="Opacity"
+              value={toolOptions.eraserOpacity ?? 1}
+              min={1}
+              onChange={(eraserOpacity) => setToolOptions({ eraserOpacity })}
+            />
+            <PercentInput
+              label="Hardness"
+              value={toolOptions.eraserHardness ?? 1}
+              min={5}
+              onChange={(eraserHardness) => setToolOptions({ eraserHardness })}
+            />
           </div>
         )}
 
         {/* Spot Healing Brush Controls */}
         {activeTool === 'healing' && (
           <div className="flex items-center space-x-3">
-            <label className="flex items-center space-x-1.5">
-              <span>Size</span>
-              <input
-                type="range"
-                min="5"
-                max="150"
-                value={toolOptions.healingSize ?? 25}
-                onChange={(e) => setToolOptions({ healingSize: Number(e.target.value) })}
-                className="w-24 accent-pea-accent cursor-pointer"
-              />
-              <span className="font-mono w-7 text-right">{toolOptions.healingSize ?? 25}px</span>
-            </label>
+            <SizeControl value={toolOptions.healingSize ?? 30} min={5} onChange={(size) => setToolOptions({ healingSize: size })} />
             <span className="text-ui-xs text-pea-text/70 italic hidden sm:inline">
               Paint over a spot to remove it.
             </span>
@@ -1151,18 +1149,7 @@ export const ToolOptionsBar: React.FC = () => {
               </>
             )}
 
-            <label className="flex items-center space-x-1.5">
-              <span>Size</span>
-              <input
-                type="range"
-                min="5"
-                max="200"
-                value={toolOptions.brushSize}
-                onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
-                className="w-20 accent-pea-accent cursor-pointer"
-              />
-              <span className="font-mono w-7 text-right">{toolOptions.brushSize}px</span>
-            </label>
+            <SizeControl value={toolOptions.brushSize ?? 30} min={5} onChange={(size) => setToolOptions({ brushSize: size })} />
           </div>
         )}
 
@@ -1182,18 +1169,7 @@ export const ToolOptionsBar: React.FC = () => {
               </select>
             </label>
 
-            <label className="flex items-center space-x-1.5">
-              <span>Size</span>
-              <input
-                type="range"
-                min="5"
-                max="200"
-                value={toolOptions.blurSharpenSize ?? 30}
-                onChange={(e) => setToolOptions({ blurSharpenSize: Number(e.target.value) })}
-                className="w-20 accent-pea-accent cursor-pointer"
-              />
-              <span className="font-mono w-7 text-right">{toolOptions.blurSharpenSize ?? 30}px</span>
-            </label>
+            <SizeControl value={toolOptions.blurSharpenSize ?? 30} min={5} onChange={(size) => setToolOptions({ blurSharpenSize: size })} />
 
             <label className="flex items-center space-x-1.5">
               <span title="How much each stroke changes the pixels">Strength</span>

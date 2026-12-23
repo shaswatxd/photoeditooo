@@ -1,6 +1,7 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
 import { createCanvas } from '../../utils/canvasHelper';
+import { StrokeBuffer } from './StrokeBuffer';
 import { renderTexture, type TextureKind } from '../textures';
 
 export interface BrushOptions {
@@ -105,9 +106,12 @@ export function clearOf(color: string): string {
  * exactly as before.
  */
 export class BrushTool extends BaseTool {
-  public readonly name = 'brush';
+  public readonly name: string = 'brush';
   public options: BrushOptions;
   private isDrawing: boolean = false;
+  /** Set while a see-through stroke is drawn on its own first (see StrokeBuffer). */
+  private buffer: StrokeBuffer | null = null;
+  private spareBuffer: StrokeBuffer | null = null;
   private lastX: number = 0;
   private lastY: number = 0;
   /** The sample before (lastX, lastY): strokes curve through samples, not corner at them. */
@@ -164,7 +168,7 @@ export class BrushTool extends BaseTool {
     return color;
   }
 
-  private getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; color: string; target: 'layer' | 'mask' } {
+  protected getTarget(layer: Layer): { ctx: CanvasRenderingContext2D; color: string; target: 'layer' | 'mask' } {
     layer.invalidateRegionEdit();
     if (layer.editingTarget === 'mask' && layer.maskCtx) {
       return {
@@ -178,6 +182,38 @@ export class BrushTool extends BaseTool {
       color: this.options.color,
       target: 'layer',
     };
+  }
+
+  /** How the paint lands on the layer or mask. */
+  protected paintOperation(layer: Layer, target: 'layer' | 'mask'): GlobalCompositeOperation {
+    return target === 'layer' && layer.lockTransparent ? 'source-atop' : 'source-over';
+  }
+
+  private strokeOpacity(): number {
+    return Math.max(0, Math.min(1, this.options.opacity));
+  }
+
+  /** Starts a separate buffer when the stroke is see-through and the original pixels are at hand. */
+  private beginBuffer(layer: Layer): void {
+    this.buffer =
+      this.strokeBase && this.strokeOpacity() < 1 ? StrokeBuffer.for(layer, this.spareBuffer) : null;
+    if (this.buffer) this.spareBuffer = this.buffer;
+  }
+
+  private flushBuffer(layer: Layer): void {
+    if (!this.buffer || !this.strokeBase) return;
+    const { ctx, target } = this.getTarget(layer);
+    this.buffer.flush(ctx, this.strokeBase, layer, this.strokeOpacity(), this.paintOperation(layer, target), this.selectionMask);
+  }
+
+  /**
+   * Where dabs are drawn: the stroke's own buffer, or the layer itself with the
+   * selection and transparency lock applied. Call between `save` and `restore`.
+   */
+  private prepare(ctx: CanvasRenderingContext2D, layer: Layer, target: 'layer' | 'mask'): void {
+    if (this.buffer) return;
+    if (this.selectionMask?.hasSelection()) this.selectionMask.applyClip(ctx, layer.x, layer.y);
+    ctx.globalCompositeOperation = this.paintOperation(layer, target);
   }
 
   /** Current stylus pressure, clamped to 0…1. */
@@ -196,7 +232,8 @@ export class BrushTool extends BaseTool {
   }
 
   private getEffectiveOpacity(): number {
-    const base = Math.max(0, Math.min(1, this.options.opacity)) * this.getFlow();
+    // A buffered stroke gets its opacity once, as a whole; dabs carry flow and pressure.
+    const base = (this.buffer ? 1 : this.strokeOpacity()) * this.getFlow();
     if (this.options.pressureOpacity === false) return base;
     return Math.max(0, Math.min(1, base * (0.25 + 0.75 * this.pressure)));
   }
@@ -262,11 +299,13 @@ export class BrushTool extends BaseTool {
     this.targetX = x;
     this.targetY = y;
     if (pressure !== undefined) this.applyPressure(pressure);
+    this.beginBuffer(layer);
 
     const pts = this.getSymmetryPoints(x, y, layer);
     for (const pt of pts) {
       this.drawPoint(pt.x, pt.y, layer);
     }
+    this.flushBuffer(layer);
   }
 
   public onPointerMove(x: number, y: number, layer: Layer, pressure?: number): void {
@@ -278,6 +317,7 @@ export class BrushTool extends BaseTool {
     // Never fully stall: even at 100% the brush closes 10% of the gap per event.
     const follow = 1 - 0.9 * Math.max(0, Math.min(1, this.options.smoothing ?? 0));
     this.strokeTo(this.lastX + (x - this.lastX) * follow, this.lastY + (y - this.lastY) * follow, layer);
+    this.flushBuffer(layer);
   }
 
   private textured(): boolean {
@@ -346,14 +386,11 @@ export class BrushTool extends BaseTool {
     const from = this.getSymmetryPoints(x0, y0, layer);
     const ctrl = this.getSymmetryPoints(cx, cy, layer);
     const to = this.getSymmetryPoints(x1, y1, layer);
-    const { ctx, color, target } = this.getTarget(layer);
+    const { ctx: layerCtx, color, target } = this.getTarget(layer);
+    const ctx = this.buffer?.ctx ?? layerCtx;
 
     ctx.save();
-    if (this.selectionMask?.hasSelection()) {
-      this.selectionMask.applyClip(ctx, layer.x, layer.y);
-    }
-
-    ctx.globalCompositeOperation = target === 'layer' && layer.lockTransparent ? 'source-atop' : 'source-over';
+    this.prepare(ctx, layer, target);
     ctx.globalAlpha = this.getEffectiveOpacity();
     ctx.strokeStyle = color;
     ctx.lineWidth = this.getEffectiveSize();
@@ -374,6 +411,7 @@ export class BrushTool extends BaseTool {
       const margin = this.getEffectiveSize() + 2;
       layer.markSegment(p0.x - layer.x, p0.y - layer.y, pc.x - layer.x, pc.y - layer.y, margin, target);
       layer.markSegment(pc.x - layer.x, pc.y - layer.y, p1.x - layer.x, p1.y - layer.y, margin, target);
+      for (const p of [p0, pc, p1]) this.buffer?.mark(p.x - layer.x, p.y - layer.y, margin / 2);
     }
 
     ctx.restore();
@@ -386,12 +424,21 @@ export class BrushTool extends BaseTool {
       // …and draw the last half segment, which waits for a next sample while drawing.
       const mx = (this.prevX + this.lastX) / 2, my = (this.prevY + this.lastY) / 2;
       this.curve(mx, my, this.lastX, this.lastY, this.lastX, this.lastY, layer);
+      this.flushBuffer(layer);
     }
+    this.endBuffer();
     this.isDrawing = false;
     this.pressure = 1;
   }
 
+  private endBuffer(): void {
+    this.buffer?.clear();
+    this.buffer = null;
+    this.strokeBase = null;
+  }
+
   public override reset(): void {
+    this.endBuffer();
     this.isDrawing = false;
     this.lastX = 0;
     this.lastY = 0;
@@ -470,13 +517,10 @@ export class BrushTool extends BaseTool {
   }
 
   private drawPoint(x: number, y: number, layer: Layer): void {
-    const { ctx, color, target } = this.getTarget(layer);
+    const { ctx: layerCtx, color, target } = this.getTarget(layer);
+    const ctx = this.buffer?.ctx ?? layerCtx;
     ctx.save();
-    if (this.selectionMask?.hasSelection()) {
-      this.selectionMask.applyClip(ctx, layer.x, layer.y);
-    }
-
-    ctx.globalCompositeOperation = target === 'layer' && layer.lockTransparent ? 'source-atop' : 'source-over';
+    this.prepare(ctx, layer, target);
     const opacity = this.getEffectiveOpacity();
 
     const radius = this.getEffectiveSize() / 2;
@@ -488,6 +532,7 @@ export class BrushTool extends BaseTool {
     // instead of a full layer copy.
     const dirtyMargin = preset === 'splatter' ? radius * 1.6 + 2 : radius + 1;
     layer.markStamp(lx, ly, dirtyMargin, target);
+    this.buffer?.mark(lx, ly, dirtyMargin);
 
     // Textured: stamp the dab on a scratch canvas, knock the texture's valleys
     // out of it, then lay it on the layer. The texture is pinned to the document,

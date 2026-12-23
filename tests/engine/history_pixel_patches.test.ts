@@ -245,6 +245,8 @@ describe('Painting tools report their footprint', () => {
     const eraser = new EraserTool({ size: 6, hardness: 1 });
     eraser.onPointerDown(10, 10, layer);
     eraser.onPointerMove(40, 10, layer);
+    // Like the brush, the last half segment is drawn on release.
+    eraser.onPointerUp(layer);
 
     const rect = layer.dirtyRegion!;
     expect(rect.x).toBeLessThanOrEqual(8);

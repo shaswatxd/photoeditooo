@@ -7,6 +7,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+- **Clone stamp works on touch:** press Set source, then tap the spot to copy. The brush shows what it will copy, and a cross marks where from.
+- **Eraser has opacity and hardness.** Brush sizes go up to 500 px on every painting tool, with a field for an exact number, and a size change is shown on the photo.
+- **Shift+click** draws a straight line from the end of the last stroke with the brush, eraser, clone stamp and healing brush.
+- **More button for the brush:** Flow, Smooth, Spacing, Texture, Tip and Symmetry are now available on phones too, and the photo no longer jumps when the brush is picked.
 - **Gaussian blur has a radius,** from 0.5 to 100 px, and no longer leaves dark edges next to transparent areas. Filters already saved in projects look the same as before.
 - **Dialogs on phones are bottom sheets:** they open within reach of the thumb and close when their header is pulled down. Buttons, sliders and fields in dialogs are larger on touch screens.
 - **Dialogs animate when they close,** unless reduced motion is on.
@@ -19,6 +23,11 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- **Brush, clone stamp and history brush opacity:** a stroke at 50% built up to solid paint wherever it crossed itself. It now stays at 50%.
+- **Clone stamp** copied its own fresh paint in a trail, softened fine detail, and lost its alignment after a pinch zoom.
+- **Healing brush** left gaps in fast strokes, ignored the selection, and showed nothing while painting.
+- **Fast strokes** follow the pointer more closely.
+- **Eraser** erased layers whose transparency is locked.
 - **Dialogs on phones:** controls were cut off or overlapping in Edit text, Add texture, Select and mask, and Resize for social media.
 - **Filter gallery preview** showed blurs much stronger than the applied result.
 - **Screen readers:** sliders and fields that had no name in dialogs now have one.

@@ -26,6 +26,8 @@ export const DEFAULT_TOOL_OPTIONS: ToolOptions = {
   removeObjectMode: 'loop',
   removeObjectExpand: 4,
   eraserSize: 25,
+  eraserOpacity: 1,
+  eraserHardness: 1,
   tolerance: 32,
   wandTolerance: 32,
   wandContiguous: true,
