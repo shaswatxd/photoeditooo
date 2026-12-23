@@ -129,6 +129,9 @@ async function colorAt(page, at) {
   }, at);
 }
 
+/** Lets the page finish what a click or tap set off, such as selecting the number in a field. */
+const afterPress = (page) => page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+
 /** Sets a labelled field in the tool options bar. */
 async function setOption(page, label, value) {
   // The bar's code can still be on its way after the photo opens.
@@ -399,12 +402,12 @@ const TESTS = {
     const box = await (await page.$(field)).boundingBox();
     const click = () => page.mouse.click(box.x + 8, box.y + box.height / 2);
     await click();
-    await new Promise((r) => setTimeout(r, 100));
+    await afterPress(page);
     await page.keyboard.type('45');
     assert.equal(await shown(), '45');
     // Clicking again, while in the field, only moves the cursor.
     await click();
-    await new Promise((r) => setTimeout(r, 100));
+    await afterPress(page);
     await page.keyboard.type('7');
     assert.equal((await shown()).length, 3);
   },
@@ -442,10 +445,12 @@ const TESTS = {
       const shown = () => page.$eval(field, (e) => e.value);
       const before = await layer(key);
       await page.tap(field);
+      await afterPress(page);
       await page.keyboard.press('Enter');
       assert.deepEqual(await layer(key), before, `${name}: leaving the field unchanged added a history step`);
 
       await page.tap(field);
+      await afterPress(page);
       await page.keyboard.press('Backspace');
       assert.equal(await shown(), '', `${name}: the field did not stay empty`);
       assert.equal((await layer(key)).value, before.value, `${name}: clearing the field changed the layer`);
