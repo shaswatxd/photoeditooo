@@ -7,6 +7,9 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+- **Crop by corners and edges:** drag a corner or any part of an edge, move the box from its middle, or draw a new one. The size is shown while dragging, there are more ratios (Original, 4:5, 2:3, 3:4, 9:16, 3:2), and Esc cancels. The box now stays inside the picture; use Canvas size to make the picture larger.
+- **Selections can be moved:** with a marquee or the lasso, drag from inside the selection, or press the arrow keys (Shift moves 10 px). A click without a drag clears the selection.
+- **Panels on phones** open as a sheet below the photo instead of covering it, so layer changes can be seen as they are made. All panels are in one row of tabs.
 - **Clone stamp works on touch:** press Set source, then tap the spot to copy. The brush shows what it will copy, and a cross marks where from.
 - **Eraser has opacity and hardness.** Brush sizes go up to 500 px on every painting tool, with a field for an exact number, and a size change is shown on the photo.
 - **Shift+click** draws a straight line from the end of the last stroke with the brush, eraser, clone stamp and healing brush.
@@ -23,6 +26,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- **Quick selection** only picked matching colors under the brush. It now grows out to the edges of the object, looks at the whole picture instead of the active layer, shows the brush, and has a Tolerance setting. A cancelled stroke no longer changes the selection.
+- **Selection tools** refused to work on locked layers, although selecting changes nothing.
+- **Keyboard shortcuts** stopped working after choosing Layers, Channels or Paths in the Window menu.
+- **Phones:** the delete layer button was cut off at the edge of the screen, and the buttons in the top bar were too small for a finger.
 - **Brush, clone stamp and history brush opacity:** a stroke at 50% built up to solid paint wherever it crossed itself. It now stays at 50%.
 - **Clone stamp** copied its own fresh paint in a trail, softened fine detail, and lost its alignment after a pinch zoom.
 - **Healing brush** left gaps in fast strokes, ignored the selection, and showed nothing while painting.

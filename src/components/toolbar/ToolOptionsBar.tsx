@@ -53,7 +53,8 @@ import { MoreOptions } from './MoreOptions';
 import { useCloneSourceStore } from '../../store/useCloneSourceStore';
 import { BrushPresetMenu } from './BrushPresetMenu';
 import { BrushTipSelect } from './BrushTipSelect';
-import { zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
+import { CROP_ASPECTS } from '../../core/cropBox';
+import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
   { id: 'new', label: 'New selection', hint: 'Replace the current selection', icon: <Square size={12} /> },
@@ -330,21 +331,27 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
       onClick={() => zoomViewBy(1 / 1.25)}
       title="Zoom out (Ctrl+-)"
       aria-label="Zoom out"
-      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+      className="max-md:hidden p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
     >
       <ZoomOut size={13} />
     </button>
 
-    <span className="font-mono text-pea-bright text-ui-xs w-10 text-center">
+    <button
+      type="button"
+      onClick={() => fitView()}
+      title="Fit on screen (Ctrl+0)"
+      aria-label={`Zoom ${Math.round(zoom * 100)}%. Fit on screen`}
+      className="font-mono text-pea-bright text-ui-xs w-10 max-md:w-12 text-center rounded-xs hover:bg-pea-hover cursor-pointer"
+    >
       {Math.round(zoom * 100)}%
-    </span>
+    </button>
 
     <button
       type="button"
       onClick={() => zoomViewBy(1.25)}
       title="Zoom in (Ctrl++)"
       aria-label="Zoom in"
-      className="p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
+      className="max-md:hidden p-1 text-pea-text hover:text-pea-bright hover:bg-pea-hover rounded-xs cursor-pointer"
     >
       <ZoomIn size={13} />
     </button>
@@ -796,18 +803,26 @@ export const ToolOptionsBar: React.FC = () => {
               </label>
             )}
             {activeTool === 'quick-selection' && (
-              <div className="flex items-center space-x-1.5 sm:ml-1">
-                <span>Size</span>
-                <input
-                  type="range"
-                  min="5"
-                  max="80"
+              <>
+                <SizeControl
                   value={toolOptions.brushSize || 20}
-                  onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
-                  className="w-16 h-1 bg-pea-darkest accent-pea-accent cursor-pointer"
+                  min={4}
+                  onChange={(size) => setToolOptions({ brushSize: size })}
                 />
-                <span className="w-7 text-ui-xs text-pea-bright font-mono">{toolOptions.brushSize || 20}px</span>
-              </div>
+                <label className="flex items-center space-x-1.5">
+                  <span title="Higher values let the selection spread to more different colors">Tolerance</span>
+                  <input
+                    type="number"
+                    min="4"
+                    max="100"
+                    value={toolOptions.wandTolerance ?? 32}
+                    onChange={(e) =>
+                      setToolOptions({ wandTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                    }
+                    className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
+                  />
+                </label>
+              </>
             )}
             <AiQuickActions
               canSelectSubject={canSelectSubject}
@@ -1750,21 +1765,23 @@ export const ToolOptionsBar: React.FC = () => {
           <div className="flex flex-wrap items-center gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1">
             <span title="Keep the crop at a fixed shape">Ratio</span>
             <select
+              aria-label="Crop ratio"
               value={toolOptions.cropAspect}
               onChange={(e) => setToolOptions({ cropAspect: e.target.value as ToolOptions['cropAspect'] })}
               className="bg-pea-darkest border border-pea-border px-2 py-0.5 text-pea-bright text-xs focus:outline-hidden"
             >
-              <option value="free">Free</option>
-              <option value="1:1">1:1 square</option>
-              <option value="16:9">16:9</option>
-              <option value="4:3">4:3</option>
+              {CROP_ASPECTS.map(({ id, label }) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
             </select>
 
             <button
               type="button"
               onClick={() => useEditorStore.getState().openModal('straighten')}
               title="Fix a tilted horizon by turning the image a few degrees"
-              className="px-2.5 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
+              className="max-sm:order-last px-2.5 py-0.5 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs cursor-pointer"
             >
               Straighten…
             </button>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LayersPanel } from './LayersPanel';
 import { ChannelsPanel } from './ChannelsPanel';
@@ -8,7 +8,7 @@ import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { HistogramPanel } from './HistogramPanel';
 import { ActionsPanel } from './ActionsPanel';
-import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
+import { EscapeToCancel } from '../common/EscapeToCancel';
 import { Layers, X, Eye, Spline, ChevronUp, ChevronDown } from 'lucide-react';
 
 type SecondaryTab = 'history' | 'color' | 'properties' | 'histogram' | 'actions';
@@ -20,6 +20,38 @@ const SECONDARY_TABS: [SecondaryTab, string][] = [
   ['properties', 'Info'],
   ['histogram', 'Histogram'],
 ];
+
+type PrimaryTab = 'layers' | 'channels' | 'paths';
+
+const PANELS: Record<PrimaryTab | SecondaryTab, React.FC> = {
+  layers: LayersPanel,
+  channels: ChannelsPanel,
+  paths: PathsPanel,
+  history: HistoryPanel,
+  actions: ActionsPanel,
+  color: ColorPanel,
+  properties: PropertiesPanel,
+  histogram: HistogramPanel,
+};
+
+/** One row of tabs on phones, the most used first. */
+const PHONE_TABS: [PrimaryTab | SecondaryTab, string][] = [
+  ['layers', 'Layers'],
+  ['history', 'History'],
+  ['color', 'Color'],
+  ['properties', 'Info'],
+  ['actions', 'Actions'],
+  ['channels', 'Channels'],
+  ['paths', 'Paths'],
+  ['histogram', 'Histogram'],
+];
+
+const PHONE = '(max-width: 767px)';
+const onPhoneChange = (notify: () => void) => {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+};
 
 /** A panel tab: the selected one gets a blue underline that fades in. */
 const PanelTab: React.FC<{
@@ -35,7 +67,7 @@ const PanelTab: React.FC<{
     tabIndex={selected ? 0 : -1}
     onClick={onSelect}
     onKeyDown={onKeyDown}
-    className={`flex-auto min-w-0 py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-200 ${
+    className={`flex-auto min-w-0 max-md:min-w-fit py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-200 ${
       selected
         ? 'bg-pea-panel text-pea-bright shadow-[inset_0_-2px_0_rgb(var(--color-accent))]'
         : 'text-pea-text shadow-[inset_0_-2px_0_transparent] hover:text-pea-bright hover:bg-pea-hover'
@@ -75,6 +107,7 @@ export const RightSidebar: React.FC = () => {
     setSecondaryTabState(tab);
     if (secondaryCollapsed) setSecondaryCollapsed(false);
   };
+  const isPhone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE).matches);
   const activeLayerId = useEditorStore((state) => state.activeLayerId);
   const activeLayerType = useEditorStore(
     (state) => state.layers.find((layer) => layer.id === state.activeLayerId)?.type
@@ -113,24 +146,11 @@ export const RightSidebar: React.FC = () => {
   const primaryTabs = ['layers', 'channels', 'paths'] as const;
   const secondaryTabIds = SECONDARY_TABS.map(([id]) => id);
 
+  const PrimaryPanel = PANELS[rightSidebarTab];
+  const SecondaryPanel = PANELS[secondaryTab];
+
   const sidebarContent = (
     <div className="flex flex-col h-full bg-pea-panel select-none">
-      {/* Mobile Drawer Header with Close Button */}
-      <div className="flex items-center justify-between px-3 py-2 bg-pea-darkest border-b border-pea-border md:hidden">
-        <div className="flex items-center space-x-2">
-          <PhotoeditoooIcon size={14} />
-          <span className="font-semibold text-pea-bright text-xs">Panels</span>
-        </div>
-        <button
-          type="button"
-          aria-label="Close panels"
-          onClick={() => setSidebarOpen(false)}
-          className="p-1 text-pea-text hover:text-pea-bright cursor-pointer"
-        >
-          <X size={15} />
-        </button>
-      </div>
-
       {/* Top Half: History, Color, Properties */}
       <div
         className={`flex flex-col min-h-0 border-b border-pea-border shrink-0 ${secondaryCollapsed ? '' : 'h-56'}`}
@@ -169,17 +189,7 @@ export const RightSidebar: React.FC = () => {
           role="tabpanel"
           className={`flex-1 overflow-hidden animate-panel-in ${secondaryCollapsed ? 'hidden' : ''}`}
         >
-          {secondaryTab === 'history' ? (
-            <HistoryPanel />
-          ) : secondaryTab === 'actions' ? (
-            <ActionsPanel />
-          ) : secondaryTab === 'color' ? (
-            <ColorPanel />
-          ) : secondaryTab === 'properties' ? (
-            <PropertiesPanel />
-          ) : (
-            <HistogramPanel />
-          )}
+          <SecondaryPanel />
         </div>
       </div>
 
@@ -215,13 +225,7 @@ export const RightSidebar: React.FC = () => {
 
         {/* Tab content */}
         <div key={rightSidebarTab} role="tabpanel" className="flex-1 overflow-hidden animate-panel-in">
-          {rightSidebarTab === 'layers' ? (
-            <LayersPanel />
-          ) : rightSidebarTab === 'channels' ? (
-            <ChannelsPanel />
-          ) : (
-            <PathsPanel />
-          )}
+          <PrimaryPanel />
         </div>
       </div>
     </div>
@@ -234,32 +238,65 @@ export const RightSidebar: React.FC = () => {
         {sidebarContent}
       </div>
 
-      {/* Mobile slide-out drawer overlay */}
-      {isSidebarOpen && (
-        <div className="fixed inset-0 z-150 flex md:hidden">
-          {/* Backdrop */}
-          <div
-            onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 bg-black/60 backdrop-blur-2xs animate-backdrop-enter"
-          />
-
-          {/* Drawer container */}
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Panels"
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                setSidebarOpen(false);
-              }
-            }}
-            className="relative ml-auto w-72 max-w-[85vw] h-full pb-[env(safe-area-inset-bottom)] shadow-modal border-l border-pea-border z-10"
-          >
-            {sidebarContent}
-          </div>
-        </div>
-      )}
+      {/* Phones only: left in the page on a desktop, an open dialog would switch off every shortcut. */}
+      {isPhone && isSidebarOpen && <PanelsSheet onClose={() => setSidebarOpen(false)} />}
     </>
+  );
+};
+
+/** The panels on phones: a bottom sheet, with the photo still in view above it. Pull it down to close. */
+const PanelsSheet: React.FC<{ onClose: () => void }> = ({ onClose }) => {
+  const { rightSidebarTab, setRightSidebarTab } = useEditorStore();
+  const [secondary, setSecondary] = useState<SecondaryTab | null>(null);
+  const current = secondary ?? rightSidebarTab;
+  const Panel = PANELS[current];
+
+  const select = (id: PrimaryTab | SecondaryTab) => {
+    if (id === 'layers' || id === 'channels' || id === 'paths') {
+      setRightSidebarTab(id);
+      setSecondary(null);
+    } else {
+      setSecondary(id);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-150 flex items-center justify-center">
+      <EscapeToCancel onEscape={onClose} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Panels"
+        className="relative z-10 h-[58dvh] flex flex-col bg-pea-panel border-pea-border shadow-modal overflow-hidden select-none"
+      >
+        <div className="flex items-center justify-between pl-4 pr-3 bg-pea-darkest shrink-0">
+          <span className="font-semibold text-pea-bright text-xs">Panels</span>
+          <button
+            type="button"
+            aria-label="Close panels"
+            onClick={onClose}
+            className="text-pea-text hover:text-pea-bright cursor-pointer"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <div
+          role="tablist"
+          aria-label="Panels"
+          className="flex shrink-0 overflow-x-auto no-scrollbar bg-pea-darker border-b border-pea-border text-xs"
+        >
+          {PHONE_TABS.map(([id, label]) => (
+            <PanelTab key={id} selected={current === id} onSelect={() => select(id)}>
+              <span className="px-1.5">{label}</span>
+            </PanelTab>
+          ))}
+        </div>
+        <div key={current} role="tabpanel" aria-label={current} className="flex-1 min-h-0 overflow-hidden animate-panel-in">
+          <Panel />
+        </div>
+      </div>
+      {/* Clear, so changes to a layer can be seen on the photo. */}
+      <div onClick={onClose} aria-hidden="true" className="absolute inset-0" />
+    </div>
   );
 };

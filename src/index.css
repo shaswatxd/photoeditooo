@@ -454,7 +454,7 @@
 
     .tool-options-bar button,
     .tool-options-bar select {
-      min-height: 28px;
+      min-height: 36px;
     }
 
     .tool-options-bar input {

@@ -103,7 +103,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
             onNavigateMenu?.(-1);
           }
         }}
-        className={`px-2 sm:px-2.5 py-1.5 sm:py-1 text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
+        className={`px-2.5 py-1 max-md:min-h-11 max-md:text-ui-base text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
           isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
       >

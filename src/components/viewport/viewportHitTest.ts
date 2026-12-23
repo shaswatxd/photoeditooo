@@ -1,4 +1,5 @@
 import type { Point, TransformState } from '../../types/editor';
+import type { CropHandle } from '../../core/cropBox';
 import { warpGridBounds } from '../../core/transform/warpGrid';
 
 /** A grab point of the free transform box, a perspective corner (p0 to p3) or a warp mesh point (w:index). */
@@ -146,6 +147,10 @@ export interface ViewportCursorInput {
   hoveredHandle: TransformHandle;
   spacePressed: boolean;
   tool: string;
+  /** Part of the crop box under the pointer, or being dragged. */
+  cropHandle?: CropHandle | null;
+  /** The pointer is over a selection that a drag would move. */
+  overSelection?: boolean;
 }
 
 /** Cursor class for the canvas area, from the most specific state to the tool's own cursor. */
@@ -155,6 +160,8 @@ export function viewportCursorClass(input: ViewportCursorInput): string {
     return transformCursorClass(input.draggedHandle || input.hoveredHandle, Boolean(input.draggedHandle));
   }
   if (input.spacePressed || input.tool === 'hand') return 'cursor-grab active:cursor-grabbing';
+  if (input.cropHandle) return transformCursorClass(input.cropHandle, false);
+  if (input.overSelection) return 'cursor-move';
   if (input.tool === 'zoom') return 'cursor-zoom-in';
   if (input.tool === 'move') return 'cursor-move';
   if (input.tool === 'text') return 'cursor-text';

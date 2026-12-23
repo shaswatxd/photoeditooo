@@ -192,6 +192,110 @@ const TESTS = {
     }
   },
 
+  async 'the crop box is adjusted by its corner and edge, moved, and applied'(page) {
+    await settledCanvas(page);
+    const box = () => page.evaluate(() => window.__editorStore.getState().cropRect);
+    const spot = (x, y) =>
+      page.evaluate(
+        (dx, dy) => {
+          const { pan, zoom } = window.__editorStore.getState();
+          const r = document.querySelector('canvas.touch-none:not(.pointer-events-none)').parentElement.getBoundingClientRect();
+          return { x: r.left + pan.x + dx * zoom, y: r.top + pan.y + dy * zoom };
+        },
+        x,
+        y
+      );
+    const near = (got, want) =>
+      Object.keys(want).forEach((k) => assert.ok(Math.abs(got[k] - want[k]) <= 3, `${k} is ${got[k]}, not ${want[k]}`));
+    await page.keyboard.press('c');
+    const { width: w, height: h } = await box();
+    await drag(page, [await spot(0, 0), await spot(200, 100)]);
+    near(await box(), { x: 200, y: 100, width: w - 200, height: h - 100 });
+    await drag(page, [await spot(w, h / 2), await spot(w - 300, h / 2)]);
+    near(await box(), { x: 200, y: 100, width: w - 500, height: h - 100 });
+    await drag(page, [await spot(w / 2, h / 2), await spot(w / 2 + 100, h / 2 - 50)]);
+    near(await box(), { x: 300, y: 50, width: w - 500, height: h - 100 });
+    await page.select('select[aria-label="Crop ratio"]', '1:1');
+    await page.waitForFunction(() => {
+      const { width, height } = window.__editorStore.getState().cropRect;
+      return Math.abs(width - height) <= 1;
+    });
+    const kept = await box();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((a, b) => document.body.textContent.includes(`${a} × ${b} px`), {}, kept.width, kept.height);
+  },
+
+  async 'a selection is dragged and nudged to a new place, and a click clears it'(page) {
+    await settledCanvas(page);
+    const mid = await photoPoint(page, 0.5, 0.5);
+    const at = (dx, dy = 0) => ({ x: mid.x + dx, y: mid.y + dy });
+    const bounds = () => page.evaluate(() => window.__editorStore.getState().selectionMask.getBounds());
+    const zoom = await page.evaluate(() => window.__editorStore.getState().zoom);
+    await page.keyboard.press('m');
+    await drag(page, [at(-50, -40), at(50, 40)]);
+    const first = await bounds();
+    await drag(page, [at(0), at(60, 30)]);
+    const moved = await bounds();
+    assert.ok(
+      Math.abs(moved.x - first.x - 60 / zoom) <= 2 && Math.abs(moved.y - first.y - 30 / zoom) <= 2,
+      `from ${JSON.stringify(first)} to ${JSON.stringify(moved)} at zoom ${zoom}`
+    );
+    assert.deepEqual([moved.width, moved.height], [first.width, first.height]);
+    await press(page, 'Shift', 'ArrowLeft');
+    assert.equal((await bounds()).x, moved.x - 10);
+    await press(page, 'Control', 'z');
+    await press(page, 'Control', 'z');
+    assert.deepEqual(await bounds(), first, 'undo did not put the selection back');
+    await page.mouse.click(mid.x - 200, mid.y);
+    assert.equal(await bounds(), null);
+  },
+
+  async 'Quick selection grows past the brush, whichever layer is active'(page) {
+    await settledCanvas(page);
+    // Black square on white, then an empty layer on top, which is the active one.
+    await whiteTopLayer(page);
+    const mid = await photoPoint(page, 0.5, 0.5);
+    await page.keyboard.press('m');
+    await drag(page, [{ x: mid.x - 50, y: mid.y - 50 }, { x: mid.x + 50, y: mid.y + 50 }]);
+    const square = await page.evaluate(() => window.__editorStore.getState().selectionMask.getBounds());
+    await press(page, 'Alt', 'Backspace');
+    await press(page, 'Control', 'd');
+    await runCommand(page, 'new layer');
+    await page.waitForFunction(() => document.activeElement?.tagName !== 'INPUT');
+    await page.evaluate(() => window.__editorStore.getState().setActiveTool('quick-selection'));
+    await setOption(page, 'Size in pixels', 60);
+    await drag(page, [{ x: mid.x - 20, y: mid.y }, { x: mid.x + 20, y: mid.y }]);
+    const picked = await page.evaluate(() => window.__editorStore.getState().selectionMask.getBounds());
+    for (const k of ['x', 'y', 'width', 'height']) {
+      assert.ok(Math.abs(picked[k] - square[k]) <= 3, `${k}: picked ${picked[k]}, square ${square[k]}`);
+    }
+  },
+
+  async 'shortcuts still work after Window > Layers'(page) {
+    await clickText(page, '[role="menubar"] button', /^Window$/);
+    await clickText(page, '[role="menu"] button', /^Layers/);
+    await page.keyboard.press('b');
+    await page.waitForFunction(() => window.__editorStore.getState().activeTool === 'brush');
+  },
+
+  async 'phone: the panels open below the photo and fit the screen'(page) {
+    await settledCanvas(page);
+    await page.tap('button[aria-label="Toggle Layers & Panels"]');
+    await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
+    await new Promise((r) => setTimeout(r, 700));
+    const seen = await page.evaluate(() => {
+      const { pan, zoom, document: doc } = window.__editorStore.getState();
+      const view = document.querySelector('canvas.touch-none:not(.pointer-events-none)').parentElement.getBoundingClientRect();
+      const sheet = document.querySelector('[role="dialog"]').getBoundingClientRect();
+      const trash = document.querySelector('[role="dialog"] button[title="Delete layer"]').getBoundingClientRect();
+      return { photo: view.top + pan.y + doc.height * zoom, sheet: sheet.top, trash: trash.right, wide: innerWidth };
+    });
+    assert.ok(seen.photo <= seen.sheet, `the photo ends at ${seen.photo}, the sheet starts at ${seen.sheet}`);
+    assert.ok(seen.trash <= seen.wide, 'the delete button is off the screen');
+    await pullSheet(page, 200);
+    assert.equal(await page.$('[role="dialog"]'), null);
+  },
+
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');
@@ -280,26 +384,33 @@ const browser = await puppeteer.launch({
   args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'],
 });
 let results;
+
+async function runTest(name, test) {
+  const context = await browser.createBrowserContext();
+  try {
+    const page = await openEditor(context, url, name.startsWith('phone:'));
+    await test(page);
+    assert.deepEqual(page.errors, [], 'errors on the page');
+    console.log(`[PASS] ${name}`);
+    return true;
+  } catch (err) {
+    console.error(`[FAIL] ${name}\n  ${err.stack}`);
+    if (process.env.SHOT_DIR) await (await context.pages())[0].screenshot({ path: `${process.env.SHOT_DIR}/${name.slice(0, 12)}.png` });
+    return false;
+  } finally {
+    await context.close();
+  }
+}
+
 try {
-  // Each test gets its own private window, so they can run side by side.
-  results = await Promise.all(
-    Object.entries(TESTS)
-      .filter(([name]) => name.includes(process.env.ONLY ?? ''))
-      .map(async ([name, test]) => {
-      const context = await browser.createBrowserContext();
-      try {
-        const page = await openEditor(context, url, name.startsWith('phone:'));
-        await test(page);
-        assert.deepEqual(page.errors, [], 'errors on the page');
-        console.log(`[PASS] ${name}`);
-        return true;
-      } catch (err) {
-        console.error(`[FAIL] ${name}\n  ${err.stack}`);
-        if (process.env.SHOT_DIR) await (await context.pages())[0].screenshot({ path: `${process.env.SHOT_DIR}/${name.slice(0, 12)}.png` });
-        return false;
-      }
-    })
-  );
+  // Each test gets its own private window. A few run side by side; all at once is
+  // more than the computer can draw, and pages then time out while opening.
+  const queue = Object.entries(TESTS).filter(([name]) => name.includes(process.env.ONLY ?? ''));
+  results = [];
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) results.push(await runTest(...next));
+  };
+  await Promise.all(Array.from({ length: 4 }, worker));
 } finally {
   await browser.close();
   server.close();

@@ -11,13 +11,23 @@ interface ViewportKeySetters {
   setLassoPoints: React.Dispatch<React.SetStateAction<Point[]>>;
 }
 
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+const SELECTION_TOOLS = ['marquee-rect', 'marquee-ellipse', 'lasso', 'magic-wand', 'quick-selection', 'object-select'];
+
 function isDropdown(target: EventTarget | null): boolean {
   return (target as { tagName?: unknown } | null)?.tagName === 'SELECT';
 }
 
 /**
  * Window keys the canvas listens to: Space holds the hand tool, Enter applies a
- * crop or closes a polygonal lasso, and Escape drops an unfinished lasso. Keys
+ * crop or closes a polygonal lasso, Escape drops an unfinished lasso or the crop,
+ * and the arrows move a selection by one pixel (ten with Shift). Keys
  * typed into a field or pressed while a dialog is open are left alone.
  */
 export function useViewportKeys({
@@ -63,6 +73,18 @@ export function useViewportKeys({
           }
           return [];
         });
+      }
+      const step = ARROWS[e.key];
+      if (step && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const { activeTool, selectionMask, document: doc, transformState, commitSelection } = useEditorStore.getState();
+        if (!SELECTION_TOOLS.includes(activeTool) || !selectionMask.hasSelection() || transformState.active) return;
+        e.preventDefault();
+        const by = e.shiftKey ? 10 : 1;
+        selectionMask.moveBy(step[0] * by, step[1] * by, doc.width, doc.height);
+        commitSelection('Move selection');
+      }
+      if (e.key === 'Escape' && useEditorStore.getState().activeTool === 'crop') {
+        useEditorStore.getState().setActiveTool('move');
       }
       if (e.key === 'Escape' && useEditorStore.getState().activeTool === 'lasso') {
         setLassoPoints([]);

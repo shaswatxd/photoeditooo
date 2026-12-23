@@ -385,7 +385,7 @@ export interface ToolOptions {
   /** Rounded rectangle radius for a vector rectangle. */
   shapeCornerRadius?: number;
   customShapeId?: string;
-  cropAspect: 'free' | '1:1' | '16:9' | '4:3';
+  cropAspect: 'free' | 'original' | '1:1' | '4:5' | '2:3' | '3:4' | '9:16' | '3:2' | '4:3' | '16:9';
   gradientType: 'linear' | 'radial' | 'angle' | 'reflected' | 'diamond';
   gradientOpacity: number;
   gradientReverse: boolean;
