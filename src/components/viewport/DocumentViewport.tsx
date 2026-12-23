@@ -629,15 +629,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       const shown = createCanvas(width, height);
       const shownCtx = shown.getContext('2d', { willReadFrequently: true });
       if (!shownCtx) return;
-      Compositor.compositeLayers(store.layers, shownCtx, width, height);
+      const { layers } = store;
       toolsRef.current.quickSelection.quickSelectDown(
         docPos,
-        { ctx: shownCtx, x: 0, y: 0, width, height },
+        {
+          ctx: shownCtx,
+          x: 0,
+          y: 0,
+          width,
+          height,
+          prepare: (part) => Compositor.compositeLayers(layers, shownCtx, width, height, true, part),
+        },
         { ...store.toolOptions, selectionMode: resolveSelectionMode(e) },
         width,
         height
       );
-      shown.width = shown.height = 0;
       return;
     }
 

@@ -49,13 +49,20 @@ export function maskTightBounds(mask: Uint8Array, width: number, height: number)
  * coordinates. Filling one rect per run gives exactly the selected area, which
  * is what clipping and filling need.
  */
-export function maskRuns(mask: Uint8Array, width: number, height: number): Int32Array {
+export function maskRuns(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  bounds: Rect | null = maskTightBounds(mask, width, height)
+): Int32Array {
+  if (!bounds) return new Int32Array(0);
   const out: number[] = [];
-  for (let y = 0; y < height; y++) {
+  const right = bounds.x + bounds.width;
+  for (let y = bounds.y; y < bounds.y + bounds.height; y++) {
     const row = y * width;
     let start = -1;
-    for (let x = 0; x <= width; x++) {
-      const inside = x < width && maskValueInside(mask[row + x]);
+    for (let x = bounds.x; x <= right; x++) {
+      const inside = x < right && maskValueInside(mask[row + x]);
       if (inside && start < 0) start = x;
       else if (!inside && start >= 0) {
         out.push(start, y, x - start);
@@ -72,41 +79,51 @@ export function maskRuns(mask: Uint8Array, width: number, height: number): Int32
  * quads `x1, y1, x2, y2` in mask coordinates. Straight stretches are merged into
  * one segment each, so a smooth edge stays a short list.
  */
-export function maskOutline(mask: Uint8Array, width: number, height: number): Int32Array {
+export function maskOutline(
+  mask: Uint8Array,
+  width: number,
+  height: number,
+  bounds: Rect | null = maskTightBounds(mask, width, height)
+): Int32Array {
+  if (!bounds) return new Int32Array(0);
+  const { x: left, y: top, width: w, height: h } = bounds;
   const out: number[] = [];
   // One pass to decide each pixel, padded by a ring of unselected pixels so
-  // edges at the mask's border need no special case.
-  const pw = width + 2;
-  const bin = new Uint8Array(pw * (height + 2));
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      if (maskValueInside(mask[y * width + x])) bin[(y + 1) * pw + x + 1] = 1;
-    }
+  // edges at the border need no special case. Only the selected part is looked at.
+  const pw = w + 2;
+  const bin = new Uint8Array(pw * (h + 2));
+  for (let y = 0; y < h; y++) {
+    const from = (top + y) * width + left;
+    const to = (y + 1) * pw + 1;
+    for (let x = 0; x < w; x++) if (maskValueInside(mask[from + x])) bin[to + x] = 1;
   }
-  const inside = (x: number, y: number) => bin[(y + 1) * pw + x + 1];
 
   // Horizontal edges: the line y lies between rows y - 1 and y.
-  for (let y = 0; y <= height; y++) {
+  for (let y = 0; y <= h; y++) {
+    const above = y * pw + 1;
+    const below = above + pw;
     let start = -1;
-    for (let x = 0; x <= width; x++) {
-      const edge = x < width && inside(x, y - 1) !== inside(x, y);
+    // The ring makes the last column never an edge, which closes the stretch.
+    for (let x = 0; x <= w; x++) {
+      const edge = bin[above + x] !== bin[below + x];
       if (edge && start < 0) start = x;
       else if (!edge && start >= 0) {
-        out.push(start, y, x, y);
+        out.push(left + start, top + y, left + x, top + y);
         start = -1;
       }
     }
   }
 
   // Vertical edges: the line x lies between columns x - 1 and x. Walk row by
-  // row and keep the open stretch of each line.
-  const open = new Int32Array(width + 1).fill(-1);
-  for (let y = 0; y <= height; y++) {
-    for (let x = 0; x <= width; x++) {
-      const edge = y < height && inside(x - 1, y) !== inside(x, y);
+  // row and keep the open stretch of each line. The ring's last row closes them.
+  const open = new Int32Array(w + 1).fill(-1);
+  for (let y = 0; y <= h; y++) {
+    const row = (y + 1) * pw;
+    for (let x = 0; x <= w; x++) {
+      const edge = bin[row + x] !== bin[row + x + 1];
       if (edge && open[x] < 0) open[x] = y;
       else if (!edge && open[x] >= 0) {
-        out.push(x, open[x], x, y);
+        out.push(left + x, top + open[x], left + x, top + y);
         open[x] = -1;
       }
     }

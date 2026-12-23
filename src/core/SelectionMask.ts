@@ -1,5 +1,4 @@
 import { Rect, Point, SelectionMode } from '../types/editor';
-import { createCanvas } from '../utils/canvasHelper';
 import { maskOutline, maskRuns, maskTightBounds, remapMask } from './selectionShape';
 
 export type SelectionType = 'rect' | 'ellipse' | 'lasso' | 'mask';
@@ -34,7 +33,8 @@ export class SelectionMask {
   private shapeCache: {
     mask: Uint8Array;
     rectKey: string;
-    bounds?: Rect | null;
+    /** Smallest rect around the selected pixels, in mask coordinates. */
+    tight?: Rect | null;
     runs?: Int32Array;
     outline?: Int32Array;
     runsPath?: Path2D | null;
@@ -58,11 +58,18 @@ export class SelectionMask {
     return this.rect ? Math.round(this.rect.height) : 0;
   }
 
+  private maskTight(): Rect | null {
+    const cache = this.maskShape();
+    if (!cache) return null;
+    if (cache.tight === undefined) cache.tight = maskTightBounds(cache.mask, this.maskWidth(), this.maskHeight());
+    return cache.tight;
+  }
+
   /** Runs of selected pixels (`x, y, length`, mask coordinates). Empty for other types. */
   public getMaskRuns(): Int32Array {
     const cache = this.maskShape();
     if (!cache) return new Int32Array(0);
-    if (!cache.runs) cache.runs = maskRuns(cache.mask, this.maskWidth(), this.maskHeight());
+    if (!cache.runs) cache.runs = maskRuns(cache.mask, this.maskWidth(), this.maskHeight(), this.maskTight());
     return cache.runs;
   }
 
@@ -75,7 +82,7 @@ export class SelectionMask {
     const cache = this.maskShape();
     if (!cache || !this.rect) return new Int32Array(0);
     if (!cache.outline) {
-      const local = maskOutline(cache.mask, this.maskWidth(), this.maskHeight());
+      const local = maskOutline(cache.mask, this.maskWidth(), this.maskHeight(), this.maskTight());
       const ox = Math.round(this.rect.x);
       const oy = Math.round(this.rect.y);
       for (let i = 0; i < local.length; i += 2) {
@@ -312,12 +319,14 @@ export class SelectionMask {
   /**
    * Combines a freshly drawn selection (`draft`) with the current one using a
    * selection mode. Used by the marquee, lasso and magic wand tools.
+   * `area` (last pixels included) may say where the draft lies: nothing outside it is selected.
    */
   public combine(
     draft: SelectionMask,
     mode: SelectionMode,
     docWidth: number,
-    docHeight: number
+    docHeight: number,
+    area?: { x0: number; y0: number; x1: number; y1: number }
   ): void {
     if (!draft.hasSelection()) {
       if (mode === 'new') this.clear();
@@ -338,14 +347,18 @@ export class SelectionMask {
 
     const base = this.getMaskData(docWidth, docHeight);
     const incoming = draft.getMaskData(docWidth, docHeight);
-    const out = new Uint8Array(base.length);
+    // Outside the draft, adding and subtracting leave the selection as it was.
+    const out = mode === 'intersect' ? new Uint8Array(base.length) : base;
+    const { x0, y0, x1, y1 } = area ?? { x0: 0, y0: 0, x1: docWidth - 1, y1: docHeight - 1 };
 
-    for (let i = 0; i < base.length; i++) {
-      const a = base[i];
-      const b = incoming[i];
-      if (mode === 'add') out[i] = Math.max(a, b);
-      else if (mode === 'subtract') out[i] = Math.max(0, a - b);
-      else out[i] = Math.min(a, b);
+    for (let y = y0; y <= y1; y++) {
+      for (let i = y * docWidth + x0, end = y * docWidth + x1; i <= end; i++) {
+        const a = base[i];
+        const b = incoming[i];
+        if (mode === 'add') out[i] = Math.max(a, b);
+        else if (mode === 'subtract') out[i] = Math.max(0, a - b);
+        else out[i] = Math.min(a, b);
+      }
     }
 
     this.syncFromMaskData(out, docWidth, docHeight);
@@ -458,49 +471,20 @@ export class SelectionMask {
   }
 
   /**
-   * Recreates this.maskCanvas and updates this.rect from this.maskData.
+   * Makes a document-sized mask the selection. An empty mask clears it.
    */
   public syncFromMaskData(maskData: Uint8Array, docWidth: number, docHeight: number): void {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    let anyActive = false;
-
-    for (let y = 0; y < docHeight; y++) {
-      for (let x = 0; x < docWidth; x++) {
-        if (maskData[y * docWidth + x] > 0) {
-          anyActive = true;
-          if (x < minX) minX = x;
-          if (y < minY) minY = y;
-          if (x > maxX) maxX = x;
-          if (y > maxY) maxY = y;
-        }
-      }
-    }
-
-    if (!anyActive) {
+    let first = 0;
+    while (first < maskData.length && maskData[first] === 0) first++;
+    if (first === maskData.length) {
       this.clear();
       return;
-    }
-
-    const canvas = createCanvas(docWidth, docHeight);
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      const imgData = ctx.createImageData(docWidth, docHeight);
-      const d = imgData.data;
-      for (let i = 0; i < maskData.length; i++) {
-        const val = maskData[i];
-        const idx = i * 4;
-        d[idx] = 255;
-        d[idx + 1] = 255;
-        d[idx + 2] = 255;
-        d[idx + 3] = val;
-      }
-      ctx.putImageData(imgData, 0, 0);
     }
 
     this.type = 'mask';
     this.rect = { x: 0, y: 0, width: docWidth, height: docHeight };
     this.maskData = maskData;
-    this.maskCanvas = canvas;
+    this.maskCanvas = null;
     this.points = [];
     this.active = true;
   }
@@ -865,13 +849,8 @@ export class SelectionMask {
     // the selected pixels actually are.
     const cache = this.maskShape();
     if (cache && this.rect) {
-      if (cache.bounds === undefined) {
-        const local = maskTightBounds(cache.mask, this.maskWidth(), this.maskHeight());
-        cache.bounds = local
-          ? { x: this.rect.x + local.x, y: this.rect.y + local.y, width: local.width, height: local.height }
-          : null;
-      }
-      return cache.bounds ? { ...cache.bounds } : null;
+      const local = this.maskTight();
+      return local ? { ...local, x: this.rect.x + local.x, y: this.rect.y + local.y } : null;
     }
     if (this.rect) return { ...this.rect };
     if (this.points.length > 0) {
