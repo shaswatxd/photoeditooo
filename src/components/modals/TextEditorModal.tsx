@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   X,
@@ -477,13 +478,10 @@ export const TextEditorModal: React.FC = () => {
                   }}
                   className="flex-1 accent-pea-accent cursor-pointer"
                 />
-                <input aria-label="Font size"
-                  type="number"
-                  min="8"
-                  max="300"
+                <NumberField aria-label="Font size"
+                  min={8}
                   value={fontSize}
-                  onChange={(e) => {
-                    const val = Number(e.target.value);
+                  onChange={(val) => {
                     setFontSize(val);
                     setLineHeight(Math.round(val * 1.25));
                   }}
@@ -575,12 +573,10 @@ export const TextEditorModal: React.FC = () => {
                 </div>
                 <div className="flex items-center space-x-1 flex-1">
                   <span className="text-ui-xs text-pea-text/60">Line:</span>
-                  <input aria-label="Line"
-                    type="number"
-                    min="10"
-                    max="300"
+                  <NumberField aria-label="Line"
+                    min={10}
                     value={lineHeight}
-                    onChange={(e) => setLineHeight(Number(e.target.value))}
+                    onChange={setLineHeight}
                     className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                   />
                   <span className="text-ui-xs text-pea-text/50">px</span>
@@ -790,23 +786,17 @@ export const TextEditorModal: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex items-center space-x-1">
                       <span className="text-ui-xs text-pea-text/70">Offset X:</span>
-                      <input aria-label="Offset X"
-                        type="number"
-                        min={-30}
-                        max={30}
+                      <NumberField aria-label="Offset X"
                         value={shadowOffsetX}
-                        onChange={(e) => setShadowOffsetX(Number(e.target.value))}
+                        onChange={setShadowOffsetX}
                         className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-ui-xs text-right"
                       />
                     </div>
                     <div className="flex items-center space-x-1">
                       <span className="text-ui-xs text-pea-text/70">Offset Y:</span>
-                      <input aria-label="Offset Y"
-                        type="number"
-                        min={-30}
-                        max={30}
+                      <NumberField aria-label="Offset Y"
                         value={shadowOffsetY}
-                        onChange={(e) => setShadowOffsetY(Number(e.target.value))}
+                        onChange={setShadowOffsetY}
                         className="w-12 bg-pea-darkest border border-pea-border rounded px-1 py-0.5 text-pea-bright font-mono text-ui-xs text-right"
                       />
                     </div>

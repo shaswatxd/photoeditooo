@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { clampDimensions, getCanvasLimits, sanitizeFilename } from '../../utils/canvasHelper';
@@ -233,12 +234,10 @@ export const NewDocumentModal: React.FC = () => {
               <div className="flex items-end gap-2">
                 <label className="flex-1 flex flex-col gap-1.5 text-pea-text">
                   Width (px)
-                  <input
-                    type="number"
-                    min="1"
-                    max="8192"
+                  <NumberField
+                    min={1}
                     value={width}
-                    onChange={(e) => setWidth(Number(e.target.value))}
+                    onChange={setWidth}
                     className={fieldClass}
                   />
                 </label>
@@ -256,12 +255,10 @@ export const NewDocumentModal: React.FC = () => {
                 </button>
                 <label className="flex-1 flex flex-col gap-1.5 text-pea-text">
                   Height (px)
-                  <input
-                    type="number"
-                    min="1"
-                    max="8192"
+                  <NumberField
+                    min={1}
                     value={height}
-                    onChange={(e) => setHeight(Number(e.target.value))}
+                    onChange={setHeight}
                     className={fieldClass}
                   />
                 </label>

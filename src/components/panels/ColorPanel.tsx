@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { extractDominantPalette, ExtractedSwatch } from '../../utils/paletteExtractor';
@@ -211,12 +212,11 @@ export const ColorPanel: React.FC = () => {
               background: `linear-gradient(to right, rgb(0, ${currentRgb.g}, ${currentRgb.b}), rgb(255, ${currentRgb.g}, ${currentRgb.b}))`,
             }}
           />
-          <input
-            type="number"
+          <NumberField
             min={0}
             max={255}
             value={currentRgb.r}
-            onChange={(e) => handleRgbChange('r', Number(e.target.value))}
+            onChange={(v) => handleRgbChange('r', v)}
             className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-hidden focus:border-pea-accent"
           />
         </div>
@@ -235,12 +235,11 @@ export const ColorPanel: React.FC = () => {
               background: `linear-gradient(to right, rgb(${currentRgb.r}, 0, ${currentRgb.b}), rgb(${currentRgb.r}, 255, ${currentRgb.b}))`,
             }}
           />
-          <input
-            type="number"
+          <NumberField
             min={0}
             max={255}
             value={currentRgb.g}
-            onChange={(e) => handleRgbChange('g', Number(e.target.value))}
+            onChange={(v) => handleRgbChange('g', v)}
             className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-hidden focus:border-pea-accent"
           />
         </div>
@@ -259,12 +258,11 @@ export const ColorPanel: React.FC = () => {
               background: `linear-gradient(to right, rgb(${currentRgb.r}, ${currentRgb.g}, 0), rgb(${currentRgb.r}, ${currentRgb.g}, 255))`,
             }}
           />
-          <input
-            type="number"
+          <NumberField
             min={0}
             max={255}
             value={currentRgb.b}
-            onChange={(e) => handleRgbChange('b', Number(e.target.value))}
+            onChange={(v) => handleRgbChange('b', v)}
             className="w-10 bg-pea-darkest border border-pea-border px-1 py-0.5 text-right font-mono text-ui-xs text-pea-bright rounded-2xs focus:outline-hidden focus:border-pea-accent"
           />
         </div>

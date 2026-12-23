@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { NumberField } from '../common/NumberField';
 import { Archive, FolderDown, Trash2, Upload } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { autoEnhance } from '../../core/filters/autoEnhance';
@@ -279,13 +280,12 @@ export const BatchProcessModal: React.FC = () => {
               <span>Resize longest edge to max</span>
             </label>
             <div className="flex items-center gap-1">
-              <input aria-label="Resize longest edge to max"
-                type="number"
+              <NumberField aria-label="Resize longest edge to max"
                 min={64}
                 max={8192}
                 disabled={!resizeEnabled}
                 value={maxDimension}
-                onChange={(e) => setMaxDimension(Math.max(64, Number(e.target.value) || 1920))}
+                onChange={setMaxDimension}
                 className="w-20 px-2 py-1 text-xs text-pea-bright font-mono border border-pea-border disabled:opacity-40"
               />
               <span className="text-pea-muted">px</span>

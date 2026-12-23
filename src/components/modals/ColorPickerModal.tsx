@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import { X, Check } from 'lucide-react';
 import { safeHexColor } from '../../utils/canvasHelper';
@@ -297,8 +298,7 @@ export const ColorPickerModal: React.FC = () => {
   };
 
   // Handle RGB direct inputs
-  const handleRgbChange = (channel: 'r' | 'g' | 'b', valStr: string) => {
-    const num = Math.max(0, Math.min(255, Number(valStr) || 0));
+  const handleRgbChange = (channel: 'r' | 'g' | 'b', num: number) => {
     const newRgb = { ...rgb, [channel]: num };
     setRgb(newRgb);
     setHexInput(rgbToHex(newRgb.r, newRgb.g, newRgb.b));
@@ -443,34 +443,31 @@ export const ColorPickerModal: React.FC = () => {
               <div className="grid grid-cols-3 gap-1.5 pt-1 border-t border-pea-border/40">
                 <label className="flex items-center space-x-1">
                   <span className="font-mono text-pea-text/70">R:</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="255"
+                  <NumberField
+                    min={0}
+                    max={255}
                     value={rgb.r}
-                    onChange={(e) => handleRgbChange('r', e.target.value)}
+                    onChange={(v) => handleRgbChange('r', v)}
                     className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
                   <span className="font-mono text-pea-text/70">G:</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="255"
+                  <NumberField
+                    min={0}
+                    max={255}
                     value={rgb.g}
-                    onChange={(e) => handleRgbChange('g', e.target.value)}
+                    onChange={(v) => handleRgbChange('g', v)}
                     className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>
                 <label className="flex items-center space-x-1">
                   <span className="font-mono text-pea-text/70">B:</span>
-                  <input
-                    type="number"
-                    min="0"
-                    max="255"
+                  <NumberField
+                    min={0}
+                    max={255}
                     value={rgb.b}
-                    onChange={(e) => handleRgbChange('b', e.target.value)}
+                    onChange={(v) => handleRgbChange('b', v)}
                     className="w-full min-w-0 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-center focus:outline-hidden focus:border-pea-accent [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
                   />
                 </label>

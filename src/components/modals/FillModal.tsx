@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import { BlendMode } from '../../types/editor';
 import { BLEND_MODE_OPTIONS, compositeCustomBlend, isCustomBlendMode } from '../../core/blendModes';
@@ -193,12 +194,11 @@ export const FillModal: React.FC = () => {
 
               <div>
                 <label className="block text-ui-xs text-pea-text mb-1">Opacity (%)</label>
-                <input aria-label="Opacity (%)"
-                  type="number"
+                <NumberField aria-label="Opacity (%)"
                   min={0}
                   max={100}
                   value={opacity}
-                  onChange={(e) => setOpacity(Math.max(0, Math.min(100, Number(e.target.value))))}
+                  onChange={setOpacity}
                   className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright font-mono text-xs focus:outline-hidden focus:border-pea-accent"
                 />
               </div>

@@ -1,4 +1,5 @@
 import React from 'react';
+import { NumberField } from '../common/NumberField';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
   WARP_PRESETS,
@@ -569,10 +570,9 @@ export const ToolOptionsBar: React.FC = () => {
               {/* Position X & Y */}
               <label className="flex items-center space-x-1">
                 <span className="text-pea-text/70">X:</span>
-                <input
-                  type="number"
+                <NumberField
                   value={Math.round(transformState.x)}
-                  onChange={(e) => updateTransform({ x: Number(e.target.value) })}
+                  onChange={(v) => updateTransform({ x: v })}
                   className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">px</span>
@@ -580,10 +580,9 @@ export const ToolOptionsBar: React.FC = () => {
 
               <label className="flex items-center space-x-1">
                 <span className="text-pea-text/70">Y:</span>
-                <input
-                  type="number"
+                <NumberField
                   value={Math.round(transformState.y)}
-                  onChange={(e) => updateTransform({ y: Number(e.target.value) })}
+                  onChange={(v) => updateTransform({ y: v })}
                   className="w-14 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">px</span>
@@ -592,10 +591,10 @@ export const ToolOptionsBar: React.FC = () => {
               {/* Width & Height % */}
               <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
                 <span className="text-pea-text/70">W:</span>
-                <input
-                  type="number"
+                <NumberField
+                  min={1}
                   value={Math.round(transformState.scaleX * 100)}
-                  onChange={(e) => updateTransform({ scaleX: Math.max(0.01, Number(e.target.value) / 100) })}
+                  onChange={(v) => updateTransform({ scaleX: v / 100 })}
                   className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">%</span>
@@ -603,10 +602,10 @@ export const ToolOptionsBar: React.FC = () => {
 
               <label className="flex items-center space-x-1">
                 <span className="text-pea-text/70">H:</span>
-                <input
-                  type="number"
+                <NumberField
+                  min={1}
                   value={Math.round(transformState.scaleY * 100)}
-                  onChange={(e) => updateTransform({ scaleY: Math.max(0.01, Number(e.target.value) / 100) })}
+                  onChange={(v) => updateTransform({ scaleY: v / 100 })}
                   className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">%</span>
@@ -615,10 +614,9 @@ export const ToolOptionsBar: React.FC = () => {
               {/* Angle */}
               <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
                 <span className="text-pea-text/70">∠:</span>
-                <input
-                  type="number"
+                <NumberField
                   value={Math.round((transformState.rotation * 180) / Math.PI)}
-                  onChange={(e) => updateTransform({ rotation: (Number(e.target.value) * Math.PI) / 180 })}
+                  onChange={(v) => updateTransform({ rotation: (v * Math.PI) / 180 })}
                   className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">°</span>
@@ -627,10 +625,9 @@ export const ToolOptionsBar: React.FC = () => {
               {/* Skew H & V */}
               <label className="flex items-center space-x-1 sm:border-l sm:border-pea-border sm:pl-2.5">
                 <span className="text-pea-text/70">Skew H</span>
-                <input
-                  type="number"
+                <NumberField
                   value={Math.round(((transformState.skewX ?? 0) * 180) / Math.PI)}
-                  onChange={(e) => updateTransform({ skewX: (Number(e.target.value) * Math.PI) / 180 })}
+                  onChange={(v) => updateTransform({ skewX: (v * Math.PI) / 180 })}
                   className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">°</span>
@@ -638,10 +635,9 @@ export const ToolOptionsBar: React.FC = () => {
 
               <label className="flex items-center space-x-1">
                 <span className="text-pea-text/70">V:</span>
-                <input
-                  type="number"
+                <NumberField
                   value={Math.round(((transformState.skewY ?? 0) * 180) / Math.PI)}
-                  onChange={(e) => updateTransform({ skewY: (Number(e.target.value) * Math.PI) / 180 })}
+                  onChange={(v) => updateTransform({ skewY: (v * Math.PI) / 180 })}
                   className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                 />
                 <span className="text-ui-xs text-pea-text/50">°</span>
@@ -811,13 +807,12 @@ export const ToolOptionsBar: React.FC = () => {
                 />
                 <label className="flex items-center space-x-1.5">
                   <span title="Higher values let the selection spread to more different colors">Tolerance</span>
-                  <input
-                    type="number"
-                    min="4"
-                    max="100"
+                  <NumberField
+                    min={4}
+                    max={100}
                     value={toolOptions.wandTolerance ?? 32}
-                    onChange={(e) =>
-                      setToolOptions({ wandTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                    onChange={(v) =>
+                      setToolOptions({ wandTolerance: v })
                     }
                     className="w-12 bg-pea-darkest border border-pea-border px-1 py-0.5 text-pea-bright font-mono text-xs text-right"
                   />
@@ -1208,12 +1203,11 @@ export const ToolOptionsBar: React.FC = () => {
         {activeTool === 'paint-bucket' && (
           <div className="flex items-center space-x-2">
             <span title="Higher values select a wider range of colors">Tolerance</span>
-            <input
-              type="number"
-              min="0"
-              max="255"
+            <NumberField
+              min={0}
+              max={255}
               value={toolOptions.tolerance}
-              onChange={(e) => setToolOptions({ tolerance: Number(e.target.value) })}
+              onChange={(v) => setToolOptions({ tolerance: v })}
               className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
             />
           </div>
@@ -1224,13 +1218,12 @@ export const ToolOptionsBar: React.FC = () => {
           <div className="flex items-center space-x-4">
             <label className="flex items-center space-x-1.5">
               <span title="Higher values select a wider range of colors">Tolerance</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
+              <NumberField
+                min={0}
+                max={100}
                 value={toolOptions.wandTolerance ?? 32}
-                onChange={(e) =>
-                  setToolOptions({ wandTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                onChange={(v) =>
+                  setToolOptions({ wandTolerance: v })
                 }
                 className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
               />
@@ -1254,13 +1247,12 @@ export const ToolOptionsBar: React.FC = () => {
           <div className="flex items-center space-x-4">
             <label className="flex items-center space-x-1.5">
               <span title="Higher values erase a wider range of shades around the color you click">Tolerance</span>
-              <input
-                type="number"
-                min="0"
-                max="100"
+              <NumberField
+                min={0}
+                max={100}
                 value={toolOptions.magicEraserTolerance ?? 25}
-                onChange={(e) =>
-                  setToolOptions({ magicEraserTolerance: Math.max(0, Math.min(100, Number(e.target.value))) })
+                onChange={(v) =>
+                  setToolOptions({ magicEraserTolerance: v })
                 }
                 className="w-14 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono text-xs focus:outline-hidden"
               />
@@ -1346,12 +1338,10 @@ export const ToolOptionsBar: React.FC = () => {
 
             <label className="flex items-center space-x-1.5">
               <span>Width</span>
-              <input
-                type="number"
-                min="0"
-                max="50"
+              <NumberField
+                min={0}
                 value={toolOptions.shapeStrokeWidth}
-                onChange={(e) => setToolOptions({ shapeStrokeWidth: Number(e.target.value) })}
+                onChange={(v) => setToolOptions({ shapeStrokeWidth: v })}
                 className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
               />
             </label>
@@ -1376,13 +1366,11 @@ export const ToolOptionsBar: React.FC = () => {
             {activeTool === 'shape-rect' && toolOptions.vectorShapes !== false && (
               <label className="flex items-center space-x-1.5">
                 <span title="Corner roundness">Corners</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="500"
+                <NumberField
+                  min={0}
                   value={toolOptions.shapeCornerRadius ?? 0}
-                  onChange={(e) =>
-                    setToolOptions({ shapeCornerRadius: Math.max(0, Number(e.target.value)) })
+                  onChange={(v) =>
+                    setToolOptions({ shapeCornerRadius: v })
                   }
                   className="w-12 bg-pea-darkest border border-pea-border px-1.5 py-0.5 text-pea-bright font-mono focus:outline-hidden"
                 />
@@ -1572,13 +1560,10 @@ export const ToolOptionsBar: React.FC = () => {
             {/* Font Size */}
             <label className="flex items-center space-x-1">
               <span>Size</span>
-              <input
-                type="number"
-                min="8"
-                max="250"
+              <NumberField
+                min={8}
                 value={toolOptions.fontSize}
-                onChange={(e) => {
-                  const sz = Number(e.target.value);
+                onChange={(sz) => {
                   setToolOptions({ fontSize: sz });
                   const state = useEditorStore.getState();
                   const active = state.layers.find((l) => l.id === state.activeLayerId);
@@ -1726,13 +1711,10 @@ export const ToolOptionsBar: React.FC = () => {
                 title="Outline color"
                 className="w-5 h-5 bg-transparent border border-pea-border rounded-xs cursor-pointer p-0"
               />
-              <input
-                type="number"
-                min="0"
-                max="25"
+              <NumberField
+                min={0}
                 value={toolOptions.textStrokeWidth ?? 0}
-                onChange={(e) => {
-                  const sW = Number(e.target.value);
+                onChange={(sW) => {
                   setToolOptions({ textStrokeWidth: sW });
                   const state = useEditorStore.getState();
                   const active = state.layers.find((l) => l.id === state.activeLayerId);
