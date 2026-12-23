@@ -7,7 +7,13 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Performance
 
-- **Depth blur and Select sky on the graphics chip:** on computers with WebGPU, measuring depth takes about 0.5 s instead of 5–6 s once the model is loaded, and sky edges are more accurate. The first use downloads a 50 MB model instead of 27 MB. Phones, data-saver connections and computers without WebGPU keep the CPU version, which also takes over if the GPU fails.
+- **Depth blur and Select sky on the graphics chip:** on computers with WebGPU, measuring depth takes about 0.5 s instead of 5–6 s once the model is loaded, and sky edges are more accurate. The first use downloads a 50 MB model instead of 27 MB. Phones, slow or data-saver connections and computers without WebGPU keep the CPU version, which also takes over if the GPU fails.
+
+### Fixed
+
+- **Typing in dialogs stopped after one character:** in Image size, Watermark and other dialogs, focus jumped to the Close button after each change, so typing 640 as a width left 6.
+- **Layers panel:** the % sign after Opacity was cut off at the edge of the window.
+- **Editor vanished on slow connections:** while parts of the editor were still downloading, everything but the status bar disappeared and the bar jumped to the top of the window. The start-up screen now says "Loading editor…", and opening a photo keeps the editor on screen while the options bar and side panel load.
 
 ### Photos
 

@@ -22,6 +22,8 @@ describe('WebGPU support', () => {
     expect(prefersSmallDownloads({ userAgent: 'Mozilla/5.0 (Macintosh)', maxTouchPoints: 5 })).toBe(true);
     expect(prefersSmallDownloads({ userAgent: 'Mozilla/5.0 (Linux; Android 15) Mobile' })).toBe(true);
     expect(prefersSmallDownloads({ connection: { saveData: true } })).toBe(true);
+    expect(prefersSmallDownloads({ connection: { downlink: 3.5 } })).toBe(true);
+    expect(prefersSmallDownloads({ connection: { downlink: 10 } })).toBe(false);
   });
 
   it('rejects broken depth output', () => {

@@ -860,7 +860,17 @@ export const App: React.FC = () => {
       />
 
       {/* Top Menu Bar */}
-      <Suspense fallback={<div className="h-7 bg-pea-darker border-b border-pea-border" />}>
+      <Suspense
+        fallback={
+          <>
+            <div className="h-9 sm:h-7 shrink-0 bg-pea-darkest border-b border-pea-border" />
+            {/* Fills the window, so the status bar stays at the bottom while the editor loads. */}
+            <div role="status" className="flex-1 flex items-center justify-center text-xs text-pea-muted">
+              Loading editor…
+            </div>
+          </>
+        }
+      >
         <MenuBar
           onOpenFile={triggerOpenFile}
           onSaveFile={handleSaveFile}
@@ -868,7 +878,13 @@ export const App: React.FC = () => {
         />
 
         {/* Contextual Tool Options Bar */}
-        {hasDocument && <ToolOptionsBar />}
+        {/* This bar and the side panel load once a photo is open. Each has its own
+            placeholder, so a slow connection never hides the rest of the editor. */}
+        {hasDocument && (
+          <Suspense fallback={<div className="min-h-9 sm:min-h-8 shrink-0 bg-pea-darker border-b border-pea-border" />}>
+            <ToolOptionsBar />
+          </Suspense>
+        )}
 
         {/* Main Workspace: Left Tool Dock, Central Canvas / Welcome Screen, Right Panels */}
         <div className="flex-1 flex overflow-hidden relative">
@@ -878,7 +894,11 @@ export const App: React.FC = () => {
             onFileSelect={(file) => void processIncomingFile(file)}
             onOpenUrl={handleOpenUrl}
           />
-          {hasDocument && <RightSidebar />}
+          {hasDocument && (
+            <Suspense fallback={<div className="hidden md:block w-64 shrink-0 bg-pea-panel border-l border-pea-border" />}>
+              <RightSidebar />
+            </Suspense>
+          )}
         </div>
 
         {/* Mobile Bottom Toolbar (replaces left ToolDock below 768px) */}
