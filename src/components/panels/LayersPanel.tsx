@@ -560,7 +560,7 @@ export const LayersPanel: React.FC = () => {
             value={activeLayer?.blendMode || 'source-over'}
             disabled={!activeLayer}
             onChange={(e) => activeLayer && setLayerBlendMode(activeLayer.id, e.target.value as BlendMode)}
-            className="flex-1 bg-pea-darkest border border-pea-border text-pea-bright px-2 py-0.5 text-xs focus:outline-hidden focus:border-pea-accent"
+            className="flex-1 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-2 py-0.5 text-xs focus:outline-hidden focus:border-pea-accent"
           >
             {BLEND_MODES.map((b) => (
               <option key={b.value} value={b.value}>
@@ -569,7 +569,7 @@ export const LayersPanel: React.FC = () => {
             ))}
           </select>
 
-          <div className="flex items-center space-x-1 w-28 justify-end">
+          <div className="flex items-center space-x-1 shrink-0 justify-end">
             <span className="text-ui-xs text-pea-text" title="How see-through the whole layer is, styles included">Opacity</span>
             <input
               type="number"

@@ -6,7 +6,7 @@ interface AdapterLike {
 }
 export interface GpuNavigator {
   gpu?: { requestAdapter(): Promise<AdapterLike | null> };
-  connection?: { saveData?: boolean };
+  connection?: { saveData?: boolean; downlink?: number };
   userAgentData?: { mobile?: boolean };
   userAgent?: string;
   maxTouchPoints?: number;
@@ -29,10 +29,14 @@ export async function hasWebGpu(features: string[] = [], nav = currentNavigator(
   }
 }
 
-/** Phones, tablets and data-saver connections, where a larger download is not worth the speed. */
+/** Below this many Mbit/s, the GPU model's extra 36 MB takes about a minute or more. */
+const SLOW_MBPS = 5;
+
+/** Phones, tablets, and slow or data-saver connections, where a larger download is not worth the speed. */
 export function prefersSmallDownloads(nav = currentNavigator()): boolean {
   if (!nav) return true;
   if (nav.connection?.saveData || nav.userAgentData?.mobile) return true;
+  if (typeof nav.connection?.downlink === 'number' && nav.connection.downlink < SLOW_MBPS) return true;
   const ua = nav.userAgent ?? '';
   // iPads report themselves as a Mac, but no Mac has a touch screen.
   return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && (nav.maxTouchPoints ?? 0) > 1);

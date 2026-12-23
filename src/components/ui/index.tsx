@@ -94,6 +94,12 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  // Callers often pass a new function on every render. The focus effect below must
+  // not run again for that, or each typed letter would move focus out of the field.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
   // Keep the dialog mounted briefly after `open` flips to false so it can animate out.
   const [mounted, setMounted] = useState(open);
   if (open && !mounted) setMounted(true);
@@ -124,7 +130,7 @@ export const Modal: React.FC<ModalProps> = ({
         e.stopPropagation();
         // Tells a dialog underneath (EscapeToCancel) that this Escape is taken.
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key === 'Tab' && dialogRef.current) {
@@ -147,7 +153,7 @@ export const Modal: React.FC<ModalProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open && !mounted) return null;
   const exiting = !open;
