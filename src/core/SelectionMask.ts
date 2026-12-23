@@ -150,6 +150,16 @@ export class SelectionMask {
     this.syncFromMaskData(mapped, dstDocW, dstDocH);
   }
 
+  /** Moves the outline by whole pixels. At least one pixel of its bounds stays on the document. */
+  public moveBy(dx: number, dy: number, docWidth: number, docHeight: number): void {
+    const from = this.hasSelection() ? this.getBounds() : null;
+    if (!from) return;
+    const x = Math.max(1 - from.width, Math.min(docWidth - 1, from.x + Math.round(dx)));
+    const y = Math.max(1 - from.height, Math.min(docHeight - 1, from.y + Math.round(dy)));
+    if (x === from.x && y === from.y) return;
+    this.mapToRect({ ...from, x, y }, docWidth, docHeight);
+  }
+
   /** Captures a copy-safe snapshot of the current selection for undo/redo. */
   public captureSnapshot(docWidth?: number, docHeight?: number): SelectionSnapshot {
     if (!this.active) {

@@ -6,11 +6,16 @@ import { PenTool } from '../../core/tools/PenTool';
 import { getCustomShape } from '../../utils/customShapes';
 import { useCloneSourceStore } from '../../store/useCloneSourceStore';
 import { toolSize } from '../../utils/brushSize';
+import { drawCropBox } from './cropOverlay';
 import { drawBrushRing, drawCloneSource, useSizePreview } from './brushOverlay';
 
 interface OverlayCanvasProps {
   cursorPos: Point | null;
   cropRect: Rect | null;
+  /** How far the selection outline is being dragged. */
+  selectionOffset: Point | null;
+  /** What a Quick selection stroke has picked so far. */
+  strokePreview: HTMLCanvasElement | null;
   dragSelectionRect: Rect | null;
   lassoPoints?: Point[];
   startPoint?: Point | null;
@@ -20,6 +25,8 @@ interface OverlayCanvasProps {
 export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   cursorPos,
   cropRect,
+  selectionOffset,
+  strokePreview,
   dragSelectionRect,
   lassoPoints = [],
   startPoint = null,
@@ -37,6 +44,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
   const stateRef = useRef({
     cursorPos,
     cropRect,
+    selectionOffset,
+    strokePreview,
     dragSelectionRect,
     lassoPoints,
     startPoint,
@@ -65,6 +74,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     stateRef.current = {
       cursorPos,
       cropRect,
+      selectionOffset,
+      strokePreview,
       dragSelectionRect,
       lassoPoints,
       startPoint,
@@ -88,7 +99,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       cloneSource,
       sizePreview,
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, doc, beforeAfterMode, beforeAfterSplit, activeLayerId, cloneSource, sizePreview]);
+  }, [cursorPos, cropRect, selectionOffset, strokePreview, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, doc, beforeAfterMode, beforeAfterSplit, activeLayerId, cloneSource, sizePreview]);
 
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
@@ -156,6 +167,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
       if (hasSelection && (!state.transformState?.active || state.transformState?.target === 'selection-bounds')) {
         const mask = state.selectionMask;
         ctx.save();
+        if (state.selectionOffset) ctx.translate(state.selectionOffset.x, state.selectionOffset.y);
 
         const drawSelectionPath = () => {
           ctx.beginPath();
@@ -214,6 +226,8 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
         ctx.restore();
       }
+
+      if (state.strokePreview?.width) ctx.drawImage(state.strokePreview, 0, 0);
 
       // 2. Draw Live In-progress Selection / Shape Drag
       if (
@@ -411,30 +425,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
 
       // 3. Draw Crop Overlay Box & Thirds Grid
       if (state.activeTool === 'crop' && state.cropRect) {
-        const cr = state.cropRect;
-        ctx.save();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-        ctx.fillRect(-10000, -10000, 20000, 20000);
-        ctx.clearRect(cr.x, cr.y, cr.width, cr.height);
-
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-        ctx.lineWidth = 1 / state.zoom;
-        ctx.strokeRect(cr.x, cr.y, cr.width, cr.height);
-
-        const w3 = cr.width / 3;
-        const h3 = cr.height / 3;
-        ctx.beginPath();
-        ctx.moveTo(cr.x + w3, cr.y);
-        ctx.lineTo(cr.x + w3, cr.y + cr.height);
-        ctx.moveTo(cr.x + w3 * 2, cr.y);
-        ctx.lineTo(cr.x + w3 * 2, cr.y + cr.height);
-        ctx.moveTo(cr.x, cr.y + h3);
-        ctx.lineTo(cr.x + cr.width, cr.y + h3);
-        ctx.moveTo(cr.x, cr.y + h3 * 2);
-        ctx.lineTo(cr.x + cr.width, cr.y + h3 * 2);
-        ctx.stroke();
-
-        ctx.restore();
+        drawCropBox(ctx, state.cropRect, state.zoom, state.startPoint !== null);
       }
 
       // 4. Draw Brush / Eraser / Clone Stamp / Healing / Dodge / Burn / Blur / Sharpen / Smudge Circle Cursor
@@ -445,6 +436,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
           state.activeTool === 'clone-stamp' ||
           state.activeTool === 'history-brush' ||
           state.activeTool === 'healing' ||
+          state.activeTool === 'quick-selection' ||
           state.activeTool === 'dodge' ||
           state.activeTool === 'burn' ||
           state.activeTool === 'sponge' ||
@@ -997,7 +989,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc, activeLayerId, cloneSource, sizePreview]);
+  }, [cursorPos, cropRect, selectionOffset, strokePreview, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc, activeLayerId, cloneSource, sizePreview]);
 
   return (
     <canvas

@@ -149,12 +149,22 @@ describe('QuickSelectionTool', () => {
       selectionMode: 'add',
     } as any;
 
-    tool.quickSelectDown({ x: 50, y: 50 }, layer, opts, mask, 100, 100);
-    tool.quickSelectUp({ x: 50, y: 50 }, layer, opts, mask);
+    tool.quickSelectDown({ x: 50, y: 50 }, layer, opts, 100, 100);
+    expect(mask.hasSelection()).toBe(false);
+    expect(tool.quickSelectUp(mask)).toBe(true);
 
     expect(mask.hasSelection()).toBe(true);
     expect(mask.isInside(50, 50)).toBe(true);
-    // Far corner should not be selected
-    expect(mask.isInside(5, 5)).toBe(false);
+    // One dab in the middle reaches the edges of the square, and stops there.
+    expect(mask.getBounds()).toEqual({ x: 30, y: 30, width: 40, height: 40 });
+
+    // Removing works the same way, and a cancelled stroke changes nothing.
+    tool.quickSelectDown({ x: 50, y: 50 }, layer, { ...opts, selectionMode: 'subtract' }, 100, 100);
+    tool.reset();
+    expect(tool.quickSelectUp(mask)).toBe(false);
+    expect(mask.isInside(50, 50)).toBe(true);
+    tool.quickSelectDown({ x: 50, y: 50 }, layer, { ...opts, selectionMode: 'subtract' }, 100, 100);
+    tool.quickSelectUp(mask);
+    expect(mask.hasSelection()).toBe(false);
   });
 });

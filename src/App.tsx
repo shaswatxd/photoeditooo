@@ -865,7 +865,7 @@ export const App: React.FC = () => {
       <Suspense
         fallback={
           <>
-            <div className="h-9 sm:h-7 shrink-0 bg-pea-darkest border-b border-pea-border" />
+            <div className="h-7 max-md:h-11 shrink-0 bg-pea-darkest border-b border-pea-border" />
             {/* Fills the window, so the status bar stays at the bottom while the editor loads. */}
             <div role="status" className="flex-1 flex items-center justify-center text-xs text-pea-muted">
               Loading editor…
@@ -913,7 +913,7 @@ export const App: React.FC = () => {
           <span>{hasDocument ? `${docWidth} × ${docHeight} px` : 'PhotoEditooo'}</span>
           <span className="text-pea-border">|</span>
           {hasDocument ? (
-            <span className="inline-flex items-center font-sans">
+            <span className="hidden md:inline-flex items-center font-sans">
               <button
                 type="button"
                 onClick={() => zoomViewBy(1 / 1.25)}
@@ -944,7 +944,7 @@ export const App: React.FC = () => {
           ) : (
             <span>Ready</span>
           )}
-          <span className="text-pea-border">|</span>
+          <span className={`text-pea-border ${hasDocument ? 'hidden md:inline' : ''}`}>|</span>
           <span>{activeChannel === 'rgb' ? 'RGB' : activeChannel.toUpperCase()} / 8-bit</span>
           {!isOnline && (
             <>

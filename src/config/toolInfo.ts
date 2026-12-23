@@ -24,12 +24,12 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
   'marquee-rect': {
     name: 'Rectangle select',
     description: 'Select a rectangular area',
-    howTo: `Drag to select an area. ${SELECTION_KEYS}`,
+    howTo: `Drag to select an area; drag inside it to move it. ${SELECTION_KEYS}`,
   },
   'marquee-ellipse': {
     name: 'Ellipse select',
     description: 'Select an oval or round area',
-    howTo: `Drag to select an area. ${SELECTION_KEYS}`,
+    howTo: `Drag to select an area; drag inside it to move it. ${SELECTION_KEYS}`,
   },
   lasso: {
     name: 'Lasso',
@@ -54,7 +54,7 @@ export const TOOL_INFO: Record<ToolType, ToolInfo> = {
   crop: {
     name: 'Crop',
     description: 'Cut the image to a new size',
-    howTo: 'Drag to choose the area to keep, then press Enter.',
+    howTo: 'Drag the corners or edges, or draw a new box. Press Enter to crop, Esc to cancel.',
   },
   eyedropper: {
     name: 'Eyedropper',

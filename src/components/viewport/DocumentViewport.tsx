@@ -23,6 +23,16 @@ import { createCanvas } from '../../utils/canvasHelper';
 import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
 import { followPreviewSheet, registerViewport, stopViewAnimation, targetViewZoom, wheelZoomFactor, zoomViewAt } from './viewAnimation';
 import { openViewportContextMenu } from './viewportContextMenu';
+import {
+  cropRatio,
+  dragCropBox,
+  drawCropBox,
+  fullCropBox,
+  hitTestCropBox,
+  isFullCropBox,
+  reshapeCropBox,
+  type CropHandle,
+} from '../../core/cropBox';
 import { hitTestTransformHandle, viewportCursorClass, type TransformHandle } from './viewportHitTest';
 import { createViewportTools, strokeSamples, stylusPressure } from './viewportTools';
 import { useViewportKeys } from './useViewportKeys';
@@ -46,7 +56,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   // In-progress interactive tool states
   const [dragSelectionRect, setDragSelectionRect] = useState<Rect | null>(null);
   const [lassoPoints, setLassoPoints] = useState<Point[]>([]);
-  const [cropRect, setCropRect] = useState<Rect | null>(null);
+  /** A selection outline being dragged, by whole pixels. */
+  const [selectionDrag, setSelectionDrag] = useState<Point | null>(null);
+  const cropDragRef = useRef<{ handle: CropHandle | null; box: Rect } | null>(null);
   const [startPoint, setStartPoint] = useState<Point | null>(null);
   const [isToolActive, setIsToolActive] = useState(false);
   const [gradientLine, setGradientLine] = useState<{ start: Point; end: Point } | null>(null);
@@ -132,11 +144,12 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     return () => registerViewport(null);
   }, [store.hasDocument, store.isWelcomeScreen]);
 
-  // Phones: move the photo above a live-preview sheet while it is open.
+  // Phones: move the photo above a live-preview sheet or the panels while they are open.
   const modalOpen = useEditorStore((state) => state.modalOpen);
+  const panelsOpen = useEditorStore((state) => state.isSidebarOpen);
   useEffect(() => {
-    followPreviewSheet(modalOpen);
-  }, [modalOpen]);
+    followPreviewSheet(modalOpen, panelsOpen);
+  }, [modalOpen, panelsOpen]);
 
   // Auto-fit document on screen when document changes or loads
   const lastFittedDocIdRef = useRef<string | null>(null);
@@ -179,16 +192,43 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   // Space to pan, Enter to apply a crop or close a polygonal lasso, Esc to drop the lasso
   useViewportKeys({ setIsSpacePressed, setIsPanning, setLassoPoints });
 
-  // Initialize crop rect to document bounds if crop tool is active
+  // The crop box starts around the whole picture, and follows a change of ratio.
+  const { activeTool } = store;
+  const { cropAspect } = store.toolOptions;
+  const { id: docId, width: docWidth, height: docHeight } = store.document;
   useEffect(() => {
-    if (store.activeTool === 'crop') {
-      const initialCrop = { x: 0, y: 0, width: store.document.width, height: store.document.height };
-      setCropRect(initialCrop);
-      useEditorStore.getState().setCropRect(initialCrop);
-    } else {
-      setCropRect(null);
-    }
-  }, [store.activeTool, store.document.width, store.document.height]);
+    useEditorStore.getState().setCropRect(activeTool === 'crop' ? fullCropBox({ width: docWidth, height: docHeight }) : null);
+  }, [activeTool, docId, docWidth, docHeight]);
+  useEffect(() => {
+    const { cropRect: box, setCropRect } = useEditorStore.getState();
+    const bounds = { width: docWidth, height: docHeight };
+    if (activeTool === 'crop' && box) setCropRect(reshapeCropBox(box, cropRatio(cropAspect, bounds), bounds));
+  }, [activeTool, docId, docWidth, docHeight, cropAspect]);
+
+  /** Puts the crop box and a moved selection back where they were before this drag. */
+  const dropCropAndSelectionDrag = () => {
+    if (cropDragRef.current) useEditorStore.getState().setCropRect(cropDragRef.current.box);
+    cropDragRef.current = null;
+    setSelectionDrag(null);
+    toolsRef.current.quickSelection.reset();
+  };
+
+  /** Fingers need a larger area to grab than a mouse pointer. */
+  const cropHandleAt = (pos: Point, touch: boolean): CropHandle | null => {
+    const box = store.cropRect;
+    if (store.activeTool !== 'crop' || !box) return null;
+    const handle = hitTestCropBox(box, pos, (touch ? 24 : 9) / store.zoom);
+    // Around the whole picture there is nowhere to move to: a drag there draws a new box.
+    return handle === 'move' && isFullCropBox(box, store.document) ? null : handle;
+  };
+
+  /** With a marquee or lasso in New mode, a drag from inside the selection moves its outline. */
+  const canMoveSelectionAt = (pos: Point): boolean =>
+    ['marquee-rect', 'marquee-ellipse', 'lasso'].includes(store.activeTool) &&
+    (store.toolOptions.selectionMode ?? 'new') === 'new' &&
+    lassoPoints.length === 0 &&
+    store.selectionMask.hasSelection() &&
+    store.selectionMask.isInside(pos.x, pos.y);
 
   // Center document on initial load
   useEffect(() => {
@@ -275,6 +315,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             tool.reset?.()
           );
         }
+        dropCropAndSelectionDrag();
         setIsPanning(false);
         setIsToolActive(false);
         setStartPoint(null);
@@ -361,7 +402,23 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     const primaryMoveLayer =
       selectedMovableLayers.find((l) => l.id === activeLayer.id) ?? selectedMovableLayers[0] ?? activeLayer;
 
-    if (activeLayer.locked && selectedMovableLayers.length === 0) {
+    if (store.activeTool === 'crop') {
+      if (store.cropRect) {
+        cropDragRef.current = { handle: cropHandleAt(docPos, e.pointerType === 'touch'), box: store.cropRect };
+      }
+      return;
+    }
+
+    if (!e.shiftKey && !e.altKey && canMoveSelectionAt(docPos)) {
+      setSelectionDrag({ x: 0, y: 0 });
+      return;
+    }
+
+    // Selecting changes no pixels, so it works on locked layers too.
+    const onlySelects = ['marquee-rect', 'marquee-ellipse', 'lasso', 'magic-wand', 'quick-selection', 'object-select'].includes(
+      store.activeTool
+    );
+    if (activeLayer.locked && selectedMovableLayers.length === 0 && !onlySelects) {
       if (store.activeTool === 'move') {
         // If background layer is locked, dragging with Move tool pans the viewport
         setIsPanning(true);
@@ -567,18 +624,20 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     // Quick Selection tool
     if (store.activeTool === 'quick-selection') {
+      // It looks at the picture as shown, so it works whichever layer is active.
+      const { width, height } = store.document;
+      const shown = createCanvas(width, height);
+      const shownCtx = shown.getContext('2d', { willReadFrequently: true });
+      if (!shownCtx) return;
+      Compositor.compositeLayers(store.layers, shownCtx, width, height);
       toolsRef.current.quickSelection.quickSelectDown(
         docPos,
-        activeLayer,
-        {
-          ...store.toolOptions,
-          selectionMode: resolveSelectionMode(e),
-        },
-        store.selectionMask,
-        store.document.width,
-        store.document.height
+        { ctx: shownCtx, x: 0, y: 0, width, height },
+        { ...store.toolOptions, selectionMode: resolveSelectionMode(e) },
+        width,
+        height
       );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      shown.width = shown.height = 0;
       return;
     }
 
@@ -1117,6 +1176,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     if (!isToolActive || !startPoint || !activeLayer) return;
 
+    if (selectionDrag) {
+      setSelectionDrag({ x: Math.round(docPos.x - startPoint.x), y: Math.round(docPos.y - startPoint.y) });
+      return;
+    }
+
     if (store.quickMaskMode && store.quickMaskCanvas && (store.activeTool === 'brush' || store.activeTool === 'eraser')) {
       const mctx = store.quickMaskCanvas.getContext('2d');
       if (mctx) {
@@ -1155,16 +1219,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       for (const s of samples) toolsRef.current.healing.onPointerMove(s.x, s.y, activeLayer);
       setLassoPoints((prev) => [...prev, ...samples]);
     } else if (store.activeTool === 'quick-selection') {
-      toolsRef.current.quickSelection.quickSelectMove(
-        docPos,
-        activeLayer,
-        {
-          ...store.toolOptions,
-          selectionMode: resolveSelectionMode(e),
-        },
-        store.selectionMask
-      );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
+      for (const s of samples) toolsRef.current.quickSelection.quickSelectMove(s);
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
@@ -1261,32 +1316,18 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     } else if (store.activeTool === 'remove-object') {
       setLassoPoints((prev) => [...prev, docPos]);
     } else if (store.activeTool === 'crop') {
-      let rawW = Math.abs(docPos.x - startPoint.x);
-      let rawH = Math.abs(docPos.y - startPoint.y);
-
-      // Enforce aspect ratio preset if chosen
-      const aspect = store.toolOptions.cropAspect;
-      if (aspect === '1:1') {
-        const side = Math.max(rawW, rawH);
-        rawW = side;
-        rawH = side;
-      } else if (aspect === '16:9') {
-        rawH = rawW * (9 / 16);
-      } else if (aspect === '4:3') {
-        rawH = rawW * (3 / 4);
-      }
-
-      const crX = docPos.x >= startPoint.x ? startPoint.x : startPoint.x - rawW;
-      const crY = docPos.y >= startPoint.y ? startPoint.y : startPoint.y - rawH;
-
-      const cr: Rect = {
-        x: crX,
-        y: crY,
-        width: Math.max(1, rawW),
-        height: Math.max(1, rawH),
-      };
-      setCropRect(cr);
-      store.setCropRect(cr);
+      const drag = cropDragRef.current;
+      if (!drag) return;
+      const ratio = cropRatio(store.toolOptions.cropAspect, store.document);
+      const dx = docPos.x - startPoint.x;
+      const dy = docPos.y - startPoint.y;
+      // A tap is not a new box.
+      if (!drag.handle && Math.hypot(dx, dy) * store.zoom < 6) return;
+      store.setCropRect(
+        drag.handle
+          ? dragCropBox(drag.box, drag.handle, dx, dy, ratio, store.document)
+          : drawCropBox(startPoint, docPos, ratio, store.document)
+      );
     } else if (store.activeTool.startsWith('shape-')) {
       setDragSelectionRect({
         x: Math.min(startPoint.x, docPos.x),
@@ -1375,6 +1416,32 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     setIsToolActive(false);
     const docPos = screenToDoc(e.clientX, e.clientY);
+
+    // Measured here: after a quick flick the last moves may not have reached the state yet.
+    const dragX = startPoint ? docPos.x - startPoint.x : 0;
+    const dragY = startPoint ? docPos.y - startPoint.y : 0;
+    const wasClick = Math.hypot(dragX, dragY) * store.zoom < 3;
+
+    if (selectionDrag) {
+      setSelectionDrag(null);
+      setStartPoint(null);
+      if (!wasClick) {
+        store.selectionMask.moveBy(dragX, dragY, store.document.width, store.document.height);
+        store.commitSelection('Move selection');
+      } else {
+        // A plain click clears the selection.
+        store.deselect();
+      }
+      return;
+    }
+
+    if (store.activeTool === 'crop') {
+      // The box is kept in the store and updated on every move, so it is already current.
+      cropDragRef.current = null;
+      setStartPoint(null);
+      return;
+    }
+
     lastStrokeRef.current = { tool: store.activeTool, layerId: activeLayer.id, point: docPos };
 
     if (store.activeTool === 'brush') {
@@ -1388,14 +1455,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.healing.onPointerUp(activeLayer);
       pushPaintHistory('Spot healing brush');
     } else if (store.activeTool === 'quick-selection') {
-      toolsRef.current.quickSelection.quickSelectUp(
-        docPos,
-        activeLayer,
-        store.toolOptions,
-        store.selectionMask
-      );
-      useEditorStore.setState({ selectionMask: store.selectionMask });
-      store.pushHistory('Quick selection');
+      if (toolsRef.current.quickSelection.quickSelectUp(store.selectionMask)) store.commitSelection('Quick selection');
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
       toolsRef.current.dodgeBurn.onPointerUp(activeLayer);
       const label =
@@ -1449,13 +1509,22 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         toolsRef.current.pen.closed
       );
       store.pushHistory('Edit vector path');
-    } else if (store.activeTool === 'marquee-rect' && dragSelectionRect) {
+    } else if (
+      ['marquee-rect', 'marquee-ellipse', 'lasso'].includes(store.activeTool) &&
+      (store.activeTool !== 'lasso' || store.toolOptions.lassoMode !== 'polygonal') &&
+      wasClick
+    ) {
+      // A click without a drag clears the selection.
+      setLassoPoints([]);
+      setDragSelectionRect(null);
+      if (resolveSelectionMode(e) === 'new') store.deselect();
+    } else if (store.activeTool === 'marquee-rect' && startPoint) {
       const draft = new SelectionMask();
       draft.setRect(
-        dragSelectionRect.x,
-        dragSelectionRect.y,
-        dragSelectionRect.width,
-        dragSelectionRect.height
+        Math.min(startPoint.x, docPos.x),
+        Math.min(startPoint.y, docPos.y),
+        Math.abs(dragX),
+        Math.abs(dragY)
       );
       store.selectionMask.combine(
         draft,
@@ -1465,13 +1534,13 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       );
       store.commitSelection('Rectangular marquee');
       setDragSelectionRect(null);
-    } else if (store.activeTool === 'marquee-ellipse' && dragSelectionRect) {
+    } else if (store.activeTool === 'marquee-ellipse' && startPoint) {
       const draft = new SelectionMask();
       draft.setEllipse(
-        dragSelectionRect.x,
-        dragSelectionRect.y,
-        dragSelectionRect.width,
-        dragSelectionRect.height
+        Math.min(startPoint.x, docPos.x),
+        Math.min(startPoint.y, docPos.y),
+        Math.abs(dragX),
+        Math.abs(dragY)
       );
       store.selectionMask.combine(
         draft,
@@ -1663,8 +1732,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     setStartPoint(null);
     setDragSelectionRect(null);
     setLassoPoints([]);
-    setCropRect(null);
-    store.setCropRect(null);
+    dropCropAndSelectionDrag();
     setTransformHandle(null);
     setTransformDragStart(null);
   };
@@ -1713,6 +1781,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
               hoveredHandle,
               spacePressed: isSpacePressed,
               tool: store.activeTool,
+              cropHandle: cursorPos && !isToolActive ? cropHandleAt(cursorPos, false) : null,
+              overSelection: selectionDrag !== null || (cursorPos !== null && !isToolActive && canMoveSelectionAt(cursorPos)),
             })}`}
           >
             {/* Rulers */}
@@ -1739,7 +1809,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
             {/* Scratch Overlay Layer */}
             <OverlayCanvas
               cursorPos={cursorPos}
-              cropRect={cropRect}
+              cropRect={store.cropRect}
+              selectionOffset={selectionDrag}
+              strokePreview={initialTools.quickSelection.preview}
               dragSelectionRect={dragSelectionRect}
               lassoPoints={lassoPoints}
               startPoint={startPoint}

@@ -1489,7 +1489,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   return (
     <div
       ref={menuBarRef}
-      className="h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
+      className="h-7 max-md:h-11 shrink-0 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
       {/* Menu Items - overflow-visible so dropdowns pop down cleanly */}
       <div
@@ -1526,18 +1526,19 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             onClick={() => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette'))}
             title="All Commands (Command Palette)"
             aria-label="Open command palette"
-            className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+            className="flex items-center justify-center p-1 max-md:size-10 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
           >
-            <Search size={13} />
+            <Search className="size-[13px] max-md:size-[18px]" />
           </button>
         </div>
 
 
+        {/* On phones Settings is in the More menu */}
         <button
           onClick={() => store.openModal('settings')}
           title="Settings (Ctrl+,)"
           aria-label="Open settings"
-          className="flex items-center justify-center p-1.5 sm:p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+          className="max-md:hidden flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
         >
           <Settings size={13} />
         </button>
@@ -1548,14 +1549,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             onClick={store.toggleSidebar}
             title="Toggle Layers & Panels"
             aria-label="Toggle Layers & Panels"
-            className={`flex items-center space-x-1 px-2 py-0.5 border rounded-xs text-ui-xs cursor-pointer transition-colors ${
+            aria-expanded={store.isSidebarOpen}
+            className={`flex items-center space-x-1.5 px-3 h-9 border rounded-md text-xs cursor-pointer transition-colors ${
               store.isSidebarOpen
                 ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-2xs'
                 : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
             }`}
           >
-            <Layers size={12} />
-            <span>Panels</span>
+            <Layers size={16} />
+            <span className="max-[359px]:hidden">Panels</span>
           </button>
         </div>
       </div>
