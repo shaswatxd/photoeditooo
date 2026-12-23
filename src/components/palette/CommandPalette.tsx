@@ -136,7 +136,7 @@ export const CommandPalette: React.FC = () => {
     { id: 'filter-auto-enhance', title: 'Auto enhance (fix light and color)', category: 'Image & Filters', action: () => void editPixels({ kind: 'preset', preset: 'auto-enhance' }, 'Auto enhance') },
     { id: 'filter-invert', title: 'Invert colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => void editPixels({ kind: 'preset', preset: 'invert' }, 'Invert colors') },
     { id: 'filter-desaturate', title: 'Black and white (desaturate)', category: 'Image & Filters', shortcut: 'Ctrl+Shift+U', action: () => void editPixels({ kind: 'preset', preset: 'grayscale' }, 'Black and white') },
-    { id: 'filter-gauss', title: 'Gaussian blur', category: 'Image & Filters', action: () => void editPixels({ kind: 'preset', preset: 'gaussian-blur' }, 'Gaussian blur') },
+    { id: 'filter-gauss', title: 'Gaussian blur…', category: 'Image & Filters', action: () => store.openFilterGallery('gaussian-blur', { gaussianRadius: 5 }) },
     { id: 'filter-sharpen', title: 'Sharpen', category: 'Image & Filters', action: () => void editPixels({ kind: 'preset', preset: 'sharpen' }, 'Sharpen') },
 
     // Layers

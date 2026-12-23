@@ -249,7 +249,7 @@ export const ColorRangeModal: React.FC = () => {
           {/* Preset Select */}
           <div className="flex items-center justify-between gap-2">
             <label className="text-pea-text/80 shrink-0">Select:</label>
-            <select
+            <select aria-label="Select"
               value={preset}
               onChange={(e) => handlePresetChange(e.target.value)}
               className="flex-1 bg-pea-darkest border border-pea-border rounded px-2 py-1 text-pea-bright outline-hidden cursor-pointer text-xs"
@@ -272,7 +272,7 @@ export const ColorRangeModal: React.FC = () => {
               <span className="text-pea-text/80">Fuzziness:</span>
               <span className="font-mono text-pea-bright">{fuzziness}</span>
             </div>
-            <input
+            <input aria-label="Fuzziness"
               type="range"
               min="0"
               max="200"

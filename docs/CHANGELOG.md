@@ -7,6 +7,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Added
 
+- **Gaussian blur has a radius,** from 0.5 to 100 px, and no longer leaves dark edges next to transparent areas. Filters already saved in projects look the same as before.
+- **Dialogs on phones are bottom sheets:** they open within reach of the thumb and close when their header is pulled down. Buttons, sliders and fields in dialogs are larger on touch screens.
+- **Dialogs animate when they close,** unless reduced motion is on.
+
 - **Actions record filters and color edits:** the Filter menu, Filter gallery, Adjustments, Levels, Curves, Color grading, and one-click edits such as Invert and Auto enhance. Playing the action repeats them on the selected layer. Brush strokes, crops, Looks and .cube files are still not recorded.
 
 ### Performance
@@ -15,6 +19,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- **Dialogs on phones:** controls were cut off or overlapping in Edit text, Add texture, Select and mask, and Resize for social media.
+- **Filter gallery preview** showed blurs much stronger than the applied result.
+- **Screen readers:** sliders and fields that had no name in dialogs now have one.
+- **Checkboxes** in several dialogs touched their labels.
 - **Typing in dialogs stopped after one character:** in Image size, Watermark and other dialogs, focus jumped to the Close button after each change, so typing 640 as a width left 6.
 - **Open from URL:** Escape closes the dialog after a link fails to load, and the cursor returns to the address field.
 - **Actions:** recording now says which edits it can record, instead of ending with nothing saved and no reason.

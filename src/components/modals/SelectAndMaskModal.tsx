@@ -330,7 +330,7 @@ export const SelectAndMaskModal: React.FC = () => {
             </div>
 
             {/* View Mode & Zoom Toolbar */}
-            <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none">
+            <div className="absolute bottom-2 left-2 right-2 flex flex-wrap items-center justify-between gap-1 pointer-events-none">
               <div className="flex items-center space-x-1 bg-pea-darker/90 border border-pea-border px-2 py-1 rounded text-ui-xs pointer-events-auto shadow-md">
                 <Eye size={12} className="text-pea-accent mr-0.5" />
                 <span className="text-pea-text/60 mr-1 text-ui-xs">View:</span>

@@ -213,7 +213,7 @@ export const SmartUpscaleModal: React.FC = () => {
             <span className="text-pea-bright">Detail crispness (CAS)</span>
             <span className="font-mono text-pea-accent">{sharpness}%</span>
           </div>
-          <input
+          <input aria-label="Detail crispness (CAS)"
             type="range"
             min={0}
             max={100}

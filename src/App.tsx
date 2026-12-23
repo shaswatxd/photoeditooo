@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { useEditorStore } from './store/useEditorStore';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
+import { useDialogMotion } from './hooks/useDialogMotion';
 import { registerPwaFileLaunchConsumer, usePwaInstall } from './hooks/usePwaInstall';
 import { TOOL_INFO } from './config/toolInfo';
 import { ToastContainer, notify } from './components/common/ToastContainer';
@@ -211,6 +212,7 @@ export const App: React.FC = () => {
   const openUrlRef = useRef<((url: string) => Promise<void>) | null>(null);
   const processFileRef = useRef<((file: File) => Promise<void>) | null>(null);
   const { isOnline } = usePwaInstall();
+  useDialogMotion();
   useActiveDialogFocusTrap();
 
   useEffect(() => {

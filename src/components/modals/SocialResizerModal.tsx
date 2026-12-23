@@ -222,9 +222,9 @@ export const SocialResizerModal: React.FC = () => {
         </div>
 
         {/* Modal Body */}
-        <div className="grid grid-cols-1 md:grid-cols-12 flex-1 min-h-0 overflow-hidden">
+        <div className="flex flex-col md:grid md:grid-cols-12 flex-1 min-h-0 overflow-y-auto md:overflow-hidden">
           {/* Left / Presets Column */}
-          <div className="md:col-span-7 p-4 border-r border-pea-border/60 flex flex-col space-y-3 overflow-y-auto custom-scrollbar">
+          <div className="md:col-span-7 p-4 md:border-r border-pea-border/60 flex flex-col space-y-3 shrink-0 md:shrink md:overflow-y-auto custom-scrollbar">
             {/* Category tabs */}
             <div className="flex flex-wrap gap-1 pb-1 border-b border-pea-border/50">
               {categories.map((cat) => (
@@ -243,7 +243,7 @@ export const SocialResizerModal: React.FC = () => {
             </div>
 
             {/* Presets list */}
-            <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
+            <div className="space-y-1.5 md:flex-1 min-h-0 max-h-56 md:max-h-none overflow-y-auto custom-scrollbar pr-1">
               {filteredPresets.map((preset) => {
                 const isSelected = selectedPreset.id === preset.id;
                 return (

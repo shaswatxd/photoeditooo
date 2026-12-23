@@ -53,6 +53,8 @@ export const FILTER_IDS: readonly FilterId[] = [
 ];
 
 export interface FilterParams {
+  /** Gaussian blur size. Missing in projects from before it could be set: those keep the old light blur. */
+  gaussianRadius?: number;
   blurRadius?: number;
   motionAngle?: number;
   motionDistance?: number;
@@ -159,7 +161,8 @@ export function applyFilterToPixels(
 
   switch (filter) {
     case 'gaussian-blur':
-      Convolution.applyGaussianBlur(imgData);
+      if (params.gaussianRadius === undefined) Convolution.applyGaussianBlur(imgData);
+      else Convolution.applyGaussianBlurRadius(imgData, params.gaussianRadius);
       break;
     case 'box-blur':
       Convolution.applyBoxBlur(imgData, params.blurRadius ?? 4);

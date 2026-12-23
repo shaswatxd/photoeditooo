@@ -375,7 +375,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Drop shadow"
                 type="checkbox"
                 checked={dsEnabled}
                 onChange={(e) => {
@@ -396,7 +396,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Inner shadow"
                 type="checkbox"
                 checked={isEnabled}
                 onChange={(e) => {
@@ -417,7 +417,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Outer glow"
                 type="checkbox"
                 checked={ogEnabled}
                 onChange={(e) => {
@@ -438,7 +438,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Inner glow"
                 type="checkbox"
                 checked={igEnabled}
                 onChange={(e) => {
@@ -459,7 +459,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Satin"
                 type="checkbox"
                 checked={saEnabled}
                 onChange={(e) => {
@@ -480,7 +480,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Bevel and emboss"
                 type="checkbox"
                 checked={beEnabled}
                 onChange={(e) => {
@@ -501,7 +501,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Stroke"
                 type="checkbox"
                 checked={strokeEnabled}
                 onChange={(e) => {
@@ -522,7 +522,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Color overlay"
                 type="checkbox"
                 checked={coEnabled}
                 onChange={(e) => {
@@ -543,7 +543,7 @@ export const LayerStylesModal: React.FC = () => {
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
-              <input
+              <input aria-label="Gradient overlay"
                 type="checkbox"
                 checked={goEnabled}
                 onChange={(e) => {
@@ -578,13 +578,13 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow color</label>
                     <div className="flex items-center space-x-2">
-                      <input
+                      <input aria-label="Shadow color"
                         type="color"
                         value={dsColor}
                         onChange={(e) => setDsColor(e.target.value)}
                         className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                       />
-                      <input
+                      <input aria-label="Shadow color"
                         type="text"
                         value={dsColor}
                         onChange={(e) => setDsColor(e.target.value)}
@@ -598,7 +598,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Opacity</span>
                       <span>{Math.round(dsOpacity * 100)}%</span>
                     </div>
-                    <input
+                    <input aria-label="Opacity"
                       type="range"
                       min="0"
                       max="1"
@@ -617,7 +617,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Offset X</span>
                       <span>{dsOffsetX} px</span>
                     </div>
-                    <input
+                    <input aria-label="Offset X"
                       type="range"
                       min="-50"
                       max="50"
@@ -632,7 +632,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Offset Y</span>
                       <span>{dsOffsetY} px</span>
                     </div>
-                    <input
+                    <input aria-label="Offset Y"
                       type="range"
                       min="-50"
                       max="50"
@@ -649,7 +649,7 @@ export const LayerStylesModal: React.FC = () => {
                     <span>Size / blur</span>
                     <span>{dsBlur} px</span>
                   </div>
-                  <input
+                  <input aria-label="Size / blur"
                     type="range"
                     min="0"
                     max="60"
@@ -679,13 +679,13 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow color</label>
                     <div className="flex items-center space-x-2">
-                      <input
+                      <input aria-label="Shadow color"
                         type="color"
                         value={isColor}
                         onChange={(e) => setIsColor(e.target.value)}
                         className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                       />
-                      <input
+                      <input aria-label="Shadow color"
                         type="text"
                         value={isColor}
                         onChange={(e) => setIsColor(e.target.value)}
@@ -699,7 +699,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Opacity</span>
                       <span>{Math.round(isOpacity * 100)}%</span>
                     </div>
-                    <input
+                    <input aria-label="Opacity"
                       type="range"
                       min="0"
                       max="1"
@@ -718,7 +718,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Distance X</span>
                       <span>{isOffsetX} px</span>
                     </div>
-                    <input
+                    <input aria-label="Distance X"
                       type="range"
                       min="-40"
                       max="40"
@@ -732,7 +732,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Distance Y</span>
                       <span>{isOffsetY} px</span>
                     </div>
-                    <input
+                    <input aria-label="Distance Y"
                       type="range"
                       min="-40"
                       max="40"
@@ -746,7 +746,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Blur</span>
                       <span>{isBlur} px</span>
                     </div>
-                    <input
+                    <input aria-label="Blur"
                       type="range"
                       min="1"
                       max="40"
@@ -777,13 +777,13 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Glow color</label>
                     <div className="flex items-center space-x-2">
-                      <input
+                      <input aria-label="Glow color"
                         type="color"
                         value={ogColor}
                         onChange={(e) => setOgColor(e.target.value)}
                         className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                       />
-                      <input
+                      <input aria-label="Glow color"
                         type="text"
                         value={ogColor}
                         onChange={(e) => setOgColor(e.target.value)}
@@ -797,7 +797,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Blur (size)</span>
                       <span>{ogBlur} px</span>
                     </div>
-                    <input
+                    <input aria-label="Blur (size)"
                       type="range"
                       min="1"
                       max="50"
@@ -814,7 +814,7 @@ export const LayerStylesModal: React.FC = () => {
                     <span>Opacity</span>
                     <span>{Math.round(ogOpacity * 100)}%</span>
                   </div>
-                  <input
+                  <input aria-label="Opacity"
                     type="range"
                     min="0"
                     max="1"
@@ -844,13 +844,13 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Glow color</label>
                     <div className="flex items-center space-x-2">
-                      <input
+                      <input aria-label="Glow color"
                         type="color"
                         value={igColor}
                         onChange={(e) => setIgColor(e.target.value)}
                         className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                       />
-                      <input
+                      <input aria-label="Glow color"
                         type="text"
                         value={igColor}
                         onChange={(e) => setIgColor(e.target.value)}
@@ -864,7 +864,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Blur (size)</span>
                       <span>{igBlur} px</span>
                     </div>
-                    <input
+                    <input aria-label="Blur (size)"
                       type="range"
                       min="1"
                       max="50"
@@ -880,7 +880,7 @@ export const LayerStylesModal: React.FC = () => {
                     <span>Opacity</span>
                     <span>{Math.round(igOpacity * 100)}%</span>
                   </div>
-                  <input
+                  <input aria-label="Opacity"
                     type="range"
                     min="0"
                     max="1"
@@ -910,13 +910,13 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Color</label>
                     <div className="flex items-center space-x-2">
-                      <input
+                      <input aria-label="Color"
                         type="color"
                         value={saColor}
                         onChange={(e) => setSaColor(e.target.value)}
                         className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                       />
-                      <input
+                      <input aria-label="Color"
                         type="text"
                         value={saColor}
                         onChange={(e) => setSaColor(e.target.value)}
@@ -930,7 +930,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Opacity</span>
                       <span>{Math.round(saOpacity * 100)}%</span>
                     </div>
-                    <input
+                    <input aria-label="Opacity"
                       type="range"
                       min="0"
                       max="1"
@@ -948,7 +948,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Distance</span>
                       <span>{saDistance} px</span>
                     </div>
-                    <input
+                    <input aria-label="Distance"
                       type="range"
                       min="0"
                       max="60"
@@ -962,7 +962,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Size</span>
                       <span>{saBlur} px</span>
                     </div>
-                    <input
+                    <input aria-label="Size"
                       type="range"
                       min="0"
                       max="60"
@@ -976,7 +976,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Angle</span>
                       <span>{saAngle}°</span>
                     </div>
-                    <input
+                    <input aria-label="Angle"
                       type="range"
                       min="0"
                       max="360"
@@ -1008,7 +1008,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Size</span>
                       <span>{beSize} px</span>
                     </div>
-                    <input
+                    <input aria-label="Size"
                       type="range"
                       min="1"
                       max="40"
@@ -1022,7 +1022,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Depth</span>
                       <span>{beDepth}%</span>
                     </div>
-                    <input
+                    <input aria-label="Depth"
                       type="range"
                       min="10"
                       max="250"
@@ -1036,7 +1036,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Angle</span>
                       <span>{beAngle}°</span>
                     </div>
-                    <input
+                    <input aria-label="Angle"
                       type="range"
                       min="0"
                       max="360"
@@ -1051,7 +1051,7 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Highlight</label>
                     <div className="flex items-center space-x-2 mb-1.5">
-                      <input
+                      <input aria-label="Highlight"
                         type="color"
                         value={beHighlightColor}
                         onChange={(e) => setBeHighlightColor(e.target.value)}
@@ -1059,7 +1059,7 @@ export const LayerStylesModal: React.FC = () => {
                       />
                       <span className="text-ui-xs text-pea-text/75">{Math.round(beHighlightOpacity * 100)}%</span>
                     </div>
-                    <input
+                    <input aria-label="Highlight"
                       type="range"
                       min="0"
                       max="1"
@@ -1072,7 +1072,7 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Shadow</label>
                     <div className="flex items-center space-x-2 mb-1.5">
-                      <input
+                      <input aria-label="Shadow"
                         type="color"
                         value={beShadowColor}
                         onChange={(e) => setBeShadowColor(e.target.value)}
@@ -1080,7 +1080,7 @@ export const LayerStylesModal: React.FC = () => {
                       />
                       <span className="text-ui-xs text-pea-text/75">{Math.round(beShadowOpacity * 100)}%</span>
                     </div>
-                    <input
+                    <input aria-label="Shadow"
                       type="range"
                       min="0"
                       max="1"
@@ -1111,13 +1111,13 @@ export const LayerStylesModal: React.FC = () => {
                 <div>
                   <label className="text-ui-xs text-pea-text/75 block mb-1">Overlay color</label>
                   <div className="flex items-center space-x-2">
-                    <input
+                    <input aria-label="Overlay color"
                       type="color"
                       value={coColor}
                       onChange={(e) => setCoColor(e.target.value)}
                       className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                     />
-                    <input
+                    <input aria-label="Overlay color"
                       type="text"
                       value={coColor}
                       onChange={(e) => setCoColor(e.target.value)}
@@ -1132,7 +1132,7 @@ export const LayerStylesModal: React.FC = () => {
                     <span>Opacity</span>
                     <span>{Math.round(coOpacity * 100)}%</span>
                   </div>
-                  <input
+                  <input aria-label="Opacity"
                     type="range"
                     min="0"
                     max="1"
@@ -1183,7 +1183,7 @@ export const LayerStylesModal: React.FC = () => {
                   <div className="flex items-center space-x-3">
                     <div className="flex items-center space-x-1">
                       <span className="text-ui-xs text-pea-text/60">Color 1:</span>
-                      <input
+                      <input aria-label="Gradient start color"
                         type="color"
                         value={goColors[0] || '#3b82f6'}
                         onChange={(e) => setGoColors([e.target.value, goColors[1] || '#9333ea'])}
@@ -1192,7 +1192,7 @@ export const LayerStylesModal: React.FC = () => {
                     </div>
                     <div className="flex items-center space-x-1">
                       <span className="text-ui-xs text-pea-text/60">Color 2:</span>
-                      <input
+                      <input aria-label="Gradient end color"
                         type="color"
                         value={goColors[1] || '#9333ea'}
                         onChange={(e) => setGoColors([goColors[0] || '#3b82f6', e.target.value])}
@@ -1209,7 +1209,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Angle</span>
                       <span>{goAngle}°</span>
                     </div>
-                    <input
+                    <input aria-label="Angle"
                       type="range"
                       min="0"
                       max="360"
@@ -1224,7 +1224,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Opacity</span>
                       <span>{Math.round(goOpacity * 100)}%</span>
                     </div>
-                    <input
+                    <input aria-label="Opacity"
                       type="range"
                       min="0"
                       max="1"
@@ -1256,13 +1256,13 @@ export const LayerStylesModal: React.FC = () => {
                   <div>
                     <label className="text-ui-xs text-pea-text/75 block mb-1">Stroke color</label>
                     <div className="flex items-center space-x-2">
-                      <input
+                      <input aria-label="Stroke color"
                         type="color"
                         value={strokeColor}
                         onChange={(e) => setStrokeColor(e.target.value)}
                         className="w-7 h-7 rounded border border-pea-border cursor-pointer bg-transparent"
                       />
-                      <input
+                      <input aria-label="Stroke color"
                         type="text"
                         value={strokeColor}
                         onChange={(e) => setStrokeColor(e.target.value)}
@@ -1276,7 +1276,7 @@ export const LayerStylesModal: React.FC = () => {
                       <span>Size</span>
                       <span>{strokeSize} px</span>
                     </div>
-                    <input
+                    <input aria-label="Size"
                       type="range"
                       min="1"
                       max="30"
@@ -1293,7 +1293,7 @@ export const LayerStylesModal: React.FC = () => {
                     <span>Opacity</span>
                     <span>{Math.round(strokeOpacity * 100)}%</span>
                   </div>
-                  <input
+                  <input aria-label="Opacity"
                     type="range"
                     min="0"
                     max="1"

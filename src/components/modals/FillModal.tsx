@@ -146,7 +146,7 @@ export const FillModal: React.FC = () => {
         <div className="p-4 space-y-4">
           <div className="space-y-1">
             <label className="block text-ui-xs font-medium text-pea-bright">Contents</label>
-            <select
+            <select aria-label="Contents"
               value={contents}
               onChange={(e) => setContents(e.target.value as 'fg' | 'bg' | 'white' | 'black' | 'gray' | 'custom')}
               className="w-full bg-pea-darkest border border-pea-border px-2.5 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent cursor-pointer"
@@ -162,7 +162,7 @@ export const FillModal: React.FC = () => {
 
           {contents === 'custom' && (
             <div className="flex items-center gap-2">
-              <input
+              <input aria-label="Custom color"
                 type="color"
                 value={customColor}
                 onChange={(e) => setCustomColor(e.target.value)}
@@ -178,7 +178,7 @@ export const FillModal: React.FC = () => {
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-ui-xs text-pea-text mb-1">Mode</label>
-                <select
+                <select aria-label="Mode"
                   value={blendMode}
                   onChange={(e) => setBlendMode(e.target.value as BlendMode)}
                   className="w-full bg-pea-darkest border border-pea-border px-2 py-1 text-pea-bright text-xs focus:outline-hidden focus:border-pea-accent cursor-pointer"
@@ -193,7 +193,7 @@ export const FillModal: React.FC = () => {
 
               <div>
                 <label className="block text-ui-xs text-pea-text mb-1">Opacity (%)</label>
-                <input
+                <input aria-label="Opacity (%)"
                   type="number"
                   min={0}
                   max={100}

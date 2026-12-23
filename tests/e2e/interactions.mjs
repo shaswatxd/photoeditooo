@@ -11,15 +11,17 @@ import { findBrowserExecutable, startDistServer } from './harness.mjs';
 
 const TIMEOUT = 10000;
 
-async function openEditor(browser, url) {
+async function openEditor(browser, url, phone = false) {
   const page = await browser.newPage();
   page.setDefaultTimeout(TIMEOUT);
-  await page.setViewport({ width: 1366, height: 768 });
+  await page.setViewport(
+    phone ? { width: 390, height: 844, isMobile: true, hasTouch: true } : { width: 1366, height: 768 }
+  );
   page.errors = [];
   page.on('pageerror', (err) => page.errors.push(err.message));
   await page.goto(url, { waitUntil: 'load' });
   await clickText(page, 'button', /sample/i);
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Actions'));
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /^(Actions|Panels)$/.test(b.textContent.trim())));
   return page;
 }
 
@@ -70,7 +72,56 @@ async function settledCanvas(page) {
   throw new Error('The canvas never settled');
 }
 
+/** Drags the header of the open dialog down by `distance` px with one finger. */
+async function pullSheet(page, distance) {
+  const header = await page.$('[role="dialog"] > :first-child');
+  const box = await header.boundingBox();
+  const x = box.x + box.width / 2;
+  await page.touchscreen.touchStart(x, box.y + 20);
+  for (let i = 1; i <= 8; i++) {
+    await page.touchscreen.touchMove(x, box.y + 20 + (distance * i) / 8);
+    await new Promise((r) => setTimeout(r, 30));
+  }
+  await page.touchscreen.touchEnd();
+  await new Promise((r) => setTimeout(r, 500));
+}
+
 const TESTS = {
+  async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
+    await runCommand(page, 'image size');
+    await page.waitForSelector('#image-size-width');
+    await new Promise((r) => setTimeout(r, 500));
+    const place = () =>
+      page.evaluate(() => {
+        const r = document.querySelector('[role="dialog"]').getBoundingClientRect();
+        return { left: r.left, right: r.right, bottom: Math.round(r.bottom) };
+      });
+    const resting = { left: 0, right: 390, bottom: 844 };
+    assert.deepEqual(await place(), resting);
+
+    await pullSheet(page, 40);
+    assert.deepEqual(await place(), resting, 'a short pull should spring back');
+
+    await pullSheet(page, 200);
+    const left = await page.evaluate(() => document.querySelectorAll('[role="dialog"], [data-dialog-exit]').length);
+    assert.equal(left, 0, 'the sheet, or its closing picture, is still on the page');
+  },
+
+  async 'Gaussian blur from the gallery softens the photo and undoes cleanly'(page) {
+    await clickText(page, 'span', /^Photo$/);
+    const original = await settledCanvas(page);
+    await runCommand(page, 'gaussian blur');
+    await page.waitForSelector('[role="dialog"] input[aria-valuetext="5 px"]');
+    await page.focus('[role="dialog"] input[aria-valuetext="5 px"]');
+    await page.keyboard.press('End');
+    await page.waitForSelector('[role="dialog"] input[aria-valuetext="100 px"]');
+    await clickText(page, 'button', /^Apply filter$/);
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    assert.notEqual(await settledCanvas(page), original, 'the blur did not change the photo');
+    await press(page, 'Control', 'z');
+    assert.equal(await settledCanvas(page), original);
+  },
+
   async 'typing a whole number in Image size keeps the cursor in the field'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');
@@ -130,7 +181,7 @@ try {
     Object.entries(TESTS).map(async ([name, test]) => {
       const context = await browser.createBrowserContext();
       try {
-        const page = await openEditor(context, url);
+        const page = await openEditor(context, url, name.startsWith('phone:'));
         await test(page);
         assert.deepEqual(page.errors, [], 'errors on the page');
         console.log(`[PASS] ${name}`);

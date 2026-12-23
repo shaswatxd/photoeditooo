@@ -80,6 +80,7 @@ export const FilterGalleryModal: React.FC = () => {
     () => useEditorStore.getState().filterGalleryPreset?.filter ?? 'gaussian-blur'
   );
   const [params, setParams] = useState<FilterParams>(() => ({
+    gaussianRadius: 5,
     blurRadius: 4,
     motionAngle: 0,
     motionDistance: 12,
@@ -174,6 +175,12 @@ export const FilterGalleryModal: React.FC = () => {
         const scaledParams: FilterParams = {
           ...params,
           mosaicSize: Math.max(2, Math.round((params.mosaicSize ?? 10) * scale)),
+          // Sizes are in photo pixels, so they shrink with the preview too.
+          gaussianRadius: (params.gaussianRadius ?? 5) * scale,
+          blurRadius: Math.max(1, (params.blurRadius ?? 4) * scale),
+          motionDistance: Math.max(1, (params.motionDistance ?? 12) * scale),
+          aberrationShiftX: (params.aberrationShiftX ?? 4) * scale,
+          aberrationShiftY: (params.aberrationShiftY ?? 0) * scale,
         };
         applyFilterToPixels(
           imgData.data,
@@ -420,6 +427,28 @@ export const FilterGalleryModal: React.FC = () => {
                 <div className="text-ui-xs font-bold text-pea-bright/80">
                   Parameters
                 </div>
+
+                {selectedFilter === 'gaussian-blur' && (
+                  <label className="flex flex-col space-y-1 text-xs">
+                    <div className="flex justify-between">
+                      <span>Radius:</span>
+                      <span className="font-mono text-pea-bright">{params.gaussianRadius} px</span>
+                    </div>
+                    {/* Squared, so small radii get most of the slider. */}
+                    <input
+                      type="range"
+                      min={7}
+                      max={100}
+                      value={Math.sqrt((params.gaussianRadius ?? 5) * 100)}
+                      aria-valuetext={`${params.gaussianRadius} px`}
+                      onChange={(e) => {
+                        const r = Number(e.target.value) ** 2 / 100;
+                        setParams((p) => ({ ...p, gaussianRadius: r < 10 ? Math.round(r * 10) / 10 : Math.round(r) }));
+                      }}
+                      className="accent-pea-accent cursor-pointer"
+                    />
+                  </label>
+                )}
 
                 {selectedFilter === 'box-blur' && (
                   <label className="flex flex-col space-y-1 text-xs">
@@ -954,13 +983,12 @@ export const FilterGalleryModal: React.FC = () => {
                   </label>
                 )}
 
-                {(selectedFilter === 'gaussian-blur' ||
-                  selectedFilter === 'sharpen' ||
+                {(selectedFilter === 'sharpen' ||
                   selectedFilter === 'high-pass' ||
                   selectedFilter === 'edge-detect' ||
                   selectedFilter === 'emboss') && (
                   <p className="text-ui-xs text-pea-text/50 italic">
-                    Preset convolution matrix.
+                    This filter has no settings.
                   </p>
                 )}
 
