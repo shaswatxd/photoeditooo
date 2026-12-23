@@ -8,6 +8,7 @@ import { cropCanvas, opaqueBounds, renderLayerAlone } from '../../core/io/export
 import { downloadBytes } from '../../core/io/download';
 import { notify } from '../common/ToastContainer';
 import { useLongPress } from '../../hooks/useLongPress';
+import { PercentField } from '../toolbar/PercentInput';
 import {
   Eye,
   EyeOff,
@@ -29,6 +30,9 @@ import {
   CircleDot,
   Link2,
 } from 'lucide-react';
+
+const LAYER_PERCENT_CLASS =
+  'w-12 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none';
 
 const COLOR_LABEL_BORDER: Record<LayerColorLabel, string> = {
   none: '',
@@ -571,21 +575,15 @@ export const LayersPanel: React.FC = () => {
 
           <div className="flex items-center space-x-1 shrink-0 justify-end">
             <span className="text-ui-xs text-pea-text" title="How see-through the whole layer is, styles included">Opacity</span>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              aria-label="Layer opacity in percent"
+            <PercentField
+              key={activeLayer?.id}
+              ariaLabel="Layer opacity in percent"
+              min={0}
               disabled={!activeLayer}
-              value={activeLayer ? Math.round(activeLayer.opacity * 100) : 100}
-              onChange={(e) => activeLayer && setLayerOpacity(activeLayer.id, Number(e.target.value) / 100)}
-              onBlur={() => activeLayer && commitLayerOpacity(activeLayer.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  (e.target as HTMLInputElement).blur();
-                }
-              }}
-              className="w-12 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              value={activeLayer?.opacity ?? 1}
+              onChange={(v) => activeLayer && setLayerOpacity(activeLayer.id, v)}
+              onCommit={() => activeLayer && commitLayerOpacity(activeLayer.id)}
+              className={LAYER_PERCENT_CLASS}
             />
             <span className="text-ui-xs">%</span>
           </div>
@@ -642,21 +640,15 @@ export const LayersPanel: React.FC = () => {
 
           <div className="flex items-center space-x-1 w-28 justify-end">
             <span className="text-ui-xs text-pea-text" title="How see-through the layer's pixels are. Shadow and outline-solid styles stay as they are">Fill</span>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              aria-label="Layer fill in percent"
+            <PercentField
+              key={activeLayer?.id}
+              ariaLabel="Layer fill in percent"
+              min={0}
               disabled={!activeLayer}
-              value={activeLayer ? Math.round((activeLayer.fillOpacity ?? 1.0) * 100) : 100}
-              onChange={(e) => activeLayer && setLayerFillOpacity(activeLayer.id, Number(e.target.value) / 100)}
-              onBlur={() => activeLayer && commitLayerFillOpacity(activeLayer.id)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  (e.target as HTMLInputElement).blur();
-                }
-              }}
-              className="w-12 min-w-0 bg-pea-darkest border border-pea-border text-pea-bright px-1 py-0.5 text-right font-mono text-xs tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              value={activeLayer?.fillOpacity ?? 1}
+              onChange={(v) => activeLayer && setLayerFillOpacity(activeLayer.id, v)}
+              onCommit={() => activeLayer && commitLayerFillOpacity(activeLayer.id)}
+              className={LAYER_PERCENT_CLASS}
             />
             <span className="text-ui-xs">%</span>
           </div>

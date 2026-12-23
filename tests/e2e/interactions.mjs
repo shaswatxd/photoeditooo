@@ -300,6 +300,36 @@ const TESTS = {
     assert.equal(await page.$('[role="dialog"]'), null);
   },
 
+  async 'phone: layer opacity and fill can be cleared and typed again'(page) {
+    await settledCanvas(page);
+    await page.tap('button[aria-label="Toggle Layers & Panels"]');
+    await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
+    await new Promise((r) => setTimeout(r, 700));
+    const layer = (key) =>
+      page.evaluate((k) => {
+        const { layers, activeLayerId, historyEntries } = window.__editorStore.getState();
+        return { value: layers.find((l) => l.id === activeLayerId)[k], steps: historyEntries.length };
+      }, key);
+    for (const [name, key] of [['opacity', 'opacity'], ['fill', 'fillOpacity']]) {
+      const field = `[role="dialog"] input[aria-label="Layer ${name} in percent"]`;
+      const shown = () => page.$eval(field, (e) => e.value);
+      const before = await layer(key);
+      await page.tap(field);
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await layer(key), before, `${name}: leaving the field unchanged added a history step`);
+
+      await page.tap(field);
+      await page.keyboard.press('Backspace');
+      assert.equal(await shown(), '', `${name}: the field did not stay empty`);
+      assert.equal((await layer(key)).value, before.value, `${name}: clearing the field changed the layer`);
+      await page.keyboard.type('40');
+      assert.equal(await shown(), '40');
+      await page.keyboard.press('Enter');
+      assert.deepEqual(await layer(key), { value: 0.4, steps: before.steps + 1 });
+      assert.equal(await shown(), '40');
+    }
+  },
+
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');

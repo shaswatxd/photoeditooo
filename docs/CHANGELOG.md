@@ -28,6 +28,7 @@ project-format changes, minor for feature sets, patch for fixes.
 ### Fixed
 
 - **Quick selection** only picked matching colors under the brush. It now grows out to the edges of the object, looks at the whole picture instead of the active layer, shows the brush, and has a Tolerance setting. A cancelled stroke no longer changes the selection.
+- **Layer opacity and fill:** clearing the field to type a new number hid the layer and left a number like 040. The field now stays empty until a number is typed, and leaving it unchanged no longer adds a History step.
 - **Selection tools** refused to work on locked layers, although selecting changes nothing.
 - **Keyboard shortcuts** stopped working after choosing Layers, Channels or Paths in the Window menu.
 - **Phones:** the delete layer button was cut off at the edge of the screen, and the buttons in the top bar were too small for a finger.
