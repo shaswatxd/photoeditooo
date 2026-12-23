@@ -28,6 +28,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Fixed
 
+- **Number fields in Safari:** clicking or tapping into a field did not select its number, so typing 45 into 100 gave 10450. Typing now replaces the number, as in other browsers.
 - **Quick selection** only picked matching colors under the brush. It now grows out to the edges of the object, looks at the whole picture instead of the active layer, shows the brush, and has a Tolerance setting. A cancelled stroke no longer changes the selection.
 - **Number fields** across the editor turned 45 into 045, or into 645 or 6445 in the text size of the Info panel and in Batch, when cleared first. A minus sign could not be typed, so an angle of -15° became 15°. Fields can now be cleared, take negative numbers, and apply their limits when left.
 - **Layer opacity and fill:** clearing the field to type a new number hid the layer and left a number like 040. The field now stays empty until a number is typed, and leaving it unchanged no longer adds a History step.

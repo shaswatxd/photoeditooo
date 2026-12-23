@@ -4,12 +4,15 @@
  * then replaying an action on real pixels.
  *
  * Usage: npm run build && npm run test:browser
+ * Set BROWSER to firefox or webkit (Safari's engine) to run them there. Once before that:
+ * npx playwright-core install firefox webkit
  */
 import assert from 'node:assert/strict';
-import puppeteer from 'puppeteer-core';
-import { findBrowserExecutable, startDistServer } from './harness.mjs';
+import { startDistServer } from './harness.mjs';
+import { launchBrowser } from './engines.mjs';
 
-const TIMEOUT = 10000;
+/** Only a failing check waits this long. WebKit without a graphics chip can be slow to open a photo. */
+const TIMEOUT = 30000;
 
 async function openEditor(browser, url, phone = false) {
   const page = await browser.newPage();
@@ -60,7 +63,9 @@ async function runCommand(page, title) {
 async function settledCanvas(page) {
   let last = null;
   for (let i = 0; i < 60; i++) {
-    const now = await page.evaluate(() => {
+    const now = await page.evaluate(async () => {
+      // A slow browser may still have to draw the last change.
+      for (let k = 0; k < 3; k++) await new Promise((r) => requestAnimationFrame(r));
       const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
       const small = document.createElement('canvas');
       small.width = small.height = 16;
@@ -75,6 +80,16 @@ async function settledCanvas(page) {
   throw new Error('The canvas never settled');
 }
 
+/** Waits until dialogs have finished sliding in, back or out. */
+async function settledDialogs(page) {
+  await new Promise((r) => setTimeout(r, 500));
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[data-dialog-exit]') &&
+      [...document.querySelectorAll('[role="dialog"]')].every((d) => d.getAnimations().every((a) => a.playState !== 'running'))
+  );
+}
+
 /** Drags the header of the open dialog down by `distance` px with one finger. */
 async function pullSheet(page, distance) {
   const header = await page.$('[role="dialog"] > :first-child');
@@ -86,7 +101,7 @@ async function pullSheet(page, distance) {
     await new Promise((r) => setTimeout(r, 30));
   }
   await page.touchscreen.touchEnd();
-  await new Promise((r) => setTimeout(r, 500));
+  await settledDialogs(page);
 }
 
 /** Screen point at a fraction of the photo as it is shown, and the color there. */
@@ -103,7 +118,9 @@ async function photoPoint(page, fx, fy) {
 
 async function colorAt(page, at) {
   await new Promise((r) => setTimeout(r, 200));
-  return page.evaluate(({ x, y }) => {
+  return page.evaluate(async ({ x, y }) => {
+    // A slow browser may still have to draw the last change.
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
     const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
     const r = canvas.getBoundingClientRect();
     const px = Math.round(((x - r.left) * canvas.width) / r.width);
@@ -111,6 +128,9 @@ async function colorAt(page, at) {
     return [...canvas.getContext('2d').getImageData(px, py, 1, 1).data].slice(0, 3);
   }, at);
 }
+
+/** Lets the page finish what a click or tap set off, such as selecting the number in a field. */
+const afterPress = (page) => page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
 
 /** Sets a labelled field in the tool options bar. */
 async function setOption(page, label, value) {
@@ -145,6 +165,11 @@ async function whiteTopLayer(page) {
   await page.waitForFunction(() => document.activeElement?.tagName !== 'INPUT');
   await page.keyboard.press('d');
   await press(page, 'Control', 'Backspace');
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
+    const middle = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+    return middle.every((v) => v === 255);
+  });
 }
 
 const TESTS = {
@@ -359,17 +384,39 @@ const TESTS = {
     });
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelector('[role="menubar"]'));
-    await new Promise((r) => setTimeout(r, 5000));
+    for (let i = 0; i < 100 && !blocked; i++) await new Promise((r) => setTimeout(r, 100));
+    // Longer than the 3 s after which the file is asked for again.
+    await new Promise((r) => setTimeout(r, 4000));
     assert.deepEqual({ visits, blocked, errors }, { visits: 1, blocked: 1, errors: [] });
     await clickText(page, 'button', /sample/i);
     await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
+  },
+
+  async 'clicking into a number field and typing replaces the number'(page) {
+    await settledCanvas(page);
+    const field = '.tool-options-bar input[aria-label="Size in pixels"]';
+    await page.keyboard.press('b');
+    await setOption(page, 'Size in pixels', 100);
+    const shown = () => page.$eval(field, (e) => e.value);
+    // At the left, away from the arrows some browsers show in the field.
+    const box = await (await page.$(field)).boundingBox();
+    const click = () => page.mouse.click(box.x + 8, box.y + box.height / 2);
+    await click();
+    await afterPress(page);
+    await page.keyboard.type('45');
+    assert.equal(await shown(), '45');
+    // Clicking again, while in the field, only moves the cursor.
+    await click();
+    await afterPress(page);
+    await page.keyboard.type('7');
+    assert.equal((await shown()).length, 3);
   },
 
   async 'phone: the panels open below the photo and fit the screen'(page) {
     await settledCanvas(page);
     await page.tap('button[aria-label="Toggle Layers & Panels"]');
     await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
-    await new Promise((r) => setTimeout(r, 700));
+    await settledDialogs(page);
     const seen = await page.evaluate(() => {
       const { pan, zoom, document: doc } = window.__editorStore.getState();
       const view = document.querySelector('canvas.touch-none:not(.pointer-events-none)').parentElement.getBoundingClientRect();
@@ -387,7 +434,7 @@ const TESTS = {
     await settledCanvas(page);
     await page.tap('button[aria-label="Toggle Layers & Panels"]');
     await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
-    await new Promise((r) => setTimeout(r, 700));
+    await settledDialogs(page);
     const layer = (key) =>
       page.evaluate((k) => {
         const { layers, activeLayerId, historyEntries } = window.__editorStore.getState();
@@ -398,10 +445,12 @@ const TESTS = {
       const shown = () => page.$eval(field, (e) => e.value);
       const before = await layer(key);
       await page.tap(field);
+      await afterPress(page);
       await page.keyboard.press('Enter');
       assert.deepEqual(await layer(key), before, `${name}: leaving the field unchanged added a history step`);
 
       await page.tap(field);
+      await afterPress(page);
       await page.keyboard.press('Backspace');
       assert.equal(await shown(), '', `${name}: the field did not stay empty`);
       assert.equal((await layer(key)).value, before.value, `${name}: clearing the field changed the layer`);
@@ -416,17 +465,22 @@ const TESTS = {
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');
-    await new Promise((r) => setTimeout(r, 500));
-    const place = () =>
-      page.evaluate(() => {
-        const r = document.querySelector('[role="dialog"]').getBoundingClientRect();
-        return { left: r.left, right: r.right, bottom: Math.round(r.bottom) };
-      });
-    const resting = { left: 0, right: 390, bottom: 844 };
-    assert.deepEqual(await place(), resting);
+    await settledDialogs(page);
+    /** Waits for the sheet to lie along the bottom of the screen; says where it is if it never does. */
+    const rests = async (when) => {
+      const place = () =>
+        page.evaluate(() => {
+          const r = document.querySelector('[role="dialog"]')?.getBoundingClientRect();
+          return r && { left: r.left, right: r.right, bottom: Math.round(r.bottom) };
+        });
+      const resting = { left: 0, right: 390, bottom: 844 };
+      for (let i = 0; i < 50 && (await place())?.bottom !== resting.bottom; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(await place(), resting, when);
+    };
+    await rests('the sheet should open at the bottom');
 
     await pullSheet(page, 40);
-    assert.deepEqual(await place(), resting, 'a short pull should spring back');
+    await rests('a short pull should spring back');
 
     await pullSheet(page, 200);
     const left = await page.evaluate(() => document.querySelectorAll('[role="dialog"], [data-dialog-exit]').length);
@@ -495,11 +549,7 @@ const TESTS = {
 };
 
 const { server, url } = await startDistServer();
-const browser = await puppeteer.launch({
-  executablePath: findBrowserExecutable(),
-  headless: true,
-  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'],
-});
+const browser = await launchBrowser(process.env.BROWSER || 'chrome');
 let results;
 
 async function runTest(name, test) {

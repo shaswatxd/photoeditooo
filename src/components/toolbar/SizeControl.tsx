@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MAX_BRUSH_SIZE, sizeToSlider, sliderToSize, stepBrushSize } from '../../utils/brushSize';
+import { selectOnFocus } from '../../utils/selectOnFocus';
 
 interface SizeControlProps {
   value: number;
@@ -39,7 +40,7 @@ export const SizeControl: React.FC<SizeControlProps> = ({ value, min = 1, onChan
         max={MAX_BRUSH_SIZE}
         aria-label="Size in pixels"
         value={draft ?? String(value)}
-        onFocus={(e) => e.currentTarget.select()}
+        {...selectOnFocus}
         onChange={(e) => {
           const size = Number(e.target.value);
           setDraft(e.target.value);

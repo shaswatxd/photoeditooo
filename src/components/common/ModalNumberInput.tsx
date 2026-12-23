@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { selectOnFocus } from '../../utils/selectOnFocus';
 
 export interface ModalNumberInputProps {
   value: number;
@@ -63,6 +64,7 @@ export const ModalNumberInput: React.FC<ModalNumberInputProps> = ({
 
   return (
     <input
+      {...selectOnFocus}
       type="number"
       min={min}
       max={max}
@@ -73,7 +75,7 @@ export const ModalNumberInput: React.FC<ModalNumberInputProps> = ({
       onFocus={(e) => {
         setFocused(true);
         setDraft(formatVal(value));
-        e.currentTarget.select();
+        selectOnFocus.onFocus(e);
       }}
       onChange={(e) => {
         const text = e.target.value;

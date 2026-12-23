@@ -26,6 +26,7 @@ Scripts in `tests/e2e/` verify live browser and HTTP behavior against a built `d
 
 | Script | Purpose | How to run |
 | :--- | :--- | :--- |
+| `tests/e2e/interactions.mjs` | Editor flows in Chrome, and in Firefox and WebKit (the engine of Safari) with `BROWSER=firefox` or `BROWSER=webkit`. CI runs all three | `npm run build && npm run test:browser`; once for the other two: `npx playwright-core install firefox webkit` |
 | `tests/e2e/proxy-smoke.mjs` | Exercises `/api/proxy` SSRF, HTML, and image-sniffing contracts locally | `npm run build && node tests/e2e/proxy-smoke.mjs` |
 | `tests/e2e/critical-paths-audit.mjs` | Audits live editor flows via Chrome DevTools Protocol | Start `node scripts/serve-dist-with-api.mjs`, launch Chromium with `--remote-debugging-port=9223`, run `node tests/e2e/critical-paths-audit.mjs` |
 | `tests/e2e/console-check.mjs` | Checks initial load for console errors or uncaught exceptions | Requires CDP on port 9223; `PAGE_URL=http://localhost:4176/ node tests/e2e/console-check.mjs` |
