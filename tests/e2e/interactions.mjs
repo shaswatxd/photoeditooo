@@ -63,7 +63,9 @@ async function runCommand(page, title) {
 async function settledCanvas(page) {
   let last = null;
   for (let i = 0; i < 60; i++) {
-    const now = await page.evaluate(() => {
+    const now = await page.evaluate(async () => {
+      // A slow browser may still have to draw the last change.
+      for (let k = 0; k < 3; k++) await new Promise((r) => requestAnimationFrame(r));
       const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
       const small = document.createElement('canvas');
       small.width = small.height = 16;
