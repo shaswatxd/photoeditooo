@@ -50,11 +50,18 @@ export type ViewportTools = ReturnType<typeof createViewportTools>;
  * contact values or synthetic 0.5, which would thin and fade normal finger
  * strokes. With no pen pressure the brush paints at full size and opacity.
  */
-export function stylusPressure(event: React.PointerEvent): number | undefined {
+export function stylusPressure(event: Pick<PointerEvent, 'pointerType' | 'pressure'>): number | undefined {
   if (event.pointerType !== 'pen') return undefined;
-  const pressure = (event as React.PointerEvent & { pressure?: number }).pressure;
+  const pressure = event.pressure;
   if (typeof pressure !== 'number' || !Number.isFinite(pressure) || pressure <= 0) {
     return undefined;
   }
   return Math.min(1, pressure);
+}
+
+/** Every pointer position bundled into this event, oldest first (fast strokes give several per frame). */
+export function strokeSamples(event: React.PointerEvent): PointerEvent[] {
+  const native = event.nativeEvent;
+  const bundled = native.getCoalescedEvents?.() ?? [];
+  return bundled.length > 0 ? bundled : [native];
 }

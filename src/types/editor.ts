@@ -353,6 +353,8 @@ export interface ToolOptions {
   /** Remove object: px the area grows past what was drawn, to take soft edges and shadows too. */
   removeObjectExpand?: number;
   eraserSize: number;
+  eraserOpacity?: number; // 0..1
+  eraserHardness?: number; // 0..1
   tolerance: number; // For paint bucket
   wandTolerance: number; // For magic wand
   wandContiguous: boolean; // For magic wand

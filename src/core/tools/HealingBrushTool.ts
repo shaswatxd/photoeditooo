@@ -2,6 +2,7 @@ import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
 import { Point } from '../../types/editor';
 import { inpaint } from '../filters/inpaint';
+import { strokeArea } from './strokeArea';
 
 export interface HealingBrushOptions {
   size: number;
@@ -53,7 +54,7 @@ export class HealingBrushTool extends BaseTool {
   public applyHealingStroke(points: Point[], radius: number, layer: Layer): void {
     if (points.length === 0) return;
 
-    // Stroke in layer coordinates, thinned so the distance test stays cheap.
+    // Stroke in layer coordinates, thinned so it has few pieces to walk.
     const stroke: Point[] = [];
     const minStep = Math.max(2, radius * 0.4);
     for (const p of points) {
@@ -61,6 +62,9 @@ export class HealingBrushTool extends BaseTool {
       const last = stroke[stroke.length - 1];
       if (!last || Math.hypot(q.x - last.x, q.y - last.y) >= minStep) stroke.push(q);
     }
+    // Thinning can drop the last sample; the stroke still ends where the pointer did.
+    const end = points[points.length - 1];
+    stroke.push({ x: end.x - layer.x, y: end.y - layer.y });
 
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     for (const q of stroke) {
@@ -79,22 +83,16 @@ export class HealingBrushTool extends BaseTool {
     if (w <= 0 || h <= 0) return;
 
     const img = layer.ctx.getImageData(x0, y0, w, h);
-    const hole = new Uint8Array(w * h);
-    const r2 = radius * radius;
+    const hole = strokeArea(stroke.map((q) => ({ x: q.x - x0, y: q.y - y0 })), radius, w, h);
+    // With a selection, only the part of the stroke inside it is healed.
+    const selection = this.selectionMask?.hasSelection() ? this.selectionMask : null;
     let any = false;
-    for (let y = 0; y < h; y++)
-      for (let x = 0; x < w; x++) {
-        const lx = x + x0, ly = y + y0;
-        if (lx < minX - radius || lx > maxX + radius || ly < minY - radius || ly > maxY + radius) continue;
-        for (const q of stroke) {
-          const dx = lx - q.x, dy = ly - q.y;
-          if (dx * dx + dy * dy <= r2) {
-            hole[y * w + x] = 1;
-            any = true;
-            break;
-          }
-        }
-      }
+    for (let p = 0; p < hole.length; p++) {
+      if (!hole[p]) continue;
+      const docX = (p % w) + x0 + layer.x, docY = Math.floor(p / w) + y0 + layer.y;
+      if (selection && !selection.isInside(docX, docY)) hole[p] = 0;
+      else any = true;
+    }
     if (!any || !inpaint(img.data, w, h, hole)) return;
 
     layer.invalidateRegionEdit();

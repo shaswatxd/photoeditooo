@@ -1,3 +1,4 @@
+import { sizeKeyFor, stepBrushSize, toolSize } from '../utils/brushSize';
 import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
 import { editPixelsNow } from '../store/pixelEdits';
@@ -335,19 +336,11 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
         return;
       }
 
-      // Brush Size '[' and ']'
-      if (e.key === '[') {
+      // Size of the active brush: '[' and ']'
+      if (e.key === '[' || e.key === ']') {
         e.preventDefault();
-        const cur = store.toolOptions.brushSize || 20;
-        const next = Math.max(1, cur <= 10 ? cur - 1 : cur <= 30 ? cur - 2 : cur - 5);
-        store.setToolOptions({ brushSize: next, eraserSize: next, healingSize: next });
-        return;
-      }
-      if (e.key === ']') {
-        e.preventDefault();
-        const cur = store.toolOptions.brushSize || 20;
-        const next = Math.min(500, cur < 10 ? cur + 1 : cur < 30 ? cur + 2 : cur + 5);
-        store.setToolOptions({ brushSize: next, eraserSize: next, healingSize: next });
+        const size = toolSize(store.activeTool, store.toolOptions);
+        store.setToolOptions({ [sizeKeyFor(store.activeTool)]: stepBrushSize(size, e.key === ']') });
         return;
       }
 

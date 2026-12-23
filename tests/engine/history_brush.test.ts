@@ -18,7 +18,7 @@ function fakeLayer(width: number, height: number, fill: number[], x = 0, y = 0):
         for (let xx = 0; xx < img.width; xx++) data.set(img.data.subarray((yy * img.width + xx) * 4, (yy * img.width + xx) * 4 + 4), ((dy + yy) * width + dx + xx) * 4);
     },
   };
-  return { width, height, x, y, visible: true, canvas: {}, ctx, invalidateRegionEdit: () => {}, data } as unknown as Layer;
+  return { width, height, x, y, visible: true, canvas: {}, ctx, invalidateRegionEdit: () => {}, markPixelsDirty: () => {}, data } as unknown as Layer;
 }
 
 const px = (l: Layer, x: number, y: number) => Array.from((l as unknown as { data: Uint8ClampedArray }).data.subarray((y * l.width + x) * 4, (y * l.width + x) * 4 + 4));

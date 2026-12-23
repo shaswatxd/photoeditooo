@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { getBrushTip } from '../../utils/brushTip';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useHistoryBrushStore } from '../../store/useHistoryBrushStore';
+import { useCloneSourceStore } from '../../store/useCloneSourceStore';
 import { DocumentTabs } from './DocumentTabs';
 import { Rulers } from './Rulers';
 import { CanvasRenderer } from './CanvasRenderer';
@@ -23,7 +24,7 @@ import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTap
 import { followPreviewSheet, registerViewport, stopViewAnimation, targetViewZoom, wheelZoomFactor, zoomViewAt } from './viewAnimation';
 import { openViewportContextMenu } from './viewportContextMenu';
 import { hitTestTransformHandle, viewportCursorClass, type TransformHandle } from './viewportHitTest';
-import { createViewportTools, stylusPressure } from './viewportTools';
+import { createViewportTools, strokeSamples, stylusPressure } from './viewportTools';
 import { useViewportKeys } from './useViewportKeys';
 
 interface DocumentViewportProps {
@@ -83,6 +84,8 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
   const preStrokeSnapshotRef = useRef<HTMLCanvasElement | null>(null);
   const preStrokeTargetRef = useRef<'layer' | 'mask'>('layer');
+  /** Where the last stroke ended; Shift+click draws a straight line from there. */
+  const lastStrokeRef = useRef<{ tool: string; layerId: string; point: Point } | null>(null);
 
   /**
    * Rolls the active layer back to its pre-stroke pixels. Used when a stroke is
@@ -268,7 +271,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         if (preStrokeSnapshotRef.current) {
           discardInProgressStroke();
           const t = toolsRef.current;
-          [t.brush, t.eraser, t.shape, t.clone, t.healing, t.dodgeBurn, t.blurSharpen].forEach((tool) =>
+          [t.brush, t.eraser, t.shape, t.clone, t.historyBrush, t.healing, t.dodgeBurn, t.blurSharpen].forEach((tool) =>
             tool.reset?.()
           );
         }
@@ -423,7 +426,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     ) {
       // Snapshot whichever buffer the tool will paint into, so a cancelled
       // stroke rolls back the mask as well as the pixels.
-      const paintsMask = activeLayer.editingTarget === 'mask' && !!activeLayer.maskCtx;
+      // Only the brush and eraser paint on masks; the others always change the pixels.
+      const paintsMask =
+        ['brush', 'eraser'].includes(store.activeTool) && activeLayer.editingTarget === 'mask' && !!activeLayer.maskCtx;
       const source = paintsMask ? activeLayer.maskCanvas! : activeLayer.canvas;
       const backup = createCanvas(activeLayer.width, activeLayer.height);
       const bCtx = backup.getContext('2d');
@@ -432,7 +437,17 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       }
       preStrokeSnapshotRef.current = backup;
       preStrokeTargetRef.current = paintsMask ? 'mask' : 'layer';
+      const t = toolsRef.current;
+      const buffered = { brush: t.brush, eraser: t.eraser, 'clone-stamp': t.clone, 'history-brush': t.historyBrush }[
+        store.activeTool as string
+      ];
+      buffered?.setStrokeBase(backup);
     }
+
+    // Shift+click continues from the end of the last stroke with a straight line.
+    const last = lastStrokeRef.current;
+    const lineFrom =
+      e.shiftKey && last && last.tool === store.activeTool && last.layerId === activeLayer.id ? last.point : null;
 
     // Magic Wand tool
     if (store.activeTool === 'remove-object') {
@@ -532,7 +547,11 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     // Spot Healing Brush
     if (store.activeTool === 'healing') {
       toolsRef.current.healing.options = { size: store.toolOptions.healingSize ?? 25 };
-      toolsRef.current.healing.onPointerDown(docPos.x, docPos.y, activeLayer);
+      const healFrom = lineFrom ?? docPos;
+      toolsRef.current.healing.setSelectionMask(store.selectionMask);
+      toolsRef.current.healing.onPointerDown(healFrom.x, healFrom.y, activeLayer);
+      if (lineFrom) toolsRef.current.healing.onPointerMove(docPos.x, docPos.y, activeLayer);
+      setLassoPoints([healFrom, docPos]);
       return;
     }
 
@@ -688,30 +707,31 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         docHeight: store.document.height,
       };
       toolsRef.current.brush.setSelectionMask(store.selectionMask);
-      toolsRef.current.brush.onPointerDown(
-        docPos.x,
-        docPos.y,
-        activeLayer,
-        stylusPressure(e)
-      );
+      const start = lineFrom ?? docPos;
+      toolsRef.current.brush.onPointerDown(start.x, start.y, activeLayer, stylusPressure(e));
+      if (lineFrom) toolsRef.current.brush.onPointerMove(docPos.x, docPos.y, activeLayer, stylusPressure(e));
       useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
 
     // Eraser tool - immediate erase dot render on click
     if (store.activeTool === 'eraser') {
+      if (activeLayer.lockTransparent && preStrokeTargetRef.current === 'layer') {
+        discardInProgressStroke();
+        setIsToolActive(false);
+        showToast('Transparency is locked on this layer. Unlock it in the Layers panel to erase.');
+        return;
+      }
       toolsRef.current.eraser.options = {
+        ...toolsRef.current.eraser.options,
         size: store.toolOptions.eraserSize,
-        opacity: 1.0,
-        hardness: 1.0,
+        opacity: store.toolOptions.eraserOpacity ?? 1,
+        hardness: store.toolOptions.eraserHardness ?? 1,
       };
       toolsRef.current.eraser.setSelectionMask(store.selectionMask);
-      toolsRef.current.eraser.onPointerDown(
-        docPos.x,
-        docPos.y,
-        activeLayer,
-        stylusPressure(e)
-      );
+      const start = lineFrom ?? docPos;
+      toolsRef.current.eraser.onPointerDown(start.x, start.y, activeLayer, stylusPressure(e));
+      if (lineFrom) toolsRef.current.eraser.onPointerMove(docPos.x, docPos.y, activeLayer, stylusPressure(e));
       useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
@@ -744,17 +764,19 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
     if (store.activeTool === 'clone-stamp') {
       // Neither branch paints, so neither may leave a stroke open: pointer-up
       // would otherwise record an empty "Clone Stamp" history step.
-      if (e.altKey) {
+      const cloneSource = useCloneSourceStore.getState();
+      if (e.altKey || cloneSource.picking) {
         toolsRef.current.clone.setSource(docPos.x, docPos.y);
+        cloneSource.setSource({ ...docPos, docId: store.document.id });
         discardInProgressStroke();
         setIsToolActive(false);
-        showToast(`Clone stamp source set to (${Math.round(docPos.x)}, ${Math.round(docPos.y)})`);
+        showToast('Source set. Now paint where the copy should go.');
         return;
       }
-      if (!toolsRef.current.clone.hasSource()) {
+      if (!toolsRef.current.clone.hasSource() || cloneSource.source?.docId !== store.document.id) {
         discardInProgressStroke();
         setIsToolActive(false);
-        showToast('Hold Alt and click to set a clone stamp source point first.');
+        showToast('Choose what to copy first: press Set source (or hold Alt), then click the photo.');
         return;
       }
       const prevSample = toolsRef.current.clone.sampleCanvas;
@@ -781,7 +803,10 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
         sample: cloneSampleMode,
       };
       toolsRef.current.clone.setSelectionMask(store.selectionMask);
-      toolsRef.current.clone.onPointerDown(docPos.x, docPos.y, activeLayer);
+      const start = lineFrom ?? docPos;
+      toolsRef.current.clone.onPointerDown(start.x, start.y, activeLayer);
+      if (lineFrom) toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
+      cloneSource.setOffset(toolsRef.current.clone.getOffset());
       useEditorStore.setState({ layers: [...store.layers] });
       return;
     }
@@ -1114,14 +1139,21 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       return;
     }
 
+    // Fast strokes: the browser bundles several pointer samples into one event.
+    const samples = strokeSamples(e).map((s) => ({ ...screenToDoc(s.clientX, s.clientY), pressure: stylusPressure(s) }));
     if (store.activeTool === 'brush') {
-      toolsRef.current.brush.onPointerMove(docPos.x, docPos.y, activeLayer, stylusPressure(e));
+      // Smoothing trails the pointer by a share per sample, so it keeps to one sample per event.
+      const smooth = (toolsRef.current.brush.options.smoothing ?? 0) > 0;
+      for (const s of smooth ? samples.slice(-1) : samples) {
+        toolsRef.current.brush.onPointerMove(s.x, s.y, activeLayer, s.pressure);
+      }
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'eraser') {
-      toolsRef.current.eraser.onPointerMove(docPos.x, docPos.y, activeLayer, stylusPressure(e));
+      for (const s of samples) toolsRef.current.eraser.onPointerMove(s.x, s.y, activeLayer, s.pressure);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'healing') {
-      toolsRef.current.healing.onPointerMove(docPos.x, docPos.y, activeLayer);
+      for (const s of samples) toolsRef.current.healing.onPointerMove(s.x, s.y, activeLayer);
+      setLassoPoints((prev) => [...prev, ...samples]);
     } else if (store.activeTool === 'quick-selection') {
       toolsRef.current.quickSelection.quickSelectMove(
         docPos,
@@ -1143,7 +1175,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.historyBrush.onPointerMove(docPos.x, docPos.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'clone-stamp') {
-      toolsRef.current.clone.onPointerMove(docPos.x, docPos.y, activeLayer);
+      for (const s of samples) toolsRef.current.clone.onPointerMove(s.x, s.y, activeLayer);
       useEditorStore.setState({ layers: [...store.layers] });
     } else if (store.activeTool === 'patch') {
       toolsRef.current.patch.onPointerMove(docPos.x, docPos.y, activeLayer);
@@ -1343,6 +1375,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
     setIsToolActive(false);
     const docPos = screenToDoc(e.clientX, e.clientY);
+    lastStrokeRef.current = { tool: store.activeTool, layerId: activeLayer.id, point: docPos };
 
     if (store.activeTool === 'brush') {
       toolsRef.current.brush.onPointerUp(activeLayer);
@@ -1351,6 +1384,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       toolsRef.current.eraser.onPointerUp(activeLayer);
       pushPaintHistory('Eraser tool');
     } else if (store.activeTool === 'healing') {
+      setLassoPoints([]);
       toolsRef.current.healing.onPointerUp(activeLayer);
       pushPaintHistory('Spot healing brush');
     } else if (store.activeTool === 'quick-selection') {
@@ -1386,6 +1420,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       pushPaintHistory('History brush');
     } else if (store.activeTool === 'clone-stamp') {
       toolsRef.current.clone.onPointerUp(activeLayer);
+      useCloneSourceStore.getState().setOffset(toolsRef.current.clone.getOffset());
       pushPaintHistory('Clone stamp');
     } else if (store.activeTool === 'patch') {
       const committed = toolsRef.current.patch.commitPatch(activeLayer, store.selectionMask, store.document.width, store.document.height);

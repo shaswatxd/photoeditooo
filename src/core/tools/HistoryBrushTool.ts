@@ -21,6 +21,8 @@ export class HistoryBrushTool extends BaseTool {
   private sourceY = 0;
   private lastX: number | null = null;
   private lastY: number | null = null;
+  /** Strongest dab so far at each layer pixel, so overlapping dabs do not add up past the opacity. */
+  private coverage: Uint8Array | null = null;
 
   /** The layer as it was at the source step; null clears it. */
   public setSource(layer: Layer | null): void {
@@ -40,6 +42,7 @@ export class HistoryBrushTool extends BaseTool {
   public onPointerDown(x: number, y: number, layer: Layer): void {
     this.lastX = x;
     this.lastY = y;
+    this.coverage = this.strokeBase ? new Uint8Array(layer.width * layer.height) : null;
     this.applyAt(x, y, layer);
   }
 
@@ -57,11 +60,15 @@ export class HistoryBrushTool extends BaseTool {
   }
 
   public onPointerUp(_layer: Layer): void {
+    this.coverage = null;
+    this.strokeBase = null;
     this.lastX = null;
     this.lastY = null;
   }
 
   public override reset(): void {
+    this.coverage = null;
+    this.strokeBase = null;
     this.lastX = null;
     this.lastY = null;
   }
@@ -84,7 +91,10 @@ export class HistoryBrushTool extends BaseTool {
 
     const img = layer.ctx.getImageData(minX, minY, w, h);
     layer.invalidateRegionEdit();
+    layer.markPixelsDirty(minX, minY, w, h);
     const d = img.data;
+    const coverage = this.coverage;
+    const base = coverage ? this.strokeBase?.getContext('2d')?.getImageData(minX, minY, w, h).data ?? null : null;
     const mask = this.selectionMask && this.selectionMask.hasSelection() ? this.selectionMask : null;
     // Source pixel for a layer pixel: through document coordinates.
     const offX = layer.x - this.sourceX;
@@ -99,11 +109,18 @@ export class HistoryBrushTool extends BaseTool {
         const dist = Math.hypot(dx, dy);
         if (dist > r) continue;
         if (mask && !mask.isInside(x + layer.x, y + layer.y)) continue;
-        const k = opacity * (dist <= hard ? 1 : 1 - (dist - hard) / (r - hard));
+        let k = opacity * (dist <= hard ? 1 : 1 - (dist - hard) / (r - hard));
         if (k <= 0) continue;
         const sx = x + offX;
         const sy = y + offY;
         const o = (py * w + px) * 4;
+        if (coverage && base) {
+          const c = y * layer.width + x;
+          const level = Math.max(coverage[c], Math.round(k * 255));
+          coverage[c] = level;
+          k = level / 255;
+          for (let i = 0; i < 4; i++) d[o + i] = base[o + i];
+        }
         if (sx < 0 || sy < 0 || sx >= src.width || sy >= src.height) {
           // The layer had nothing here at that step.
           d[o + 3] = d[o + 3] * (1 - k);
