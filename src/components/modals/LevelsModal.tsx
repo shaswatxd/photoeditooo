@@ -15,6 +15,7 @@ import {
 import { previewDocked } from '../ui';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { ModalNumberInput } from '../common/ModalNumberInput';
 import { X, Check, RotateCcw } from 'lucide-react';
@@ -259,9 +260,13 @@ export const LevelsModal: React.FC = () => {
     if (!activeLayer) return;
     if (!preview) applyCurrentLevels();
     pushHistory('Apply levels');
+    recordPixelEdit(
+      { kind: 'data', adjustment: { type: 'levels', params: { inBlack, inGamma, inWhite, outBlack, outWhite } } },
+      'Levels'
+    );
     origDataRef.current = null;
     openModal(null);
-  }, [activeLayer, preview, applyCurrentLevels, pushHistory, openModal]);
+  }, [activeLayer, preview, applyCurrentLevels, pushHistory, openModal, inBlack, inGamma, inWhite, outBlack, outWhite]);
 
   const handleReset = () => {
     setInBlack(0);

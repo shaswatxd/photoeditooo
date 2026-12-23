@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useEditorStore } from '../store/useEditorStore';
-import { Adjustments } from '../core/filters/Adjustments';
+import { editPixelsNow } from '../store/pixelEdits';
 import { notify } from '../components/common/ToastContainer';
 import { fitView, zoomViewBy, zoomViewTo } from '../components/viewport/viewAnimation';
 import { isDialogOpen, isTypingTarget } from '../utils/keyboardTargets';
@@ -8,18 +8,6 @@ import { isDialogOpen, isTypingTarget } from '../utils/keyboardTargets';
 export interface FileCommands {
   save: () => void;
   open: () => void;
-}
-
-/** In-place pixel edit of the active layer, as one history step. */
-function filterActiveLayer(label: string, apply: (data: ImageData) => void): void {
-  const store = useEditorStore.getState();
-  const layer = store.layers.find((l) => l.id === store.activeLayerId);
-  if (!layer || layer.locked) return;
-  const data = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-  apply(data);
-  layer.ctx.putImageData(data, 0, 0);
-  useEditorStore.setState({ layers: [...store.layers] });
-  useEditorStore.getState().pushHistory(`Filter: ${label}`);
 }
 
 export function useKeyboardShortcuts(fileCommands: FileCommands) {
@@ -95,7 +83,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       if (isCtrl && key === 'u') {
         e.preventDefault();
         if (!store.hasDocument) return;
-        if (e.shiftKey) filterActiveLayer('Grayscale', (d) => Adjustments.applyGrayscale(d));
+        if (e.shiftKey) editPixelsNow({ kind: 'preset', preset: 'grayscale' }, 'Black and white');
         else store.openModal('adjustments');
         return;
       }
@@ -103,7 +91,7 @@ export function useKeyboardShortcuts(fileCommands: FileCommands) {
       // Invert Colors (Ctrl+I)
       if (isCtrl && !e.shiftKey && !e.altKey && key === 'i') {
         e.preventDefault();
-        filterActiveLayer('Invert', (d) => Adjustments.applyInvert(d));
+        editPixelsNow({ kind: 'preset', preset: 'invert' }, 'Invert colors');
         return;
       }
 

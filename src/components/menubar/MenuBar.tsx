@@ -4,9 +4,6 @@ import { openSampleProject } from '../welcome/openSample';
 import { useEditorStore } from '../../store/useEditorStore';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
-import { autoEnhance } from '../../core/filters/autoEnhance';
-import { limitToSelection } from '../../core/filters/limitToSelection';
-import { Convolution } from '../../core/filters/Convolution';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { rotateLayerPixelsCW } from '../../core/layerGeometry';
 import { flipDocument, rotateDocument } from '../../core/documentTransforms';
@@ -14,6 +11,7 @@ import { ImageExporter } from '../../core/io/ImageExporter';
 import { SOCIAL_PRESETS } from '../../core/io/exportPresets';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
+import { editPixels } from '../../store/pixelEdits';
 import { hasRawSource } from '../../core/io/rawSources';
 import { canRunDepth } from '../../core/ai/DepthEstimator';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
@@ -73,33 +71,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   }, [activeMenu]);
 
   const activeLayer = store.layers.find((l) => l.id === store.activeLayerId);
-
-  const applyActiveLayerFilter = (name: string, filterFn: (imgData: ImageData) => void) => {
-    if (!activeLayer || activeLayer.locked) return;
-    void runWithProgress(
-      {
-        label: `Applying ${name}`,
-        detail: 'Reading layer pixels…',
-        percent: 18,
-        completeDetail: `${name} applied`,
-      },
-      async ({ report, reportAndYield }) => {
-        const imgData = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-        await reportAndYield(52, `Processing ${name}…`);
-        const { selectionMask, document: doc } = useEditorStore.getState();
-        const before = selectionMask.hasSelection() ? imgData.data.slice() : null;
-        filterFn(imgData);
-        if (before) {
-          const mask = selectionMask.getMaskData(doc.width, doc.height);
-          limitToSelection(before, imgData.data, activeLayer, mask, doc.width, doc.height);
-        }
-        report(88, 'Updating canvas…');
-        activeLayer.ctx.putImageData(imgData, 0, 0);
-        useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-        useEditorStore.getState().pushHistory(`Filter: ${name}`);
-      }
-    );
-  };
 
   /** Red-eye fix for the active layer, limited to the selection when there is one. */
   const applyRedEyeRemoval = () => {
@@ -539,7 +510,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Auto enhance',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Auto enhance', (d) => void autoEnhance(d)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'auto-enhance' }, 'Auto enhance'),
     },
     {
       label: 'Develop RAW…',
@@ -629,7 +600,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Invert colors',
       shortcut: 'Ctrl+I',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Invert', (d) => Adjustments.applyInvert(d)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'invert' }, 'Invert colors'),
     },
     {
       label: 'Remove red eye',
@@ -640,22 +611,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       label: 'Black and white',
       shortcut: 'Ctrl+Shift+U',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Grayscale', (d) => Adjustments.applyGrayscale(d)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'grayscale' }, 'Black and white'),
     },
     {
       label: 'Sepia',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Sepia', (d) => Adjustments.applySepia(d)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'sepia' }, 'Sepia'),
     },
     {
       label: 'Auto contrast',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Auto Contrast', (d) => Adjustments.applyAutoContrast(d)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'auto-contrast' }, 'Auto contrast'),
     },
     {
       label: 'Threshold (pure black and white)',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Threshold', (d) => Adjustments.applyThreshold(d, 128)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'threshold' }, 'Threshold'),
     },
     {
       label: 'Posterize (4 levels)…',
@@ -1129,7 +1100,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'Gaussian blur',
-          onClick: () => applyActiveLayerFilter('Gaussian Blur', (d) => Convolution.applyGaussianBlur(d)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'gaussian-blur' }, 'Gaussian blur'),
         },
         {
           label: 'Box blur (3 px)…',
@@ -1163,7 +1134,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: 'Sharpen',
-          onClick: () => applyActiveLayerFilter('Sharpen', (d) => Convolution.applySharpen(d)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'sharpen' }, 'Sharpen'),
         },
         {
           label: 'Unsharp mask (2 px, 100%)…',
@@ -1171,7 +1142,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'High pass',
-          onClick: () => applyActiveLayerFilter('High Pass', (d) => Convolution.applyHighPass(d)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'high-pass' }, 'High pass'),
         },
       ],
     },
@@ -1189,11 +1160,11 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'Ripple',
-          onClick: () => applyActiveLayerFilter('Ripple', (d) => Convolution.applyRipple(d, 8, 30)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'ripple' }, 'Ripple'),
         },
         {
           label: 'Twirl',
-          onClick: () => applyActiveLayerFilter('Twirl', (d) => Convolution.applyTwirl(d, 60)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'twirl' }, 'Twirl'),
         },
       ],
     },
@@ -1207,7 +1178,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'Color halftone',
-          onClick: () => applyActiveLayerFilter('Halftone', (d) => Convolution.applyHalftone(d, 6)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'halftone' }, 'Color halftone'),
         },
       ],
     },
@@ -1217,7 +1188,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
       submenu: [
         {
           label: 'Clouds',
-          onClick: () => applyActiveLayerFilter('Clouds', (d) => Convolution.applyClouds(d)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'clouds' }, 'Clouds'),
         },
       ],
     },
@@ -1231,15 +1202,15 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         },
         {
           label: 'Find edges',
-          onClick: () => applyActiveLayerFilter('Edge Detect', (d) => Convolution.applyEdgeDetect(d)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'edge-detect' }, 'Find edges'),
         },
         {
           label: 'Emboss',
-          onClick: () => applyActiveLayerFilter('Emboss', (d) => Convolution.applyEmboss(d)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'emboss' }, 'Emboss'),
         },
         {
           label: 'Solarize',
-          onClick: () => applyActiveLayerFilter('Solarize', (d) => Adjustments.applySolarize(d, 128)),
+          onClick: () => void editPixels({ kind: 'preset', preset: 'solarize' }, 'Solarize'),
         },
       ],
     },
@@ -1273,7 +1244,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
     {
       label: 'Vignette',
       disabled: isLayerLocked,
-      onClick: () => applyActiveLayerFilter('Vignette', (d) => Convolution.applyVignette(d, 0.5)),
+      onClick: () => void editPixels({ kind: 'preset', preset: 'vignette' }, 'Vignette'),
     },
   ];
 

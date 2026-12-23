@@ -2,6 +2,7 @@ import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import { previewDocked } from '../ui';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { recordPixelEdit } from '../../store/pixelEdits';
 import {
   Adjustments,
   ToneBalance,
@@ -200,6 +201,21 @@ export const ColorGradingModal: React.FC = () => {
       lut: `3D LUT: ${lutName}`,
     };
     pushHistory(`Color grading: ${tabLabels[activeTab] || 'Grade'}`);
+    // Not recorded for .cube files: the table is too large to save in an action.
+    if (activeTab !== 'lut') {
+      const params = {
+        'color-balance': {
+          shadows: cbShadows,
+          midtones: cbMidtones,
+          highlights: cbHighlights,
+          preserveLuminosity: cbPreserveLum,
+        },
+        'channel-mixer': { ...cmMatrix },
+        'selective-color': { adjustments: scData, relative: scRelative },
+        'gradient-map': { stops: GRADIENT_PRESETS[gmPreset] },
+      }[activeTab];
+      recordPixelEdit({ kind: 'data', adjustment: { type: activeTab, params } }, tabLabels[activeTab]);
+    }
     origDataRef.current = null;
     openModal(null);
   };

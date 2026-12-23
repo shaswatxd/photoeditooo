@@ -707,7 +707,9 @@ export class Adjustments {
    * can be executed in a single vectorized pass per pixel, speeding up compositing by 5-10x.
    */
   public static getPointAdjustmentLUT(adjustment: AdjustmentData): { r: Uint8Array; g: Uint8Array; b: Uint8Array } | null {
-    const pointTypes = ['brightness-contrast', 'invert', 'black-white', 'threshold', 'posterize', 'levels', 'curves', 'sepia'];
+    // Only edits that treat each channel alone. Black and white, sepia and threshold mix
+    // the channels, so a per-channel table would leave the photo's colors in place.
+    const pointTypes = ['brightness-contrast', 'invert', 'posterize', 'levels', 'curves'];
     if (!pointTypes.includes(adjustment.type)) {
       return null;
     }
@@ -750,15 +752,6 @@ export class Adjustments {
         break;
       case 'invert':
         this.applyInvert(testImg);
-        break;
-      case 'black-white':
-        this.applyGrayscale(testImg);
-        break;
-      case 'sepia':
-        this.applySepia(testImg);
-        break;
-      case 'threshold':
-        this.applyThreshold(testImg, num(params.threshold, 128));
         break;
       case 'posterize':
         this.applyPosterize(testImg, num(params.levels, 4));

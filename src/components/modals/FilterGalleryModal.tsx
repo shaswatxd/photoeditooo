@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useEffectEvent } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { recordPixelEdit } from '../../store/pixelEdits';
 import {
   applyFilterToPixels,
   FilterId,
@@ -281,6 +282,7 @@ export const FilterGalleryModal: React.FC = () => {
 
           useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
           pushHistory(`Filter gallery (${selectedFilter})`);
+          recordPixelEdit({ kind: 'filter', filter: selectedFilter, params }, filterLabel);
           return runResult;
         }
       );

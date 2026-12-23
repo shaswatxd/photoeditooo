@@ -2,6 +2,7 @@ import { putWithinSelection } from '../../core/filters/putWithinSelection';
 import { previewDocked } from '../ui';
 import React, { useState, useRef, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { filterRunner } from '../../core/workers/FilterRunner';
 import { ProAdjustmentParams } from '../../core/workers/filterJob';
@@ -273,26 +274,27 @@ export const AdjustmentsModal: React.FC = () => {
     // Invalidate any in-flight preview so a late worker result cannot overwrite
     // the committed image.
     renderSeqRef.current++;
+    const adjustments: ProAdjustmentParams = {
+      exposure,
+      contrast,
+      highlights,
+      shadows,
+      whites,
+      blacks,
+      brightness,
+      gamma,
+      clarity,
+      temperature,
+      tint,
+      vibrance,
+      saturation,
+      hue,
+    };
     // Flush current slider values synchronously when a preview was still pending or toggled off.
     if (origDataRef.current && (isRendering || !preview)) {
       const orig = origDataRef.current;
       const copy = new Uint8ClampedArray(orig.data);
-      Adjustments.applyProAdjustments(new ImageData(copy, orig.width, orig.height), {
-        exposure,
-        contrast,
-        highlights,
-        shadows,
-        whites,
-        blacks,
-        brightness,
-        gamma,
-        clarity,
-        temperature,
-        tint,
-        vibrance,
-        saturation,
-        hue,
-      });
+      Adjustments.applyProAdjustments(new ImageData(copy, orig.width, orig.height), adjustments);
       putWithinSelection(
         activeLayer,
         orig,
@@ -303,6 +305,7 @@ export const AdjustmentsModal: React.FC = () => {
     }
     setIsRendering(false);
     pushHistory('Apply adjustments');
+    recordPixelEdit({ kind: 'adjustments', adjustments }, 'Adjustments');
     origDataRef.current = null;
     setRenderError(null);
     openModal(null);

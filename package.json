@@ -16,6 +16,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:browser": "node tests/e2e/interactions.mjs",
     "test:visual": "node tests/e2e/visual-regression.mjs",
     "test:visual:update": "node tests/e2e/visual-regression.mjs --update",
     "lint": "eslint src --max-warnings=0",

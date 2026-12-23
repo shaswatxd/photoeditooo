@@ -1,15 +1,11 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { notify, notifyTrimResult } from '../common/ToastContainer';
-import { runWithProgress } from '../../store/useProgressStore';
 import { Search, Command, ArrowRight, Sparkles } from 'lucide-react';
 import { parseAsk } from '../../core/ask/parseAsk';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
 import { runAsk } from './runAsk';
-import { Convolution } from '../../core/filters/Convolution';
-import { Adjustments } from '../../core/filters/Adjustments';
-import { autoEnhance } from '../../core/filters/autoEnhance';
-import { limitToSelection } from '../../core/filters/limitToSelection';
+import { editPixels } from '../../store/pixelEdits';
 import { fitView, zoomViewTo } from '../viewport/viewAnimation';
 import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
 
@@ -137,88 +133,11 @@ export const CommandPalette: React.FC = () => {
     { id: 'filter-levels', title: 'Levels…', category: 'Image & Filters', shortcut: 'Ctrl+L', action: () => store.openModal('levels') },
     { id: 'filter-curves', title: 'Curves…', category: 'Image & Filters', shortcut: 'Ctrl+M', action: () => store.openModal('curves') },
     { id: 'filter-looks', title: 'Looks…', category: 'Image & Filters', action: () => store.openModal('looks') },
-    { id: 'filter-auto-enhance', title: 'Auto enhance (fix light and color)', category: 'Image & Filters', action: () => {
-      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
-      if (!l || l.locked) return;
-      void runWithProgress(
-        { label: 'Auto enhance', detail: 'Measuring light and color…', percent: 30, completeDetail: 'Photo enhanced' },
-        async ({ report }) => {
-          const d = l.ctx.getImageData(0, 0, l.width, l.height);
-          const { selectionMask, document: doc } = useEditorStore.getState();
-          const before = selectionMask.hasSelection() ? d.data.slice() : null;
-          autoEnhance(d);
-          if (before) limitToSelection(before, d.data, l, selectionMask.getMaskData(doc.width, doc.height), doc.width, doc.height);
-          report(90, 'Updating canvas…');
-          l.ctx.putImageData(d, 0, 0);
-          useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-          useEditorStore.getState().pushHistory('Auto enhance');
-        }
-      );
-    } },
-    { id: 'filter-invert', title: 'Invert colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => {
-      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
-      if (l && !l.locked) {
-        void runWithProgress(
-          { label: 'Inverting Colors', detail: 'Processing layer pixels…', percent: 35, completeDetail: 'Colors inverted' },
-          async ({ report }) => {
-            const d = l.ctx.getImageData(0, 0, l.width, l.height);
-            Adjustments.applyInvert(d);
-            report(90, 'Updating canvas…');
-            l.ctx.putImageData(d, 0, 0);
-            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-            useEditorStore.getState().pushHistory('Invert colors');
-          }
-        );
-      }
-    } },
-    { id: 'filter-desaturate', title: 'Black and white (desaturate)', category: 'Image & Filters', shortcut: 'Ctrl+Shift+U', action: () => {
-      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
-      if (l && !l.locked) {
-        void runWithProgress(
-          { label: 'Desaturating Layer', detail: 'Converting to grayscale…', percent: 35, completeDetail: 'Layer desaturated' },
-          async ({ report }) => {
-            const d = l.ctx.getImageData(0, 0, l.width, l.height);
-            Adjustments.applyGrayscale(d);
-            report(90, 'Updating canvas…');
-            l.ctx.putImageData(d, 0, 0);
-            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-            useEditorStore.getState().pushHistory('Desaturate');
-          }
-        );
-      }
-    } },
-    { id: 'filter-gauss', title: 'Gaussian blur', category: 'Image & Filters', action: () => {
-      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
-      if (l && !l.locked) {
-        void runWithProgress(
-          { label: 'Applying Gaussian blur', detail: 'Blurring…', percent: 30, completeDetail: 'Gaussian blur applied' },
-          async ({ report }) => {
-            const d = l.ctx.getImageData(0, 0, l.width, l.height);
-            Convolution.applyGaussianBlur(d);
-            report(90, 'Updating canvas…');
-            l.ctx.putImageData(d, 0, 0);
-            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-            useEditorStore.getState().pushHistory('Gaussian blur');
-          }
-        );
-      }
-    } },
-    { id: 'filter-sharpen', title: 'Sharpen', category: 'Image & Filters', action: () => {
-      const l = store.layers.find((lyr) => lyr.id === store.activeLayerId);
-      if (l && !l.locked) {
-        void runWithProgress(
-          { label: 'Applying Sharpen', detail: 'Enhancing edge contrast…', percent: 30, completeDetail: 'Sharpen applied' },
-          async ({ report }) => {
-            const d = l.ctx.getImageData(0, 0, l.width, l.height);
-            Convolution.applySharpen(d);
-            report(90, 'Updating canvas…');
-            l.ctx.putImageData(d, 0, 0);
-            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-            useEditorStore.getState().pushHistory('Sharpen');
-          }
-        );
-      }
-    } },
+    { id: 'filter-auto-enhance', title: 'Auto enhance (fix light and color)', category: 'Image & Filters', action: () => void editPixels({ kind: 'preset', preset: 'auto-enhance' }, 'Auto enhance') },
+    { id: 'filter-invert', title: 'Invert colors', category: 'Image & Filters', shortcut: 'Ctrl+I', action: () => void editPixels({ kind: 'preset', preset: 'invert' }, 'Invert colors') },
+    { id: 'filter-desaturate', title: 'Black and white (desaturate)', category: 'Image & Filters', shortcut: 'Ctrl+Shift+U', action: () => void editPixels({ kind: 'preset', preset: 'grayscale' }, 'Black and white') },
+    { id: 'filter-gauss', title: 'Gaussian blur', category: 'Image & Filters', action: () => void editPixels({ kind: 'preset', preset: 'gaussian-blur' }, 'Gaussian blur') },
+    { id: 'filter-sharpen', title: 'Sharpen', category: 'Image & Filters', action: () => void editPixels({ kind: 'preset', preset: 'sharpen' }, 'Sharpen') },
 
     // Layers
     { id: 'select-color-range', title: 'Select by color…', category: 'Select', action: () => store.openModal('color-range') },

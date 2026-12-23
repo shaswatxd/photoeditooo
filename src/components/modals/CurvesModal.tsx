@@ -8,6 +8,7 @@ import {
 import { previewDocked } from '../ui';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { ModalNumberInput } from '../common/ModalNumberInput';
 import { X, Check, RotateCcw, Trash2 } from 'lucide-react';
@@ -375,9 +376,10 @@ export const CurvesModal: React.FC = () => {
     if (!activeLayer) return;
     if (!preview) applyCurrentCurves();
     pushHistory('Apply curves');
+    recordPixelEdit({ kind: 'curves', points }, 'Curves');
     origDataRef.current = null;
     openModal(null);
-  }, [activeLayer, preview, applyCurrentCurves, pushHistory, openModal]);
+  }, [points, activeLayer, preview, applyCurrentCurves, pushHistory, openModal]);
 
   const handleReset = () => {
     setPoints((prev) => ({
