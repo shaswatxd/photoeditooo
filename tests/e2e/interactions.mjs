@@ -4,12 +4,15 @@
  * then replaying an action on real pixels.
  *
  * Usage: npm run build && npm run test:browser
+ * Set BROWSER to firefox or webkit (Safari's engine) to run them there. Once before that:
+ * npx playwright-core install firefox webkit
  */
 import assert from 'node:assert/strict';
-import puppeteer from 'puppeteer-core';
-import { findBrowserExecutable, startDistServer } from './harness.mjs';
+import { startDistServer } from './harness.mjs';
+import { launchBrowser } from './engines.mjs';
 
-const TIMEOUT = 10000;
+/** Only a failing check waits this long. WebKit without a graphics chip can be slow to open a photo. */
+const TIMEOUT = 30000;
 
 async function openEditor(browser, url, phone = false) {
   const page = await browser.newPage();
@@ -359,10 +362,32 @@ const TESTS = {
     });
     await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => document.querySelector('[role="menubar"]'));
-    await new Promise((r) => setTimeout(r, 5000));
+    for (let i = 0; i < 100 && !blocked; i++) await new Promise((r) => setTimeout(r, 100));
+    // Longer than the 3 s after which the file is asked for again.
+    await new Promise((r) => setTimeout(r, 4000));
     assert.deepEqual({ visits, blocked, errors }, { visits: 1, blocked: 1, errors: [] });
     await clickText(page, 'button', /sample/i);
     await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
+  },
+
+  async 'clicking into a number field and typing replaces the number'(page) {
+    await settledCanvas(page);
+    const field = '.tool-options-bar input[aria-label="Size in pixels"]';
+    await page.keyboard.press('b');
+    await setOption(page, 'Size in pixels', 100);
+    const shown = () => page.$eval(field, (e) => e.value);
+    // At the left, away from the arrows some browsers show in the field.
+    const box = await (await page.$(field)).boundingBox();
+    const click = () => page.mouse.click(box.x + 8, box.y + box.height / 2);
+    await click();
+    await new Promise((r) => setTimeout(r, 100));
+    await page.keyboard.type('45');
+    assert.equal(await shown(), '45');
+    // Clicking again, while in the field, only moves the cursor.
+    await click();
+    await new Promise((r) => setTimeout(r, 100));
+    await page.keyboard.type('7');
+    assert.equal((await shown()).length, 3);
   },
 
   async 'phone: the panels open below the photo and fit the screen'(page) {
@@ -495,11 +520,7 @@ const TESTS = {
 };
 
 const { server, url } = await startDistServer();
-const browser = await puppeteer.launch({
-  executablePath: findBrowserExecutable(),
-  headless: true,
-  args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'],
-});
+const browser = await launchBrowser(process.env.BROWSER || 'chrome');
 let results;
 
 async function runTest(name, test) {

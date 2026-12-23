@@ -4,6 +4,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { PhotoeditoooIcon } from '../brand/PhotoeditoooLogo';
 import { clampDimensions, getCanvasLimits, sanitizeFilename } from '../../utils/canvasHelper';
 import { X, ArrowLeftRight } from 'lucide-react';
+import { selectOnFocus } from '../../utils/selectOnFocus';
 
 type Category = 'Social' | 'Screen' | 'Print' | 'Phone';
 type Background = 'white' | 'black' | 'transparent';
@@ -226,7 +227,7 @@ export const NewDocumentModal: React.FC = () => {
                   type="text"
                   value={docName}
                   onChange={(e) => setDocName(e.target.value)}
-                  onFocus={(e) => e.currentTarget.select()}
+                  {...selectOnFocus}
                   className={fieldClass}
                 />
               </label>

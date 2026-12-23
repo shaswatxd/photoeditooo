@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { selectOnFocus } from '../../utils/selectOnFocus';
 
 interface NumberFieldProps
   extends Omit<React.ComponentProps<'input'>, 'type' | 'value' | 'min' | 'max' | 'onChange' | 'onFocus' | 'onBlur' | 'onKeyDown'> {
@@ -43,13 +44,14 @@ export const NumberField: React.FC<NumberFieldProps> = ({
   return (
     <input
       {...input}
+      {...selectOnFocus}
       type="number"
       min={Number.isFinite(min) ? min : undefined}
       max={Number.isFinite(max) ? max : undefined}
       value={draft ?? String(value)}
       onFocus={(e) => {
         committed.current = value;
-        e.currentTarget.select();
+        selectOnFocus.onFocus(e);
       }}
       onChange={(e) => {
         const text = e.target.value;
