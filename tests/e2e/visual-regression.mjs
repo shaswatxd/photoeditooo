@@ -70,6 +70,12 @@ function startDistServer() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const reqUrl = (req.url || '/').split('?')[0];
+      // Vercel adds its analytics script on the live site only.
+      if (reqUrl.startsWith('/_vercel/')) {
+        res.writeHead(200, { 'Content-Type': 'text/javascript' });
+        res.end();
+        return;
+      }
       let filePath = path.join(DIST_DIR, reqUrl === '/' ? 'index.html' : reqUrl);
       if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
         filePath = path.join(DIST_DIR, 'index.html');

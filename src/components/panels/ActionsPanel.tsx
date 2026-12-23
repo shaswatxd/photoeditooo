@@ -15,6 +15,10 @@ import { notify } from '../common/ToastContainer';
 import { downloadBytes } from '../../core/io/download';
 import { sanitizeFilename } from '../../utils/canvasHelper';
 
+/** Keep in step with the emitRecordedAction calls in useEditorStore. */
+const RECORDABLE =
+  'Actions record adjustment layers, smart filters and layer changes. Brush strokes and filters applied straight to the photo are not recorded.';
+
 export const ActionsPanel: React.FC = () => {
   const customActions = useActionsStore((s) => s.customActions);
   const isRecording = useActionsStore((s) => s.isRecording);
@@ -40,7 +44,7 @@ export const ActionsPanel: React.FC = () => {
       if (saved) {
         notify(`Saved action "${saved.name}" (${saved.steps.length} steps)`, 'success');
       } else {
-        notify('Recording stopped (no steps recorded)', 'info');
+        notify(`Nothing was recorded. ${RECORDABLE}`, 'warn');
       }
       return;
     }
@@ -51,7 +55,7 @@ export const ActionsPanel: React.FC = () => {
       confirmText: 'Record',
       onConfirm: (value) => {
         startRecording(value);
-        notify(`Recording "${value.trim() || 'Action'}" — perform edits, then press Stop`, 'info');
+        notify(`Recording "${value.trim() || 'Action'}" — make your edits, then press Stop. ${RECORDABLE}`, 'info');
       },
     });
   };
