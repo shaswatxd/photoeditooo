@@ -223,7 +223,7 @@ export const ColorMatchLutModal: React.FC = () => {
                 <span className="text-pea-bright">Luminance match</span>
                 <span className="font-mono text-pea-accent">{luminanceMatch}%</span>
               </div>
-              <input
+              <input aria-label="Luminance match"
                 type="range"
                 min={0}
                 max={100}
@@ -264,7 +264,7 @@ export const ColorMatchLutModal: React.FC = () => {
             <span className="text-pea-bright">Strength</span>
             <span className="font-mono text-pea-accent">{strength}%</span>
           </div>
-          <input
+          <input aria-label="Strength"
             type="range"
             min={0}
             max={100}

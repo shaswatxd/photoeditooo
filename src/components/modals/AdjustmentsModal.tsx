@@ -436,7 +436,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Exposure</span>
                   <span className="font-mono text-pea-bright">{exposure > 0 ? `+${exposure}` : exposure}</span>
                 </div>
-                <input
+                <input aria-label="Exposure"
                   type="range"
                   min="-100"
                   max="100"
@@ -452,7 +452,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Contrast</span>
                   <span className="font-mono text-pea-bright">{contrast > 0 ? `+${contrast}` : contrast}</span>
                 </div>
-                <input
+                <input aria-label="Contrast"
                   type="range"
                   min="-100"
                   max="100"
@@ -468,7 +468,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Highlights</span>
                   <span className="font-mono text-pea-bright">{highlights > 0 ? `+${highlights}` : highlights}</span>
                 </div>
-                <input
+                <input aria-label="Highlights"
                   type="range"
                   min="-100"
                   max="100"
@@ -484,7 +484,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Shadows</span>
                   <span className="font-mono text-pea-bright">{shadows > 0 ? `+${shadows}` : shadows}</span>
                 </div>
-                <input
+                <input aria-label="Shadows"
                   type="range"
                   min="-100"
                   max="100"
@@ -500,7 +500,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Whites</span>
                   <span className="font-mono text-pea-bright">{whites > 0 ? `+${whites}` : whites}</span>
                 </div>
-                <input
+                <input aria-label="Whites"
                   type="range"
                   min="-100"
                   max="100"
@@ -516,7 +516,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Blacks</span>
                   <span className="font-mono text-pea-bright">{blacks > 0 ? `+${blacks}` : blacks}</span>
                 </div>
-                <input
+                <input aria-label="Blacks"
                   type="range"
                   min="-100"
                   max="100"
@@ -532,7 +532,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Brightness</span>
                   <span className="font-mono text-pea-bright">{brightness > 0 ? `+${brightness}` : brightness}</span>
                 </div>
-                <input
+                <input aria-label="Brightness"
                   type="range"
                   min="-100"
                   max="100"
@@ -548,7 +548,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Clarity</span>
                   <span className="font-mono text-pea-bright">{clarity > 0 ? `+${clarity}` : clarity}</span>
                 </div>
-                <input
+                <input aria-label="Clarity"
                   type="range"
                   min="-100"
                   max="100"
@@ -564,7 +564,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Gamma</span>
                   <span className="font-mono text-pea-bright">{gamma.toFixed(2)}</span>
                 </div>
-                <input
+                <input aria-label="Gamma"
                   type="range"
                   min="0.2"
                   max="3.0"
@@ -641,7 +641,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Temperature (white balance)</span>
                   <span className="font-mono text-pea-bright">{temperature > 0 ? `+${temperature}` : temperature}</span>
                 </div>
-                <input
+                <input aria-label="Temperature (white balance)"
                   type="range"
                   min="-100"
                   max="100"
@@ -657,7 +657,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Tint (green / magenta)</span>
                   <span className="font-mono text-pea-bright">{tint > 0 ? `+${tint}` : tint}</span>
                 </div>
-                <input
+                <input aria-label="Tint (green / magenta)"
                   type="range"
                   min="-100"
                   max="100"
@@ -673,7 +673,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Vibrance (smart saturation)</span>
                   <span className="font-mono text-pea-bright">{vibrance > 0 ? `+${vibrance}` : vibrance}</span>
                 </div>
-                <input
+                <input aria-label="Vibrance (smart saturation)"
                   type="range"
                   min="-100"
                   max="100"
@@ -689,7 +689,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Saturation</span>
                   <span className="font-mono text-pea-bright">{saturation > 0 ? `+${saturation}` : saturation}</span>
                 </div>
-                <input
+                <input aria-label="Saturation"
                   type="range"
                   min="-100"
                   max="100"
@@ -705,7 +705,7 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Hue Shift</span>
                   <span className="font-mono text-pea-bright">{hue}°</span>
                 </div>
-                <input
+                <input aria-label="Hue Shift"
                   type="range"
                   min="-180"
                   max="180"

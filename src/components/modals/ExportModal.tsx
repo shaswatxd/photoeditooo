@@ -473,7 +473,7 @@ export const ExportModal: React.FC = () => {
                   <label className="text-ui-xs font-medium text-pea-bright">Quality</label>
                   <span className="font-mono text-pea-accent font-semibold">{quality}%</span>
                 </div>
-                <input
+                <input aria-label="Quality"
                   type="range"
                   min="5"
                   max="100"
@@ -602,7 +602,7 @@ export const ExportModal: React.FC = () => {
               <div className="flex items-center justify-between">
                 <label className="text-ui-xs font-medium text-pea-bright">Matte background</label>
                 {format !== 'jpeg' && (
-                  <input
+                  <input aria-label="Use a matte background"
                     type="checkbox"
                     checked={useMatte}
                     onChange={(e) => setUseMatte(e.target.checked)}
@@ -612,13 +612,13 @@ export const ExportModal: React.FC = () => {
               </div>
               {(useMatte || format === 'jpeg') && (
                 <div className="flex items-center space-x-2 bg-pea-darker p-1.5 rounded border border-pea-border">
-                  <input
+                  <input aria-label="Matte color"
                     type="color"
                     value={matte}
                     onChange={(e) => setMatte(e.target.value)}
                     className="w-6 h-6 border-0 p-0 rounded cursor-pointer bg-transparent"
                   />
-                  <input
+                  <input aria-label="Matte color code"
                     type="text"
                     value={matte}
                     onChange={(e) => setMatte(e.target.value)}
@@ -674,7 +674,7 @@ export const ExportModal: React.FC = () => {
             <div>
               <span className="text-ui-xs text-pea-text/75 block mb-0.5">Filename</span>
               <div className="flex items-center bg-pea-darker border border-pea-border rounded px-2 py-1">
-                <input
+                <input aria-label="Filename"
                   type="text"
                   value={filename}
                   onChange={(e) => setFilename(e.target.value)}

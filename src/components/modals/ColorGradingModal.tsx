@@ -377,7 +377,7 @@ export const ColorGradingModal: React.FC = () => {
                   <span className="font-mono text-pea-bright">{currentCb.cyanRed > 0 ? `+${currentCb.cyanRed}` : currentCb.cyanRed}</span>
                   <span className="text-red-400">Red</span>
                 </div>
-                <input
+                <input aria-label="Cyan to red"
                   type="range"
                   min="-100"
                   max="100"
@@ -394,7 +394,7 @@ export const ColorGradingModal: React.FC = () => {
                   <span className="font-mono text-pea-bright">{currentCb.magentaGreen > 0 ? `+${currentCb.magentaGreen}` : currentCb.magentaGreen}</span>
                   <span className="text-emerald-400">Green</span>
                 </div>
-                <input
+                <input aria-label="Magenta to green"
                   type="range"
                   min="-100"
                   max="100"
@@ -411,7 +411,7 @@ export const ColorGradingModal: React.FC = () => {
                   <span className="font-mono text-pea-bright">{currentCb.yellowBlue > 0 ? `+${currentCb.yellowBlue}` : currentCb.yellowBlue}</span>
                   <span className="text-blue-400">Blue</span>
                 </div>
-                <input
+                <input aria-label="Yellow to blue"
                   type="range"
                   min="-100"
                   max="100"
@@ -508,7 +508,7 @@ export const ColorGradingModal: React.FC = () => {
                         <span className="text-red-400">Source red</span>
                         <span className="font-mono text-pea-bright">{cur.r}%</span>
                       </div>
-                      <input
+                      <input aria-label="Source red"
                         type="range"
                         min="-200"
                         max="200"
@@ -522,7 +522,7 @@ export const ColorGradingModal: React.FC = () => {
                         <span className="text-emerald-400">Source green</span>
                         <span className="font-mono text-pea-bright">{cur.g}%</span>
                       </div>
-                      <input
+                      <input aria-label="Source green"
                         type="range"
                         min="-200"
                         max="200"
@@ -536,7 +536,7 @@ export const ColorGradingModal: React.FC = () => {
                         <span className="text-blue-400">Source blue</span>
                         <span className="font-mono text-pea-bright">{cur.b}%</span>
                       </div>
-                      <input
+                      <input aria-label="Source blue"
                         type="range"
                         min="-200"
                         max="200"
@@ -550,7 +550,7 @@ export const ColorGradingModal: React.FC = () => {
                         <span>Constant offset</span>
                         <span className="font-mono text-pea-bright">{cur.constant ?? 0}%</span>
                       </div>
-                      <input
+                      <input aria-label="Constant offset"
                         type="range"
                         min="-100"
                         max="100"
@@ -574,7 +574,7 @@ export const ColorGradingModal: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-2">
                   <span className="text-ui-xs text-pea-text/70">Color zone:</span>
-                  <select
+                  <select aria-label="Color zone"
                     value={scColor}
                     onChange={(e) => setScColor(e.target.value as SelectiveColorKey)}
                     className="bg-pea-darkest border border-pea-border text-pea-bright text-xs px-2 py-1 rounded"
@@ -619,7 +619,7 @@ export const ColorGradingModal: React.FC = () => {
                     <span className="text-cyan-400">Cyan</span>
                     <span className="font-mono text-pea-bright">{currentScValues.cyan > 0 ? `+${currentScValues.cyan}` : currentScValues.cyan}%</span>
                   </div>
-                  <input
+                  <input aria-label="Cyan"
                     type="range"
                     min="-100"
                     max="100"
@@ -633,7 +633,7 @@ export const ColorGradingModal: React.FC = () => {
                     <span className="text-fuchsia-400">Magenta</span>
                     <span className="font-mono text-pea-bright">{currentScValues.magenta > 0 ? `+${currentScValues.magenta}` : currentScValues.magenta}%</span>
                   </div>
-                  <input
+                  <input aria-label="Magenta"
                     type="range"
                     min="-100"
                     max="100"
@@ -647,7 +647,7 @@ export const ColorGradingModal: React.FC = () => {
                     <span className="text-yellow-400">Yellow</span>
                     <span className="font-mono text-pea-bright">{currentScValues.yellow > 0 ? `+${currentScValues.yellow}` : currentScValues.yellow}%</span>
                   </div>
-                  <input
+                  <input aria-label="Yellow"
                     type="range"
                     min="-100"
                     max="100"
@@ -661,7 +661,7 @@ export const ColorGradingModal: React.FC = () => {
                     <span>Black</span>
                     <span className="font-mono text-pea-bright">{currentScValues.black > 0 ? `+${currentScValues.black}` : currentScValues.black}%</span>
                   </div>
-                  <input
+                  <input aria-label="Black"
                     type="range"
                     min="-100"
                     max="100"
@@ -739,7 +739,7 @@ export const ColorGradingModal: React.FC = () => {
                     <span>LUT Intensity</span>
                     <span className="font-mono text-pea-bright">{Math.round(lutIntensity * 100)}%</span>
                   </div>
-                  <input
+                  <input aria-label="LUT Intensity"
                     type="range"
                     min="0"
                     max="1"

@@ -644,7 +644,7 @@ export const StockPhotosModal: React.FC = () => {
         <div className="p-3 border-b border-pea-border bg-pea-darkest/50 space-y-2.5 shrink-0">
           <div className="relative">
             <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-pea-text/60" />
-            <input
+            <input aria-label="Search photos"
               ref={searchInputRef}
               type="text"
               value={searchQuery}

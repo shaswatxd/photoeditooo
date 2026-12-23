@@ -255,7 +255,7 @@ export const BatchProcessModal: React.FC = () => {
               <span className="text-pea-bright">Quality</span>
               <span className="font-mono text-pea-accent">{format === 'png' ? 'Lossless' : `${quality}%`}</span>
             </div>
-            <input
+            <input aria-label="Quality"
               type="range"
               min={20}
               max={100}
@@ -279,7 +279,7 @@ export const BatchProcessModal: React.FC = () => {
               <span>Resize longest edge to max</span>
             </label>
             <div className="flex items-center gap-1">
-              <input
+              <input aria-label="Resize longest edge to max"
                 type="number"
                 min={64}
                 max={8192}
@@ -311,7 +311,7 @@ export const BatchProcessModal: React.FC = () => {
               <span>Stamp text watermark (uses saved watermark style)</span>
             </label>
             {applyWatermark && (
-              <input
+              <input aria-label="Watermark text"
                 type="text"
                 value={watermarkText}
                 onChange={(e) => setWatermarkText(e.target.value)}

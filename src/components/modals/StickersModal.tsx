@@ -172,7 +172,7 @@ export const StickersModal: React.FC = () => {
               <span className="text-pea-bright">Outline width</span>
               <span className="font-mono text-pea-accent">{strokeWidth}px</span>
             </div>
-            <input
+            <input aria-label="Outline width"
               type="range"
               min={0}
               max={10}
@@ -187,7 +187,7 @@ export const StickersModal: React.FC = () => {
               <span className="text-pea-bright">Size</span>
               <span className="font-mono text-pea-accent">{size} × {size} px</span>
             </div>
-            <input
+            <input aria-label="Size"
               type="range"
               min={48}
               max={800}

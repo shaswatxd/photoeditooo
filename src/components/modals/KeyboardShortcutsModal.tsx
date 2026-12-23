@@ -159,7 +159,7 @@ export const KeyboardShortcutsModal: React.FC = () => {
         <div className="p-3 bg-pea-darkest border-b border-pea-border shrink-0">
           <div className="relative">
             <Search size={13} className="absolute left-2.5 top-2 text-pea-text/50" />
-            <input
+            <input aria-label="Search shortcuts"
               type="text"
               placeholder="Search shortcuts (e.g. brush, merge, zoom, layer)..."
               value={searchTerm}

@@ -52,6 +52,69 @@ export class Convolution {
     this.applyKernel(imageData, kernel);
   }
 
+  /**
+   * Gaussian blur of any size, as three box blurs in a row (within a few percent of
+   * the true curve, and the time does not grow with the radius). Colors are weighted
+   * by opacity, so transparent pixels do not leave a dark edge.
+   */
+  public static applyGaussianBlurRadius(imageData: ImageData, radius: number): void {
+    const sigma = Math.max(0.3, Math.min(100, radius));
+    const { width: w, height: h, data } = imageData;
+    // Three box widths whose combined spread equals sigma.
+    let low = Math.floor(Math.sqrt(4 * sigma * sigma + 1));
+    if (low % 2 === 0) low--;
+    const small = Math.round((12 * sigma * sigma - 3 * low * low - 12 * low - 9) / (-4 * low - 4));
+    const radii = [0, 1, 2].map((i) => ((i < small ? low : low + 2) - 1) / 2);
+
+    const size = Math.max(w, h);
+    let line = new Float32Array(size);
+    let out = new Float32Array(size);
+    const blurLine = (n: number) => {
+      for (const r of radii) {
+        // Pixels past the edge repeat the edge pixel.
+        let sum = line[0] * (r + 1);
+        for (let i = 1; i <= r; i++) sum += line[Math.min(i, n - 1)];
+        for (let i = 0; i < n; i++) {
+          out[i] = sum / (2 * r + 1);
+          sum += line[Math.min(i + r + 1, n - 1)] - line[Math.max(i - r, 0)];
+        }
+        [line, out] = [out, line];
+      }
+    };
+
+    // 16 bits per value keep the rounding between the two passes invisible.
+    const work = new Uint16Array(data.length);
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3];
+      work[i] = data[i] * a;
+      work[i + 1] = data[i + 1] * a;
+      work[i + 2] = data[i + 2] * a;
+      work[i + 3] = a * 255;
+    }
+    const pass = (lines: number, n: number, lineStep: number, step: number) => {
+      for (let l = 0; l < lines; l++) {
+        for (let c = 0; c < 4; c++) {
+          const start = l * lineStep + c;
+          for (let i = 0, p = start; i < n; i++, p += step) line[i] = work[p];
+          blurLine(n);
+          for (let i = 0, p = start; i < n; i++, p += step) work[p] = line[i] + 0.5;
+        }
+      }
+    };
+    pass(h, w, w * 4, 4);
+    pass(w, h, 4, w * 4);
+
+    for (let i = 0; i < data.length; i += 4) {
+      const a = work[i + 3];
+      if (a > 0) {
+        data[i] = (work[i] / a) * 255;
+        data[i + 1] = (work[i + 1] / a) * 255;
+        data[i + 2] = (work[i + 2] / a) * 255;
+      }
+      data[i + 3] = a / 255;
+    }
+  }
+
   public static applySharpen(imageData: ImageData): void {
     const kernel = [
       0, -1, 0,

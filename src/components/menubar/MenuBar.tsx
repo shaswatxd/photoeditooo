@@ -1099,8 +1099,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           onClick: () => store.openModal('depth-blur'),
         },
         {
-          label: 'Gaussian blur',
-          onClick: () => void editPixels({ kind: 'preset', preset: 'gaussian-blur' }, 'Gaussian blur'),
+          label: 'Gaussian blur…',
+          onClick: () => store.openFilterGallery('gaussian-blur', { gaussianRadius: 5 }),
         },
         {
           label: 'Box blur (3 px)…',

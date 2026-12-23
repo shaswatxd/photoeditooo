@@ -431,7 +431,7 @@ export const ColorPickerModal: React.FC = () => {
               {/* Hex Code */}
               <div className="flex items-center justify-between">
                 <label className="font-mono text-pea-bright">HEX</label>
-                <input
+                <input aria-label="HEX"
                   type="text"
                   value={hexInput}
                   onChange={handleHexChange}

@@ -220,7 +220,7 @@ export const BackgroundStudioModal: React.FC = () => {
                   <span className="text-pea-muted">Angle</span>
                   <span className="font-mono text-pea-accent">{opts.gradientAngle}°</span>
                 </div>
-                <input
+                <input aria-label="Angle"
                   type="range"
                   min={0}
                   max={360}
@@ -288,7 +288,7 @@ export const BackgroundStudioModal: React.FC = () => {
                 <span className="text-pea-bright">Background bokeh blur</span>
                 <span className="font-mono text-pea-accent">{opts.imageBlurPx} px</span>
               </div>
-              <input
+              <input aria-label="Background bokeh blur"
                 type="range"
                 min={0}
                 max={24}

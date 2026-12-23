@@ -231,7 +231,7 @@ export const WatermarkModal: React.FC = () => {
               <span className="text-pea-bright">Opacity</span>
               <span className="font-mono text-pea-accent">{Math.round(opts.opacity * 100)}%</span>
             </div>
-            <input
+            <input aria-label="Opacity"
               type="range"
               min={5}
               max={100}
@@ -248,7 +248,7 @@ export const WatermarkModal: React.FC = () => {
                 {opts.kind === 'text' ? `${opts.fontSizePct}%` : `${opts.logoScalePct}%`}
               </span>
             </div>
-            <input
+            <input aria-label="Size"
               type="range"
               min={opts.kind === 'text' ? 2 : 6}
               max={opts.kind === 'text' ? 18 : 50}
@@ -268,7 +268,7 @@ export const WatermarkModal: React.FC = () => {
               <span className="text-pea-bright">Rotation</span>
               <span className="font-mono text-pea-accent">{opts.angle}°</span>
             </div>
-            <input
+            <input aria-label="Rotation"
               type="range"
               min={-60}
               max={60}
@@ -284,7 +284,7 @@ export const WatermarkModal: React.FC = () => {
                 <span className="text-pea-bright">Tile spacing</span>
                 <span className="font-mono text-pea-accent">{opts.tileGapPct}%</span>
               </div>
-              <input
+              <input aria-label="Tile spacing"
                 type="range"
                 min={14}
                 max={60}

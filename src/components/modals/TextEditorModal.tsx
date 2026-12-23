@@ -414,7 +414,7 @@ export const TextEditorModal: React.FC = () => {
               <span>Text content (supports multi-line)</span>
               <span className="text-ui-xs text-pea-text/50 font-normal">Ctrl+Enter to commit</span>
             </label>
-            <textarea
+            <textarea aria-label="Text content"
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -451,21 +451,21 @@ export const TextEditorModal: React.FC = () => {
           </div>
 
           {/* Typography Controls Grid */}
-          <div className="grid grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-pea-darker/60 p-3 rounded border border-pea-border/60">
             {/* Font Family (Visual Picker) */}
-            <div className="space-y-1 col-span-2 sm:col-span-1">
+            <div className="space-y-1 sm:col-span-2 sm:col-span-1">
               <label className="text-ui-xs text-pea-text/70 block">Font family (Google web fonts)</label>
               <FontPickerDropdown value={fontFamily} onChange={(val) => setFontFamily(val)} />
             </div>
 
             {/* Font Size */}
-            <div className="space-y-1 col-span-2 sm:col-span-1">
+            <div className="space-y-1 sm:col-span-2 sm:col-span-1">
               <div className="flex justify-between items-center text-ui-xs text-pea-text/70">
                 <span>Font size</span>
                 <span className="font-mono text-pea-bright">{fontSize}px</span>
               </div>
               <div className="flex items-center space-x-2">
-                <input
+                <input aria-label="Font size"
                   type="range"
                   min="10"
                   max="180"
@@ -477,7 +477,7 @@ export const TextEditorModal: React.FC = () => {
                   }}
                   className="flex-1 accent-pea-accent cursor-pointer"
                 />
-                <input
+                <input aria-label="Font size"
                   type="number"
                   min="8"
                   max="300"
@@ -565,7 +565,7 @@ export const TextEditorModal: React.FC = () => {
               <label className="text-ui-xs text-pea-text/70 block">Text fill color &amp; spacing</label>
               <div className="flex items-center space-x-2">
                 <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-2 py-0.5">
-                  <input
+                  <input aria-label="Text color"
                     type="color"
                     value={safeHexColor(color, '#ffffff')}
                     onChange={(e) => setColor(e.target.value)}
@@ -575,7 +575,7 @@ export const TextEditorModal: React.FC = () => {
                 </div>
                 <div className="flex items-center space-x-1 flex-1">
                   <span className="text-ui-xs text-pea-text/60">Line:</span>
-                  <input
+                  <input aria-label="Line"
                     type="number"
                     min="10"
                     max="300"
@@ -637,7 +637,7 @@ export const TextEditorModal: React.FC = () => {
                   <div className="space-y-1.5 pt-1">
                     <div className="flex items-center space-x-2">
                       <span className="text-ui-xs text-pea-text/60 w-12">Bend:</span>
-                      <input
+                      <input aria-label="Bend"
                         type="range"
                         min={-100}
                         max={100}
@@ -651,7 +651,7 @@ export const TextEditorModal: React.FC = () => {
 
                     <div className="flex items-center space-x-2">
                       <span className="text-ui-xs text-pea-text/60 w-12">Distort:</span>
-                      <input
+                      <input aria-label="Distort"
                         type="range"
                         min={-100}
                         max={100}
@@ -714,7 +714,7 @@ export const TextEditorModal: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-ui-xs text-pea-text/70">Outline color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
-                      <input
+                      <input aria-label="Outline color"
                         type="color"
                         value={safeHexColor(strokeColor, '#000000')}
                         onChange={(e) => setStrokeColor(e.target.value)}
@@ -728,7 +728,7 @@ export const TextEditorModal: React.FC = () => {
 
                   <div className="flex items-center space-x-2">
                     <span className="text-ui-xs text-pea-text/70 w-10">Width:</span>
-                    <input
+                    <input aria-label="Width"
                       type="range"
                       min={1}
                       max={30}
@@ -763,7 +763,7 @@ export const TextEditorModal: React.FC = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-ui-xs text-pea-text/70">Shadow color:</span>
                     <div className="flex items-center space-x-1.5 bg-pea-darkest border border-pea-border rounded px-1.5 py-0.5">
-                      <input
+                      <input aria-label="Shadow color"
                         type="color"
                         value={safeHexColor(shadowColor, '#000000')}
                         onChange={(e) => setShadowColor(e.target.value)}
@@ -777,7 +777,7 @@ export const TextEditorModal: React.FC = () => {
 
                   <div className="flex items-center space-x-2">
                     <span className="text-ui-xs text-pea-text/70 w-10">Blur:</span>
-                    <input
+                    <input aria-label="Blur"
                       type="range"
                       min={0}
                       max={35}
@@ -790,7 +790,7 @@ export const TextEditorModal: React.FC = () => {
                   <div className="grid grid-cols-2 gap-2">
                     <div className="flex items-center space-x-1">
                       <span className="text-ui-xs text-pea-text/70">Offset X:</span>
-                      <input
+                      <input aria-label="Offset X"
                         type="number"
                         min={-30}
                         max={30}
@@ -801,7 +801,7 @@ export const TextEditorModal: React.FC = () => {
                     </div>
                     <div className="flex items-center space-x-1">
                       <span className="text-ui-xs text-pea-text/70">Offset Y:</span>
-                      <input
+                      <input aria-label="Offset Y"
                         type="number"
                         min={-30}
                         max={30}
