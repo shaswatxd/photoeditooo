@@ -78,6 +78,16 @@ async function settledCanvas(page) {
   throw new Error('The canvas never settled');
 }
 
+/** Waits until dialogs have finished sliding in, back or out. */
+async function settledDialogs(page) {
+  await new Promise((r) => setTimeout(r, 500));
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[data-dialog-exit]') &&
+      [...document.querySelectorAll('[role="dialog"]')].every((d) => d.getAnimations().every((a) => a.playState !== 'running'))
+  );
+}
+
 /** Drags the header of the open dialog down by `distance` px with one finger. */
 async function pullSheet(page, distance) {
   const header = await page.$('[role="dialog"] > :first-child');
@@ -89,7 +99,7 @@ async function pullSheet(page, distance) {
     await new Promise((r) => setTimeout(r, 30));
   }
   await page.touchscreen.touchEnd();
-  await new Promise((r) => setTimeout(r, 500));
+  await settledDialogs(page);
 }
 
 /** Screen point at a fraction of the photo as it is shown, and the color there. */
@@ -106,7 +116,9 @@ async function photoPoint(page, fx, fy) {
 
 async function colorAt(page, at) {
   await new Promise((r) => setTimeout(r, 200));
-  return page.evaluate(({ x, y }) => {
+  return page.evaluate(async ({ x, y }) => {
+    // A slow browser may still have to draw the last change.
+    for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r));
     const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
     const r = canvas.getBoundingClientRect();
     const px = Math.round(((x - r.left) * canvas.width) / r.width);
@@ -148,6 +160,11 @@ async function whiteTopLayer(page) {
   await page.waitForFunction(() => document.activeElement?.tagName !== 'INPUT');
   await page.keyboard.press('d');
   await press(page, 'Control', 'Backspace');
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('canvas.touch-none:not(.pointer-events-none)');
+    const middle = canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+    return middle.every((v) => v === 255);
+  });
 }
 
 const TESTS = {
@@ -394,7 +411,7 @@ const TESTS = {
     await settledCanvas(page);
     await page.tap('button[aria-label="Toggle Layers & Panels"]');
     await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
-    await new Promise((r) => setTimeout(r, 700));
+    await settledDialogs(page);
     const seen = await page.evaluate(() => {
       const { pan, zoom, document: doc } = window.__editorStore.getState();
       const view = document.querySelector('canvas.touch-none:not(.pointer-events-none)').parentElement.getBoundingClientRect();
@@ -412,7 +429,7 @@ const TESTS = {
     await settledCanvas(page);
     await page.tap('button[aria-label="Toggle Layers & Panels"]');
     await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
-    await new Promise((r) => setTimeout(r, 700));
+    await settledDialogs(page);
     const layer = (key) =>
       page.evaluate((k) => {
         const { layers, activeLayerId, historyEntries } = window.__editorStore.getState();
@@ -441,7 +458,7 @@ const TESTS = {
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');
-    await new Promise((r) => setTimeout(r, 500));
+    await settledDialogs(page);
     const place = () =>
       page.evaluate(() => {
         const r = document.querySelector('[role="dialog"]').getBoundingClientRect();
