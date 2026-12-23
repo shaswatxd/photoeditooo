@@ -15,9 +15,9 @@ import { notify } from '../common/ToastContainer';
 import { downloadBytes } from '../../core/io/download';
 import { sanitizeFilename } from '../../utils/canvasHelper';
 
-/** Keep in step with the emitRecordedAction calls in useEditorStore. */
+/** Keep in step with the emitRecordedAction and recordPixelEdit calls. */
 const RECORDABLE =
-  'Actions record adjustment layers, smart filters and layer changes. Brush strokes and filters applied straight to the photo are not recorded.';
+  'Actions record filters, color adjustments and layer changes. Brush strokes, crops, Looks and .cube files are not recorded.';
 
 export const ActionsPanel: React.FC = () => {
   const customActions = useActionsStore((s) => s.customActions);

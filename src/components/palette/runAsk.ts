@@ -6,9 +6,9 @@
  */
 import type { AskAction } from '../../core/ask/parseAsk';
 import { useEditorStore } from '../../store/useEditorStore';
-import { runWithProgress, useProgressStore } from '../../store/useProgressStore';
-import { Adjustments } from '../../core/filters/Adjustments';
-import { limitToSelection } from '../../core/filters/limitToSelection';
+import { useProgressStore } from '../../store/useProgressStore';
+import { editPixels } from '../../store/pixelEdits';
+import type { PixelEdit } from '../../core/filters/pixelEdit';
 import { flipDocument, rotateDocument } from '../../core/documentTransforms';
 import { notify } from '../common/ToastContainer';
 import type { EditorStore } from '../../store/editorStoreTypes';
@@ -28,25 +28,10 @@ async function waitIdle(): Promise<void> {
 }
 
 /** Runs a pixel change on the active layer, inside the selection when there is one. */
-async function applyToActiveLayer(name: string, change: (d: ImageData) => void): Promise<boolean> {
-  const state = useEditorStore.getState();
-  const layer = state.layers.find((l) => l.id === state.activeLayerId);
-  if (!layer || layer.locked || layer.isGroup || !layer.ctx) {
-    notify('Pick an unlocked image layer first', 'warn');
-    return false;
-  }
-  await runWithProgress({ label: name, detail: 'Applying…', percent: 40, completeDetail: 'Done' }, async () => {
-    const d = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-    const { selectionMask, document: doc } = useEditorStore.getState();
-    const before = selectionMask.hasSelection() ? d.data.slice() : null;
-    change(d);
-    if (before) limitToSelection(before, d.data, layer, selectionMask.getMaskData(doc.width, doc.height), doc.width, doc.height);
-    layer.ctx.putImageData(d, 0, 0);
-    layer.invalidateRenderCache();
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers], isDirty: true });
-    useEditorStore.getState().pushHistory(name);
-  });
-  return true;
+async function applyToActiveLayer(name: string, edit: PixelEdit): Promise<boolean> {
+  if (await editPixels(edit, name)) return true;
+  notify('Pick an unlocked image layer first', 'warn');
+  return false;
 }
 
 /**
@@ -80,18 +65,11 @@ export async function runAsk(actions: AskAction[], runCommand: (id: string) => b
         stop = true;
         break;
       case 'adjust':
-        if (!(await applyToActiveLayer(action.label, (d) => Adjustments.applyProAdjustments(d, action.opts)))) return done;
+        if (!(await applyToActiveLayer(action.label, { kind: 'adjustments', adjustments: action.opts }))) return done;
         break;
-      case 'filter': {
-        const fn =
-          action.filter === 'sepia'
-            ? Adjustments.applySepia
-            : action.filter === 'invert'
-              ? Adjustments.applyInvert
-              : Adjustments.applyGrayscale;
-        if (!(await applyToActiveLayer(action.label, (d) => fn(d)))) return done;
+      case 'filter':
+        if (!(await applyToActiveLayer(action.label, { kind: 'preset', preset: action.filter }))) return done;
         break;
-      }
       case 'resize':
         store.resampleDocument(action.width, action.height, 'bilinear');
         store.fitToScreen();

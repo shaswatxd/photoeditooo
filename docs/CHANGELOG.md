@@ -5,6 +5,10 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Added
+
+- **Actions record filters and color edits:** the Filter menu, Filter gallery, Adjustments, Levels, Curves, Color grading, and one-click edits such as Invert and Auto enhance. Playing the action repeats them on the selected layer. Brush strokes, crops, Looks and .cube files are still not recorded.
+
 ### Performance
 
 - **Depth blur and Select sky on the graphics chip:** on computers with WebGPU, measuring depth takes about 0.5 s instead of 5–6 s once the model is loaded, and sky edges are more accurate. The first use downloads a 50 MB model instead of 27 MB. Phones, slow or data-saver connections and computers without WebGPU keep the CPU version, which also takes over if the GPU fails.
@@ -14,6 +18,9 @@ project-format changes, minor for feature sets, patch for fixes.
 - **Typing in dialogs stopped after one character:** in Image size, Watermark and other dialogs, focus jumped to the Close button after each change, so typing 640 as a width left 6.
 - **Open from URL:** Escape closes the dialog after a link fails to load, and the cursor returns to the address field.
 - **Actions:** recording now says which edits it can record, instead of ending with nothing saved and no reason.
+- **Black & White, Sepia and Threshold adjustment layers:** Black & White left the photo in color, and the other two worked on red, green and blue separately, which gave wrong colors. Projects that use these layers will look different.
+- **Built-in actions:** the Warm Vintage vignette and color balance and the Crisp B&W sharpening had no effect, and the Soft Dream Glow blur was far weaker than its 12 px label.
+- **Invert, Black and white, Gaussian blur and Sharpen** from the command palette, and the Ctrl+I and Ctrl+Shift+U shortcuts, changed the whole layer even when part of it was selected.
 - **Layers panel:** the % sign after Opacity was cut off at the edge of the window.
 - **Editor vanished on slow connections:** while parts of the editor were still downloading, everything but the status bar disappeared and the bar jumped to the top of the window. The start-up screen now says "Loading editor…", and opening a photo keeps the editor on screen while the options bar and side panel load.
 

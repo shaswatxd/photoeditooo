@@ -3,6 +3,8 @@ import type { AdjustmentData, BlendMode } from '../types/editor';
 import type { FilterId, FilterParams } from '../core/workers/filterJob';
 import { useEditorStore } from './useEditorStore';
 import { setActionRecorder } from './actionRecorder';
+import { replayPixelEdit } from './pixelEdits';
+import { parsePixelEdit, type PixelEdit } from '../core/filters/pixelEdit';
 
 const STORAGE_KEY = 'photoeditooo-actions-v1';
 const MAX_CUSTOM_ACTIONS = 40;
@@ -11,6 +13,7 @@ const MAX_STEPS_PER_ACTION = 60;
 export type ActionStep =
   | { type: 'add-adjustment-layer'; adjustmentType: AdjustmentData['type']; params?: Record<string, unknown>; label: string }
   | { type: 'add-smart-filter'; filter: FilterId; params?: FilterParams; name?: string; label: string }
+  | { type: 'edit-pixels'; edit: PixelEdit; label: string }
   | { type: 'duplicate-layer'; label: string }
   | { type: 'add-layer'; name?: string; label: string }
   | { type: 'flatten-image'; label: string }
@@ -35,6 +38,7 @@ export interface EditorAction {
 const VALID_STEP_TYPES = new Set<string>([
   'add-adjustment-layer',
   'add-smart-filter',
+  'edit-pixels',
   'duplicate-layer',
   'add-layer',
   'flatten-image',
@@ -56,24 +60,25 @@ export const BUILT_IN_ACTIONS: EditorAction[] = [
     name: 'Warm Vintage',
     builtIn: true,
     steps: [
+      // First, while the photo is still the active layer. Each adjustment step selects its new layer.
+      {
+        type: 'add-smart-filter',
+        filter: 'vignette',
+        params: { vignetteStrength: 0.45 },
+        name: 'Vignette',
+        label: 'Soft vignette',
+      },
       {
         type: 'add-adjustment-layer',
         adjustmentType: 'hue-saturation',
-        params: { hue: 8, saturation: -18, lightness: 4 },
+        params: { hue: 8, saturation: -18 },
         label: 'Muted warm hue/sat',
       },
       {
         type: 'add-adjustment-layer',
         adjustmentType: 'color-balance',
-        params: { red: 18, green: 6, blue: -16 },
+        params: { midtones: { cyanRed: 18, magentaGreen: 6, yellowBlue: -16 } },
         label: 'Golden color balance',
-      },
-      {
-        type: 'add-smart-filter',
-        filter: 'vignette',
-        params: { vignetteStrength: 45 },
-        name: 'Vignette',
-        label: 'Soft vignette',
       },
     ],
   },
@@ -82,10 +87,18 @@ export const BUILT_IN_ACTIONS: EditorAction[] = [
     name: 'Crisp B&W',
     builtIn: true,
     steps: [
+      // First, while the photo is still the active layer. Each adjustment step selects its new layer.
+      {
+        type: 'add-smart-filter',
+        filter: 'unsharp-mask',
+        params: { unsharpAmount: 110, blurRadius: 1.5 },
+        name: 'Unsharp Mask',
+        label: 'Crisp sharpen',
+      },
       {
         type: 'add-adjustment-layer',
         adjustmentType: 'hue-saturation',
-        params: { hue: 0, saturation: -100, lightness: 0 },
+        params: { hue: 0, saturation: -100 },
         label: 'Desaturate to B&W',
       },
       {
@@ -93,13 +106,6 @@ export const BUILT_IN_ACTIONS: EditorAction[] = [
         adjustmentType: 'brightness-contrast',
         params: { brightness: 4, contrast: 28 },
         label: 'Boost contrast (+28)',
-      },
-      {
-        type: 'add-smart-filter',
-        filter: 'unsharp-mask',
-        params: { unsharpAmount: 110, blurRadius: 1.5 },
-        name: 'Unsharp Mask',
-        label: 'Crisp sharpen',
       },
     ],
   },
@@ -111,9 +117,10 @@ export const BUILT_IN_ACTIONS: EditorAction[] = [
       { type: 'duplicate-layer', label: 'Duplicate active layer' },
       {
         type: 'add-smart-filter',
-        filter: 'gaussian-blur',
+        // Not gaussian-blur: that one is a fixed, very light blur with no radius.
+        filter: 'box-blur',
         params: { blurRadius: 12 },
-        name: 'Gaussian Blur',
+        name: 'Box Blur',
         label: 'Blur duplicate (12 px)',
       },
       { type: 'set-blend-mode', blendMode: 'screen', label: 'Set blend mode: Screen' },
@@ -136,6 +143,10 @@ function sanitizeActionStep(raw: unknown): ActionStep | null {
   const step = raw as Record<string, unknown>;
   if (typeof step.type !== 'string' || !VALID_STEP_TYPES.has(step.type)) return null;
   const label = typeof step.label === 'string' && step.label.trim() ? step.label.trim().slice(0, 80) : step.type;
+  if (step.type === 'edit-pixels') {
+    const edit = parsePixelEdit(step.edit);
+    return edit && { type: 'edit-pixels', edit, label };
+  }
   return { ...step, label } as ActionStep;
 }
 
@@ -269,6 +280,9 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
                 step.name
               );
             }
+            break;
+          case 'edit-pixels':
+            await replayPixelEdit(step.edit, step.label);
             break;
           case 'duplicate-layer':
             if (activeId) editor.duplicateLayer(activeId);
