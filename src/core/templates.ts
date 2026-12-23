@@ -19,9 +19,21 @@ export interface ReadyTemplate {
 
 const thumbnailCache = new Map<string, string>();
 const photoCache = new Map<string, HTMLImageElement>();
+/** Small copies, for the cards on the start screen only. */
+const previewPhotoCache = new Map<string, HTMLImageElement>();
+/** True while a card is drawn; a project never gets a small copy in its layers. */
+let drawingPreview = false;
 
-/** Loads a template's photo and fonts; call before `buildLayers`. */
-export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
+function photoFor(src: string): HTMLImageElement | undefined {
+  return photoCache.get(src) ?? (drawingPreview ? previewPhotoCache.get(src) : undefined);
+}
+
+/** The 640 px copy of a shipped photo, in the `thumbs` folder next to it. */
+export function previewPhotoPath(photo: string): string {
+  return photo.replace(/\/([^/]+)$/, '/thumbs/$1');
+}
+
+async function loadFonts(): Promise<void> {
   if (typeof document !== 'undefined' && document.fonts?.load) {
     await Promise.all([
       document.fonts.load('400 32px "IBM Plex Sans"'),
@@ -29,11 +41,30 @@ export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
       document.fonts.load('700 32px "IBM Plex Sans"'),
     ]).catch(() => undefined);
   }
-  if (!tpl.photo || photoCache.has(tpl.photo)) return;
+}
+
+async function loadPhoto(url: string): Promise<HTMLImageElement> {
   const img = new Image();
-  img.src = tpl.photo;
+  img.src = url;
   await img.decode();
-  photoCache.set(tpl.photo, img);
+  return img;
+}
+
+/** Loads a template's photo and fonts; call before `buildLayers`. */
+export async function loadTemplateAssets(tpl: ReadyTemplate): Promise<void> {
+  await loadFonts();
+  if (!tpl.photo || photoCache.has(tpl.photo)) return;
+  photoCache.set(tpl.photo, await loadPhoto(tpl.photo));
+}
+
+/**
+ * Loads what a template's card needs. The full photos of all cards add up to about
+ * 5 MB, which on a slow connection held back the editor's own code.
+ */
+export async function loadTemplatePreview(tpl: ReadyTemplate): Promise<void> {
+  await loadFonts();
+  if (!tpl.photo || photoCache.has(tpl.photo) || previewPhotoCache.has(tpl.photo)) return;
+  previewPhotoCache.set(tpl.photo, await loadPhoto(previewPhotoPath(tpl.photo)));
 }
 
 export function makeLayer(
@@ -231,7 +262,7 @@ export function makePhotoLayer(
   return makeLayer(name, width, height, (ctx) => {
     ctx.fillStyle = tone;
     ctx.fillRect(0, 0, width, height);
-    const img = photoCache.get(src);
+    const img = photoFor(src);
     if (!img) return;
     const scale = Math.max(box.w / img.naturalWidth, box.h / img.naturalHeight);
     const sw = box.w / scale;
@@ -392,7 +423,7 @@ export const READY_TEMPLATES: ReadyTemplate[] = [
         ctx.fillStyle = pbg;
         ctx.fillRect(c - innerR, c - innerR, innerR * 2, innerR * 2);
 
-        const img = photoCache.get('/stock/studio-man.jpg');
+        const img = photoFor('/stock/studio-man.jpg');
         if (img) {
           // Zoom nicely to center head & shoulders inside the circular avatar
           const boxSize = innerR * 2.18;
@@ -1198,7 +1229,7 @@ export function renderTemplateThumbnailDataUrl(
   maxW = 900,
   maxH = 640
 ): string {
-  const loaded = !tpl.photo || photoCache.has(tpl.photo);
+  const loaded = !tpl.photo || photoCache.has(tpl.photo) || previewPhotoCache.has(tpl.photo);
   const key = `${tpl.id}:${maxW}x${maxH}:${loaded}`;
   const cached = thumbnailCache.get(key);
   if (cached) return cached;
@@ -1210,8 +1241,14 @@ export function renderTemplateThumbnailDataUrl(
   const tctx = thumb.getContext('2d');
   if (!tctx) return '';
 
-  const layers = tpl.buildLayers();
+  let layers: Layer[] = [];
   try {
+    drawingPreview = true;
+    try {
+      layers = tpl.buildLayers();
+    } finally {
+      drawingPreview = false;
+    }
     tctx.save();
     tctx.scale(scale, scale);
     Compositor.compositeLayers(layers, tctx, tpl.width, tpl.height, false);

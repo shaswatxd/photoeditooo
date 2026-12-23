@@ -114,14 +114,18 @@ async function colorAt(page, at) {
 
 /** Sets a labelled field in the tool options bar. */
 async function setOption(page, label, value) {
-  await page.evaluate(
+  // The bar's code can still be on its way after the photo opens.
+  await page.waitForFunction(
     (text, v) => {
       const input = [...document.querySelectorAll('.tool-options-bar input')].find(
         (i) => i.getAttribute('aria-label') === text || i.closest('label')?.textContent.startsWith(text)
       );
+      if (!input) return false;
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, String(v));
       input.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
     },
+    {},
     label,
     value
   );

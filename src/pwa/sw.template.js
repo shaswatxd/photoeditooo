@@ -14,7 +14,8 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(PRECACHE_CACHE).then((cache) =>
       // One file that fails to load must not stop the rest from being kept.
-      Promise.allSettled(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload' }))))
+      // Low priority: what the open page asks for comes first.
+      Promise.allSettled(PRECACHE.map((url) => cache.add(new Request(url, { cache: 'reload', priority: 'low' }))))
     )
   );
   // Do not force-activate over an active editing session; the page asks for it

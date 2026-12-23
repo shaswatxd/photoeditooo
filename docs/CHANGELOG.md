@@ -22,6 +22,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Performance
 
+- **Lighter start screen:** its cards now load small copies of their photos, about 0.6 MB instead of 4.8 MB. The full photo is loaded when a project is opened. The tool options and side panel are loaded ahead, so on a slow connection they no longer appear long after the photo.
 - **Depth blur and Select sky on the graphics chip:** on computers with WebGPU, measuring depth takes about 0.5 s instead of 5–6 s once the model is loaded, and sky edges are more accurate. The first use downloads a 50 MB model instead of 27 MB. Phones, slow or data-saver connections and computers without WebGPU keep the CPU version, which also takes over if the GPU fails.
 
 ### Fixed
