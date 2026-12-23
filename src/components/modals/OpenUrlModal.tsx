@@ -3,6 +3,7 @@ import { useEditorStore } from '../../store/useEditorStore';
 import { detectUrlPlatform, normalizeUrlInput, extractKeywordsFromUrl, layerNameFromUrl } from '../../core/io/urlInput';
 import { ImageLoader } from '../../core/io/ImageLoader';
 import { placeLayerOnCanvas } from '../../core/io/placeLayer';
+import { EscapeToCancel } from '../common/EscapeToCancel';
 import { notify } from '../common/ToastContainer';
 import {
   Globe,
@@ -67,6 +68,11 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isOpen, hasDocument]);
+
+  // The field is disabled while loading, which drops focus. Put the cursor back so the address can be corrected.
+  useEffect(() => {
+    if (errorMessage && !loading) inputRef.current?.focus();
+  }, [errorMessage, loading]);
 
   if (!isOpen) return null;
 
@@ -151,13 +157,6 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
     }
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape' && !loading) {
-      e.preventDefault();
-      handleClose();
-    }
-  };
-
   const handleSwitchToStock = () => {
     openModal('stock-photos');
   };
@@ -170,11 +169,12 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
   return (
     <div
       className="fixed inset-0 z-modal flex items-center justify-center bg-black/75 backdrop-blur-xs p-3 select-none animate-backdrop-enter"
-      onKeyDown={handleKeyDown}
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
+      {/* On the window, not this element: loading disables the address field, which drops focus out of the dialog. */}
+      <EscapeToCancel onEscape={() => !loading && handleClose()} />
       <div
         role="dialog"
         aria-modal="true"

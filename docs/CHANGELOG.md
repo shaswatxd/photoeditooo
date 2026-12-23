@@ -12,6 +12,8 @@ project-format changes, minor for feature sets, patch for fixes.
 ### Fixed
 
 - **Typing in dialogs stopped after one character:** in Image size, Watermark and other dialogs, focus jumped to the Close button after each change, so typing 640 as a width left 6.
+- **Open from URL:** Escape closes the dialog after a link fails to load, and the cursor returns to the address field.
+- **Actions:** recording now says which edits it can record, instead of ending with nothing saved and no reason.
 - **Layers panel:** the % sign after Opacity was cut off at the edge of the window.
 - **Editor vanished on slow connections:** while parts of the editor were still downloading, everything but the status bar disappeared and the bar jumped to the top of the window. The start-up screen now says "Loading editor…", and opening a photo keeps the editor on screen while the options bar and side panel load.
 
