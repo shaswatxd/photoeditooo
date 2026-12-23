@@ -167,4 +167,45 @@ describe('QuickSelectionTool', () => {
     tool.quickSelectUp(mask);
     expect(mask.hasSelection()).toBe(false);
   });
+
+  it('draws and reads only the part of a large picture near the brush', () => {
+    // A gray band on black, drawn piece by piece as the stroke asks for it.
+    const [w, h] = [2000, 1200];
+    const picture = new Layer({ name: 'Picture', width: w, height: h });
+    let drawn = 0;
+    const source = {
+      ctx: picture.ctx,
+      x: 0,
+      y: 0,
+      width: w,
+      height: h,
+      prepare: (part: { x: number; y: number; width: number; height: number }) => {
+        drawn += part.width * part.height;
+        const image = picture.ctx.createImageData(part.width, part.height);
+        for (let y = 0; y < part.height; y++) {
+          const shade = part.y + y >= 500 && part.y + y < 560 ? 180 : 0;
+          for (let x = 0; x < part.width; x++) image.data.set([shade, shade, shade, 255], (y * part.width + x) * 4);
+        }
+        picture.ctx.putImageData(image, part.x, part.y);
+      },
+    };
+    const mask = new SelectionMask();
+    const tool = new QuickSelectionTool();
+    const opts = { brushSize: 40, wandTolerance: 30, selectionMode: 'add' } as any;
+
+    tool.quickSelectDown({ x: 400, y: 530 }, source, opts, w, h);
+    tool.quickSelectMove({ x: 700, y: 530 });
+    expect(tool.quickSelectUp(mask)).toBe(true);
+
+    // The band is picked without a gap where one piece meets the next.
+    expect(mask.getBounds()).toMatchObject({ y: 500, height: 60 });
+    for (let x = 400; x <= 700; x++) expect(mask.isInside(x, 530)).toBe(true);
+    expect(drawn).toBeLessThan((w * h) / 3);
+
+    // A second stroke elsewhere leaves the first one alone.
+    tool.quickSelectDown({ x: 1500, y: 530 }, source, opts, w, h);
+    tool.quickSelectUp(mask);
+    expect(mask.isInside(500, 530) && mask.isInside(1500, 530)).toBe(true);
+    expect(mask.isInside(1100, 530)).toBe(false);
+  });
 });
