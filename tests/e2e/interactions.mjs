@@ -410,6 +410,12 @@ const TESTS = {
       'the page is wider than the phone'
     );
 
+    // The line between the two photos follows a tap.
+    const compare = await (await page.$('input[aria-label^="Compare the photo"]')).boundingBox();
+    await page.mouse.click(compare.x + compare.width * 0.8, compare.y + compare.height / 2);
+    const split = await page.$eval('input[aria-label^="Compare the photo"]', (e) => Number(e.value));
+    assert.ok(split > 70 && split < 90, `the line is at ${split}%`);
+
     await clickText(page, 'button', /^Credits and licences$/);
     await page.waitForFunction(() => /DINish/.test(document.querySelector('[role="dialog"]')?.textContent ?? ''));
     await page.keyboard.press('Escape');

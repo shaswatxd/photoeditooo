@@ -8,7 +8,7 @@ project-format changes, minor for feature sets, patch for fixes.
 ### Changed
 
 - **New look across the whole app:** warm charcoal and cream instead of blue, square boxes, one DIN typeface, joined rows of choices with the chosen one filled, sliders filled up to their handle, and plain larger titles in dialogs. Dialogs, menus and panels open with a short fade and no longer slide or bounce. The area around the photo is neutral gray, so it does not change how colors look.
-- **Start screen:** templates can be shown by kind, cards are two in a row on phones, the tool guides are sorted into groups and open in a new tab, and credits and licences are in the footer. A template says it is opening. Card pictures are drawn one at a time, so a click or a scroll is answered in between.
+- **Start screen:** a sample photo can be compared before and after editing, files can be dropped anywhere on the page, templates are shown in their own shape and by kind, cards are two in a row on phones, the tool guides are sorted into groups and open in a new tab, and credits and licences are in the footer. A template says it is opening. Card pictures are drawn one at a time, so a click or a scroll is answered in between.
 
 ### Added
 

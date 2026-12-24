@@ -7,8 +7,9 @@ interface GalleryCardProps {
   /** Shown at the end of that line, such as the shape or the number of layers. */
   extra?: string;
   thumbUrl?: string;
-  /** Fill the frame with the picture, instead of showing all of it. */
-  cover?: boolean;
+  /** Width / height of the frame, which the picture fills. */
+  shape: string;
+  className?: string;
   /** Keep the top of a tall picture when it fills the frame. */
   coverTop?: boolean;
   opening: boolean;
@@ -22,7 +23,8 @@ export const GalleryCard: React.FC<GalleryCardProps> = ({
   detail,
   extra,
   thumbUrl,
-  cover = false,
+  shape,
+  className = '',
   coverTop = false,
   opening,
   disabled,
@@ -33,10 +35,11 @@ export const GalleryCard: React.FC<GalleryCardProps> = ({
     onClick={onOpen}
     disabled={disabled}
     aria-busy={opening}
-    className="group/card flex w-full min-w-0 flex-col gap-2 text-left cursor-pointer touch-manipulation disabled:cursor-wait"
+    className={`group/card flex w-full min-w-0 flex-col gap-2 text-left cursor-pointer touch-manipulation disabled:cursor-wait ${className}`}
   >
     <span
-      className={`relative flex ${cover ? 'aspect-3/2' : 'aspect-4/3'} w-full items-center justify-center overflow-hidden border border-pea-border bg-pea-darkest group-hover/card:border-pea-bright group-focus-visible/card:border-pea-bright`}
+      style={{ aspectRatio: shape }}
+      className="relative block w-full overflow-hidden bg-pea-hover/60 outline-pea-bright group-hover/card:outline-2 group-focus-visible/card:outline-2"
     >
       {thumbUrl ? (
         <img
@@ -44,11 +47,7 @@ export const GalleryCard: React.FC<GalleryCardProps> = ({
           alt=""
           decoding="async"
           draggable={false}
-          className={`animate-thumb-in ${
-            cover
-              ? `absolute inset-0 h-full w-full object-cover ${coverTop ? 'object-top' : 'object-center'}`
-              : 'max-h-[88%] max-w-[88%]'
-          }`}
+          className={`animate-thumb-in absolute inset-0 h-full w-full object-cover ${coverTop ? 'object-top' : 'object-center'}`}
         />
       ) : (
         <span aria-hidden="true" className="skeleton-shimmer" />

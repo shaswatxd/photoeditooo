@@ -102,7 +102,7 @@ export const RecentFiles: React.FC = () => {
           <span>Projects you edit while autosave is on will show up here.</span>
         </div>
       ) : (
-        <ul className="m-0 p-0 list-none grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 sm:gap-4">
+        <ul className="m-0 p-0 list-none grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-4">
           {items.map((item) => (
             <li
               key={item.id}
@@ -113,9 +113,9 @@ export const RecentFiles: React.FC = () => {
                 onClick={() => void open(item)}
                 disabled={opening !== null}
                 aria-label={`Open ${item.name}, edited ${timeAgo(item.savedAt)}`}
-                className="w-full text-left rounded-md border border-pea-border bg-pea-dark overflow-hidden hover:border-pea-bright cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none"
+                className="w-full text-left cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none"
               >
-                <span className="relative block aspect-4/3 bg-checker border-b border-pea-border overflow-hidden">
+                <span className="relative block aspect-4/3 bg-pea-hover/60 overflow-hidden outline-pea-bright group-hover/recent:outline-2 group-focus-within/recent:outline-2">
                   {item.thumbnail ? (
                     <img
                       src={item.thumbnail}
@@ -123,7 +123,7 @@ export const RecentFiles: React.FC = () => {
                       decoding="async"
                       loading="lazy"
                       draggable={false}
-                      className="animate-thumb-in w-full h-full object-contain p-1.5 drop-shadow-[0_2px_6px_rgb(0_0_0/0.45)]"
+                      className="animate-thumb-in w-full h-full object-contain p-3"
                     />
                   ) : (
                     <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-pea-darkest text-pea-muted">
@@ -135,18 +135,17 @@ export const RecentFiles: React.FC = () => {
                     <span aria-hidden="true" className="skeleton-shimmer bg-black/30" />
                   )}
                 </span>
-                <span className="block px-3 py-2.5">
-                  <span className="block text-sm font-medium text-pea-bright truncate" title={item.name}>
+                <span className="block pt-2">
+                  <span className="block text-ui-md font-semibold text-pea-bright truncate" title={item.name}>
                     {item.name}
                   </span>
-                  <span className="flex items-center gap-1.5 text-[13px] text-pea-muted tabular-nums">
+                  <span className="flex items-center justify-between gap-2 text-ui-sm text-pea-muted tabular-nums">
                     {opening === item.id ? (
                       'Opening…'
                     ) : (
                       <>
                         <span className="truncate">{timeAgo(item.savedAt)}</span>
-                        <span aria-hidden="true">·</span>
-                        <span className="flex-none">
+                                                <span className="flex-none">
                           {item.width} × {item.height}
                         </span>
                       </>
