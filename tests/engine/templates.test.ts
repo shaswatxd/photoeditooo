@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { READY_TEMPLATES, previewPhotoPath } from '../../src/core/templates';
+import { READY_TEMPLATES, makeTextLayer, previewPhotoPath } from '../../src/core/templates';
 import { SAMPLE_PROJECTS } from '../../src/core/sampleProjects';
 
 describe('Ready-made Start Screen templates', () => {
@@ -23,6 +23,22 @@ describe('Ready-made Start Screen templates', () => {
       expect(bg.width).toBe(tpl.width);
       expect(bg.height).toBe(tpl.height);
     }
+  });
+});
+
+describe('Template text', () => {
+  // The test canvas measures 10 px for each letter.
+  const text = { text: 'Bloom', fontFamily: 'Georgia, serif', fontSize: 100, lineHeight: 120, color: '#000' };
+
+  it('gets smaller when the font on this device is too wide for the box', () => {
+    const layer = makeTextLayer(1000, 1000, 'Title', text, 10, 20, 40, 200);
+    expect(layer.textData).toMatchObject({ text: 'Bloom', fontSize: 80, lineHeight: 96 });
+    expect([layer.x, layer.y, layer.width, layer.height]).toEqual([10, 20, 40, 200]);
+  });
+
+  it('keeps its size when it fits', () => {
+    const layer = makeTextLayer(1000, 1000, 'Title', text, 10, 20, 50, 200);
+    expect(layer.textData).toMatchObject({ fontSize: 100, lineHeight: 120 });
   });
 });
 

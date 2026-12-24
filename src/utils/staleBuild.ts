@@ -123,15 +123,27 @@ export async function loadAhead(load: () => Promise<unknown>): Promise<void> {
   }
 }
 
+/** How long after `beforeunload` a failed load is put down to the page being left. */
+const LEAVING_MS = 5000;
+
 /** Listens for Vite's `vite:preloadError`, fired when a lazy chunk fails to load. */
 export function installStaleBuildRecovery(hasUnsavedWork: () => boolean): void {
   // The event is never cancelled: a cancelled preload error makes the import
   // resolve to undefined, which React.lazy turns into a less clear error.
+  //
+  // Safari stops code that is still loading when the page is left, and reports it as
+  // failed. A reload then would cancel the navigation. The time limit is there because
+  // the user can also choose to stay.
+  let leftAt = -Infinity;
+  window.addEventListener('beforeunload', () => {
+    leftAt = Date.now();
+  });
   window.addEventListener('vite:preloadError', (event) => {
     // The event comes just before the import rejects with the same error, so
     // `loadAhead` has marked it by the time this runs.
     setTimeout(() => {
       if (quietErrors.has(event.payload)) return;
+      if (Date.now() - leftAt < LEAVING_MS) return;
       handleStaleChunk({
         hasUnsavedWork,
         reload: () => window.location.reload(),

@@ -63,6 +63,18 @@ describe('code loaded ahead', () => {
     await vi.advanceTimersByTimeAsync(10);
     expect(reload).toHaveBeenCalledOnce();
   });
+
+  it('does not reload while the page is being left, but does if the user stays', async () => {
+    win.dispatchEvent(new Event('beforeunload'));
+    await failing()().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(reload).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(5000);
+    await failing()().catch(() => undefined);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(reload).toHaveBeenCalledOnce();
+  });
 });
 
 describe('stale build recovery', () => {

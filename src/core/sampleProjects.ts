@@ -68,7 +68,7 @@ export const SAMPLE_PROJECTS: SampleProject[] = [
       });
       glow.blendMode = 'screen';
       glow.opacity = 0.35;
-      const title = makeTextLayer(w, h, 'Title', { text: 'Bloom', fontFamily: SERIF, fontSize: 168, italic: true, color: '#3b2508' }, 72, 360, 470, 200);
+      const title = makeTextLayer(w, h, 'Title', { text: 'Bloom', fontFamily: SERIF, fontSize: 168, italic: true, color: '#3b2508' }, 72, 360, 490, 200);
       const caption = makeTextLayer(w, h, 'Caption', { text: 'Spring portraits', fontFamily: SANS, fontSize: 38, color: '#4d3412' }, 80, 568, 460, 60);
       return [photo, lift, glow, title, caption];
     },
