@@ -203,6 +203,7 @@ interface ActionsStoreState {
   deleteAction: (id: string) => void;
   exportActionJson: (id: string) => string | null;
   importActionsJson: (jsonText: string) => number;
+  replaceCustomActions: (rawActions: unknown[]) => void;
 }
 
 export const useActionsStore = create<ActionsStoreState>((set, get) => ({
@@ -379,6 +380,33 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
     persistCustomActions(next);
     set({ customActions: next });
     return imported.length;
+  },
+
+  replaceCustomActions: (rawActions) => {
+    const sanitized: EditorAction[] = [];
+    const seen = new Set<string>();
+    for (const item of rawActions) {
+      if (!item || typeof item !== 'object') continue;
+      const obj = item as Record<string, unknown>;
+      if (obj.builtIn === true) continue;
+      if (typeof obj.id !== 'string' || !obj.id.trim() || seen.has(obj.id)) continue;
+      if (typeof obj.name !== 'string' || !Array.isArray(obj.steps)) continue;
+      const steps = obj.steps
+        .map(sanitizeActionStep)
+        .filter((s): s is ActionStep => s !== null)
+        .slice(0, MAX_STEPS_PER_ACTION);
+      if (steps.length === 0) continue;
+      seen.add(obj.id);
+      sanitized.push({
+        id: obj.id,
+        name: obj.name.trim().slice(0, 48) || 'Action',
+        steps,
+        builtIn: false,
+      });
+      if (sanitized.length >= MAX_CUSTOM_ACTIONS) break;
+    }
+    persistCustomActions(sanitized);
+    set({ customActions: sanitized });
   },
 }));
 

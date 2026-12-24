@@ -62,6 +62,7 @@ import {
 import { autosave, AUTOSAVE_ERROR_EVENT } from './core/io/autosave';
 import { AutosaveSnapshot } from './core/io/AutosaveManager';
 import { useSettingsStore } from './store/useSettingsStore';
+import { useAuthStore } from './store/useAuthStore';
 import { filterRunner } from './core/workers/FilterRunner';
 import { APP_VERSION } from './config/appInfo';
 import { isUnloadPromptSuppressed, loadAhead } from './utils/staleBuild';
@@ -253,6 +254,11 @@ export const App: React.FC = () => {
   // Uploaded fonts must be registered before any text layer is edited.
   useEffect(() => {
     void restoreCustomFonts();
+  }, []);
+
+  // Initialize optional Supabase auth & cloud sync (no-op if env keys are unset).
+  useEffect(() => {
+    return useAuthStore.getState().initAuth();
   }, []);
 
   useEffect(() => {

@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
+import { useAuthStore } from '../../store/useAuthStore';
+import { AccountSyncSection } from './AccountSyncSection';
 import {
   AUTOSAVE_INTERVAL_OPTIONS,
   BRUSH_SIZE_MAX,
@@ -46,9 +48,11 @@ import {
   MousePointerClick,
   Wand2,
   Image as ImageIcon,
+  Cloud,
 } from 'lucide-react';
 
 type SectionId =
+  | 'account'
   | 'general'
   | 'tools'
   | 'export'
@@ -59,6 +63,7 @@ type SectionId =
   | 'about';
 
 const SECTIONS: { id: SectionId; label: string; icon: React.ReactNode }[] = [
+  { id: 'account', label: 'Account & sync', icon: <Cloud size={14} /> },
   { id: 'general', label: 'General', icon: <SlidersHorizontal size={14} /> },
   { id: 'tools', label: 'Tools & brush', icon: <Brush size={14} /> },
   { id: 'export', label: 'Export defaults', icon: <Download size={14} /> },
@@ -165,9 +170,35 @@ export const SettingsModal: React.FC = () => {
   const settings = useSettingsStore();
   const updateSetting = useSettingsStore((state) => state.update);
   const resetSettings = useSettingsStore((state) => state.reset);
+  const authUser = useAuthStore((state) => state.user);
+  const authAutoSync = useAuthStore((state) => state.autoSync);
+  const setAuthAutoSync = useAuthStore((state) => state.setAutoSync);
 
-  const [activeSection, setActiveSection] = useState<SectionId>('general');
+  const [activeSection, setActiveSection] = useState<SectionId>(() => {
+    try {
+      const requested = sessionStorage.getItem('photoeditooo:settings-section');
+      if (requested === 'account') {
+        sessionStorage.removeItem('photoeditooo:settings-section');
+        return 'account';
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return 'general';
+  });
   const [searchQuery, setSearchQuery] = useState('');
+
+  useEffect(() => {
+    const onSwitchSection = (e: Event) => {
+      const detail = (e as CustomEvent<SectionId>).detail;
+      if (detail) {
+        setSearchQuery('');
+        setActiveSection(detail);
+      }
+    };
+    window.addEventListener('photoeditooo:settings-section', onSwitchSection);
+    return () => window.removeEventListener('photoeditooo:settings-section', onSwitchSection);
+  }, []);
 
   const isOpen = modalOpen === 'settings';
   const lastAutosave = useMemo(
@@ -742,7 +773,19 @@ export const SettingsModal: React.FC = () => {
             {SECTIONS.map((section) => {
               const active = !query && activeSection === section.id;
               let badge: React.ReactNode = null;
-              if (section.id === 'autosave') {
+              if (section.id === 'account') {
+                badge = (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-xs text-ui-xs ${
+                      authUser
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : 'bg-pea-panel text-pea-muted'
+                    }`}
+                  >
+                    {authUser ? 'On' : 'Local'}
+                  </span>
+                );
+              } else if (section.id === 'autosave') {
                 badge = (
                   <span
                     className={`px-1.5 py-0.5 rounded-xs text-ui-xs ${
@@ -821,6 +864,18 @@ export const SettingsModal: React.FC = () => {
               </section>
             ) : (
               <>
+                {activeSection === 'account' && (
+                  <AccountSyncSection
+                    toggle={
+                      <Toggle
+                        checked={authAutoSync}
+                        onChange={setAuthAutoSync}
+                        label="Auto-sync settings and Actions"
+                      />
+                    }
+                  />
+                )}
+
                 {activeSection === 'general' && (
                   <section className="space-y-4">
                     <SectionTitle
@@ -982,17 +1037,17 @@ export const SettingsModal: React.FC = () => {
                   <section className="space-y-4">
                     <SectionTitle
                       title="Privacy & data"
-                      subtitle="Your files stay on your device. No accounts, no cookies and no ads."
+                      subtitle="Local by default. Cloud sync is optional and only uploads when you sign in."
                     />
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
                           <Lock size={14} className="text-emerald-400" />
-                          <span>Your files stay here</span>
+                          <span>Local by default</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                          Images, PSD files, RAW previews and filters are processed locally in your browser.
+                          Images, PSD files, RAW previews and filters run locally in your browser. Nothing is uploaded unless you opt into cloud sync.
                         </p>
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
