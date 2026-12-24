@@ -392,6 +392,57 @@ const TESTS = {
     await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
   },
 
+  async 'closing the recovery dialog keeps the saved session'(first) {
+    const page = await first.browserContext().newPage();
+    const title = '#recovery-modal-title';
+    const load = () => page.goto(url, { waitUntil: 'load' });
+    const gone = () => page.waitForFunction((s) => !document.querySelector(s), { timeout: 5000 }, title);
+    try {
+      await page.setViewport({ width: 1280, height: 800 });
+      await load();
+      await page.evaluate(
+        () =>
+          new Promise((resolve, reject) => {
+            const open = indexedDB.open('photoeditooo', 1);
+            open.onupgradeneeded = () => open.result.createObjectStore('autosave');
+            open.onerror = () => reject(open.error);
+            open.onsuccess = () => {
+              const tx = open.result.transaction('autosave', 'readwrite');
+              tx.objectStore('autosave').put(
+                { version: 1, savedAt: Date.now(), name: 'kept-session', projectJson: '{}' },
+                'current'
+              );
+              tx.oncomplete = () => {
+                open.result.close();
+                resolve();
+              };
+            };
+          })
+      );
+      const closers = {
+        'the close button': () => page.click('[role="dialog"] button[aria-label^="Close"]'),
+        'a tap outside': () => page.mouse.click(8, 400),
+        Escape: () => page.keyboard.press('Escape'),
+      };
+      for (const [name, close] of Object.entries(closers)) {
+        await load();
+        await page.waitForSelector(title, { timeout: 10000 }).catch(() => assert.fail(`not offered before ${name}`));
+        await new Promise((r) => setTimeout(r, 300));
+        await close();
+        await gone();
+      }
+      await load();
+      await page.waitForSelector(title, { timeout: 10000 }).catch(() => assert.fail('the session was deleted'));
+      await clickText(page, 'button', /^Discard snapshot$/);
+      await gone();
+      await load();
+      await new Promise((r) => setTimeout(r, 1500));
+      assert.equal(await page.$(title), null, 'a discarded session is not offered again');
+    } finally {
+      await page.close();
+    }
+  },
+
   async 'phone: the start screen sorts templates and shows the credits'(first) {
     const page = await first.browserContext().newPage();
     await page.setViewport({ width: 390, height: 844 });

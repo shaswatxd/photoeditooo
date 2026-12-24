@@ -38,6 +38,7 @@ project-format changes, minor for feature sets, patch for fixes.
 - **Quick selection** only picked matching colors under the brush. It now grows out to the edges of the object, looks at the whole picture instead of the active layer, shows the brush, and has a Tolerance setting. A cancelled stroke no longer changes the selection.
 - **Number fields** across the editor turned 45 into 045, or into 645 or 6445 in the text size of the Info panel and in Batch, when cleared first. A minus sign could not be typed, so an angle of -15° became 15°. Fields can now be cleared, take negative numbers, and apply their limits when left.
 - **Layer opacity and fill:** clearing the field to type a new number hid the layer and left a number like 040. The field now stays empty until a number is typed, and leaving it unchanged no longer adds a History step.
+- **Recovery:** closing the "Recover unsaved session" dialog, or tapping outside it, deleted the saved session. Only "Discard snapshot" deletes it now.
 - **Start screen:** when a file the editor loads ahead failed to download, the page reloaded by itself. It is now asked for again quietly.
 - **Selection tools** refused to work on locked layers, although selecting changes nothing.
 - **Keyboard shortcuts** stopped working after choosing Layers, Channels or Paths in the Window menu.
