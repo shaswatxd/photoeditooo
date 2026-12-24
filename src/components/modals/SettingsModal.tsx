@@ -774,15 +774,13 @@ export const SettingsModal: React.FC = () => {
               const active = !query && activeSection === section.id;
               let badge: React.ReactNode = null;
               if (section.id === 'account') {
-                badge = (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-xs text-ui-xs ${
-                      authUser
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-pea-panel text-pea-muted'
-                    }`}
-                  >
-                    {authUser ? 'On' : 'Local'}
+                badge = authUser ? (
+                  <span className="px-1.5 py-0.5 rounded-xs text-ui-xs bg-emerald-500/15 text-emerald-300">
+                    On
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.5 rounded-xs text-ui-xs bg-pea-panel text-pea-muted">
+                    Off
                   </span>
                 );
               } else if (section.id === 'autosave') {
@@ -821,7 +819,7 @@ export const SettingsModal: React.FC = () => {
                   }`}
                 >
                   <span className="flex items-center gap-2">
-                    <span className={`transition-colors ${active ? 'text-pea-accent' : 'text-pea-text/70'}`}>
+                    <span className={`transition-colors ${active ? 'text-pea-darkest' : 'text-pea-text/70'}`}>
                       {section.icon}
                     </span>
                     <span>{section.label}</span>
