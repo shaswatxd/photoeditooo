@@ -207,7 +207,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.r}
             onChange={(e) => handleRgbChange('r', Number(e.target.value))}
-            className="flex-1 h-1.5 bg-pea-darkest rounded-lg appearance-none cursor-pointer accent-red-500"
+            className="flex-1 cursor-pointer accent-red-500"
             style={{
               background: `linear-gradient(to right, rgb(0, ${currentRgb.g}, ${currentRgb.b}), rgb(255, ${currentRgb.g}, ${currentRgb.b}))`,
             }}
@@ -230,7 +230,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.g}
             onChange={(e) => handleRgbChange('g', Number(e.target.value))}
-            className="flex-1 h-1.5 bg-pea-darkest rounded-lg appearance-none cursor-pointer accent-emerald-500"
+            className="flex-1 cursor-pointer accent-emerald-500"
             style={{
               background: `linear-gradient(to right, rgb(${currentRgb.r}, 0, ${currentRgb.b}), rgb(${currentRgb.r}, 255, ${currentRgb.b}))`,
             }}
@@ -253,7 +253,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.b}
             onChange={(e) => handleRgbChange('b', Number(e.target.value))}
-            className="flex-1 h-1.5 bg-pea-darkest rounded-lg appearance-none cursor-pointer accent-blue-500"
+            className="flex-1 cursor-pointer accent-blue-500"
             style={{
               background: `linear-gradient(to right, rgb(${currentRgb.r}, ${currentRgb.g}, 0), rgb(${currentRgb.r}, ${currentRgb.g}, 255))`,
             }}

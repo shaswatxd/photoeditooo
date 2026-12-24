@@ -278,7 +278,7 @@ export const ColorRangeModal: React.FC = () => {
               max="200"
               value={fuzziness}
               onChange={(e) => setFuzziness(parseInt(e.target.value, 10))}
-              className="w-full accent-pea-accent h-1.5 bg-pea-darkest rounded cursor-pointer"
+              className="w-full accent-pea-accent cursor-pointer"
             />
           </div>
 

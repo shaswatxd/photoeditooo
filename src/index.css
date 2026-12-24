@@ -341,54 +341,10 @@
     }
   }
 
-  /* Pro-grade range sliders across modals and panels */
+  /* The browser's own slider: the bar is filled up to the round handle. */
   input[type='range'] {
-    -webkit-appearance: none;
-    appearance: none;
-    background: transparent;
+    accent-color: rgb(var(--color-text-primary));
     cursor: pointer;
-  }
-
-  input[type='range']::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 9999px;
-    background: rgb(var(--color-surface-active));
-  }
-
-  input[type='range']::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border-radius: 9999px;
-    background: rgb(var(--color-accent));
-    border: 0;
-    transition:
-      transform 120ms ease,
-      box-shadow 120ms ease;
-  }
-
-  input[type='range']:hover:not(:disabled)::-webkit-slider-thumb {
-    transform: scale(1.12);
-    box-shadow: 0 0 0 4px rgb(var(--color-accent) / 0.22);
-  }
-
-  input[type='range']::-moz-range-track {
-    height: 4px;
-    border-radius: 9999px;
-    background: rgb(var(--color-surface-active));
-  }
-
-  input[type='range']::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border-radius: 9999px;
-    background: rgb(var(--color-accent));
-    border: 0;
-    transition:
-      transform 120ms ease,
-      box-shadow 120ms ease;
   }
 
   /* Full-height shell: 100vh fallback + 100dvh to stay clear of mobile browser chrome. */
@@ -602,19 +558,6 @@
   border-bottom-width: 2px;
 }
 
-input[type='range']:active::-webkit-slider-thumb {
-  transform: scale(1.2);
-  box-shadow: 0 0 0 6px rgb(var(--color-accent) / 0.28);
-}
-
-input[type='range']:focus-visible {
-  outline: none;
-}
-
-input[type='range']:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgb(var(--color-accent) / 0.4);
-}
-
 @media (prefers-reduced-motion: reduce) {
   button,
   [role='button'],
@@ -812,17 +755,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
   [role='dialog'] input[type='range'] {
     min-height: 36px;
-  }
-
-  [role='dialog'] input[type='range']::-webkit-slider-thumb {
-    width: 22px;
-    height: 22px;
-    margin-top: -9px;
-  }
-
-  [role='dialog'] input[type='range']::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
   }
 
   [role='dialog'] button:active:not(:disabled) {
