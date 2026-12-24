@@ -1,3 +1,5 @@
+import { signInReturnError, withoutSignInResult } from '../core/cloud/signInReturn';
+import { notify } from '../components/common/ToastContainer';
 import { create } from 'zustand';
 import type { User } from '@supabase/supabase-js';
 import { getSupabaseClient, isCloudConfigured } from '../core/cloud/supabaseClient';
@@ -104,7 +106,9 @@ interface AuthStoreState {
   syncPreferencesNow: () => Promise<void>;
   pullPreferencesNow: () => Promise<void>;
   refreshCloudProjects: () => Promise<void>;
-  saveCurrentDocumentToCloud: () => Promise<CloudProjectMeta | null>;
+  /** The cloud project the open document was opened from or saved to in this session. */
+  linkedCloudProject: () => CloudProjectMeta | undefined;
+  saveCurrentDocumentToCloud: (existingId?: string) => Promise<CloudProjectMeta | null>;
   openCloudProject: (project: CloudProjectMeta) => Promise<void>;
   removeCloudProject: (project: CloudProjectMeta) => Promise<void>;
 }
@@ -112,6 +116,13 @@ interface AuthStoreState {
 let applyingRemoteUpdate = false;
 let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let initializedOnce = false;
+/** Open document id -> cloud project id. */
+const cloudLinks = new Map<string, string>();
+
+function linkOpenDocument(projectId: string): void {
+  const documentId = useEditorStore.getState().activeDocumentId;
+  if (documentId) cloudLinks.set(documentId, projectId);
+}
 
 export const useAuthStore = create<AuthStoreState>((set, get) => ({
   configured: isCloudConfigured(),
@@ -127,6 +138,8 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
 
   initAuth: () => {
     const configured = isCloudConfigured();
+    // Read before the client is made: it may clean the address itself.
+    const returnedTo = configured ? window.location.href : '';
     const client = getSupabaseClient();
     set({ configured });
 
@@ -143,17 +156,36 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       const prevId = get().user?.id;
       set({ user: summary, syncError: null });
       if (prevId !== summary.id) {
-        void get().pullPreferencesNow();
+        // With auto-sync off, settings changed on this device must not be replaced on every visit.
+        if (get().autoSync) void get().pullPreferencesNow();
         void get().refreshCloudProjects();
       }
     };
 
-    void client.auth.getSession().then(({ data }) => {
-      if (data.session?.user) {
-        handleSignedIn(data.session.user);
+    const finishStart = (user: User | undefined) => {
+      if (user) handleSignedIn(user);
+      const cameBackWithCode = new URL(returnedTo).searchParams.has('code');
+      const problem =
+        signInReturnError(returnedTo) ??
+        (cameBackWithCode && !user
+          ? 'Sign-in did not finish. Open the link in the same browser you asked for it in.'
+          : null);
+      set({ initialized: true, ...(problem ? { syncError: problem } : {}) });
+      if (problem) notify(problem, 'error');
+      if (problem || cameBackWithCode) {
+        window.history.replaceState(window.history.state, '', withoutSignInResult(window.location.href));
       }
-      set({ initialized: true });
-    });
+    };
+    client.auth.getSession().then(
+      ({ data }) => finishStart(data.session?.user),
+      () => finishStart(undefined)
+    );
+
+    // Back from Google's page can restore this one as it was left, with the button still waiting.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) set({ busy: false });
+    };
+    window.addEventListener('pageshow', onPageShow);
 
     const { data: listener } = client.auth.onAuthStateChange((event, session) => {
       if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
@@ -192,6 +224,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         clearTimeout(syncTimer);
         syncTimer = null;
       }
+      window.removeEventListener('pageshow', onPageShow);
       listener.subscription.unsubscribe();
       unsubSettings();
       unsubActions();
@@ -343,7 +376,12 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     }
   },
 
-  saveCurrentDocumentToCloud: async () => {
+  linkedCloudProject: () => {
+    const id = cloudLinks.get(useEditorStore.getState().activeDocumentId ?? '');
+    return get().cloudProjects.find((p) => p.id === id);
+  },
+
+  saveCurrentDocumentToCloud: async (existingId) => {
     const client = getSupabaseClient();
     const user = get().user;
     if (!client || !user) throw new Error('Sign in to save projects to the cloud.');
@@ -366,14 +404,15 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         savedSelections: editor.savedSelections,
       });
 
-      const existing = get().cloudProjects.find((p) => p.name === editor.document.name);
       const saved = await saveCloudProject(client, user.id, {
-        existingId: existing?.id,
+        existingId,
         name: editor.document.name,
         width: editor.document.width,
         height: editor.document.height,
         projectJson,
       });
+      // The user may have switched tabs during the upload.
+      if (editor.activeDocumentId) cloudLinks.set(editor.activeDocumentId, saved.id);
       const rest = get().cloudProjects.filter((p) => p.id !== saved.id);
       set({
         cloudProjects: [saved, ...rest],
@@ -405,6 +444,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         selection: loaded.selection,
         savedSelections: loaded.savedSelections,
       });
+      linkOpenDocument(project.id);
       useEditorStore.getState().openModal(null);
       set({ syncStatus: 'synced' });
     } catch (err) {

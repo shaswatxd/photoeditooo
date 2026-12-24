@@ -40,7 +40,7 @@ describe('SEO tool pages', () => {
   });
 
   it('links only to pages that exist', () => {
-    const known = new Set(['/', ...slugs.map((s) => `/${s}`), '/favicon.svg', '/apple-touch-icon.png']);
+    const known = new Set(['/', ...slugs.map((s) => `/${s}`), '/favicon.svg?v=3', '/apple-touch-icon.png']);
     for (const slug of slugs) {
       for (const [, href] of files[`${slug}.html`].matchAll(/(?:href|src)="([^"]+)"/g)) {
         if (href.startsWith(SITE_URL)) continue;
