@@ -1,13 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
-import { PhotoeditoooLogo } from '../brand/PhotoeditoooLogo';
 import { RecentFiles } from './RecentFiles';
 import {
   READY_TEMPLATES,
   ReadyTemplate,
-  renderTemplateThumbnailDataUrl,
   loadTemplateAssets,
-  loadTemplatePreview,
 } from '../../core/templates';
 import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
@@ -18,21 +15,12 @@ import { aspectLabel } from '../../utils/aspectLabel';
 import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
 import { openSampleProject } from './openSample';
 import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
-import { TOOL_LINKS } from '../../seo/toolLinks';
-import {
-  Ban,
-  Download,
-  FolderOpen,
-  Globe,
-  Image as ImageIcon,
-  LayoutTemplate,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  SquarePlus,
-  Upload,
-  WifiOff,
-} from 'lucide-react';
+import { Plus } from 'lucide-react';
+import { APP_NAME } from '../../config/appInfo';
+import { SegmentedTabs } from '../ui/SegmentedTabs';
+import { GalleryCard } from './GalleryCard';
+import { HomeFooter } from './HomeFooter';
+import { useThumbnails } from './useThumbnails';
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
@@ -82,9 +70,25 @@ const thumbSize = (w: number, h: number, max = 40) => ({
   height: h >= w ? max : Math.round((max * h) / w),
 });
 
+/** Rows of choices above the templates, by the categories they show. */
+const TEMPLATE_GROUPS: { name: string; categories?: string[] }[] = [
+  { name: 'All' },
+  { name: 'Social', categories: ['Social', 'Video'] },
+  { name: 'Profile', categories: ['Profile', 'Print'] },
+  { name: 'Products', categories: ['Commerce'] },
+  { name: 'Posters', categories: ['Editorial'] },
+];
+
+/** Every card with a drawn picture, samples first because they are higher on the page. */
+const CARDS: readonly ReadyTemplate[] = [...SAMPLE_PROJECTS, ...READY_TEMPLATES];
+
 const actionClass =
-  'group/act min-h-12 w-full flex items-center gap-3 px-4 rounded-md border text-left text-[15px] font-medium transition-[background-color,border-color,transform,box-shadow,filter] duration-200 hover:-translate-y-px active:translate-y-0 active:scale-[0.985] cursor-pointer touch-manipulation';
-const secondaryAction = `${actionClass} border-pea-border bg-pea-dark text-pea-bright hover:bg-pea-hover hover:border-pea-active`;
+  'min-h-12 w-full flex items-center justify-between gap-3 px-4 border text-left text-ui-lg font-semibold cursor-pointer touch-manipulation';
+const secondaryAction = `${actionClass} border-pea-border text-pea-bright hover:border-pea-bright`;
+const presetClass =
+  'flex flex-col gap-4 p-4 border border-pea-border text-left hover:border-pea-bright cursor-pointer touch-manipulation';
+const headingClass = 'm-0 text-[22px] leading-7 font-semibold text-pea-bright';
+const subheadingClass = 'm-0 mt-0.5 text-ui-md text-pea-muted';
 
 export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFileSelect }) => {
   const openModal = useEditorStore((state) => state.openModal);
@@ -92,8 +96,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const [isDragging, setIsDragging] = useState(false);
   const [isMobile, setIsMobile] = useState(() => isMobileOrTouchDevice());
   const [groupIdx, setGroupIdx] = useState(0);
-  const [templateThumbs, setTemplateThumbs] = useState<Record<string, string>>({});
-  const [sampleThumbs, setSampleThumbs] = useState<Record<string, string>>({});
+  const [templateGroup, setTemplateGroup] = useState(0);
+  const [openingTemplateId, setOpeningTemplateId] = useState<string | null>(null);
+  const thumbs = useThumbnails(CARDS);
   const [openingSampleId, setOpeningSampleId] = useState<string | null>(null);
   const { canInstall, showIosHint, promptInstall } = usePwaInstall();
   const updateWaiting = useUpdateWaiting();
@@ -104,41 +109,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    // Each preview appears as soon as its own photo and the fonts are ready.
-    for (const tpl of READY_TEMPLATES) {
-      void loadTemplatePreview(tpl)
-        .catch(() => undefined)
-        .then(() => {
-          if (cancelled) return;
-          const url = renderTemplateThumbnailDataUrl(tpl);
-          if (url) setTemplateThumbs((prev) => ({ ...prev, [tpl.id]: url }));
-        });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    for (const sample of SAMPLE_PROJECTS) {
-      void loadTemplatePreview(sample)
-        .catch(() => undefined)
-        .then(() => {
-          if (cancelled) return;
-          const url = renderTemplateThumbnailDataUrl(sample);
-          if (url) setSampleThumbs((prev) => ({ ...prev, [sample.id]: url }));
-        });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const samplesBusy = openingSampleId !== null || openingTemplateId !== null;
 
   const handleSafeSampleLoad = (sample: SampleProject = FEATURED_SAMPLE) => {
-    if (openingSampleId) return;
+    if (samplesBusy) return;
     const doLoad = async () => {
       setOpeningSampleId(sample.id);
       try {
@@ -166,6 +140,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   };
 
   const handleTemplateSelect = (tpl: ReadyTemplate) => {
+    if (samplesBusy) return;
     const doLoad = async () => {
       try {
         await loadTemplateAssets(tpl);
@@ -192,7 +167,8 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
     };
 
     // Opens in a new tab; open documents stay as they are.
-    void doLoad();
+    setOpeningTemplateId(tpl.id);
+    void doLoad().finally(() => setOpeningTemplateId(null));
   };
 
   const fileInput = (label: string) => (
@@ -217,44 +193,34 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
 
   const openLabel = isMobile ? 'Open from device' : 'Open from computer';
   const group = PRESET_GROUPS[groupIdx];
+  const { categories } = TEMPLATE_GROUPS[templateGroup];
+  const templates = categories ? READY_TEMPLATES.filter((t) => categories.includes(t.category)) : READY_TEMPLATES;
 
   return (
-    <div className="flex-1 overflow-y-auto bg-pea-darker text-pea-text select-none custom-scrollbar">
-      <div className="max-w-[1120px] mx-auto px-4 sm:px-8 pt-8 sm:pt-12 pb-16 flex flex-col gap-10 sm:gap-14">
+    <div className="flex-1 overflow-y-auto bg-pea-panel text-pea-text select-none custom-scrollbar">
+      <div className="max-w-[1120px] mx-auto px-4 sm:px-8 pt-7 sm:pt-10 pb-10 flex flex-col gap-12 sm:gap-14">
         <div className="flex flex-wrap gap-8 sm:gap-10 items-stretch">
           {/* Actions */}
-          <section className="animate-welcome-in flex-[1_1_300px] lg:max-w-[380px] flex flex-col gap-6">
-            <div className="flex flex-col gap-3">
-              <PhotoeditoooLogo size="lg" />
-              <h1 className="m-0 text-2xl sm:text-[30px] leading-tight font-semibold tracking-tight text-pea-bright">
+          <section className="flex-[1_1_300px] lg:max-w-[380px] flex flex-col gap-6">
+            <div>
+              <p className="m-0 mb-5 text-[22px] leading-7 font-semibold text-pea-bright">{APP_NAME}</p>
+              <h1 className="m-0 text-[28px] sm:text-[34px] leading-[1.12] font-semibold text-pea-bright text-balance">
                 Open an image or start a new canvas
               </h1>
-              <ul className="m-0 p-0 list-none flex flex-wrap gap-x-4 gap-y-1.5 text-[13px] text-pea-muted" aria-label="Why PhotoEditooo">
-                <li className="inline-flex items-center gap-1.5" title="No ads anywhere in the editor">
-                  <Ban size={14} className="text-pea-accent" aria-hidden="true" />
-                  No ads
-                </li>
-                <li className="inline-flex items-center gap-1.5" title="Photos are opened and edited on this device; AI tools run here too">
-                  <ShieldCheck size={14} className="text-pea-accent" aria-hidden="true" />
-                  Photos stay on your device
-                </li>
-                <li className="inline-flex items-center gap-1.5" title="After the first visit the editor opens without internet">
-                  <WifiOff size={14} className="text-pea-accent" aria-hidden="true" />
-                  Works offline
-                </li>
-              </ul>
+              <p className="m-0 mt-2.5 text-ui-lg text-pea-muted">
+                No ads. Your photos stay on this device, and the editor works offline.
+              </p>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
                 onClick={() => openModal('new-doc')}
                 title="Choose a size and background, then start editing"
-                className={`${actionClass} border-pea-accent bg-pea-accent text-white hover:bg-pea-accentHover hover:border-pea-accentHover`}
+                className={`${actionClass} col-span-2 border-pea-accent bg-pea-accent text-pea-onAccent hover:bg-pea-accentHover`}
               >
-                <SquarePlus size={18} aria-hidden="true" />
-                <span className="flex-1">New project</span>
-                {!isMobile && <span className="text-[13px] font-normal text-white/75">Ctrl+N</span>}
+                <span>New project</span>
+                {!isMobile && <span className="text-ui-base font-normal">Ctrl+N</span>}
               </button>
 
               <label
@@ -267,13 +233,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                     onOpenFile?.();
                   }
                 }}
-                className={`${secondaryAction} relative overflow-hidden`}
+                className={`${secondaryAction} col-span-2 relative overflow-hidden`}
               >
                 {fileInput(openLabel)}
-                <FolderOpen size={18} className="text-pea-text pointer-events-none" aria-hidden="true" />
-                <span className="flex-1 pointer-events-none">{openLabel}</span>
+                <span className="pointer-events-none">{openLabel}</span>
                 {!isMobile && (
-                  <span className="text-[13px] font-normal text-pea-muted pointer-events-none">Ctrl+O</span>
+                  <span className="text-ui-base font-normal text-pea-muted pointer-events-none">Ctrl+O</span>
                 )}
               </label>
 
@@ -284,8 +249,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 title="Paste a link to an image on the web"
                 className={secondaryAction}
               >
-                <Globe size={18} className="text-pea-text" aria-hidden="true" />
-                <span className="flex-1">Open from URL</span>
+                Open from URL
               </button>
 
               <button
@@ -295,8 +259,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 title="Pick a photo from the built-in library"
                 className={secondaryAction}
               >
-                <ImageIcon size={18} className="text-pea-text" aria-hidden="true" />
-                <span className="flex-1">Browse stock photos</span>
+                Stock photos
               </button>
 
               <button
@@ -304,10 +267,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 onClick={() => handleSafeSampleLoad()}
                 aria-busy={openingSampleId === FEATURED_SAMPLE.id}
                 title="Try the editor with a ready-made layered photo"
-                className={secondaryAction}
+                className={`${secondaryAction} col-span-2`}
               >
-                <LayoutTemplate size={18} className="text-pea-text" aria-hidden="true" />
-                <span className="flex-1">Open sample image</span>
+                {openingSampleId === FEATURED_SAMPLE.id ? 'Opening sample image…' : 'Open sample image'}
               </button>
 
               {canInstall && (
@@ -315,10 +277,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   type="button"
                   onClick={() => void promptInstall()}
                   title="Install PhotoEditooo on your device for offline use"
-                  className={secondaryAction}
+                  className={`${secondaryAction} col-span-2`}
                 >
-                  <Download size={18} className="text-pea-accent" aria-hidden="true" />
-                  <span className="flex-1">Install app</span>
+                  Install app
                 </button>
               )}
 
@@ -327,10 +288,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   type="button"
                   onClick={() => notify(IOS_INSTALL_HINT, 'info', 7000)}
                   title="Add PhotoEditooo to your Home Screen for offline use"
-                  className={secondaryAction}
+                  className={`${secondaryAction} col-span-2`}
                 >
-                  <Download size={18} className="text-pea-accent" aria-hidden="true" />
-                  <span className="flex-1">Add to Home Screen</span>
+                  Add to Home Screen
                 </button>
               )}
 
@@ -339,16 +299,15 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                   type="button"
                   onClick={() => applyUpdate()}
                   title="A newer version of PhotoEditooo has downloaded. Reload to use it."
-                  className={secondaryAction}
+                  className={`${secondaryAction} col-span-2`}
                 >
-                  <RefreshCw size={18} className="text-pea-accent" aria-hidden="true" />
-                  <span className="flex-1">Update to the new version</span>
+                  Update to the new version
                 </button>
               )}
             </div>
           </section>
 
-          {/* Drop area, drawn as an empty document on the transparency grid */}
+          {/* Drop area, black like the space around a photo in the editor */}
           {!isMobile && (
             <div
               onClick={onOpenFile}
@@ -358,57 +317,22 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
               }}
               onDrop={() => setIsDragging(false)}
-              className={`group animate-welcome-in relative flex-[999_1_480px] min-w-0 min-h-[360px] flex items-center justify-center rounded-md cursor-pointer [animation-delay:120ms] transition-shadow duration-300 ${
-                isDragging ? 'drop-active' : ''
+              className={`flex-[999_1_480px] min-w-0 min-h-[360px] flex items-center justify-center bg-pea-darkest cursor-pointer ${
+                isDragging
+                  ? 'outline-2 outline-dashed outline-pea-bright -outline-offset-10'
+                  : 'border border-pea-border hover:border-pea-bright'
               }`}
-              style={{
-                backgroundColor: '#151722',
-                backgroundImage:
-                  'linear-gradient(45deg, #1b1d2a 25%, transparent 25%, transparent 75%, #1b1d2a 75%), linear-gradient(45deg, #1b1d2a 25%, transparent 25%, transparent 75%, #1b1d2a 75%)',
-                backgroundSize: '24px 24px',
-                backgroundPosition: '0 0, 12px 12px',
-              }}
             >
-              <svg aria-hidden="true" className="absolute inset-0 w-full h-full overflow-visible pointer-events-none">
-                <rect x="0.5" y="0.5" fill="none" stroke="#33364e" style={{ width: 'calc(100% - 1px)', height: 'calc(100% - 1px)' }} />
-                <rect
-                  className="drop-ants"
-                  x="0.5"
-                  y="0.5"
-                  fill="none"
-                  stroke="#f3f4f6"
-                  strokeDasharray="4 4"
-                  style={{ width: 'calc(100% - 1px)', height: 'calc(100% - 1px)' }}
-                />
-              </svg>
-              {(['-left-1 -top-1', '-right-1 -top-1', '-left-1 -bottom-1', '-right-1 -bottom-1'] as const).map((pos) => (
-                <span
-                  key={pos}
-                  aria-hidden="true"
-                  className={`absolute ${pos} w-[7px] h-[7px] border transition-colors duration-200 ${
-                    isDragging
-                      ? 'bg-pea-accent border-pea-accent'
-                      : 'bg-pea-dark border-[#5b5f7d] group-hover:bg-pea-accent group-hover:border-pea-accent'
-                  }`}
-                />
-              ))}
-
-              <div className="relative flex flex-col items-center gap-1.5 max-w-[380px] px-8 py-7 text-center bg-pea-darker border border-pea-border rounded-md pointer-events-none">
-                <Upload size={28} className="text-pea-accentHover mb-1.5" aria-hidden="true" />
-                {isDragging ? (
-                  <>
-                    <span className="text-[17px] font-semibold text-pea-bright">Release to open</span>
-                    <span className="text-sm text-pea-text">Each file opens in its own tab.</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="text-[17px] font-semibold text-pea-bright">Drop a file here to open it</span>
-                    <span className="text-sm text-pea-text">
-                      or click to choose one. You can also paste an image or an image link with Ctrl+V.
-                    </span>
-                  </>
-                )}
-                <span className="text-[13px] text-pea-muted mt-2">
+              <div className="flex flex-col items-center gap-2 max-w-[400px] px-8 text-center pointer-events-none">
+                <span className="text-[22px] leading-7 font-semibold text-pea-bright">
+                  {isDragging ? 'Release to open' : 'Drop a file here to open it'}
+                </span>
+                <span className="text-ui-md text-pea-text">
+                  {isDragging
+                    ? 'Each file opens in its own tab.'
+                    : 'Or click to choose one. You can also paste an image or an image link with Ctrl+V.'}
+                </span>
+                <span className="mt-3 text-ui-base text-pea-muted">
                   Opens PSD, PNG, JPG, WEBP, AVIF, SVG, HEIC, TIFF, camera RAW and PDF files, and PhotoEditooo projects.
                 </span>
               </div>
@@ -419,262 +343,128 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         <RecentFiles />
 
         {/* Finished, layered sample projects */}
-        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:140ms]" aria-labelledby="samples-heading">
-          <div className="border-b border-pea-border pb-3.5">
-            <h2 id="samples-heading" className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">
+        <section className="flex flex-col gap-4" aria-labelledby="samples-heading">
+          <div>
+            <h2 id="samples-heading" className={headingClass}>
               Try a sample project
             </h2>
-            <p className="mt-0.5 text-sm text-pea-muted">
-              Finished edits with real layers. Open one and change anything.
-            </p>
+            <p className={subheadingClass}>Finished edits with real layers. Open one and change anything.</p>
           </div>
-          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 list-none m-0 p-0">
-            {SAMPLE_PROJECTS.map((sample, i) => {
-              const thumbUrl = sampleThumbs[sample.id];
-              const opening = openingSampleId === sample.id;
-              return (
-                <li
-                  key={sample.id}
-                  className="animate-welcome-in min-w-0"
-                  style={{ animationDelay: `${160 + i * 40}ms`, animationFillMode: 'backwards' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleSafeSampleLoad(sample)}
-                    disabled={openingSampleId !== null}
-                    aria-busy={opening || !thumbUrl}
-                    className="group/sample flex w-full flex-col gap-2.5 min-w-0 p-2 rounded-lg bg-pea-dark/70 border border-pea-border/75 hover:bg-pea-panel/80 hover:border-pea-accent/60 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgb(0_0_0/0.42)] active:scale-[0.98] transition-[transform,box-shadow,background-color,border-color] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] text-left cursor-pointer disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pea-accent"
-                  >
-                    <span
-                      className="motion-zoom relative block w-full overflow-hidden rounded-md aspect-3/2"
-                      style={{ backgroundColor: sample.tone }}
-                    >
-                      {thumbUrl ? (
-                        <img
-                          src={thumbUrl}
-                          alt=""
-                          decoding="async"
-                          draggable={false}
-                          className={`motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-out group-hover/sample:scale-[1.05] ${
-                            sample.height > sample.width * (2 / 3) ? 'object-top' : 'object-center'
-                          }`}
-                        />
-                      ) : (
-                        <span aria-hidden="true" className="skeleton-shimmer" />
-                      )}
-                      {opening && <span aria-hidden="true" className="skeleton-shimmer" />}
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-md ring-1 ring-inset ring-white/10 transition-shadow duration-150 group-hover/sample:ring-2 group-hover/sample:ring-pea-accent group-focus-visible/sample:ring-2 group-focus-visible/sample:ring-pea-accent"
-                      />
-                    </span>
-                    <span className="flex flex-col gap-0.5 px-1 pb-0.5 min-w-0">
-                      <span className="flex items-baseline justify-between gap-2 min-w-0">
-                        <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/sample:text-white">
-                          {opening ? `Opening ${sample.name}…` : sample.name}
-                        </span>
-                        <span className="shrink-0 rounded-xs bg-pea-darkest px-1.5 py-0.5 text-ui-xs font-medium text-pea-muted tabular-nums ring-1 ring-inset ring-pea-border">
-                          {sample.layerCount} layers
-                        </span>
-                      </span>
-                      <span className="text-ui-xs text-pea-muted truncate" title={sample.features}>
-                        {sample.features}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
+          <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-4 list-none m-0 p-0">
+            {SAMPLE_PROJECTS.map((sample) => (
+              <li key={sample.id} className="min-w-0">
+                <GalleryCard
+                  name={sample.name}
+                  detail={sample.features}
+                  thumbUrl={thumbs[sample.id]}
+                  cover
+                  coverTop={sample.height > sample.width * (2 / 3)}
+                  opening={openingSampleId === sample.id}
+                  disabled={samplesBusy}
+                  onOpen={() => handleSafeSampleLoad(sample)}
+                />
+              </li>
+            ))}
           </ul>
         </section>
 
         {/* Ready-made editable templates */}
-        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:150ms]">
-          <div className="border-b border-pea-border pb-3.5">
-            <h2 className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">Start from a template</h2>
-            <p className="mt-0.5 text-sm text-pea-muted">
-              Ready-made layouts with editable text and layered backgrounds.
-            </p>
+        <section className="flex flex-col gap-4" aria-labelledby="templates-heading">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div>
+              <h2 id="templates-heading" className={headingClass}>
+                Start from a template
+              </h2>
+              <p className={subheadingClass}>Ready-made layouts with editable text and layered backgrounds.</p>
+            </div>
+            <SegmentedTabs
+              label="Template groups"
+              idPrefix="template-tab"
+              panelId="template-panel"
+              options={TEMPLATE_GROUPS.map((g) => g.name)}
+              selected={templateGroup}
+              onSelect={setTemplateGroup}
+            />
           </div>
-          {/* Uniform studio grid: every template sits in a clean framed stage with full readable title. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {READY_TEMPLATES.map((tpl, i) => {
-              const thumbUrl = templateThumbs[tpl.id];
-              const ratioBadge = tpl.previewBadge || aspectLabel(tpl.width, tpl.height);
-              const needsContainFrame =
-                tpl.height >= tpl.width * 0.9 || tpl.width / tpl.height >= 2.2;
-              return (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => handleTemplateSelect(tpl)}
-                  aria-busy={!thumbUrl}
-                  style={{ animationDelay: `${120 + i * 35}ms`, animationFillMode: 'backwards' }}
-                  className="group/tpl animate-welcome-in flex flex-col gap-2.5 min-w-0 p-2 rounded-lg bg-pea-dark/70 border border-pea-border/75 hover:bg-pea-panel/80 hover:border-pea-accent/60 hover:-translate-y-1 hover:shadow-[0_14px_30px_rgb(0_0_0/0.42)] active:scale-[0.98] transition-[transform,box-shadow,background-color,border-color] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pea-accent"
-                >
-                  <span
-                    className="relative flex items-center justify-center w-full overflow-hidden rounded-md aspect-16/10 bg-pea-darkest/90"
-                  >
-                    {thumbUrl ? (
-                      needsContainFrame ? (
-                        <img
-                          src={thumbUrl}
-                          alt=""
-                          decoding="async"
-                          draggable={false}
-                          className="motion-zoom animate-thumb-in max-w-[90%] max-h-[86%] w-auto h-auto rounded-xs shadow-[0_8px_20px_rgb(0_0_0/0.55)] ring-1 ring-white/10 transition-transform duration-400 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/tpl:scale-[1.06]"
-                        />
-                      ) : (
-                        <img
-                          src={thumbUrl}
-                          alt=""
-                          decoding="async"
-                          draggable={false}
-                          className="motion-zoom animate-thumb-in absolute inset-0 w-full h-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/tpl:scale-[1.06]"
-                        />
-                      )
-                    ) : (
-                      <span aria-hidden="true" className="skeleton-shimmer" />
-                    )}
-                    {ratioBadge && (
-                      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded-xs bg-black/70 backdrop-blur-xs text-ui-xs font-mono font-medium text-white/90 ring-1 ring-inset ring-white/15">
-                        {ratioBadge}
-                      </span>
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 rounded-md ring-1 ring-inset ring-white/8 transition-colors duration-200 group-hover/tpl:ring-pea-accent/40"
-                    />
-                  </span>
-                  <span className="flex flex-col gap-0.5 px-1 pb-0.5 min-w-0">
-                    <span className="text-sm font-medium text-pea-bright leading-snug truncate transition-colors duration-150 group-hover/tpl:text-white">
-                      {tpl.name}
-                    </span>
-                    <span className="text-ui-xs text-pea-muted tabular-nums truncate">
-                      {tpl.width} × {tpl.height} px
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+          <div
+            id="template-panel"
+            role="tabpanel"
+            aria-labelledby={`template-tab-${templateGroup}`}
+            className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-4"
+          >
+            {templates.map((tpl) => (
+              <GalleryCard
+                key={tpl.id}
+                name={tpl.name}
+                detail={`${tpl.width} × ${tpl.height} px`}
+                extra={(tpl.previewBadge || aspectLabel(tpl.width, tpl.height)) ?? undefined}
+                thumbUrl={thumbs[tpl.id]}
+                opening={openingTemplateId === tpl.id}
+                disabled={samplesBusy}
+                onOpen={() => handleTemplateSelect(tpl)}
+              />
+            ))}
           </div>
         </section>
 
         {/* Presets */}
-        <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:180ms]">
-          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-pea-border">
-            <div className="pb-3.5">
-              <h2 className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">New canvas from a preset</h2>
-              <p className="mt-0.5 text-sm text-pea-muted">
+        <section className="flex flex-col gap-4" aria-labelledby="presets-heading">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+            <div>
+              <h2 id="presets-heading" className={headingClass}>
+                New canvas from a preset
+              </h2>
+              <p className={subheadingClass}>
                 Click a size to start a blank canvas. You can change it later in Image &gt; Canvas Size.
               </p>
             </div>
-            <div
-              role="tablist"
-              aria-label="Preset groups"
-              className="flex flex-wrap gap-1"
-              onKeyDown={(e) => {
-                const count = PRESET_GROUPS.length;
-                const moves: Record<string, number> = {
-                  ArrowRight: (groupIdx + 1) % count,
-                  ArrowLeft: (groupIdx - 1 + count) % count,
-                  Home: 0,
-                  End: count - 1,
-                };
-                const next = moves[e.key];
-                if (next === undefined) return;
-                e.preventDefault();
-                setGroupIdx(next);
-                window.document.getElementById(`preset-tab-${next}`)?.focus();
-              }}
-            >
-              {PRESET_GROUPS.map((g, i) => (
-                <button
-                  key={g.name}
-                  id={`preset-tab-${i}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === groupIdx}
-                  aria-controls="preset-panel"
-                  tabIndex={i === groupIdx ? 0 : -1}
-                  onClick={() => setGroupIdx(i)}
-                  className={`min-h-11 px-3.5 -mb-px border-b-2 text-sm font-medium transition-colors duration-150 cursor-pointer ${
-                    i === groupIdx
-                      ? 'border-pea-accent text-pea-bright'
-                      : 'border-transparent text-pea-muted hover:text-pea-bright'
-                  }`}
-                >
-                  {g.name}
-                </button>
-              ))}
-            </div>
+            <SegmentedTabs
+              label="Preset groups"
+              idPrefix="preset-tab"
+              panelId="preset-panel"
+              options={PRESET_GROUPS.map((g) => g.name)}
+              selected={groupIdx}
+              onSelect={setGroupIdx}
+            />
           </div>
 
           <div
-            key={group.name}
             id="preset-panel"
             role="tabpanel"
             aria-labelledby={`preset-tab-${groupIdx}`}
-            className="animate-welcome-in grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-2.5 sm:gap-3 [animation-duration:300ms]"
+            className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4"
           >
-            {group.items.map((preset) => {
-              const t = thumbSize(preset.width, preset.height);
-              const ratio = aspectLabel(preset.width, preset.height);
-              return (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => handleSafePresetSelect(preset)}
-                  className="group/size card-lift min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-pea-border bg-pea-dark text-left hover:bg-pea-panel hover:border-pea-active active:scale-[0.985] cursor-pointer focus-visible:outline-none"
-                >
-                  <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
-                    <span
-                      className="block box-border rounded-[2px] border-[1.5px] border-[#6b7080] bg-pea-hover transition-colors duration-150 group-hover/size:border-pea-accent group-hover/size:bg-pea-accent/15"
-                      style={t}
-                    />
+            {group.items.map((preset) => (
+              <button
+                key={preset.name}
+                type="button"
+                onClick={() => handleSafePresetSelect(preset)}
+                className={presetClass}
+              >
+                <span aria-hidden="true" className="h-11 flex items-center">
+                  <span className="block border border-pea-muted" style={thumbSize(preset.width, preset.height, 44)} />
+                </span>
+                <span className="flex flex-col min-w-0">
+                  <span className="text-ui-md font-semibold text-pea-bright">{preset.name}</span>
+                  <span className="text-ui-sm text-pea-muted tabular-nums">
+                    {preset.width} × {preset.height} px
                   </span>
-                  <span className="flex flex-col gap-0.5 min-w-0">
-                    <span className="text-sm font-medium text-pea-bright leading-snug">{preset.name}</span>
-                    <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-pea-muted tabular-nums">
-                      <span>
-                        {preset.width} × {preset.height} px
-                      </span>
-                      {ratio && (
-                        <span className="px-1.5 rounded-xs bg-pea-hover text-ui-xs text-pea-text">{ratio}</span>
-                      )}
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => openModal('new-doc')}
-              className="group/custom card-lift min-h-[76px] flex items-center gap-3.5 px-3.5 py-3 rounded-md border border-dashed border-pea-active bg-transparent text-left hover:bg-pea-panel hover:border-pea-accent active:scale-[0.985] cursor-pointer focus-visible:outline-none"
-            >
-              <span aria-hidden="true" className="w-12 h-12 flex-none flex items-center justify-center">
-                <Plus size={22} className="text-pea-text transition-colors duration-150 group-hover/custom:text-pea-accent" />
+                </span>
+              </button>
+            ))}
+            <button type="button" onClick={() => openModal('new-doc')} className={`${presetClass} border-dashed`}>
+              <span aria-hidden="true" className="h-11 flex items-center">
+                <Plus size={26} strokeWidth={1.5} className="text-pea-muted" />
               </span>
-              <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-medium text-pea-bright">Custom size</span>
-                <span className="text-[13px] text-pea-muted">Set width and height</span>
+              <span className="flex flex-col">
+                <span className="text-ui-md font-semibold text-pea-bright">Custom size</span>
+                <span className="text-ui-sm text-pea-muted">Set width and height</span>
               </span>
             </button>
           </div>
         </section>
 
-        {/* Plain links to the tool guides, which also lets search engines find them. */}
-        <nav aria-label="Photo tool guides" className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 text-sm text-pea-muted">
-          <span>Guides:</span>
-          {TOOL_LINKS.map((page) => (
-            <a key={page.slug} href={`/${page.slug}`} className="min-h-11 inline-flex items-center hover:text-pea-bright underline-offset-4 hover:underline">
-              {page.name}
-            </a>
-          ))}
-          <a href="/tools" className="min-h-11 inline-flex items-center hover:text-pea-bright underline-offset-4 hover:underline">
-            All tools
-          </a>
-        </nav>
+        <HomeFooter />
       </div>
     </div>
   );

@@ -66,7 +66,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <button
               onClick={this.handleSaveAndReload}
               disabled={this.state.reloading}
-              className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-pea-accent hover:bg-pea-accentHover disabled:opacity-60 text-white font-medium rounded cursor-pointer transition-colors"
+              className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-pea-accent hover:bg-pea-accentHover disabled:opacity-60 text-pea-onAccent font-medium rounded cursor-pointer transition-colors"
             >
               <RotateCcw size={12} />
               <span>{this.state.reloading ? 'Saving…' : 'Save and reload'}</span>
@@ -107,7 +107,7 @@ export class ErrorBoundary extends Component<Props, State> {
               </button>
               <button
                 onClick={this.handleReload}
-                className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded cursor-pointer transition-colors"
+                className="flex items-center space-x-1.5 px-3 py-1.5 text-xs bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded cursor-pointer transition-colors"
               >
                 <RotateCcw size={12} />
                 <span>Reload application</span>

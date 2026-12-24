@@ -5,6 +5,11 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ## [Unreleased]
 
+### Changed
+
+- **New look across the whole app:** warm charcoal and cream instead of blue, square boxes, one DIN typeface, joined rows of choices with the chosen one filled, sliders filled up to their handle, and plain larger titles in dialogs. Dialogs, menus and panels open with a short fade and no longer slide or bounce. The area around the photo is neutral gray, so it does not change how colors look.
+- **Start screen:** templates can be shown by kind, cards are two in a row on phones, the tool guides are sorted into groups and open in a new tab, and credits and licences are in the footer. A template says it is opening. Card pictures are drawn one at a time, so a click or a scroll is answered in between.
+
 ### Added
 
 - **Crop by corners and edges:** drag a corner or any part of an edge, move the box from its middle, or draw a new one. The size is shown while dragging, there are more ratios (Original, 4:5, 2:3, 3:4, 9:16, 3:2), and Esc cancels. The box now stays inside the picture; use Canvas size to make the picture larger.

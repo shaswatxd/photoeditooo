@@ -195,8 +195,8 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubOpen
-                      ? 'bg-pea-accent text-white cursor-pointer'
-                      : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer active:bg-pea-accentHover'
+                      ? 'bg-pea-accent text-pea-onAccent cursor-pointer'
+                      : 'hover:bg-pea-accent hover:text-pea-onAccent text-pea-bright cursor-pointer active:bg-pea-accentHover'
                   }`}
                 >
                   <span className="whitespace-nowrap inline-flex items-center gap-1.5">
@@ -244,7 +244,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
                           className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             sub.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
-                              : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer'
+                              : 'hover:bg-pea-accent hover:text-pea-onAccent text-pea-bright cursor-pointer'
                           }`}
                         >
                           <span className="whitespace-nowrap">{sub.label}</span>

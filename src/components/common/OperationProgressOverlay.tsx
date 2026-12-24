@@ -28,9 +28,9 @@ export const OperationProgressOverlay: React.FC = () => {
             {isCompleting ? (
               <CheckCircle2 size={14} className="text-emerald-400 shrink-0" />
             ) : (
-              <Loader2 size={14} className="text-sky-400 animate-spin shrink-0" />
+              <Loader2 size={14} className="text-pea-accent animate-spin shrink-0" />
             )}
-            <span className="text-xs font-semibold tracking-wide truncate">
+            <span className="text-xs font-semibold truncate">
               {task.label}
             </span>
           </div>
@@ -38,7 +38,7 @@ export const OperationProgressOverlay: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <span
               className={`font-mono text-ui-xs tabular-nums ${
-                isCompleting ? 'text-emerald-400' : 'text-sky-400'
+                isCompleting ? 'text-emerald-400' : 'text-pea-accent'
               }`}
             >
               {isDeterminate ? `${task.percent}%` : 'Working…'}
@@ -71,7 +71,7 @@ export const OperationProgressOverlay: React.FC = () => {
               className={`h-full rounded-full relative overflow-hidden origin-left transition-[transform,background-color] duration-200 ease-out ${
                 isCompleting
                   ? 'bg-emerald-500'
-                  : 'bg-linear-to-r from-pea-accent via-sky-400 to-blue-400'
+                  : 'bg-pea-accent'
               }`}
               style={{ transform: `scaleX(${clampedPercent / 100})` }}
             >
@@ -80,7 +80,7 @@ export const OperationProgressOverlay: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="h-full rounded-full bg-linear-to-r from-pea-accent via-sky-400 to-pea-accent progress-bar-indeterminate" />
+            <div className="h-full rounded-full bg-pea-accent progress-bar-indeterminate" />
           )}
         </div>
 
@@ -110,23 +110,23 @@ export const StatusBarProgress: React.FC = () => {
     <div className="flex items-center space-x-2 text-ui-xs text-pea-bright">
       <Loader2
         size={10}
-        className={isCompleting ? 'text-emerald-400' : 'text-sky-400 animate-spin'}
+        className={isCompleting ? 'text-emerald-400' : 'text-pea-accent animate-spin'}
       />
       <span className="truncate max-w-[140px]">{task.label}</span>
       <div className="w-20 h-1.5 rounded-full bg-pea-darkest overflow-hidden border border-pea-border/70">
         {isDeterminate ? (
           <div
             className={`h-full w-full rounded-full origin-left transition-transform duration-200 ease-out ${
-              isCompleting ? 'bg-emerald-500' : 'bg-sky-400'
+              isCompleting ? 'bg-emerald-500' : 'bg-pea-accent'
             }`}
             style={{ transform: `scaleX(${clampedPercent / 100})` }}
           />
         ) : (
-          <div className="h-full rounded-full bg-sky-400 progress-bar-indeterminate" />
+          <div className="h-full rounded-full bg-pea-accent progress-bar-indeterminate" />
         )}
       </div>
       {isDeterminate && (
-        <span className="font-mono text-sky-400 tabular-nums w-7 text-right">
+        <span className="font-mono text-pea-accent tabular-nums w-7 text-right">
           {task.percent}%
         </span>
       )}

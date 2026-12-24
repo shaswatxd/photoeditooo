@@ -203,7 +203,7 @@ export const MobileBottomToolbar: React.FC = () => {
                 }
                 className="min-h-[48px] rounded-md border border-pea-border bg-pea-darker/60 flex items-center justify-center gap-2 text-xs text-pea-bright hover:bg-pea-hover disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer touch-manipulation"
               >
-                <Scan size={16} className="text-sky-400" />
+                <Scan size={16} className="text-pea-accent" />
                 <span>Select subject</span>
               </button>
               <button

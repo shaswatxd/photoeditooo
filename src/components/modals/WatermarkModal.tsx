@@ -212,7 +212,7 @@ export const WatermarkModal: React.FC = () => {
         ) : (
           <label className="flex items-center justify-between gap-2 px-3 py-2 rounded-md border border-dashed border-pea-border bg-pea-darkest cursor-pointer hover:border-pea-accent">
             <span className="inline-flex items-center gap-2 text-pea-bright truncate">
-              <Upload size={14} className="text-sky-400 shrink-0" />
+              <Upload size={14} className="text-pea-accent shrink-0" />
               <span className="truncate">{logoName || 'Choose PNG / SVG / JPG logo…'}</span>
             </span>
             <input

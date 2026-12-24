@@ -96,7 +96,7 @@ const NavigatorMiniMap: React.FC = () => {
       const cCtx = cache.getContext('2d');
       if (!cCtx) return;
 
-      cCtx.fillStyle = '#1f2127';
+      cCtx.fillStyle = '#222222';
       cCtx.fillRect(0, 0, thumbW, thumbH);
 
       cCtx.save();
@@ -248,7 +248,7 @@ export const PropertiesPanel: React.FC = () => {
       {activeLayer && shape && (
         <div>
           <span className="flex items-center space-x-1.5 text-ui-xs font-semibold text-pea-bright mb-2 border-b border-pea-border/60 pb-1">
-            <Shapes size={11} className="text-sky-400" />
+            <Shapes size={11} className="text-pea-accent" />
             <span>Shape properties</span>
           </span>
 
@@ -396,7 +396,7 @@ export const PropertiesPanel: React.FC = () => {
             <button
               type="button"
               onClick={() => openTextEditor(activeLayer.id)}
-              className="w-full px-2 py-1 rounded-xs bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright text-ui-xs transition-colors cursor-pointer"
+              className="w-full px-2 py-1 rounded-xs bg-pea-hover hover:bg-pea-accent hover:text-pea-onAccent text-pea-bright text-ui-xs transition-colors cursor-pointer"
             >
               Open text editor...
             </button>
@@ -602,7 +602,7 @@ export const PropertiesPanel: React.FC = () => {
                   }}
                   className="px-2 py-1 rounded-2xs bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright text-ui-xs font-medium flex items-center justify-center space-x-1 cursor-pointer transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 >
-                  <Scan size={10} className="text-sky-400" />
+                  <Scan size={10} className="text-pea-accent" />
                   <span>Select subject</span>
                 </button>
                 <button

@@ -2,8 +2,10 @@
 
 @theme {
   --font-sans:
-    'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-    Helvetica, Arial, sans-serif;
+    'DINish Variable', Bahnschrift, 'DIN Alternate', 'Segoe UI', system-ui,
+    sans-serif;
+  /* Numbers use the same face as everything else, with digits of equal width. */
+  --font-mono: var(--font-sans);
 
   --color-pea-darkest: rgb(var(--color-surface-canvas));
   --color-pea-darker: rgb(var(--color-surface-subtle));
@@ -17,31 +19,40 @@
   --color-pea-bright: rgb(var(--color-text-primary));
   --color-pea-accent: rgb(var(--color-accent));
   --color-pea-accentHover: rgb(var(--color-accent-hover));
+  --color-pea-onAccent: rgb(var(--color-on-accent));
   --color-pea-danger: rgb(var(--color-danger));
   --color-pea-success: rgb(var(--color-success));
 
-  --text-ui-xs: 11px;
+  --text-ui-xs: 12px;
   --text-ui-xs--line-height: 16px;
-  --text-ui-sm: 12px;
-  --text-ui-sm--line-height: 16px;
-  --text-ui-base: 13px;
+  --text-ui-sm: 13px;
+  --text-ui-sm--line-height: 18px;
+  --text-ui-base: 14px;
   --text-ui-base--line-height: 18px;
-  --text-ui-md: 14px;
+  --text-ui-md: 15px;
   --text-ui-md--line-height: 20px;
-  --text-ui-lg: 16px;
+  --text-ui-lg: 17px;
   --text-ui-lg--line-height: 24px;
 
-  --radius-2xs: 2px;
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
+  --text-xs: 13px;
+  --text-xs--line-height: 18px;
+
+  /* Boxes have square corners. Only round things (swatches, thumbs) are rounded. */
+  --radius-2xs: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
 
   --blur-2xs: 2px;
 
   --shadow-popover:
-    0 16px 40px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.04);
+    0 10px 28px rgb(0 0 0 / 0.5);
   --shadow-modal:
-    0 28px 72px rgb(0 0 0 / 0.72), 0 0 0 1px rgb(255 255 255 / 0.06);
+    0 20px 56px rgb(0 0 0 / 0.6);
 }
 
 @utility z-dropdown {
@@ -91,24 +102,25 @@
     color-scheme: dark;
 
     /* Surface tokens (RGB channels for Tailwind alpha modifier support) */
-    --color-surface-canvas: 11 12 19; /* #0b0c13 */
-    --color-surface-subtle: 16 17 26; /* #10111a */
-    --color-surface-base: 21 23 34; /* #151722 */
-    --color-surface-panel: 27 29 42; /* #1b1d2a */
-    --color-surface-hover: 36 38 56; /* #242638 */
-    --color-surface-active: 51 54 78; /* #33364e */
+    --color-surface-canvas: 8 8 8; /* #080808, neutral so it does not tint how a photo looks */
+    --color-surface-subtle: 28 26 24; /* #1c1a18 */
+    --color-surface-base: 32 30 27; /* #201e1b */
+    --color-surface-panel: 36 34 31; /* #24221f */
+    --color-surface-hover: 49 46 42; /* #312e2a */
+    --color-surface-active: 84 79 72; /* #544f48 */
 
     /* Border tokens */
-    --color-border-default: 40 43 63; /* #282b3f */
+    --color-border-default: 74 70 64; /* #4a4640 */
 
-    /* Text tokens (>= 4.5:1 contrast against panel #1b1d2a) */
-    --color-text-primary: 244 245 251; /* #f4f5fb */
-    --color-text-secondary: 172 178 199; /* #acb2c7 */
-    --color-text-muted: 146 152 176; /* #9298b0 */
+    /* Text tokens (>= 4.5:1 contrast against panel #24221f) */
+    --color-text-primary: 243 238 227; /* #f3eee3 */
+    --color-text-secondary: 212 204 190; /* #d4ccbe */
+    --color-text-muted: 184 176 162; /* #b8b0a2 */
 
     /* Semantic tokens */
-    --color-accent: 79 107 237; /* #4f6bed (4.6:1 with white text) */
-    --color-accent-hover: 64 89 214; /* #4059d6 */
+    --color-accent: 235 225 205; /* #ebe1cd */
+    --color-accent-hover: 250 243 229; /* #faf3e5 */
+    --color-on-accent: 8 8 8; /* text on the accent, 15:1 */
     --color-danger: 239 68 68; /* #ef4444 */
     --color-success: 16 185 129; /* #10b981 */
 
@@ -137,15 +149,7 @@
   body {
     background-color: rgb(var(--color-surface-canvas));
     color: rgb(var(--color-text-secondary));
-    font-family:
-      'IBM Plex Sans',
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      Roboto,
-      Helvetica,
-      Arial,
-      sans-serif;
+    font-family: var(--font-sans);
     user-select: none;
     -webkit-user-select: none;
     -webkit-tap-highlight-color: transparent;
@@ -227,55 +231,38 @@
   }
 
   @keyframes modal-enter {
-    0% {
+    from {
       opacity: 0;
-      transform: translateY(18px) scale(0.955);
-      filter: blur(2px);
     }
-    55% {
+    to {
       opacity: 1;
-      filter: blur(0);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0);
     }
   }
 
   @keyframes modal-exit {
     from {
       opacity: 1;
-      transform: translateY(0) scale(1);
     }
     to {
       opacity: 0;
-      transform: translateY(8px) scale(0.975);
     }
   }
 
   @keyframes section-in {
-    0% {
+    from {
       opacity: 0;
-      transform: translateY(8px) scale(0.992);
     }
-    100% {
+    to {
       opacity: 1;
-      transform: translateY(0) scale(1);
     }
   }
 
   @keyframes toast-in {
-    0% {
+    from {
       opacity: 0;
-      transform: translateY(16px) scale(0.94);
     }
-    65% {
+    to {
       opacity: 1;
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0) scale(1);
     }
   }
 
@@ -307,35 +294,31 @@
   }
 
   .animate-modal-enter {
-    animation: modal-enter 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: modal-enter 90ms ease-out backwards;
   }
 
   .animate-backdrop-enter {
-    animation: backdrop-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation: backdrop-enter 90ms ease-out backwards;
   }
 
   .animate-modal-exit {
-    animation: modal-exit 150ms cubic-bezier(0.4, 0, 1, 1) both;
+    animation: modal-exit 80ms ease-in both;
   }
 
   .animate-backdrop-exit {
-    animation: backdrop-exit 150ms ease-in both;
+    animation: backdrop-exit 80ms ease-in both;
   }
 
   .animate-section-in {
-    animation: section-in 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: section-in 90ms ease-out backwards;
   }
 
   .animate-toast-in {
-    animation: toast-in 280ms cubic-bezier(0.34, 1.4, 0.64, 1) backwards;
+    animation: toast-in 120ms ease-out backwards;
   }
 
   .animate-sheet-enter {
-    animation: sheet-enter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-
-  .dlg-btn:active:not(:disabled) {
-    transform: scale(0.965);
+    animation: sheet-enter 160ms var(--ease-out) both;
   }
 
   html[data-motion='reduced'] *,
@@ -358,56 +341,10 @@
     }
   }
 
-  /* Pro-grade range sliders across modals and panels */
+  /* The browser's own slider: the bar is filled up to the round handle. */
   input[type='range'] {
-    -webkit-appearance: none;
-    appearance: none;
-    background: transparent;
+    accent-color: rgb(var(--color-text-primary));
     cursor: pointer;
-  }
-
-  input[type='range']::-webkit-slider-runnable-track {
-    height: 4px;
-    border-radius: 9999px;
-    background: rgb(var(--color-surface-active));
-  }
-
-  input[type='range']::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 14px;
-    height: 14px;
-    margin-top: -5px;
-    border-radius: 9999px;
-    background: rgb(var(--color-accent));
-    border: 2px solid rgb(var(--color-text-primary));
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
-    transition:
-      transform 120ms ease,
-      box-shadow 120ms ease;
-  }
-
-  input[type='range']:hover:not(:disabled)::-webkit-slider-thumb {
-    transform: scale(1.12);
-    box-shadow: 0 0 0 4px rgb(var(--color-accent) / 0.22);
-  }
-
-  input[type='range']::-moz-range-track {
-    height: 4px;
-    border-radius: 9999px;
-    background: rgb(var(--color-surface-active));
-  }
-
-  input[type='range']::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border-radius: 9999px;
-    background: rgb(var(--color-accent));
-    border: 2px solid rgb(var(--color-text-primary));
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
-    transition:
-      transform 120ms ease,
-      box-shadow 120ms ease;
   }
 
   /* Full-height shell: 100vh fallback + 100dvh to stay clear of mobile browser chrome. */
@@ -488,14 +425,14 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 34px;
-  padding: 0 14px;
+  min-height: 38px;
+  padding: 0 16px;
   border: 1px solid rgb(var(--color-border-default));
-  border-radius: 6px;
-  background: rgb(var(--color-surface-panel));
+  border-radius: 0;
+  background: transparent;
   color: rgb(var(--color-text-primary));
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -503,8 +440,7 @@
 }
 
 .dlg-btn:hover:not(:disabled) {
-  background: rgb(var(--color-surface-hover));
-  border-color: rgb(var(--color-surface-active));
+  border-color: rgb(var(--color-text-primary));
 }
 
 .dlg-btn:disabled {
@@ -515,7 +451,7 @@
 .dlg-btn-primary {
   background: rgb(var(--color-accent));
   border-color: rgb(var(--color-accent));
-  color: #fff;
+  color: rgb(var(--color-on-accent));
   font-weight: 600;
 }
 
@@ -533,8 +469,8 @@
   background-image: none;
   background-color: rgb(var(--color-accent));
   border-color: rgb(var(--color-accent-hover));
-  border-radius: 8px;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), 0 1px 2px rgb(0 0 0 / 0.4);
+  border-radius: 0;
+  color: rgb(var(--color-on-accent));
   font-weight: 600;
 }
 
@@ -547,7 +483,7 @@
 :is([role='dialog'], .fixed.inset-0) textarea {
   background-color: rgb(var(--color-surface-canvas));
   border-color: rgb(var(--color-border-default));
-  border-radius: 8px;
+  border-radius: 0;
 }
 
 :is([role='dialog'], .fixed.inset-0) input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.bg-transparent):hover,
@@ -561,13 +497,13 @@
 :is([role='dialog'], .fixed.inset-0) textarea:focus {
   outline: none;
   border-color: rgb(var(--color-accent));
-  box-shadow: 0 0 0 3px rgb(var(--color-accent) / 0.25);
+  box-shadow: none;
 }
 
 /* Inputs embedded in a styled field (e.g. "1200 px") stay transparent; the field shows focus. */
 :is([role='dialog'], .fixed.inset-0) :has(> input.bg-transparent:focus) {
   border-color: rgb(var(--color-accent));
-  box-shadow: 0 0 0 3px rgb(var(--color-accent) / 0.25);
+  box-shadow: none;
 }
 
 :is([role='dialog'], .fixed.inset-0) input[type='checkbox'],
@@ -587,7 +523,7 @@
 }
 
 :is([role='dialog'], .fixed.inset-0) input[type='checkbox'] {
-  border-radius: 5px;
+  border-radius: 0;
 }
 
 :is([role='dialog'], .fixed.inset-0) input[type='radio'] {
@@ -602,7 +538,7 @@
 :is([role='dialog'], .fixed.inset-0) input[type='checkbox']:checked {
   background-color: rgb(var(--color-accent));
   border-color: rgb(var(--color-accent));
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23080808' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E");
 }
 
 :is([role='dialog'], .fixed.inset-0) input[type='radio']:checked {
@@ -618,21 +554,8 @@
 }
 
 :is([role='dialog'], .fixed.inset-0) kbd {
-  border-radius: 6px;
+  border-radius: 0;
   border-bottom-width: 2px;
-}
-
-input[type='range']:active::-webkit-slider-thumb {
-  transform: scale(1.2);
-  box-shadow: 0 0 0 6px rgb(var(--color-accent) / 0.28);
-}
-
-input[type='range']:focus-visible {
-  outline: none;
-}
-
-input[type='range']:focus-visible::-webkit-slider-thumb {
-  box-shadow: 0 0 0 4px rgb(var(--color-accent) / 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -647,11 +570,11 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 /* Custom modal shells (no <Modal> wrapper): fade the backdrop and lift the panel in */
 .fixed.inset-0.items-center.justify-center:not(.animate-backdrop-exit):not(.animate-backdrop-enter) {
-  animation: backdrop-enter 200ms ease-out backwards;
+  animation: backdrop-enter 90ms ease-out backwards;
 }
 
 .fixed.inset-0.items-center.justify-center > div:not(.animate-modal-enter):not(.animate-modal-exit) {
-  animation: modal-enter 280ms var(--ease-out) backwards;
+  animation: modal-enter 90ms ease-out backwards;
 }
 
 /*
@@ -660,17 +583,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
  * over the side panels, without dimming or blurring the photo, so the preview
  * can actually be judged. Phones keep the centred, dimmed window.
  */
-@keyframes dock-enter {
-  from {
-    opacity: 0;
-    transform: translateX(18px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 @media (min-width: 768px) {
   .preview-dock.fixed.inset-0 {
     background: transparent !important;
@@ -686,9 +598,39 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
   .preview-dock.fixed.inset-0 > div[role='dialog'] {
     max-height: 100%;
-    box-shadow: 0 18px 48px rgb(0 0 0 / 0.55), 0 0 0 1px rgb(255 255 255 / 0.04);
-    animation: dock-enter 260ms var(--ease-out) backwards;
+    box-shadow: 0 14px 40px rgb(0 0 0 / 0.5);
+    animation: modal-enter 90ms ease-out backwards;
   }
+}
+
+/* Every window has the same plain header: its name in larger type, no strip behind it. */
+[role='dialog'] > .border-b:first-child {
+  background-color: transparent;
+  border-bottom-color: transparent;
+  padding: 14px 18px 8px;
+}
+
+[role='dialog'] > .border-b:first-child :is(.font-semibold, h2) {
+  font-size: 18px;
+  line-height: 24px;
+}
+
+[role='dialog'] > .border-b:first-child > div:first-child > svg {
+  display: none;
+}
+
+/* A press answers with color only; nothing shrinks or lifts. */
+:is(button, [role='button'], label):is(:hover, :active) {
+  scale: none !important;
+}
+
+/* Tailwind keeps a fixed radius for the plain `rounded` class. */
+.rounded {
+  border-radius: 0;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Phones: a bottom sheet over the lower half, the photo stays visible above it
@@ -708,14 +650,14 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     width: 100%;
     max-width: none;
     max-height: 50dvh;
-    border-radius: 14px 14px 0 0;
-    animation: sheet-enter 220ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    border-radius: 0;
+    animation: sheet-enter 160ms var(--ease-out) backwards;
   }
 
   .preview-dock.fixed.inset-0 > div[role='dialog'] > :last-child {
     position: sticky;
     bottom: 0;
-    z-index: 1;
+    z-index: 20;
   }
 }
 
@@ -739,7 +681,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     width: 100%;
     max-width: none;
     border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
 
@@ -748,7 +690,7 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   }
 
   .fixed.inset-0.items-center.justify-center:not(.preview-dock) > [role='dialog']:not(.animate-modal-exit) {
-    animation: sheet-enter 300ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    animation: sheet-enter 160ms var(--ease-out) backwards;
   }
 
   /* The header is the handle: a small bar shows it, and it does not scroll the page. */
@@ -815,17 +757,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     min-height: 36px;
   }
 
-  [role='dialog'] input[type='range']::-webkit-slider-thumb {
-    width: 22px;
-    height: 22px;
-    margin-top: -9px;
-  }
-
-  [role='dialog'] input[type='range']::-moz-range-thumb {
-    width: 22px;
-    height: 22px;
-  }
-
   [role='dialog'] button:active:not(:disabled) {
     opacity: 0.8;
   }
@@ -833,11 +764,11 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 
 /* Legacy tailwindcss-animate class names used across the app (plugin is not installed) */
 .animate-in {
-  animation: modal-enter 200ms var(--ease-out) backwards;
+  animation: modal-enter 90ms ease-out backwards;
 }
 
 .animate-fade-in {
-  animation: menu-pop 160ms ease-out both;
+  animation: menu-pop 90ms ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -848,42 +779,8 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   }
 }
 
-/* Start screen: one entrance sequence, staggered with animation-delay */
-@keyframes welcome-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.animate-welcome-in {
-  animation: welcome-in 550ms var(--ease-out) both;
-}
-
-/* Marching-ants border on the drop area while hovered or while a file is dragged over it */
-@keyframes marching-ants {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-
-.drop-ants {
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
-
-.group:hover .drop-ants,
-.drop-active .drop-ants {
-  opacity: 1;
-  animation: marching-ants 600ms linear infinite;
-}
-
-/* Start screen cards: transparency grid behind thumbnails, a loading shimmer,
-   a soft lift on hover, and a fade for images as they arrive. */
+/* Start screen cards: transparency grid behind thumbnails, a loading shimmer
+   and a fade for images as they arrive. */
 .bg-checker {
   background-color: rgb(var(--color-surface-base));
   background-image:
@@ -929,26 +826,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   animation: thumb-in 320ms var(--ease-out) both;
 }
 
-.card-lift {
-  transition-property: transform, box-shadow, border-color, background-color;
-  transition-duration: 220ms;
-  transition-timing-function: var(--ease-out);
-}
-
-@media (hover: hover) {
-  .card-lift:hover {
-    transform: translateY(-2px);
-    box-shadow:
-      0 10px 24px rgb(0 0 0 / 0.38),
-      0 0 0 1px rgb(var(--color-accent) / 0.35);
-  }
-}
-
-.card-lift:focus-visible,
-.card-lift:has(:focus-visible) {
-  box-shadow: 0 0 0 2px rgb(var(--color-accent));
-}
-
 /* Fade only, for content that changes in place (panel tabs, status hints). */
 @keyframes menu-pop {
   from {
@@ -960,50 +837,25 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 }
 
 .animate-menu-pop {
-  animation: menu-pop 140ms ease-out both;
+  animation: menu-pop 90ms ease-out both;
 }
 
 /* Menus drop open: a top-down reveal plus a fade. Uses clip-path, not transform: a
    transform on a menu would become the containing block of its position: fixed
    submenus and throw them off screen. Fill mode is backwards only, so the clip is
    gone once the animation ends and cannot cut off a submenu. */
-@keyframes menu-drop {
-  from {
-    opacity: 0;
-    clip-path: inset(0 0 100% 0);
-  }
-  60% {
-    opacity: 1;
-  }
-  to {
-    opacity: 1;
-    clip-path: inset(0 0 0 0);
-  }
-}
-
 .animate-menu-drop {
-  animation: menu-drop 180ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  animation: menu-pop 70ms ease-out backwards;
 }
 
 /* Tooltips fade in with a small lift. */
-@keyframes tooltip-in {
-  from {
-    opacity: 0;
-    transform: translateY(-3px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 .animate-tooltip-in {
-  animation: tooltip-in 140ms ease-out both;
+  animation: menu-pop 90ms ease-out both;
 }
 
 /* Panel content fades in when its tab changes (same keyframes, a little slower) */
 .animate-panel-in {
-  animation: menu-pop 180ms ease-out both;
+  animation: menu-pop 90ms ease-out both;
 }
 
 /* A layer row slides in when the layer is added (rows are keyed by layer id). */
@@ -1045,7 +897,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
     display: none;
   }
   .animate-row-in,
-  .animate-welcome-in,
   .animate-menu-pop,
   .animate-menu-drop,
   .animate-tooltip-in,
@@ -1054,19 +905,9 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
   .animate-spin,
   .progress-bar-indeterminate,
   .progress-bar-shimmer,
-  .group:hover .drop-ants,
-  .drop-active .drop-ants,
   .animate-thumb-in,
   .skeleton-shimmer::after {
     animation: none;
-  }
-  .card-lift,
-  .card-lift:hover {
-    transform: none;
-    transition-property: box-shadow, border-color, background-color;
-  }
-  .motion-zoom {
-    transform: none !important;
   }
 }
 

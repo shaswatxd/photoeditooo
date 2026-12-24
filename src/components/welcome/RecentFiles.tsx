@@ -73,10 +73,10 @@ export const RecentFiles: React.FC = () => {
   if (!items || (items.length === 0 && autosaveOn)) return null;
 
   return (
-    <section className="animate-welcome-in flex flex-col gap-4 [animation-delay:150ms]" aria-labelledby="recent-title">
-      <div className="flex items-end justify-between gap-4 border-b border-pea-border pb-3.5">
+    <section className="flex flex-col gap-4" aria-labelledby="recent-title">
+      <div className="flex items-end justify-between gap-4">
         <div>
-          <h2 id="recent-title" className="m-0 text-lg sm:text-xl font-semibold text-pea-bright">
+          <h2 id="recent-title" className="m-0 text-[22px] leading-7 font-semibold text-pea-bright">
             Recent
           </h2>
           <p className="mt-0.5 text-sm text-pea-muted">
@@ -103,18 +103,17 @@ export const RecentFiles: React.FC = () => {
         </div>
       ) : (
         <ul className="m-0 p-0 list-none grid grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 sm:gap-4">
-          {items.map((item, i) => (
+          {items.map((item) => (
             <li
               key={item.id}
-              className="group/recent card-lift animate-welcome-in relative rounded-md"
-              style={{ animationDelay: `${180 + Math.min(i, 8) * 40}ms`, animationDuration: '450ms', animationFillMode: 'backwards' }}
+              className="group/recent relative"
             >
               <button
                 type="button"
                 onClick={() => void open(item)}
                 disabled={opening !== null}
                 aria-label={`Open ${item.name}, edited ${timeAgo(item.savedAt)}`}
-                className="w-full text-left rounded-md border border-pea-border bg-pea-dark overflow-hidden transition-[border-color,background-color,transform] duration-150 hover:border-pea-active hover:bg-pea-panel active:scale-[0.985] cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none"
+                className="w-full text-left rounded-md border border-pea-border bg-pea-dark overflow-hidden hover:border-pea-bright cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none"
               >
                 <span className="relative block aspect-4/3 bg-checker border-b border-pea-border overflow-hidden">
                   {item.thumbnail ? (
@@ -124,7 +123,7 @@ export const RecentFiles: React.FC = () => {
                       decoding="async"
                       loading="lazy"
                       draggable={false}
-                      className="motion-zoom animate-thumb-in w-full h-full object-contain p-1.5 drop-shadow-[0_2px_6px_rgb(0_0_0/0.45)] transition-transform duration-300 ease-out group-hover/recent:scale-[1.04]"
+                      className="animate-thumb-in w-full h-full object-contain p-1.5 drop-shadow-[0_2px_6px_rgb(0_0_0/0.45)]"
                     />
                   ) : (
                     <span className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-pea-darkest text-pea-muted">

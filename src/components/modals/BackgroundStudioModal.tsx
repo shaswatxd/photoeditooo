@@ -270,7 +270,7 @@ export const BackgroundStudioModal: React.FC = () => {
               {backdropImg ? (
                 <ImageIcon size={15} className="text-emerald-400 shrink-0" />
               ) : (
-                <Upload size={15} className="text-sky-400 shrink-0" />
+                <Upload size={15} className="text-pea-accent shrink-0" />
               )}
               <span className="text-pea-bright truncate">
                 {backdropName || 'Choose custom background photo…'}

@@ -500,7 +500,7 @@ export const TextEditorModal: React.FC = () => {
                   title="Bold"
                   className={`p-1.5 rounded border transition-colors ${
                     bold
-                      ? 'bg-pea-accent text-white border-pea-accent'
+                      ? 'bg-pea-accent text-pea-onAccent border-pea-accent'
                       : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
                   }`}
                 >
@@ -512,7 +512,7 @@ export const TextEditorModal: React.FC = () => {
                   title="Italic"
                   className={`p-1.5 rounded border transition-colors ${
                     italic
-                      ? 'bg-pea-accent text-white border-pea-accent'
+                      ? 'bg-pea-accent text-pea-onAccent border-pea-accent'
                       : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
                   }`}
                 >
@@ -525,7 +525,7 @@ export const TextEditorModal: React.FC = () => {
                   title="Align left"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'left'
-                      ? 'bg-pea-accent text-white border-pea-accent'
+                      ? 'bg-pea-accent text-pea-onAccent border-pea-accent'
                       : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
                   }`}
                 >
@@ -537,7 +537,7 @@ export const TextEditorModal: React.FC = () => {
                   title="Align center"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'center'
-                      ? 'bg-pea-accent text-white border-pea-accent'
+                      ? 'bg-pea-accent text-pea-onAccent border-pea-accent'
                       : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
                   }`}
                 >
@@ -549,7 +549,7 @@ export const TextEditorModal: React.FC = () => {
                   title="Align right"
                   className={`p-1.5 rounded border transition-colors ${
                     align === 'right'
-                      ? 'bg-pea-accent text-white border-pea-accent'
+                      ? 'bg-pea-accent text-pea-onAccent border-pea-accent'
                       : 'bg-pea-darkest border-pea-border text-pea-text hover:text-white'
                   }`}
                 >
@@ -569,7 +569,7 @@ export const TextEditorModal: React.FC = () => {
                     onChange={(e) => setColor(e.target.value)}
                     className="w-5 h-5 bg-transparent border-0 rounded cursor-pointer p-0"
                   />
-                  <span className="font-mono text-xs uppercase text-pea-bright">{color}</span>
+                  <span className="uppercase font-mono text-xs text-pea-bright">{color}</span>
                 </div>
                 <div className="flex items-center space-x-1 flex-1">
                   <span className="text-ui-xs text-pea-text/60">Line:</span>
@@ -620,7 +620,7 @@ export const TextEditorModal: React.FC = () => {
                       onClick={() => setWarpStyle(w.id as Parameters<typeof setWarpStyle>[0])}
                       className={`px-2 py-0.5 rounded-2xs text-ui-xs border transition-colors cursor-pointer ${
                         warpStyle === w.id
-                          ? 'bg-pea-accent text-white border-pea-accent font-medium'
+                          ? 'bg-pea-accent text-pea-onAccent border-pea-accent font-medium'
                           : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
                       }`}
                     >
@@ -701,7 +701,7 @@ export const TextEditorModal: React.FC = () => {
                   <span>Text stroke (outline)</span>
                 </label>
                 {strokeEnabled && (
-                  <span className="text-ui-xs font-mono text-sky-400">{strokeWidth}px</span>
+                  <span className="text-ui-xs font-mono text-pea-accent">{strokeWidth}px</span>
                 )}
               </div>
 
@@ -716,7 +716,7 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setStrokeColor(e.target.value)}
                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
                       />
-                      <span className="font-mono text-ui-xs uppercase text-pea-bright">
+                      <span className="uppercase font-mono text-ui-xs text-pea-bright">
                         {strokeColor}
                       </span>
                     </div>
@@ -750,7 +750,7 @@ export const TextEditorModal: React.FC = () => {
                   <span>Drop shadow / glow</span>
                 </label>
                 {shadowEnabled && (
-                  <span className="text-ui-xs font-mono text-sky-400">{shadowBlur}px blur</span>
+                  <span className="text-ui-xs font-mono text-pea-accent">{shadowBlur}px blur</span>
                 )}
               </div>
 
@@ -765,7 +765,7 @@ export const TextEditorModal: React.FC = () => {
                         onChange={(e) => setShadowColor(e.target.value)}
                         className="w-4 h-4 bg-transparent border-0 rounded cursor-pointer p-0"
                       />
-                      <span className="font-mono text-ui-xs uppercase text-pea-bright">
+                      <span className="uppercase font-mono text-ui-xs text-pea-bright">
                         {shadowColor}
                       </span>
                     </div>

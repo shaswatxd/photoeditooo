@@ -64,7 +64,7 @@ const LayerThumbnail: React.FC<{ layer: Layer }> = ({ layer }) => {
     const patternSize = 4;
     for (let x = 0; x < canvas.width; x += patternSize) {
       for (let y = 0; y < canvas.height; y += patternSize) {
-        ctx.fillStyle = (Math.floor(x / patternSize) + Math.floor(y / patternSize)) % 2 === 0 ? '#1f2127' : '#2b2d35';
+        ctx.fillStyle = (Math.floor(x / patternSize) + Math.floor(y / patternSize)) % 2 === 0 ? '#222222' : '#2e2e2e';
         ctx.fillRect(x, y, patternSize, patternSize);
       }
     }
@@ -746,7 +746,7 @@ export const LayersPanel: React.FC = () => {
               aria-selected={isSelected}
               className={`animate-row-in flex items-center px-2 py-2 sm:py-1.5 cursor-pointer transition-colors duration-150 touch-manipulation ${
                 isActive
-                  ? 'bg-pea-accent/35 text-white font-medium'
+                  ? 'bg-pea-accent/20 text-pea-bright font-medium'
                   : isSelected
                   ? 'bg-pea-accent/20 text-pea-bright'
                   : 'hover:bg-pea-hover/70 text-pea-text'
@@ -847,7 +847,7 @@ export const LayersPanel: React.FC = () => {
               </span>
               {layer.type === 'smart-object' && (
                 <span
-                  className="text-ui-xs font-bold text-sky-300 px-1 bg-pea-darkest rounded border border-sky-500/40 mr-1"
+                  className="text-ui-xs font-bold text-pea-accent px-1 bg-pea-darkest rounded border border-pea-accent/40 mr-1"
                   title="Smart Object — transforms stay crisp from original source pixels"
                 >
                   SO

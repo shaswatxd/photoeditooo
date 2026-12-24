@@ -338,7 +338,7 @@ export const FilterGalleryModal: React.FC = () => {
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Sliders size={14} className="text-pea-accent" />
-            <span className="text-xs font-semibold text-pea-bright tracking-wide">
+            <span className="text-xs font-semibold text-pea-bright ">
               Filter gallery
             </span>
           </div>
@@ -591,7 +591,7 @@ export const FilterGalleryModal: React.FC = () => {
                         onClick={() => setParams((p) => ({ ...p, radialMode: 'spin' }))}
                         className={`px-2 py-0.5 rounded text-ui-xs ${
                           params.radialMode !== 'zoom'
-                            ? 'bg-pea-accent text-white'
+                            ? 'bg-pea-accent text-pea-onAccent'
                             : 'bg-pea-darker border border-pea-border text-pea-text'
                         }`}
                       >
@@ -602,7 +602,7 @@ export const FilterGalleryModal: React.FC = () => {
                         onClick={() => setParams((p) => ({ ...p, radialMode: 'zoom' }))}
                         className={`px-2 py-0.5 rounded text-ui-xs ${
                           params.radialMode === 'zoom'
-                            ? 'bg-pea-accent text-white'
+                            ? 'bg-pea-accent text-pea-onAccent'
                             : 'bg-pea-darker border border-pea-border text-pea-text'
                         }`}
                       >

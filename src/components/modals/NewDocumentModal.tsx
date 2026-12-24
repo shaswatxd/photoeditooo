@@ -169,10 +169,10 @@ export const NewDocumentModal: React.FC = () => {
                   role="tab"
                   aria-selected={activeCategory === cat}
                   onClick={() => setActiveCategory(cat)}
-                  className={`min-h-9 px-3 -mb-px border-b-2 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+                  className={`min-h-9 px-3 text-sm font-medium cursor-pointer ${
                     activeCategory === cat
-                      ? 'border-pea-accent text-pea-bright'
-                      : 'border-transparent text-pea-muted hover:text-pea-bright'
+                      ? 'bg-pea-bright text-pea-darkest'
+                      : 'text-pea-muted hover:text-pea-bright'
                   }`}
                 >
                   {cat}
@@ -201,7 +201,7 @@ export const NewDocumentModal: React.FC = () => {
                     <span aria-hidden="true" className="w-8 h-8 flex-none flex items-center justify-center">
                       <span
                         className={`block box-border rounded-[2px] border-[1.5px] transition-colors ${
-                          isSelected ? 'border-pea-accent' : 'border-[#6b7080] group-hover/p:border-pea-accent'
+                          isSelected ? 'border-pea-accent' : 'border-[#8a8275] group-hover/p:border-pea-accent'
                         }`}
                         style={t}
                       />
@@ -276,7 +276,7 @@ export const NewDocumentModal: React.FC = () => {
                       onClick={() => setBgType(id)}
                       className={`flex-1 h-9 rounded-xs border text-sm font-medium cursor-pointer transition-colors duration-150 ${
                         bgType === id
-                          ? 'border-pea-accent bg-pea-accent/35 text-white'
+                          ? 'border-pea-bright bg-pea-bright text-pea-darkest'
                           : 'border-pea-border bg-pea-panel text-pea-text hover:text-pea-bright hover:bg-pea-hover'
                       }`}
                     >
@@ -293,7 +293,7 @@ export const NewDocumentModal: React.FC = () => {
               className="order-first sm:order-0 basis-full sm:basis-[160px] sm:flex-none flex flex-row sm:flex-col items-center justify-center gap-4 sm:gap-2.5 rounded-xs border border-pea-border bg-pea-darkest py-3 sm:py-4"
             >
               <span
-                className="block box-border border border-[#5b5f6d] transition-[width,height,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
+                className="block box-border border border-[#8a8275] transition-[width,height,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
                 style={{
                   ...preview,
                   backgroundColor: bgType === 'white' ? '#ffffff' : bgType === 'black' ? '#000000' : '#e5e7eb',
@@ -328,7 +328,7 @@ export const NewDocumentModal: React.FC = () => {
           </button>
           <button
             type="submit"
-            className="h-9 px-5 text-sm bg-pea-accent text-white font-medium hover:bg-pea-accentHover rounded-xs cursor-pointer transition-colors"
+            className="h-9 px-5 text-sm bg-pea-accent text-pea-onAccent font-medium hover:bg-pea-accentHover rounded-xs cursor-pointer transition-colors"
           >
             Create
           </button>

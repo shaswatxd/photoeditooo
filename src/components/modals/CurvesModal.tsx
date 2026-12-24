@@ -25,14 +25,14 @@ const DEFAULT_CHANNEL_POINTS = (): CurvePoint[] => [
 
 function resolveAccentChannels(): [number, number, number] {
   if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
-    return [79, 107, 237];
+    return [235, 225, 205];
   }
   const raw = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
   const parts = raw.split(/\s+/).map(Number);
   if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
     return [parts[0], parts[1], parts[2]];
   }
-  return [79, 107, 237];
+  return [235, 225, 205];
 }
 
 export const CurvesModal: React.FC = () => {
@@ -102,7 +102,7 @@ export const CurvesModal: React.FC = () => {
     ctx.clearRect(0, 0, w, h);
 
     // Background canvas tone
-    ctx.fillStyle = '#0b0c13';
+    ctx.fillStyle = '#080808';
     ctx.fillRect(0, 0, w, h);
 
     // Subtle background histogram for the selected channel
@@ -143,7 +143,7 @@ export const CurvesModal: React.FC = () => {
     }
 
     // Outer frame & 4x4 quarter grid aligned to [0..255]
-    ctx.strokeStyle = '#282b3f';
+    ctx.strokeStyle = '#38352f';
     ctx.lineWidth = 1;
     ctx.strokeRect(CURVE_PAD, CURVE_PAD, innerW, innerH);
     ctx.beginPath();
@@ -158,7 +158,7 @@ export const CurvesModal: React.FC = () => {
     ctx.stroke();
 
     // 45 degree reference baseline
-    ctx.strokeStyle = '#33364e';
+    ctx.strokeStyle = '#4a4640';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();

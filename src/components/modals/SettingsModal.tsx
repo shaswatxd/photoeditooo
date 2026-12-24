@@ -94,7 +94,7 @@ const Toggle: React.FC<{
     disabled={disabled}
     onClick={() => onChange(!checked)}
     className={`group relative inline-flex h-[24px] w-[42px] shrink-0 items-center rounded-full transition-colors duration-200 ${
-      checked ? 'bg-pea-accent shadow-[inset_0_1px_2px_rgba(0,0,0,0.28)]' : 'bg-[#3b3e4a]'
+      checked ? 'bg-pea-accent' : 'bg-pea-active'
     } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.96]'}`}
   >
     <span
@@ -389,7 +389,7 @@ export const SettingsModal: React.FC = () => {
               })
             }
             aria-label="Default export format"
-            className="bg-pea-darkest border border-pea-border rounded-xs px-2.5 py-1 text-ui-xs text-pea-bright uppercase font-mono focus:outline-hidden focus:border-pea-accent cursor-pointer"
+            className="uppercase bg-pea-darkest border border-pea-border rounded-xs px-2.5 py-1 text-ui-xs text-pea-bright font-mono focus:outline-hidden focus:border-pea-accent cursor-pointer"
           >
             {EXPORT_FORMAT_OPTIONS.map((fmt) => (
               <option key={fmt} value={fmt}>
@@ -689,7 +689,7 @@ export const SettingsModal: React.FC = () => {
               <SlidersHorizontal size={15} />
             </span>
             <div className="flex items-center gap-2">
-              <h2 id="settings-dialog-title" className="text-ui-base font-semibold text-pea-bright tracking-wide">
+              <h2 id="settings-dialog-title" className="text-ui-base font-semibold text-pea-bright ">
                 Settings
               </h2>
               <span className="px-1.5 py-0.5 rounded-xs bg-pea-panel border border-pea-border text-ui-xs font-mono text-pea-text/70">
@@ -756,7 +756,7 @@ export const SettingsModal: React.FC = () => {
                 );
               } else if (section.id === 'export') {
                 badge = (
-                  <span className="px-1.5 py-0.5 rounded-xs text-ui-xs font-mono uppercase bg-pea-panel text-pea-text/75">
+                  <span className="uppercase px-1.5 py-0.5 rounded-xs text-ui-xs font-mono bg-pea-panel text-pea-text/75">
                     {settings.defaultExportFormat}
                   </span>
                 );
@@ -773,7 +773,7 @@ export const SettingsModal: React.FC = () => {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-ui-xs whitespace-nowrap transition-all duration-180 cursor-pointer active:scale-[0.98] ${
                     active
-                      ? 'bg-pea-accent/25 text-white font-medium border border-pea-accent/55 shadow-2xs'
+                      ? 'bg-pea-bright text-pea-darkest font-semibold border border-pea-bright'
                       : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover/70 border border-transparent'
                   }`}
                 >
@@ -1016,7 +1016,7 @@ export const SettingsModal: React.FC = () => {
                       </div>
                       <div className="rounded-lg border border-pea-border/70 bg-pea-darker/60 p-3 space-y-1">
                         <div className="flex items-center gap-2 text-pea-bright text-ui-sm font-medium">
-                          <Globe size={14} className="text-sky-400" />
+                          <Globe size={14} className="text-pea-accent" />
                           <span>Opening images from links</span>
                         </div>
                         <p className="text-ui-xs text-pea-text/75 leading-relaxed">
@@ -1113,7 +1113,7 @@ export const SettingsModal: React.FC = () => {
             <button
               type="button"
               onClick={() => openModal(null)}
-              className="px-4 py-1.5 rounded-sm bg-pea-accent hover:bg-pea-accentHover text-white font-medium text-ui-xs transition-all cursor-pointer active:scale-95 shadow-2xs"
+              className="px-4 py-1.5 rounded-sm bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium text-ui-xs transition-all cursor-pointer active:scale-95 shadow-2xs"
             >
               Done
             </button>

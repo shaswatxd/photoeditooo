@@ -601,7 +601,7 @@ export const LiquifyModal: React.FC = () => {
         <div className="h-9 px-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
             <Move size={14} className="text-pea-accent" />
-            <span className="text-xs font-semibold text-pea-bright tracking-wide">
+            <span className="text-xs font-semibold text-pea-bright ">
               Liquify
             </span>
           </div>

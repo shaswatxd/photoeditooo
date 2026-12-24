@@ -680,7 +680,7 @@ export const StockPhotosModal: React.FC = () => {
                   }}
                   className={`px-2.5 py-1 rounded-xs text-xs font-medium transition-colors shrink-0 cursor-pointer touch-manipulation ${
                     selectedCategory === cat
-                      ? 'bg-pea-accent text-white font-semibold'
+                      ? 'bg-pea-accent text-pea-onAccent font-semibold'
                       : 'bg-pea-darker text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover border border-pea-border'
                   }`}
                 >
@@ -799,7 +799,7 @@ export const StockPhotosModal: React.FC = () => {
                         <button
                           disabled={isLoading}
                           onClick={() => handleOpenAsProject(photo)}
-                          className="w-full py-1.5 px-2 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-xs cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
+                          className="w-full py-1.5 px-2 bg-pea-accent text-pea-onAccent rounded text-ui-xs font-medium flex items-center justify-center space-x-1 shadow-xs cursor-pointer disabled:opacity-50 touch-manipulation min-h-[32px]"
                         >
                           <Download size={12} />
                           <span>Open as project</span>
@@ -847,7 +847,7 @@ export const StockPhotosModal: React.FC = () => {
                             <button
                               disabled={isLoading}
                               onClick={() => handleOpenAsProject(photo)}
-                              className="flex-1 py-1 px-1.5 bg-pea-accent text-white rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
+                              className="flex-1 py-1 px-1.5 bg-pea-accent text-pea-onAccent rounded text-ui-xs font-medium flex items-center justify-center space-x-1 touch-manipulation min-h-[30px]"
                             >
                               <Download size={10} />
                               <span>Open</span>

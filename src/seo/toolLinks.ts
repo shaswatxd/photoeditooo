@@ -36,3 +36,48 @@ export const TOOL_LINKS: ReadonlyArray<{ slug: string; name: string }> = [
   { slug: 'batch-edit-photos', name: 'Batch edit photos' },
   { slug: 'brighten-photo', name: 'Brighten photo' },
 ];
+
+/** The same guides sorted for the start screen. A test checks that none is missing. */
+export const TOOL_GROUPS: ReadonlyArray<{ name: string; slugs: readonly string[]; withHub?: boolean }> = [
+  {
+    name: 'Retouch',
+    slugs: [
+      'remove-background',
+      'change-photo-background',
+      'blur-background',
+      'remove-object-from-photo',
+      'red-eye-remover',
+      'liquify-photo',
+      'pixelate-image',
+    ],
+  },
+  {
+    name: 'Color and detail',
+    slugs: [
+      'brighten-photo',
+      'black-and-white-photo',
+      'photo-filters',
+      'apply-lut-online',
+      'sharpen-image',
+      'reduce-image-noise',
+      'upscale-image',
+    ],
+  },
+  {
+    name: 'Size and layout',
+    slugs: [
+      'resize-image',
+      'crop-image',
+      'rotate-image',
+      'straighten-photo',
+      'resize-image-for-instagram',
+      'add-text-to-photo',
+      'add-watermark',
+    ],
+  },
+  {
+    name: 'Convert',
+    slugs: ['heic-to-jpg', 'raw-to-jpg', 'pdf-to-jpg', 'webp-to-jpg', 'tiff-to-jpg', 'jpg-to-png', 'compress-image'],
+  },
+  { name: 'Editor', slugs: ['photo-editor-online', 'online-psd-editor', 'batch-edit-photos'], withHub: true },
+];

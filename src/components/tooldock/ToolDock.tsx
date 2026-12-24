@@ -97,9 +97,9 @@ export const ToolDock: React.FC = () => {
                 onPointerLeave={longPress.onPointerLeave}
                 onPointerCancel={longPress.onPointerCancel}
                 onClickCapture={longPress.onClickCapture}
-                className={`w-9 h-9 sm:w-8 sm:h-8 relative flex items-center justify-center rounded-xs transition-[background-color,color,box-shadow,scale] duration-150 active:scale-90 motion-reduce:active:scale-100 cursor-pointer touch-manipulation ${
+                className={`w-9 h-9 sm:w-8 sm:h-8 relative flex items-center justify-center rounded-xs transition-[background-color,color,box-shadow,scale] duration-150 cursor-pointer touch-manipulation ${
                   isActive
-                    ? 'bg-pea-accent/35 text-white shadow-[inset_0_0_0_1px_rgb(var(--color-accent))]'
+                    ? 'bg-pea-bright text-pea-darkest'
                     : 'text-pea-text hover:bg-pea-hover hover:text-pea-bright'
                 }`}
               >

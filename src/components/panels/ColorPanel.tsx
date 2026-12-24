@@ -207,7 +207,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.r}
             onChange={(e) => handleRgbChange('r', Number(e.target.value))}
-            className="flex-1 h-1.5 bg-pea-darkest rounded-lg appearance-none cursor-pointer accent-red-500"
+            className="flex-1 cursor-pointer accent-red-500"
             style={{
               background: `linear-gradient(to right, rgb(0, ${currentRgb.g}, ${currentRgb.b}), rgb(255, ${currentRgb.g}, ${currentRgb.b}))`,
             }}
@@ -230,7 +230,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.g}
             onChange={(e) => handleRgbChange('g', Number(e.target.value))}
-            className="flex-1 h-1.5 bg-pea-darkest rounded-lg appearance-none cursor-pointer accent-emerald-500"
+            className="flex-1 cursor-pointer accent-emerald-500"
             style={{
               background: `linear-gradient(to right, rgb(${currentRgb.r}, 0, ${currentRgb.b}), rgb(${currentRgb.r}, 255, ${currentRgb.b}))`,
             }}
@@ -253,7 +253,7 @@ export const ColorPanel: React.FC = () => {
             max={255}
             value={currentRgb.b}
             onChange={(e) => handleRgbChange('b', Number(e.target.value))}
-            className="flex-1 h-1.5 bg-pea-darkest rounded-lg appearance-none cursor-pointer accent-blue-500"
+            className="flex-1 cursor-pointer accent-blue-500"
             style={{
               background: `linear-gradient(to right, rgb(${currentRgb.r}, ${currentRgb.g}, 0), rgb(${currentRgb.r}, ${currentRgb.g}, 255))`,
             }}
@@ -272,13 +272,13 @@ export const ColorPanel: React.FC = () => {
       <div className="space-y-2 pt-2 border-t border-pea-border/50">
         <div className="flex items-center justify-between">
           <span className="text-ui-xs text-pea-text/70 font-semibold flex items-center space-x-1">
-            <Pipette size={11} className="text-sky-400" />
+            <Pipette size={11} className="text-pea-accent" />
             <span>Document palette</span>
           </span>
           <button
             type="button"
             onClick={handleExtractPalette}
-            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-sky-400 border border-pea-border hover:border-sky-400/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
+            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-pea-accent border border-pea-border hover:border-pea-accent/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
           >
             Extract palette
           </button>

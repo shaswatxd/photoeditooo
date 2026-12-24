@@ -362,7 +362,7 @@ export const LayerStylesModal: React.FC = () => {
         <div className="flex flex-col sm:flex-row flex-1 min-h-0 overflow-y-auto sm:overflow-hidden">
           {/* Left: Styles Checklist */}
           <div className="w-full sm:w-44 shrink-0 bg-pea-darkest border-b sm:border-b-0 sm:border-r border-pea-border p-2 space-y-1">
-            <div className="text-ui-xs uppercase font-semibold text-pea-text/50 px-2 py-1">
+            <div className="text-ui-xs font-semibold text-pea-text/50 px-2 py-1">
               Styles
             </div>
 
@@ -371,7 +371,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('dropShadow')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'dropShadow'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -392,7 +392,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('innerShadow')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'innerShadow'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -413,7 +413,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('outerGlow')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'outerGlow'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -434,7 +434,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('innerGlow')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'innerGlow'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -455,7 +455,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('satin')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'satin'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -476,7 +476,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('bevelEmboss')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'bevelEmboss'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -497,7 +497,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('stroke')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'stroke'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -518,7 +518,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('colorOverlay')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'colorOverlay'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >
@@ -539,7 +539,7 @@ export const LayerStylesModal: React.FC = () => {
               onClick={() => setActiveTab('gradientOverlay')}
               className={`flex items-center space-x-2 px-2 py-1.5 rounded cursor-pointer text-xs ${
                 activeTab === 'gradientOverlay'
-                  ? 'bg-pea-accent text-white font-medium'
+                  ? 'bg-pea-accent text-pea-onAccent font-medium'
                   : 'hover:bg-pea-hover text-pea-text'
               }`}
             >

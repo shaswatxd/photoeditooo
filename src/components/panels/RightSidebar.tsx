@@ -69,8 +69,8 @@ const PanelTab: React.FC<{
     onKeyDown={onKeyDown}
     className={`flex-auto min-w-0 max-md:min-w-fit py-2.5 sm:py-1.5 px-1.5 flex items-center justify-center gap-1.5 font-medium whitespace-nowrap cursor-pointer transition-[color,background-color,box-shadow] duration-200 ${
       selected
-        ? 'bg-pea-panel text-pea-bright shadow-[inset_0_-2px_0_rgb(var(--color-accent))]'
-        : 'text-pea-text shadow-[inset_0_-2px_0_transparent] hover:text-pea-bright hover:bg-pea-hover'
+        ? 'bg-pea-bright text-pea-darkest'
+        : 'text-pea-text hover:text-pea-bright hover:bg-pea-hover'
     }`}
   >
     {children}

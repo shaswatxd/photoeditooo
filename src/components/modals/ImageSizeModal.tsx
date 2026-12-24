@@ -76,7 +76,7 @@ export const ImageSizeModal: React.FC = () => {
       aria-checked={unit === value}
       onClick={() => switchUnit(value)}
       className={`px-3 py-0.5 text-ui-xs cursor-pointer ${
-        unit === value ? 'bg-pea-accent text-white font-medium' : 'bg-pea-darkest text-pea-text hover:text-pea-bright'
+        unit === value ? 'bg-pea-accent text-pea-onAccent font-medium' : 'bg-pea-darkest text-pea-text hover:text-pea-bright'
       }`}
     >
       {label}

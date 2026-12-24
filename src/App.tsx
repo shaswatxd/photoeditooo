@@ -171,6 +171,9 @@ const RecoveryModal = retryableLazy(() =>
 const SettingsModal = retryableLazy(() =>
   import('./components/modals/SettingsModal').then((m) => ({ default: m.SettingsModal }))
 );
+const CreditsModal = retryableLazy(() =>
+  import('./components/modals/CreditsModal').then((m) => ({ default: m.CreditsModal }))
+);
 const AboutModal = retryableLazy(() =>
   import('./components/modals/AboutModal').then((m) => ({ default: m.AboutModal }))
 );
@@ -1018,6 +1021,7 @@ export const App: React.FC = () => {
           {modalOpen === 'color-range' && <ColorRangeModal />}
           {modalOpen === 'text-editor' && <TextEditorModal />}
           {modalOpen === 'about' && <AboutModal />}
+          {modalOpen === 'credits' && <CreditsModal />}
           {modalOpen === 'stock-photos' && <StockPhotosModal />}
           {modalOpen === 'social-resizer' && <SocialResizerModal />}
           {pendingPdf && (
