@@ -13,8 +13,10 @@ const vercel = JSON.parse(readFileSync(resolve(__dirname, '../../vercel.json'), 
 const tag = (html: string, re: RegExp) => re.exec(html)?.[1];
 
 describe('SEO tool pages', () => {
-  it('writes one page for every tool, the hub and the sitemap', () => {
-    expect(Object.keys(files).sort()).toEqual([...slugs.map((s) => `${s}.html`), 'sitemap.xml'].sort());
+  it('writes one page for every tool, the hub, privacy/terms and the sitemap', () => {
+    expect(Object.keys(files).sort()).toEqual(
+      [...slugs.map((s) => `${s}.html`), 'privacy.html', 'terms.html', 'sitemap.xml'].sort()
+    );
   });
 
   it('gives every page its own title, description and canonical address', () => {

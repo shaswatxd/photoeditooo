@@ -5,6 +5,8 @@
   "framework": "vite",
   "rewrites": [
     { "source": "/tools", "destination": "/tools.html" },
+    { "source": "/privacy", "destination": "/privacy.html" },
+    { "source": "/terms", "destination": "/terms.html" },
     { "source": "/online-psd-editor", "destination": "/online-psd-editor.html" },
     { "source": "/remove-background", "destination": "/remove-background.html" },
     { "source": "/heic-to-jpg", "destination": "/heic-to-jpg.html" },

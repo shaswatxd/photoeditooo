@@ -54,6 +54,12 @@ export const HomeFooter: React.FC = () => {
         >
           Credits and licences
         </button>
+        <a href="/privacy" target="_blank" rel="noopener" className={linkClass}>
+          Privacy
+        </a>
+        <a href="/terms" target="_blank" rel="noopener" className={linkClass}>
+          Terms
+        </a>
       </p>
     </footer>
   );

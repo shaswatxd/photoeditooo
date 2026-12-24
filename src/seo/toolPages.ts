@@ -1148,10 +1148,69 @@ ${urls
 `;
 }
 
+export function renderPrivacyPage(): string {
+  const body = `      <h1>Privacy Policy</h1>
+      <p class="lead">PhotoEditooo processes your photos locally in your browser by default. Cloud sync is strictly optional and only runs when you choose to sign in.</p>
+      <p>Last updated: December 25, 2026</p>
+
+      <h2>1. Local-first image editing</h2>
+      <p>When you edit images, PSDs, RAW files, or PDFs without signing in, your files never leave your device. Autosave snapshots and preferences stay in your browser's local storage (IndexedDB and localStorage) until you delete them.</p>
+
+      <h2>2. Optional Google / Email sign-in &amp; cloud sync</h2>
+      <p>If you choose to sign in via Google OAuth or an Email magic link (powered by Supabase Auth), we receive only your basic profile information: email address, display name, and avatar URL. We use this data solely to authenticate you and isolate your synced data.</p>
+      <ul>
+        <li><strong>Synced settings &amp; custom Actions:</strong> stored in a private database row protected by Row Level Security so only your account can read or update them.</li>
+        <li><strong>Cloud projects:</strong> uploaded only when you explicitly click <em>Save current</em>, and stored in a private per-user storage bucket (up to 50 MB per project).</li>
+      </ul>
+
+      <h2>3. Anonymous analytics</h2>
+      <p>PhotoEditooo uses cookie-free Vercel Web Analytics to count anonymous page views. We do not sell personal data, show ads, or track your photos.</p>
+
+      <h2>4. Deleting your data</h2>
+      <p>You can delete local autosave data in <strong>Settings → Autosave</strong>, delete individual cloud projects in <strong>Settings → Account &amp; sync</strong>, or email <a href="mailto:srijankumardeo777@gmail.com">srijankumardeo777@gmail.com</a> to request full account deletion.</p>
+
+      <h2>5. Contact</h2>
+      <p>Questions about privacy? Email <a href="mailto:srijankumardeo777@gmail.com">srijankumardeo777@gmail.com</a>.</p>`;
+  return pageShell({
+    slug: 'privacy',
+    title: 'Privacy Policy — PhotoEditooo',
+    description: 'How PhotoEditooo handles local files, optional Supabase sign-in, and cloud sync data.',
+    body,
+    structuredData: [],
+  });
+}
+
+export function renderTermsPage(): string {
+  const body = `      <h1>Terms of Service</h1>
+      <p class="lead">By using PhotoEditooo, you agree to these simple terms.</p>
+      <p>Last updated: December 25, 2026</p>
+
+      <h2>1. Use of the service</h2>
+      <p>PhotoEditooo is provided as a free browser-based photo editor with optional cloud sync. You retain full ownership and all rights to the images, projects, and designs you create or upload.</p>
+
+      <h2>2. Your account &amp; content</h2>
+      <p>If you sign in with Google or Email to enable cloud sync, you are responsible for keeping your account secure and for ensuring you have the right to store any files you save to the cloud. Do not upload unlawful or abusive content.</p>
+
+      <h2>3. Availability &amp; warranties</h2>
+      <p>The service is provided &ldquo;as is&rdquo; without warranties of any kind. Always keep local backups (export a <code>.photoeditooo</code> or PSD file) of critical work.</p>
+
+      <h2>4. Changes &amp; contact</h2>
+      <p>We may update these terms as features evolve. Questions? Contact <a href="mailto:srijankumardeo777@gmail.com">srijankumardeo777@gmail.com</a>.</p>`;
+  return pageShell({
+    slug: 'terms',
+    title: 'Terms of Service — PhotoEditooo',
+    description: 'Terms of service for using PhotoEditooo and its optional cloud sync.',
+    body,
+    structuredData: [],
+  });
+}
+
 /** Every file the build writes for these pages, by output path. */
 export function seoFiles(): Record<string, string> {
   const files: Record<string, string> = {
     [`${TOOLS_HUB.slug}.html`]: renderToolsHub(),
+    'privacy.html': renderPrivacyPage(),
+    'terms.html': renderTermsPage(),
     'sitemap.xml': renderSitemap(),
   };
   for (const page of TOOL_PAGES) files[`${page.slug}.html`] = renderToolPage(page);
