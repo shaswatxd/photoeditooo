@@ -1,4 +1,5 @@
-import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { useLivePreview } from '../../hooks/useLivePreview';
+import type { PreviewEffect } from '../../store/livePreview';
 import {
   LEVELS_MAX_GAMMA,
   LEVELS_MIN_GAMMA,
@@ -13,7 +14,7 @@ import {
   stepGammaByDirection,
 } from '../../core/filters/levelsAndCurvesMath';
 import { previewDocked } from '../ui';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -88,7 +89,7 @@ const TriangleHandle: React.FC<TriangleHandleProps> = ({
 type DragTarget = InputLevelsHandle | OutputLevelsHandle;
 
 export const LevelsModal: React.FC = () => {
-  const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
+  const { modalOpen, openModal, activeLayerId, pushHistory } = useEditorStore();
   const [inBlack, setInBlack] = useState(0);
   const [inGamma, setInGamma] = useState(1.0);
   const [inWhite, setInWhite] = useState(255);
@@ -97,8 +98,15 @@ export const LevelsModal: React.FC = () => {
   const [preview, setPreview] = useState(true);
   const [activeDrag, setActiveDrag] = useState<DragTarget | null>(null);
 
-  const activeLayer = layers.find((l) => l.id === activeLayerId);
-  const origDataRef = useRef<ImageData | null>(null);
+  /** The current settings as an edit, or null while they change nothing. */
+  const effect = useMemo<PreviewEffect | null>(
+    () =>
+      inBlack === 0 && inGamma === 1 && inWhite === 255 && outBlack === 0 && outWhite === 255
+        ? null
+        : { apply: (d) => Adjustments.applyLevels(d, inBlack, inGamma, inWhite, outBlack, outWhite) },
+    [inBlack, inGamma, inWhite, outBlack, outWhite]
+  );
+  const liveRef = useLivePreview(modalOpen === 'levels', activeLayerId, preview ? effect : null);
   const histogramRef = useRef<{
     r: Uint32Array;
     g: Uint32Array;
@@ -128,16 +136,11 @@ export const LevelsModal: React.FC = () => {
       setPreview(true);
       setActiveDrag(null);
 
-      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-      const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-      origDataRef.current = copy;
-
-      histogramRef.current = Adjustments.computeHistogram(copy);
+      histogramRef.current = liveRef.current ? Adjustments.computeHistogram(liveRef.current.original) : null;
     } else {
-      origDataRef.current = null;
       histogramRef.current = null;
     }
-  }, [modalOpen, activeLayerId]);
+  }, [modalOpen, activeLayerId, liveRef]);
 
   // Draw 256-bin histogram on 2x crisp canvas
   const drawHistogram = useCallback(() => {
@@ -223,50 +226,20 @@ export const LevelsModal: React.FC = () => {
     }
   }, [modalOpen, drawHistogram]);
 
-  const applyCurrentLevels = useCallback(() => {
-    if (!activeLayer || !origDataRef.current) return;
-    const orig = origDataRef.current;
-    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-    Adjustments.applyLevels(working, inBlack, inGamma, inWhite, outBlack, outWhite);
-    putWithinSelection(activeLayer, orig, working);
-    activeLayer.invalidateRenderCache?.();
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-  }, [activeLayer, inBlack, inGamma, inWhite, outBlack, outWhite]);
-
-  // Live real-time preview
-  useEffect(() => {
-    if (!activeLayer || !origDataRef.current || modalOpen !== 'levels') return;
-
-    if (!preview) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      activeLayer.invalidateRenderCache?.();
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      return;
-    }
-
-    applyCurrentLevels();
-  }, [preview, activeLayer, modalOpen, applyCurrentLevels]);
-
   const handleCancel = useCallback(() => {
-    if (activeLayer && origDataRef.current) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      activeLayer.invalidateRenderCache?.();
-      useEditorStore.setState({ layers: [...layers] });
-    }
+    if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
-  }, [activeLayer, layers, openModal]);
+  }, [liveRef, openModal]);
 
-  const handleApply = useCallback(() => {
-    if (!activeLayer) return;
-    if (!preview) applyCurrentLevels();
+  const handleApply = useCallback(async () => {
+    if (!(await liveRef.current?.commit(effect, 'Levels'))) return;
     pushHistory('Apply levels');
     recordPixelEdit(
       { kind: 'data', adjustment: { type: 'levels', params: { inBlack, inGamma, inWhite, outBlack, outWhite } } },
       'Levels'
     );
-    origDataRef.current = null;
     openModal(null);
-  }, [activeLayer, preview, applyCurrentLevels, pushHistory, openModal, inBlack, inGamma, inWhite, outBlack, outWhite]);
+  }, [liveRef, effect, pushHistory, openModal, inBlack, inGamma, inWhite, outBlack, outWhite]);
 
   const handleReset = () => {
     setInBlack(0);
@@ -442,7 +415,7 @@ export const LevelsModal: React.FC = () => {
         const target = e.target as HTMLElement | null;
         if (target && (target.closest('button') || target.tagName === 'SELECT')) return;
         e.preventDefault();
-        handleApply();
+        void handleApply();
       }
     };
     window.addEventListener('keydown', handleKeyDown);

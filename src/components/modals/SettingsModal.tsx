@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { useAuthStore } from '../../store/useAuthStore';
-import { AccountSyncSection } from './AccountSyncSection';
+import { AccountSyncSection } from '../common/AccountSyncSection';
 import {
   AUTOSAVE_INTERVAL_OPTIONS,
   BRUSH_SIZE_MAX,

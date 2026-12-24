@@ -1,10 +1,10 @@
-import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { useLivePreview } from '../../hooks/useLivePreview';
+import type { PreviewEffect } from '../../store/livePreview';
 import { previewDocked } from '../ui';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
-import { filterRunner } from '../../core/workers/FilterRunner';
 import { ProAdjustmentParams } from '../../core/workers/filterJob';
 import { X, Sun, Palette, RotateCcw, Loader2, Film } from 'lucide-react';
 
@@ -91,7 +91,7 @@ const CINEMATIC_PRESETS: CinematicPreset[] = [
 ];
 
 export const AdjustmentsModal: React.FC = () => {
-  const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
+  const { modalOpen, openModal, activeLayerId, pushHistory } = useEditorStore();
 
   // Active Tab: Light, Color, or Cinematic Presets
   const [activeTab, setActiveTab] = useState<'light' | 'color' | 'presets'>('light');
@@ -117,13 +117,37 @@ export const AdjustmentsModal: React.FC = () => {
 
   const [preview, setPreview] = useState(true);
   const [isRendering, setIsRendering] = useState(false);
-  const [renderError, setRenderError] = useState<string | null>(null);
 
-  const activeLayer = layers.find((l) => l.id === activeLayerId);
-  const origDataRef = useRef<ImageData | null>(null);
-  const renderSeqRef = useRef(0);
+  const adjustments = useMemo<ProAdjustmentParams>(
+    () => ({
+      exposure,
+      contrast,
+      highlights,
+      shadows,
+      whites,
+      blacks,
+      brightness,
+      gamma,
+      clarity,
+      temperature,
+      tint,
+      vibrance,
+      saturation,
+      hue,
+    }),
+    [exposure, contrast, highlights, shadows, whites, blacks, brightness, gamma, clarity, temperature, tint, vibrance, saturation, hue]
+  );
+  /** The current settings as an edit, or null while they change nothing. */
+  const effect = useMemo<PreviewEffect | null>(
+    () =>
+      Object.entries(adjustments).every(([key, value]) => value === (key === 'gamma' ? 1 : 0))
+        ? null
+        : { apply: (d) => Adjustments.applyProAdjustments(d, adjustments) },
+    [adjustments]
+  );
+  const liveRef = useLivePreview(modalOpen === 'adjustments', activeLayerId, preview ? effect : null, setIsRendering);
 
-  // Backup original layer pixels when modal opens
+  // Start from neutral settings each time the dialog opens
   useEffect(() => {
     const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
     if (modalOpen === 'adjustments' && layer) {
@@ -142,108 +166,8 @@ export const AdjustmentsModal: React.FC = () => {
       setSaturation(0);
       setHue(0);
       setPreview(true);
-
-      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-      const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-      origDataRef.current = copy;
-    } else {
-      origDataRef.current = null;
     }
   }, [modalOpen, activeLayerId]);
-
-  // Live preview: debounced and computed off the main thread so dragging a
-  // slider never freezes the editor on large images.
-  useEffect(() => {
-    if (!activeLayer || !origDataRef.current || modalOpen !== 'adjustments') return;
-
-    const orig = origDataRef.current;
-    const seq = ++renderSeqRef.current;
-
-    const commit = (pixels: Uint8ClampedArray) => {
-      if (seq !== renderSeqRef.current) return;
-      putWithinSelection(
-        activeLayer,
-        orig,
-        new ImageData(new Uint8ClampedArray(pixels), orig.width, orig.height)
-      );
-      activeLayer.invalidateRenderCache();
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    };
-
-    if (!preview) {
-      commit(orig.data);
-      setIsRendering(false);
-      return;
-    }
-
-    const adjustmentParams: ProAdjustmentParams = {
-      exposure,
-      contrast,
-      highlights,
-      shadows,
-      whites,
-      blacks,
-      brightness,
-      gamma,
-      clarity,
-      temperature,
-      tint,
-      vibrance,
-      saturation,
-      hue,
-    };
-
-    setIsRendering(true);
-    const timer = setTimeout(() => {
-      void filterRunner
-        .run(orig.data, orig.width, orig.height, {
-          kind: 'adjustments',
-          adjustments: adjustmentParams,
-        })
-        .then((result) => {
-          setRenderError(null);
-          commit(result.pixels);
-        })
-        .catch((err: unknown) => {
-          if (err instanceof Error && err.message === 'Filter cancelled') return;
-          // Last-resort fallback: apply on the main thread rather than failing.
-          try {
-            const copy = new Uint8ClampedArray(orig.data);
-            Adjustments.applyProAdjustments(
-              new ImageData(copy, orig.width, orig.height),
-              adjustmentParams
-            );
-            commit(copy);
-            setRenderError(null);
-          } catch (fallbackErr: unknown) {
-            setRenderError(fallbackErr instanceof Error ? fallbackErr.message : 'Preview failed');
-          }
-        })
-        .finally(() => {
-          if (seq === renderSeqRef.current) setIsRendering(false);
-        });
-    }, 60);
-
-    return () => clearTimeout(timer);
-  }, [
-    exposure,
-    contrast,
-    highlights,
-    shadows,
-    whites,
-    blacks,
-    brightness,
-    gamma,
-    clarity,
-    temperature,
-    tint,
-    vibrance,
-    saturation,
-    hue,
-    preview,
-    activeLayer,
-    modalOpen,
-  ]);
 
   const handleCancelRef = useRef<() => void>(() => {});
   useEffect(() => {
@@ -258,59 +182,18 @@ export const AdjustmentsModal: React.FC = () => {
   if (modalOpen !== 'adjustments') return null;
 
   const handleCancel = () => {
-    renderSeqRef.current++;
-    setIsRendering(false);
-    if (activeLayer && origDataRef.current) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      activeLayer.invalidateRenderCache();
-      useEditorStore.setState({ layers: [...layers] });
-    }
+    if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
   };
   handleCancelRef.current = handleCancel;
 
-  const handleApply = () => {
-    if (!activeLayer) return;
-    // Invalidate any in-flight preview so a late worker result cannot overwrite
-    // the committed image.
-    renderSeqRef.current++;
-    const adjustments: ProAdjustmentParams = {
-      exposure,
-      contrast,
-      highlights,
-      shadows,
-      whites,
-      blacks,
-      brightness,
-      gamma,
-      clarity,
-      temperature,
-      tint,
-      vibrance,
-      saturation,
-      hue,
-    };
-    // Flush current slider values synchronously when a preview was still pending or toggled off.
-    if (origDataRef.current && (isRendering || !preview)) {
-      const orig = origDataRef.current;
-      const copy = new Uint8ClampedArray(orig.data);
-      Adjustments.applyProAdjustments(new ImageData(copy, orig.width, orig.height), adjustments);
-      putWithinSelection(
-        activeLayer,
-        orig,
-        new ImageData(copy, orig.width, orig.height)
-      );
-      activeLayer.invalidateRenderCache();
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    }
+  const handleApply = async () => {
+    if (!(await liveRef.current?.commit(effect, 'Adjustments'))) return;
     setIsRendering(false);
     pushHistory('Apply adjustments');
     recordPixelEdit({ kind: 'adjustments', adjustments }, 'Adjustments');
-    origDataRef.current = null;
-    setRenderError(null);
     openModal(null);
   };
-  handleCancelRef.current = handleCancel;
 
   const handleResetLight = () => {
     setExposure(0);
@@ -735,11 +618,6 @@ export const AdjustmentsModal: React.FC = () => {
               </span>
             )}
           </div>
-          {renderError && (
-            <p role="alert" className="mt-1.5 text-ui-xs text-red-300 bg-red-950/40 border border-red-900/60 rounded px-2 py-1">
-              {renderError}
-            </p>
-          )}
         </div>
 
         {/* Action Buttons */}

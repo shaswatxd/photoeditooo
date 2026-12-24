@@ -1,5 +1,6 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
+import { PixelWindow, type DabPixels } from './PixelWindow';
 import { Point } from '../../types/editor';
 
 export type BlurSharpenMode = 'blur' | 'sharpen' | 'smudge';
@@ -47,10 +48,15 @@ export class BlurSharpenTool extends BaseTool {
 
     if (dist >= step) {
       const steps = Math.floor(dist / step);
+      // Room for the dab, its 1px border and rounding.
+      const pixels = PixelWindow.around(layer, [{ x: this.lastPoint.x, y: this.lastPoint.y }, { x, y }], this.options.size / 2 + 4);
+      if (pixels) {
       for (let i = 1; i <= steps; i++) {
         const ix = this.lastPoint.x + (dx * i) / steps;
         const iy = this.lastPoint.y + (dy * i) / steps;
-        this.applyAt(ix, iy, layer);
+        this.applyAt(ix, iy, layer, pixels);
+      }
+      pixels.flush();
       }
       this.lastPoint = { x, y };
     }
@@ -90,7 +96,7 @@ export class BlurSharpenTool extends BaseTool {
     }
   }
 
-  public applyAt(docX: number, docY: number, layer: Layer): void {
+  public applyAt(docX: number, docY: number, layer: Layer, pixels: DabPixels = layer.ctx): void {
     if (layer.locked) return;
 
     const lx = Math.round(docX - layer.x);
@@ -114,7 +120,7 @@ export class BlurSharpenTool extends BaseTool {
     const sampleW = sampleMaxX - sampleMinX + 1;
     const sampleH = sampleMaxY - sampleMinY + 1;
 
-    const imgData = layer.ctx.getImageData(sampleMinX, sampleMinY, sampleW, sampleH);
+    const imgData = pixels.getImageData(sampleMinX, sampleMinY, sampleW, sampleH);
     layer.invalidateRegionEdit();
     const srcData = new Uint8ClampedArray(imgData.data);
     const dstData = imgData.data;
@@ -213,7 +219,7 @@ export class BlurSharpenTool extends BaseTool {
       }
     }
 
-    layer.ctx.putImageData(imgData, sampleMinX, sampleMinY);
+    pixels.putImageData(imgData, sampleMinX, sampleMinY);
     layer.markPixelsDirty(sampleMinX, sampleMinY, sampleW, sampleH);
   }
 }

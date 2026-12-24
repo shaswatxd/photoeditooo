@@ -1,6 +1,7 @@
-import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { useLivePreview } from '../../hooks/useLivePreview';
+import type { PreviewEffect } from '../../store/livePreview';
 import { previewDocked } from '../ui';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { recordPixelEdit } from '../../store/pixelEdits';
 import {
@@ -81,23 +82,15 @@ export const ColorGradingModal: React.FC = () => {
   const [lutIntensity, setLutIntensity] = useState(1.0);
 
   const [preview, setPreview] = useState(true);
-  const origDataRef = useRef<ImageData | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Snapshot original layer data when modal opens
   useEffect(() => {
-    const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
-    if (modalOpen === 'color-grading' && layer) {
-      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-      origDataRef.current = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-      setPreview(true);
-    } else {
-      origDataRef.current = null;
-    }
+    if (modalOpen === 'color-grading') setPreview(true);
   }, [modalOpen, activeLayerId]);
 
-  const applyCurrentTabEffect = useCallback(
-    (targetImg: ImageData) => {
+  const effect = useMemo<PreviewEffect>(
+    () => ({
+      apply: (targetImg) => {
       switch (activeTab) {
         case 'color-balance':
           Adjustments.applyColorBalance(
@@ -140,7 +133,8 @@ export const ColorGradingModal: React.FC = () => {
           }
           break;
       }
-    },
+      },
+    }),
     [
       activeTab,
       cbShadows,
@@ -156,43 +150,17 @@ export const ColorGradingModal: React.FC = () => {
     ]
   );
 
-  // Live preview loop
-  useEffect(() => {
-    if (modalOpen !== 'color-grading' || !activeLayer || !origDataRef.current) return;
-
-    const orig = origDataRef.current;
-    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-
-    if (preview) {
-      applyCurrentTabEffect(working);
-    }
-
-    putWithinSelection(activeLayer, origDataRef.current!, working);
-    activeLayer.invalidateRenderCache();
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-  }, [modalOpen, activeLayer, preview, applyCurrentTabEffect]);
+  const liveRef = useLivePreview(modalOpen === 'color-grading', activeLayerId, preview ? effect : null);
 
   if (modalOpen !== 'color-grading' || !activeLayer) return null;
 
   const handleCancel = () => {
-    if (activeLayer && origDataRef.current) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      activeLayer.invalidateRenderCache();
-      useEditorStore.setState({ layers: [...layers] });
-    }
+    if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
   };
 
-  const handleApply = () => {
-    if (!activeLayer) return;
-    if (!preview && origDataRef.current) {
-      const orig = origDataRef.current;
-      const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-      applyCurrentTabEffect(copy);
-      putWithinSelection(activeLayer, orig, copy);
-      activeLayer.invalidateRenderCache();
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    }
+  const handleApply = async () => {
+    if (!(await liveRef.current?.commit(effect, 'Color grading'))) return;
     const tabLabels: Record<string, string> = {
       'color-balance': 'Color balance',
       'channel-mixer': 'Channel mixer',
@@ -216,7 +184,6 @@ export const ColorGradingModal: React.FC = () => {
       }[activeTab];
       recordPixelEdit({ kind: 'data', adjustment: { type: activeTab, params } }, tabLabels[activeTab]);
     }
-    origDataRef.current = null;
     openModal(null);
   };
 

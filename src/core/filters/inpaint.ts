@@ -112,20 +112,21 @@ function sourceCenters(l: Level): { list: Int32Array; ok: Uint8Array } {
 
 /** Sum of squared differences between the patches at a (target) and b (source). */
 function patchDistance(l: Level, a: number, b: number, limit: number): number {
-  const ax = a % l.w, ay = (a - ax) / l.w;
-  const bx = b % l.w, by = (b - bx) / l.w;
+  const { w, h, img } = l;
+  const ax = a % w, ay = (a - ax) / w;
+  // The part of the patch inside the image; sources always lie fully inside.
+  const x0 = ax < RADIUS ? -ax : -RADIUS;
+  const x1 = ax + RADIUS >= w ? w - 1 - ax : RADIUS;
+  const y0 = ay < RADIUS ? -ay : -RADIUS;
+  const y1 = ay + RADIUS >= h ? h - 1 - ay : RADIUS;
+  const shift = (b - a) * 4;
   let d = 0;
-  for (let dy = -RADIUS; dy <= RADIUS; dy++) {
-    const y1 = ay + dy;
-    if (y1 < 0 || y1 >= l.h) continue;
-    const y2 = by + dy;
-    for (let dx = -RADIUS; dx <= RADIUS; dx++) {
-      const x1 = ax + dx;
-      if (x1 < 0 || x1 >= l.w) continue;
-      const i = (y1 * l.w + x1) * 4;
-      const j = (y2 * l.w + bx + dx) * 4;
-      const r = l.img[i] - l.img[j], g = l.img[i + 1] - l.img[j + 1], bb = l.img[i + 2] - l.img[j + 2];
-      const al = l.img[i + 3] - l.img[j + 3];
+  for (let dy = y0; dy <= y1; dy++) {
+    let i = (a + dy * w + x0) * 4;
+    for (const end = (a + dy * w + x1) * 4; i <= end; i += 4) {
+      const j = i + shift;
+      const r = img[i] - img[j], g = img[i + 1] - img[j + 1], bb = img[i + 2] - img[j + 2];
+      const al = img[i + 3] - img[j + 3];
       d += r * r + g * g + bb * bb + al * al;
     }
     if (d > limit) return d; // already worse than the best so far
@@ -162,21 +163,21 @@ function makeRng(seed: number): Rng {
 }
 
 /**
- * Runs PatchMatch on one level. `nnf` maps target center -> source center and is
- * refined in place; then hole pixels are rebuilt by weighted voting.
+ * Runs PatchMatch on one level. `nnf` holds the source center for each target center (-1 for
+ * none) and is refined in place; then hole pixels are rebuilt by weighted voting.
  */
-function solveLevel(l: Level, nnf: Map<number, number>, iterations: number, rng: Rng): void {
+function solveLevel(l: Level, nnf: Int32Array, iterations: number, rng: Rng): void {
   const { list: sources, ok } = sourceCenters(l);
   if (sources.length === 0) return;
   const targets = targetCenters(l);
-  const dist = new Map<number, number>();
+  const dist = new Float64Array(l.w * l.h);
   const randomSource = () => sources[Math.floor(rng() * sources.length)];
 
   for (const t of targets) {
-    let s = nnf.get(t);
-    if (s === undefined || !ok[s]) s = randomSource();
-    nnf.set(t, s);
-    dist.set(t, patchDistance(l, t, s, Infinity));
+    let s = nnf[t];
+    if (s < 0 || !ok[s]) s = randomSource();
+    nnf[t] = s;
+    dist[t] = patchDistance(l, t, s, Infinity);
   }
 
   const maxRadius = Math.max(l.w, l.h);
@@ -185,8 +186,8 @@ function solveLevel(l: Level, nnf: Map<number, number>, iterations: number, rng:
     const step = forward ? 1 : -1;
     for (let k = 0; k < targets.length; k++) {
       const t = targets[forward ? k : targets.length - 1 - k];
-      let best = nnf.get(t)!;
-      let bestD = dist.get(t)!;
+      let best = nnf[t];
+      let bestD = dist[t];
       const tx = t % l.w;
       const try1 = (cand: number) => {
         if (cand < 0 || cand >= ok.length || !ok[cand] || cand === best) return;
@@ -198,12 +199,12 @@ function solveLevel(l: Level, nnf: Map<number, number>, iterations: number, rng:
       };
       // Propagation: a neighbor's good match, shifted by one, is often good here too.
       const left = t - step;
-      if (tx - step >= 0 && tx - step < l.w && nnf.has(left)) {
-        const s = nnf.get(left)! + step;
-        if ((s % l.w) - (nnf.get(left)! % l.w) === step) try1(s);
+      if (tx - step >= 0 && tx - step < l.w && nnf[left] >= 0) {
+        const s = nnf[left] + step;
+        if ((s % l.w) - (nnf[left] % l.w) === step) try1(s);
       }
       const up = t - step * l.w;
-      if (nnf.has(up)) try1(nnf.get(up)! + step * l.w);
+      if (up >= 0 && up < nnf.length && nnf[up] >= 0) try1(nnf[up] + step * l.w);
       // Random search around the current best, in shrinking windows.
       const bx = best % l.w, by = (best - bx) / l.w;
       for (let r = maxRadius; r >= 1; r >>= 1) {
@@ -213,19 +214,19 @@ function solveLevel(l: Level, nnf: Map<number, number>, iterations: number, rng:
       }
       // One fully random try keeps it from getting stuck in one corner.
       try1(randomSource());
-      nnf.set(t, best);
-      dist.set(t, bestD);
+      nnf[t] = best;
+      dist[t] = bestD;
     }
 
     // Voting: each hole pixel becomes a weighted mix of what the patches covering it suggest.
     const area = (2 * RADIUS + 1) ** 2;
     let mean = 0;
-    for (const d of dist.values()) mean += d;
-    mean = Math.max(1, mean / Math.max(1, dist.size) / area);
+    for (const t of targets) mean += dist[t];
+    mean = Math.max(1, mean / Math.max(1, targets.length) / area);
     const acc = new Float32Array(l.w * l.h * 5);
     for (const t of targets) {
-      const s = nnf.get(t)!;
-      const w = Math.exp(-(dist.get(t)! / area) / (2 * mean));
+      const s = nnf[t];
+      const w = Math.exp(-(dist[t] / area) / (2 * mean));
       const tx = t % l.w, ty = (t - tx) / l.w;
       const sx = s % l.w, sy = (s - sx) / l.w;
       for (let dy = -RADIUS; dy <= RADIUS; dy++)
@@ -305,7 +306,8 @@ export function inpaint(
 
   const rng = makeRng(options.seed ?? 0x9e3779b9);
   diffuse(levels[levels.length - 1]);
-  let nnf = new Map<number, number>();
+  const coarsest = levels[levels.length - 1];
+  let nnf = new Int32Array(coarsest.w * coarsest.h).fill(-1);
 
   for (let li = levels.length - 1; li >= 0; li--) {
     const l = levels[li];
@@ -319,15 +321,17 @@ export function inpaint(
           const q = Math.min(prev.h - 1, y >> 1) * prev.w + Math.min(prev.w - 1, x >> 1);
           for (let c = 0; c < 4; c++) l.img[p * 4 + c] = prev.img[q * 4 + c];
         }
-      const up = new Map<number, number>();
-      for (const [t, s] of nnf) {
+      const up = new Int32Array(l.w * l.h).fill(-1);
+      for (let t = 0; t < nnf.length; t++) {
+        const s = nnf[t];
+        if (s < 0) continue;
         const tx = t % prev.w, ty = (t - tx) / prev.w;
         const sx = s % prev.w, sy = (s - sx) / prev.w;
         for (let dy = 0; dy < 2; dy++)
           for (let dx = 0; dx < 2; dx++) {
             const nx = tx * 2 + dx, ny = ty * 2 + dy;
             const mx = sx * 2 + dx, my = sy * 2 + dy;
-            if (nx < l.w && ny < l.h && mx < l.w && my < l.h) up.set(ny * l.w + nx, my * l.w + mx);
+            if (nx < l.w && ny < l.h && mx < l.w && my < l.h) up[ny * l.w + nx] = my * l.w + mx;
           }
       }
       nnf = up;

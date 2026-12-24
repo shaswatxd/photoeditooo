@@ -4,6 +4,7 @@ import { Compositor } from '../../core/Compositor';
 import type { Layer } from '../../core/Layer';
 import type { BlendMode, Rect } from '../../types/editor';
 import { compositeCustomBlend, isCustomBlendMode } from '../../core/blendModes';
+import { onViewportRepaint } from '../../core/viewportRepaint';
 import { createCanvas } from '../../utils/canvasHelper';
 import { isConvexQuad, warpPixels, type Quad } from '../../core/transform/perspective';
 import { warpGridPixels } from '../../core/transform/warpGrid';
@@ -584,14 +585,21 @@ export const CanvasRenderer: React.FC<CanvasRendererProps> = React.memo(({
   }, [beforeAfterMode, beforeAfterSplit, beforeSnapshot]);
 
   // Coalesce every state change into at most one composite per animation frame.
-  useEffect(() => {
+  const schedulePaint = useCallback(() => {
     if (frameRef.current !== null) return;
     frameRef.current = window.requestAnimationFrame(() => {
       frameRef.current = null;
       paint();
     });
+  }, [paint]);
+
+  // Live previews change pixels many times a second without going through the store.
+  useEffect(() => onViewportRepaint(schedulePaint), [schedulePaint]);
+
+  useEffect(() => {
+    schedulePaint();
   }, [
-    paint,
+    schedulePaint,
     doc.width,
     doc.height,
     layers,

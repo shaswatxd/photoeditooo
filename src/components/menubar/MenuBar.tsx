@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { FEATURED_SAMPLE } from '../../core/sampleProjects';
 import { openSampleProject } from '../welcome/openSample';
 import { useEditorStore } from '../../store/useEditorStore';
-import { useAuthStore } from '../../store/useAuthStore';
+import { AccountMenu } from './AccountMenu';
 import { MenuDropdown, MenuItem } from './MenuDropdown';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
@@ -16,7 +16,7 @@ import { editPixels } from '../../store/pixelEdits';
 import { hasRawSource } from '../../core/io/rawSources';
 import { canRunDepth } from '../../core/ai/DepthEstimator';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
-import { Cloud, Layers, Settings, Search } from 'lucide-react';
+import { Layers, Settings, Search } from 'lucide-react';
 import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
 import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
 
@@ -38,7 +38,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   );
   const menuBarRef = useRef<HTMLDivElement>(null);
   const store = useEditorStore();
-  const authUser = useAuthStore((s) => s.user);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -1534,32 +1533,6 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
           </button>
         </div>
 
-
-        {/* Account & cloud sync trigger */}
-        <button
-          type="button"
-          onClick={() => {
-            try {
-              sessionStorage.setItem('photoeditooo:settings-section', 'account');
-            } catch {
-              // Ignore storage errors
-            }
-            window.dispatchEvent(new CustomEvent('photoeditooo:settings-section', { detail: 'account' }));
-            store.openModal('settings');
-          }}
-          title={authUser ? `Signed in as ${authUser.email}` : 'Account & cloud sync'}
-          aria-label={authUser ? `Account: ${authUser.email}` : 'Account and cloud sync'}
-          className="relative flex items-center justify-center p-1 max-md:size-10 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
-        >
-          <Cloud className="size-[13px] max-md:size-[18px]" />
-          {authUser && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0.5 right-0.5 max-md:top-2 max-md:right-2 w-1.5 h-1.5 rounded-full bg-emerald-400"
-            />
-          )}
-        </button>
-
         {/* On phones Settings is in the More menu */}
         <button
           onClick={() => store.openModal('settings')}
@@ -1569,6 +1542,8 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
         >
           <Settings size={13} />
         </button>
+
+        <AccountMenu />
 
         {/* Mobile right sidebar toggle: there are no panels without a document */}
         <div className={store.hasDocument ? 'flex items-center md:hidden' : 'hidden'}>

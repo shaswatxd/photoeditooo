@@ -258,7 +258,8 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     set({ busy: true, syncError: null });
     try {
       if (client) {
-        const { error } = await client.auth.signOut();
+        // This device only: other signed-in devices keep their session.
+        const { error } = await client.auth.signOut({ scope: 'local' });
         if (error) throw error;
       }
       set({

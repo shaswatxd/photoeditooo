@@ -129,6 +129,9 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
    * Commits a painting step. The pre-stroke snapshot travels with the call so
    * history can store the stroke's bounding box instead of a full layer copy.
    */
+  /** A long healing stroke is still being worked on; a new stroke would be overwritten. */
+  const healingBusyRef = useRef(false);
+
   const pushPaintHistory = (label: string) => {
     useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
     useEditorStore.getState().pushHistory(label, {
@@ -289,6 +292,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
 
   // Handle pointer down
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (healingBusyRef.current) return;
     // Grabbing the view (pan, pinch, any tool) ends a zoom that is still easing.
     stopViewAnimation();
     // Pointer capture guarantees drag events continue outside canvas element
@@ -1458,8 +1462,28 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
       pushPaintHistory('Eraser tool');
     } else if (store.activeTool === 'healing') {
       setLassoPoints([]);
-      toolsRef.current.healing.onPointerUp(activeLayer);
-      pushPaintHistory('Spot healing brush');
+      const healing = toolsRef.current.healing;
+      if (!healing.isLongStroke()) {
+        healing.onPointerUp(activeLayer);
+        pushPaintHistory('Spot healing brush');
+      } else {
+        const beforeCanvas = preStrokeSnapshotRef.current;
+        healingBusyRef.current = true;
+        void runWithProgress(
+          { label: 'Healing', detail: 'Matching the texture around the stroke…', percent: 5, completeDetail: 'Healed' },
+          ({ report }) => healing.finishLongStroke(activeLayer, (done) => report(5 + done * 90))
+        )
+          .then(() => {
+            // Undo or a closed document may have replaced the layer meanwhile.
+            if (!useEditorStore.getState().layers.includes(activeLayer)) return;
+            useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
+            useEditorStore.getState().pushHistory('Spot healing brush', { beforeCanvas, beforeTarget: 'layer' });
+          })
+          .catch(() => showToast('Healing failed. Try a shorter stroke.'))
+          .finally(() => {
+            healingBusyRef.current = false;
+          });
+      }
     } else if (store.activeTool === 'quick-selection') {
       if (toolsRef.current.quickSelection.quickSelectUp(store.selectionMask)) store.commitSelection('Quick selection');
     } else if (store.activeTool === 'dodge' || store.activeTool === 'burn' || store.activeTool === 'sponge') {
