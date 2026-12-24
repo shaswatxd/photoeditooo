@@ -270,7 +270,7 @@ export const ColorGradingModal: React.FC = () => {
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
           <div className="flex items-center space-x-2">
             <Palette size={14} className="text-pea-accent" />
-            <span className="font-semibold text-pea-bright text-xs tracking-wide">
+            <span className="font-semibold text-pea-bright text-xs ">
               Color grading
             </span>
           </div>
@@ -288,50 +288,50 @@ export const ColorGradingModal: React.FC = () => {
         <div className="flex bg-pea-darkest/75 border-b border-pea-border overflow-x-auto text-ui-xs">
           <button
             onClick={() => setActiveTab('color-balance')}
-            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+            className={`px-3 py-2 font-medium shrink-0 transition-colors ${
               activeTab === 'color-balance'
-                ? 'border-pea-accent text-pea-bright bg-pea-panel'
-                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+                ? 'bg-pea-bright text-pea-darkest'
+                : 'text-pea-muted hover:text-pea-bright'
             }`}
           >
             Color balance
           </button>
           <button
             onClick={() => setActiveTab('channel-mixer')}
-            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+            className={`px-3 py-2 font-medium shrink-0 transition-colors ${
               activeTab === 'channel-mixer'
-                ? 'border-pea-accent text-pea-bright bg-pea-panel'
-                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+                ? 'bg-pea-bright text-pea-darkest'
+                : 'text-pea-muted hover:text-pea-bright'
             }`}
           >
             Channel mixer
           </button>
           <button
             onClick={() => setActiveTab('selective-color')}
-            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+            className={`px-3 py-2 font-medium shrink-0 transition-colors ${
               activeTab === 'selective-color'
-                ? 'border-pea-accent text-pea-bright bg-pea-panel'
-                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+                ? 'bg-pea-bright text-pea-darkest'
+                : 'text-pea-muted hover:text-pea-bright'
             }`}
           >
             Selective color
           </button>
           <button
             onClick={() => setActiveTab('gradient-map')}
-            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+            className={`px-3 py-2 font-medium shrink-0 transition-colors ${
               activeTab === 'gradient-map'
-                ? 'border-pea-accent text-pea-bright bg-pea-panel'
-                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+                ? 'bg-pea-bright text-pea-darkest'
+                : 'text-pea-muted hover:text-pea-bright'
             }`}
           >
             Gradient map
           </button>
           <button
             onClick={() => setActiveTab('lut')}
-            className={`px-3 py-2 border-b-2 font-medium shrink-0 transition-colors ${
+            className={`px-3 py-2 font-medium shrink-0 transition-colors ${
               activeTab === 'lut'
-                ? 'border-pea-accent text-pea-bright bg-pea-panel'
-                : 'border-transparent text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
+                ? 'bg-pea-bright text-pea-darkest'
+                : 'text-pea-muted hover:text-pea-bright'
             }`}
           >
             3D LUT (.cube)
@@ -350,7 +350,7 @@ export const ColorGradingModal: React.FC = () => {
                       key={tone}
                       onClick={() => setCbTone(tone)}
                       className={`px-2.5 py-1 rounded capitalize ${
-                        cbTone === tone ? 'bg-pea-accent text-white font-medium' : 'text-pea-text/80 hover:text-pea-bright'
+                        cbTone === tone ? 'bg-pea-accent text-pea-onAccent font-medium' : 'text-pea-text/80 hover:text-pea-bright'
                       }`}
                     >
                       {tone}
@@ -451,8 +451,8 @@ export const ColorGradingModal: React.FC = () => {
                             setCmMatrix((m) => ({ ...m, monochrome: false }));
                           }
                         }}
-                        className={`px-2 py-0.5 rounded uppercase ${
-                          cmOutput === ch ? 'bg-pea-accent text-white font-medium' : 'text-pea-text/80 hover:text-pea-bright'
+                        className={`uppercase px-2 py-0.5 rounded ${
+                          cmOutput === ch ? 'bg-pea-accent text-pea-onAccent font-medium' : 'text-pea-text/80 hover:text-pea-bright'
                         }`}
                       >
                         {ch}
@@ -722,7 +722,7 @@ export const ColorGradingModal: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-white rounded text-ui-xs flex items-center space-x-1.5 font-medium cursor-pointer"
+                    className="px-3 py-1.5 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent rounded text-ui-xs flex items-center space-x-1.5 font-medium cursor-pointer"
                   >
                     <Upload size={12} />
                     <span>Load .cube file...</span>

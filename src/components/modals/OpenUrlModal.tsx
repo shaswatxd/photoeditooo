@@ -213,7 +213,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
               <button
                 type="button"
                 onClick={handlePasteClipboard}
-                className="text-ui-xs text-pea-accent hover:text-sky-300 flex items-center space-x-1 cursor-pointer transition-colors"
+                className="text-ui-xs text-pea-accent hover:text-pea-accentHover flex items-center space-x-1 cursor-pointer transition-colors"
                 title="Paste from clipboard"
               >
                 <Clipboard size={12} />
@@ -233,7 +233,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                 }}
                 disabled={loading}
                 placeholder="https://..."
-                className="w-full pl-3 pr-8 py-2 bg-pea-darkest border border-pea-border focus:border-sky-500 rounded-xs text-xs text-pea-bright placeholder:text-pea-text/40 outline-hidden font-mono transition-colors"
+                className="w-full pl-3 pr-8 py-2 bg-pea-darkest border border-pea-border focus:border-pea-accent rounded-xs text-xs text-pea-bright placeholder:text-pea-text/40 outline-hidden font-mono transition-colors"
               />
               {inputUrl && (
                 <button
@@ -276,7 +276,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                     className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-xs border text-ui-xs font-medium ${
                       detected.isDirectImage
                         ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
-                        : 'bg-sky-950/50 border-sky-500/40 text-sky-300'
+                        : 'bg-pea-accent/10 border-pea-accent/40 text-pea-accent'
                     }`}
                   >
                     <CheckCircle2 size={11} className={detected.isDirectImage ? 'text-emerald-400' : 'text-pea-accent'} />
@@ -305,7 +305,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   onClick={() => setImportMode('insert-layer')}
                   className={`flex items-center space-x-1 px-2.5 py-1 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer ${
                     importMode === 'insert-layer'
-                      ? 'bg-pea-accent text-white'
+                      ? 'bg-pea-accent text-pea-onAccent'
                       : 'bg-pea-panel text-pea-text hover:text-pea-bright border border-pea-border'
                   }`}
                 >
@@ -317,7 +317,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   onClick={() => setImportMode('new-project')}
                   className={`flex items-center space-x-1 px-2.5 py-1 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer ${
                     importMode === 'new-project'
-                      ? 'bg-pea-accent text-white'
+                      ? 'bg-pea-accent text-pea-onAccent'
                       : 'bg-pea-panel text-pea-text hover:text-pea-bright border border-pea-border'
                   }`}
                 >
@@ -346,15 +346,15 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   <span className="font-bold text-pea-accent">1.</span>
                   <span>
                     <strong className="text-pea-bright">Copy &amp; paste:</strong> Right-click the image in your browser, choose{' '}
-                    <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image</code>, and press{' '}
-                    <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Ctrl+V</code> on the canvas.
+                    <code className="text-pea-accent bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image</code>, and press{' '}
+                    <code className="text-pea-accent bg-pea-darkest px-1 py-0.5 rounded-2xs">Ctrl+V</code> on the canvas.
                   </span>
                 </div>
                 <div className="flex items-start space-x-1.5">
                   <span className="font-bold text-pea-accent">2.</span>
                   <span>
                     <strong className="text-pea-bright">Direct image address:</strong> Right-click the photo and choose{' '}
-                    <code className="text-sky-300 bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image address</code> instead of the page URL.
+                    <code className="text-pea-accent bg-pea-darkest px-1 py-0.5 rounded-2xs">Copy image address</code> instead of the page URL.
                   </span>
                 </div>
               </div>
@@ -365,7 +365,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   <button
                     type="button"
                     onClick={() => handleSearchKeywordInStock(suggestedKeyword)}
-                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
                   >
                     <Search size={11} />
                     <span>Search &ldquo;{suggestedKeyword}&rdquo; in Stock Photos</span>
@@ -374,7 +374,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
                   <button
                     type="button"
                     onClick={handleSwitchToStock}
-                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-white font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center space-x-1 px-2.5 py-1 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded-xs text-ui-xs transition-colors cursor-pointer"
                   >
                     <Search size={11} />
                     <span>Browse stock photos</span>
@@ -444,7 +444,7 @@ export const OpenUrlModal: React.FC<OpenUrlModalProps> = ({ onOpenUrl, onOpenFil
               disabled={loading || !inputUrl.trim()}
               className="dlg-btn dlg-btn-primary"
             >
-              {loading && <Loader2 size={13} className="animate-spin text-white" />}
+              {loading && <Loader2 size={13} className="animate-spin" />}
               <span>
                 {loading
                   ? 'Getting the image…'

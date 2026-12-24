@@ -75,7 +75,7 @@ const RemoveObjectOptions: React.FC = () => {
       onClick={() => setToolOptions({ removeObjectMode: mode })}
       className={`px-2 py-0.5 text-xs border border-pea-border cursor-pointer ${
         (toolOptions.removeObjectMode ?? 'loop') === mode
-          ? 'bg-pea-accent text-white'
+          ? 'bg-pea-accent text-pea-onAccent'
           : 'bg-pea-darkest text-pea-text hover:bg-pea-hover'
       }`}
     >
@@ -225,9 +225,9 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
       }
     >
       {aiBusy ? (
-        <Loader2 size={11} className="text-sky-400 animate-spin" />
+        <Loader2 size={11} className="text-pea-accent animate-spin" />
       ) : (
-        <Scan size={11} className="text-sky-400" />
+        <Scan size={11} className="text-pea-accent" />
       )}
       <span>{aiBusy ? 'Working…' : 'Select subject'}</span>
     </button>
@@ -252,7 +252,7 @@ const AiQuickActions: React.FC<AiQuickActionsProps> = ({
       }
     >
       {aiBusy ? (
-        <Loader2 size={11} className="text-sky-400 animate-spin" />
+        <Loader2 size={11} className="text-pea-accent animate-spin" />
       ) : (
         <Scissors size={11} className="text-pea-text" />
       )}
@@ -319,7 +319,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
         aria-pressed={beforeAfterMode === 'split'}
         className={`px-2 py-0.5 rounded-xs border text-ui-xs flex items-center space-x-1 cursor-pointer transition-colors mr-0.5 sm:mr-1 ${
           beforeAfterMode === 'split'
-            ? 'bg-pea-accent text-white border-pea-accent font-medium'
+            ? 'bg-pea-accent text-pea-onAccent border-pea-accent font-medium'
             : 'bg-pea-darkest text-pea-text hover:text-pea-bright border-pea-border hover:bg-pea-hover'
         }`}
       >
@@ -468,7 +468,7 @@ export const ToolOptionsBar: React.FC = () => {
                   onClick={() => setTransformMode(m)}
                   className={`px-2 py-0.5 text-ui-xs rounded-xs cursor-pointer transition-colors ${
                     tMode === m
-                      ? 'bg-pea-accent text-white font-medium'
+                      ? 'bg-pea-accent text-pea-onAccent font-medium'
                       : 'text-pea-text/80 hover:text-pea-bright hover:bg-pea-hover'
                   }`}
                 >
@@ -649,7 +649,7 @@ export const ToolOptionsBar: React.FC = () => {
           <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
             <button
               onClick={() => commitTransform()}
-              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
+              className="px-2.5 py-0.5 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
               title="Apply the transform (Enter)"
             >
               <Check size={12} />
@@ -892,7 +892,7 @@ export const ToolOptionsBar: React.FC = () => {
                   title="Then click the spot to copy from (or hold Alt and click)"
                   className={`px-2 py-0.5 rounded-xs border text-ui-xs cursor-pointer transition-colors ${
                     clonePicking
-                      ? 'bg-pea-accent text-white border-pea-accent'
+                      ? 'bg-pea-accent text-pea-onAccent border-pea-accent'
                       : 'bg-pea-darkest text-pea-bright border-pea-border hover:bg-pea-hover'
                   }`}
                 >
@@ -1591,7 +1591,7 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 title="Bold"
                 className={`p-0.5 rounded-2xs ${
-                  toolOptions.textBold ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                  toolOptions.textBold ? 'bg-pea-accent text-pea-onAccent' : 'text-pea-text hover:text-white'
                 }`}
               >
                 <Bold size={12} />
@@ -1609,7 +1609,7 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 title="Italic"
                 className={`p-0.5 rounded-2xs ${
-                  toolOptions.textItalic ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                  toolOptions.textItalic ? 'bg-pea-accent text-pea-onAccent' : 'text-pea-text hover:text-white'
                 }`}
               >
                 <Italic size={12} />
@@ -1631,7 +1631,7 @@ export const ToolOptionsBar: React.FC = () => {
                 title="Align left"
                 className={`p-0.5 rounded-2xs ${
                   toolOptions.textAlign !== 'center' && toolOptions.textAlign !== 'right'
-                    ? 'bg-pea-accent text-white'
+                    ? 'bg-pea-accent text-pea-onAccent'
                     : 'text-pea-text hover:text-white'
                 }`}
               >
@@ -1649,7 +1649,7 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 title="Center"
                 className={`p-0.5 rounded-2xs ${
-                  toolOptions.textAlign === 'center' ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                  toolOptions.textAlign === 'center' ? 'bg-pea-accent text-pea-onAccent' : 'text-pea-text hover:text-white'
                 }`}
               >
                 <AlignCenter size={12} />
@@ -1666,7 +1666,7 @@ export const ToolOptionsBar: React.FC = () => {
                 }}
                 title="Align right"
                 className={`p-0.5 rounded-2xs ${
-                  toolOptions.textAlign === 'right' ? 'bg-pea-accent text-white' : 'text-pea-text hover:text-white'
+                  toolOptions.textAlign === 'right' ? 'bg-pea-accent text-pea-onAccent' : 'text-pea-text hover:text-white'
                 }`}
               >
                 <AlignRight size={12} />
@@ -1734,7 +1734,7 @@ export const ToolOptionsBar: React.FC = () => {
                 const state = useEditorStore.getState();
                 state.openTextEditor();
               }}
-              className="px-2 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-white text-pea-bright rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
+              className="px-2 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-pea-onAccent text-pea-bright rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
             >
               <Type size={12} />
               <span>Edit text</span>
@@ -1774,7 +1774,7 @@ export const ToolOptionsBar: React.FC = () => {
                 const rect = state.cropRect || { x: 0, y: 0, width: state.document.width, height: state.document.height };
                 state.executeCrop(rect);
               }}
-              className="px-2.5 py-0.5 bg-emerald-600 hover:bg-emerald-500 text-white font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
+              className="px-2.5 py-0.5 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer"
             >
               <span>Crop</span>
             </button>

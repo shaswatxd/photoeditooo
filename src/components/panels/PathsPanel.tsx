@@ -26,7 +26,7 @@ const PathThumbnail: React.FC<{ path: VectorPath }> = ({ path }) => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     // Dark checkerboard
-    ctx.fillStyle = '#181a1f';
+    ctx.fillStyle = '#181818';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     if (path.anchors.length > 0) {
@@ -173,7 +173,7 @@ export const PathsPanel: React.FC = () => {
                 type="button"
                 onClick={() => runBoolean(op)}
                 disabled={!resolvedSecondId}
-                className="px-1.5 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-white text-ui-xs rounded-2xs transition-colors cursor-pointer disabled:opacity-40"
+                className="px-1.5 py-0.5 bg-pea-hover hover:bg-pea-accent hover:text-pea-onAccent text-ui-xs rounded-2xs transition-colors cursor-pointer disabled:opacity-40"
               >
                 {label}
               </button>

@@ -289,7 +289,7 @@ export const ColorRangeModal: React.FC = () => {
                 className="w-6 h-6 rounded-xs border border-pea-border shadow-inner"
                 style={{ backgroundColor: sampledColor.hex }}
               />
-              <span className="font-mono text-ui-xs text-pea-bright uppercase">
+              <span className="uppercase font-mono text-ui-xs text-pea-bright ">
                 {sampledColor.hex}
               </span>
             </div>
@@ -324,7 +324,7 @@ export const ColorRangeModal: React.FC = () => {
         </div>
 
         {/* Footer */}
-        <div className="h-10 bg-pea-darkest px-3 flex items-center justify-end gap-2 border-t border-pea-border">
+        <div className="px-4 py-3 flex items-center justify-end gap-2 border-t border-pea-border">
           <button
             onClick={() => openModal(null)}
             className="dlg-btn"

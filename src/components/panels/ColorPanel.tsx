@@ -272,13 +272,13 @@ export const ColorPanel: React.FC = () => {
       <div className="space-y-2 pt-2 border-t border-pea-border/50">
         <div className="flex items-center justify-between">
           <span className="text-ui-xs text-pea-text/70 font-semibold flex items-center space-x-1">
-            <Pipette size={11} className="text-sky-400" />
+            <Pipette size={11} className="text-pea-accent" />
             <span>Document palette</span>
           </span>
           <button
             type="button"
             onClick={handleExtractPalette}
-            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-sky-400 border border-pea-border hover:border-sky-400/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
+            className="px-2 py-0.5 bg-pea-darkest hover:bg-pea-hover text-pea-accent border border-pea-border hover:border-pea-accent/50 rounded-2xs text-ui-xs font-medium transition-colors cursor-pointer"
           >
             Extract palette
           </button>

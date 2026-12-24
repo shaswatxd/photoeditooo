@@ -160,7 +160,7 @@ export const InlineTextEditor: React.FC<InlineTextEditorProps> = ({
             setBold(next);
             applyLive({ bold: next });
           }}
-          className={`p-1 rounded cursor-pointer ${bold ? 'bg-pea-accent text-white' : 'hover:bg-pea-hover'}`}
+          className={`p-1 rounded cursor-pointer ${bold ? 'bg-pea-accent text-pea-onAccent' : 'hover:bg-pea-hover'}`}
         >
           <Bold size={12} />
         </button>
@@ -173,7 +173,7 @@ export const InlineTextEditor: React.FC<InlineTextEditorProps> = ({
             setItalic(next);
             applyLive({ italic: next });
           }}
-          className={`p-1 rounded cursor-pointer ${italic ? 'bg-pea-accent text-white' : 'hover:bg-pea-hover'}`}
+          className={`p-1 rounded cursor-pointer ${italic ? 'bg-pea-accent text-pea-onAccent' : 'hover:bg-pea-hover'}`}
         >
           <Italic size={12} />
         </button>
@@ -208,7 +208,7 @@ export const InlineTextEditor: React.FC<InlineTextEditorProps> = ({
           type="button"
           title="Done (Ctrl+Enter)"
           onClick={handleCommit}
-          className="p-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
+          className="p-1 rounded bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent cursor-pointer"
         >
           <Check size={12} />
         </button>

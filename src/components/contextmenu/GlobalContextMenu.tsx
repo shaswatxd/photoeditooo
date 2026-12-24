@@ -99,7 +99,7 @@ export const GlobalContextMenu: React.FC = () => {
         <div className="w-[min(20rem,88vw)] p-3 space-y-3 text-pea-text">
           <div className="flex items-center justify-between pb-1.5 border-b border-pea-border font-medium text-pea-bright text-ui-sm">
             <span>Quick brush settings</span>
-            <span className="font-mono text-blue-400">{toolOptions.brushSize}px</span>
+            <span className="font-mono text-pea-accent">{toolOptions.brushSize}px</span>
           </div>
 
           {/* Size slider */}
@@ -114,7 +114,7 @@ export const GlobalContextMenu: React.FC = () => {
               max="150"
               value={toolOptions.brushSize}
               onChange={(e) => setToolOptions({ brushSize: Number(e.target.value) })}
-              className="w-full accent-blue-500 cursor-pointer"
+              className="w-full accent-pea-accent cursor-pointer"
             />
           </div>
 
@@ -131,7 +131,7 @@ export const GlobalContextMenu: React.FC = () => {
               step="0.05"
               value={toolOptions.brushHardness}
               onChange={(e) => setToolOptions({ brushHardness: Number(e.target.value) })}
-              className="w-full accent-blue-500 cursor-pointer"
+              className="w-full accent-pea-accent cursor-pointer"
             />
           </div>
 
@@ -148,7 +148,7 @@ export const GlobalContextMenu: React.FC = () => {
               step="0.05"
               value={toolOptions.brushOpacity}
               onChange={(e) => setToolOptions({ brushOpacity: Number(e.target.value) })}
-              className="w-full accent-blue-500 cursor-pointer"
+              className="w-full accent-pea-accent cursor-pointer"
             />
           </div>
 
@@ -159,7 +159,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushHardness: 0.2 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-pea-onAccent rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               Soft
             </button>
@@ -168,7 +168,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushHardness: 1.0 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-pea-onAccent rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               Hard
             </button>
@@ -177,7 +177,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 5 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-pea-onAccent rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               5px
             </button>
@@ -186,7 +186,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 25 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-pea-onAccent rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               25px
             </button>
@@ -195,7 +195,7 @@ export const GlobalContextMenu: React.FC = () => {
                 setToolOptions({ brushSize: 60 });
                 closeContextMenu();
               }}
-              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-white rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
+              className="flex-1 py-2 sm:py-1 px-1 bg-pea-darkest hover:bg-pea-accent hover:text-pea-onAccent rounded-xs text-ui-xs sm:text-ui-xs text-center cursor-pointer transition-colors touch-manipulation"
             >
               60px
             </button>
@@ -219,7 +219,7 @@ export const GlobalContextMenu: React.FC = () => {
               return (
                 <div
                   key={idx}
-                  className="px-3 py-1 font-semibold text-ui-sm text-blue-300 bg-pea-darker/60"
+                  className="px-3 py-1 font-semibold text-ui-sm text-pea-accent bg-pea-darker/60"
                 >
                   {item.label}
                 </div>
@@ -252,8 +252,8 @@ export const GlobalContextMenu: React.FC = () => {
                     item.disabled
                       ? 'opacity-35 cursor-not-allowed text-pea-text/50'
                       : isSubmenuOpen
-                      ? 'bg-pea-accent text-white'
-                      : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer active:bg-pea-accentHover'
+                      ? 'bg-pea-accent text-pea-onAccent'
+                      : 'hover:bg-pea-accent hover:text-pea-onAccent text-pea-bright cursor-pointer active:bg-pea-accentHover'
                   }`}
                 >
                   <span className="truncate inline-flex items-center gap-2">
@@ -316,7 +316,7 @@ export const GlobalContextMenu: React.FC = () => {
                           className={`w-full flex items-center justify-between px-3 py-2.5 sm:py-1.5 text-left text-ui-base sm:text-xs ${
                             subItem.disabled
                               ? 'opacity-35 cursor-not-allowed text-pea-text/50'
-                              : 'hover:bg-pea-accent hover:text-white text-pea-bright cursor-pointer active:bg-pea-accentHover'
+                              : 'hover:bg-pea-accent hover:text-pea-onAccent text-pea-bright cursor-pointer active:bg-pea-accentHover'
                           }`}
                         >
                           <span className="truncate inline-flex items-center gap-2">

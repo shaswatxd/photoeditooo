@@ -348,7 +348,7 @@ export const CommandPalette: React.FC = () => {
               }`}
             >
               <Sparkles size={13} className="text-pea-accent shrink-0" aria-hidden="true" />
-              <span className="text-ui-xs uppercase font-bold text-pea-accent tracking-wider shrink-0">Do</span>
+              <span className="text-ui-xs font-bold text-pea-accent shrink-0">Do</span>
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 {askActions.map((a, i) => (
                   <React.Fragment key={i}>
@@ -380,7 +380,7 @@ export const CommandPalette: React.FC = () => {
                   }`}
                 >
                   <div className="flex items-center space-x-2">
-                    <span className="text-ui-xs uppercase font-bold text-pea-text/50 tracking-wider">
+                    <span className="text-ui-xs font-bold text-pea-text/50 ">
                       {cmd.category}
                     </span>
                     <ArrowRight size={10} className="text-pea-border" />

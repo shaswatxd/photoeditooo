@@ -41,7 +41,7 @@ export const SocialResizerModal: React.FC = () => {
     const patSize = 10;
     for (let x = 0; x < pw; x += patSize) {
       for (let y = 0; y < ph; y += patSize) {
-        ctx.fillStyle = (Math.floor(x / patSize) + Math.floor(y / patSize)) % 2 === 0 ? '#16181d' : '#1f222a';
+        ctx.fillStyle = (Math.floor(x / patSize) + Math.floor(y / patSize)) % 2 === 0 ? '#1a1a1a' : '#262626';
         ctx.fillRect(x, y, patSize, patSize);
       }
     }
@@ -203,7 +203,7 @@ export const SocialResizerModal: React.FC = () => {
         {/* Header */}
         <div className="px-4 py-3 bg-pea-darker border-b border-pea-border flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <Share2 size={16} className="text-sky-400" />
+            <Share2 size={16} className="text-pea-accent" />
             <div>
               <h2 className="text-sm font-semibold text-pea-bright">Resize for social media</h2>
               <p className="text-ui-xs text-pea-text/60">
@@ -233,7 +233,7 @@ export const SocialResizerModal: React.FC = () => {
                   onClick={() => setActiveTab(cat.id)}
                   className={`px-2.5 py-1 text-ui-xs rounded-xs transition-colors cursor-pointer ${
                     activeTab === cat.id
-                      ? 'bg-pea-accent text-white font-medium'
+                      ? 'bg-pea-accent text-pea-onAccent font-medium'
                       : 'bg-pea-darkest text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-pea-border/60'
                   }`}
                 >
@@ -259,7 +259,7 @@ export const SocialResizerModal: React.FC = () => {
                     <div className="space-y-0.5">
                       <div className="flex items-center space-x-2">
                         <span className="font-medium text-xs text-pea-bright">{preset.label}</span>
-                        {isSelected && <Check size={13} className="text-sky-400" />}
+                        {isSelected && <Check size={13} className="text-pea-accent" />}
                       </div>
                       <span className="text-ui-xs text-pea-text/60 font-mono">{preset.note}</span>
                     </div>
@@ -282,7 +282,7 @@ export const SocialResizerModal: React.FC = () => {
                   onClick={() => setCropMode('fit')}
                   className={`px-2.5 py-1 text-ui-xs rounded-2xs transition-colors cursor-pointer ${
                     cropMode === 'fit'
-                      ? 'bg-pea-accent text-white font-medium'
+                      ? 'bg-pea-accent text-pea-onAccent font-medium'
                       : 'text-pea-text hover:text-pea-bright'
                   }`}
                 >
@@ -292,7 +292,7 @@ export const SocialResizerModal: React.FC = () => {
                   onClick={() => setCropMode('fill')}
                   className={`px-2.5 py-1 text-ui-xs rounded-2xs transition-colors cursor-pointer ${
                     cropMode === 'fill'
-                      ? 'bg-pea-accent text-white font-medium'
+                      ? 'bg-pea-accent text-pea-onAccent font-medium'
                       : 'text-pea-text hover:text-pea-bright'
                   }`}
                 >
@@ -309,7 +309,7 @@ export const SocialResizerModal: React.FC = () => {
                 <span className="text-ui-xs font-semibold text-pea-text/80">
                   Preview
                 </span>
-                <span className="font-mono text-ui-xs text-sky-400 font-medium">
+                <span className="font-mono text-ui-xs text-pea-accent font-medium">
                   {selectedPreset.label}
                 </span>
               </div>
@@ -345,7 +345,7 @@ export const SocialResizerModal: React.FC = () => {
                 onClick={handleDownloadSingle}
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Download size={13} className="text-sky-400" />
+                <Download size={13} className="text-pea-accent" />
                 <span>Download this size as PNG</span>
               </button>
 
@@ -354,7 +354,7 @@ export const SocialResizerModal: React.FC = () => {
                 onClick={handleDownloadAll}
                 className="w-full flex items-center justify-center space-x-1.5 px-3 py-2 bg-pea-darkest hover:bg-pea-hover border border-pea-border text-pea-bright rounded-xs text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
               >
-                <Download size={13} className="text-sky-400" />
+                <Download size={13} className="text-pea-accent" />
                 <span>Download all {filteredPresets.length} sizes as PNG</span>
               </button>
             </div>

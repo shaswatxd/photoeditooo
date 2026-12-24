@@ -1780,7 +1780,7 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
                 setInlineTextLayerId(active.id);
               }
             }}
-            className={`flex-1 relative overflow-hidden bg-pea-panel touch-none ${viewportCursorClass({
+            className={`flex-1 relative overflow-hidden bg-[#161616] touch-none ${viewportCursorClass({
               splitActive: splitHover || isDraggingSplit,
               transformActive: store.transformState.active,
               draggedHandle: transformHandle,

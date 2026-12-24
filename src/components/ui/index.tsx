@@ -10,14 +10,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ variant = 'secondary', size = 'md', className = '', type = 'button', ...rest }, ref) => {
     const variantClasses = {
       primary:
-        'bg-pea-accent hover:bg-pea-accentHover text-white border border-pea-accentHover shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_1px_2px_rgba(0,0,0,0.4)]',
-      secondary: 'bg-pea-hover hover:bg-pea-active text-pea-bright border border-pea-border hover:border-pea-active',
+        'bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent border border-pea-accent',
+      secondary: 'bg-transparent text-pea-bright border border-pea-border hover:border-pea-bright',
       ghost: 'bg-transparent hover:bg-pea-hover text-pea-text hover:text-pea-bright border border-transparent',
       danger: 'bg-[#3a1d22] hover:bg-pea-danger text-[#ff9a9a] hover:text-white border border-[#5c2a31] hover:border-[#c93232]',
     }[variant];
 
     const sizeClasses = {
-      sm: 'px-3 py-1 text-ui-xs',
+      sm: 'px-3.5 py-1.5 text-ui-sm',
       md: 'px-4 py-2 text-ui-base',
     }[size];
 
@@ -25,7 +25,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         type={type}
-        className={`inline-flex items-center justify-center gap-1.5 rounded-[9px] font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${variantClasses} ${sizeClasses} ${className}`}
+        className={`inline-flex items-center justify-center gap-1.5 font-semibold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${variantClasses} ${sizeClasses} ${className}`}
         {...rest}
       />
     );
@@ -47,7 +47,7 @@ export const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
       title={title ?? label}
       className={`inline-flex items-center justify-center p-1.5 rounded-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
         active
-          ? 'bg-[#243455] text-[#cfe0ff] ring-1 ring-[#35538c]'
+          ? 'bg-pea-bright text-pea-darkest'
           : 'text-pea-muted hover:text-pea-bright hover:bg-pea-hover'
       } ${className}`}
       {...rest}

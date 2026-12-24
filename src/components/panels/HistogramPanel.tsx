@@ -154,11 +154,11 @@ export const HistogramPanel: React.FC = () => {
     const h = canvas.height;
 
     // Clear background
-    ctx.fillStyle = '#18191c';
+    ctx.fillStyle = '#080808';
     ctx.fillRect(0, 0, w, h);
 
     // Draw horizontal grid lines
-    ctx.strokeStyle = '#27292d';
+    ctx.strokeStyle = '#38352f';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h * 0.25);
@@ -244,7 +244,7 @@ export const HistogramPanel: React.FC = () => {
           <button
             onClick={() => setChannel('rgb')}
             className={`px-1.5 py-0.5 rounded font-mono ${
-              channel === 'rgb' ? 'bg-pea-accent text-white font-bold' : 'text-pea-text/70 hover:text-pea-bright'
+              channel === 'rgb' ? 'bg-pea-accent text-pea-onAccent font-bold' : 'text-pea-text/70 hover:text-pea-bright'
             }`}
           >
             RGB
@@ -260,7 +260,7 @@ export const HistogramPanel: React.FC = () => {
           <button
             onClick={() => setChannel('g')}
             className={`px-1.5 py-0.5 rounded font-mono ${
-              channel === 'g' ? 'bg-emerald-600 text-white font-bold' : 'text-emerald-400 hover:text-emerald-300'
+              channel === 'g' ? 'bg-emerald-600 text-pea-onAccent font-bold' : 'text-emerald-400 hover:text-emerald-300'
             }`}
           >
             G
@@ -268,7 +268,7 @@ export const HistogramPanel: React.FC = () => {
           <button
             onClick={() => setChannel('b')}
             className={`px-1.5 py-0.5 rounded font-mono ${
-              channel === 'b' ? 'bg-pea-accent text-white font-bold' : 'text-blue-400 hover:text-blue-300'
+              channel === 'b' ? 'bg-pea-accent text-pea-onAccent font-bold' : 'text-blue-400 hover:text-blue-300'
             }`}
           >
             B

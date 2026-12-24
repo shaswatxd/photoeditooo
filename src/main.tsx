@@ -7,6 +7,7 @@ import { installStaleBuildRecovery } from './utils/staleBuild';
 import { registerServiceWorker } from './pwa/serviceWorkerClient';
 import { notify } from './components/common/ToastContainer';
 // Bundled with the app (no request to Google Fonts): regular, medium and semibold.
+import '@fontsource-variable/dinish';
 import '@fontsource/ibm-plex-sans/400.css';
 import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';

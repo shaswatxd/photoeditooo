@@ -449,10 +449,10 @@ export const ExportModal: React.FC = () => {
                       setFormat(fmt);
                       if (fmt === 'jpeg') setUseMatte(true);
                     }}
-                    className={`py-1.5 rounded-md text-ui-xs font-semibold uppercase tracking-wide cursor-pointer transition-colors ${
+                    className={`uppercase py-1.5 rounded-md text-ui-xs font-semibold cursor-pointer transition-colors ${
                       format === fmt
-                        ? 'bg-pea-active text-pea-bright shadow-xs'
-                        : 'text-pea-text hover:text-pea-bright hover:bg-pea-panel'
+                        ? 'bg-pea-accent text-pea-onAccent'
+                        : 'text-pea-text hover:text-pea-bright'
                     }`}
                   >
                     {fmt}
@@ -498,7 +498,7 @@ export const ExportModal: React.FC = () => {
                       onClick={() => applyScalePreset(preset)}
                       className={`px-1.5 py-0.5 rounded text-ui-xs font-mono cursor-pointer transition-colors ${
                         scalePreset === preset
-                          ? 'bg-pea-accent text-white font-semibold'
+                          ? 'bg-pea-accent text-pea-onAccent font-semibold'
                           : 'bg-pea-darker border border-pea-border text-pea-text hover:text-pea-bright'
                       }`}
                     >
@@ -659,7 +659,7 @@ export const ExportModal: React.FC = () => {
                       onClick={() => setDpi(d)}
                       className={`py-1 rounded text-ui-xs font-mono cursor-pointer transition-colors ${
                         dpi === d
-                          ? 'bg-pea-accent text-white font-semibold'
+                          ? 'bg-pea-accent text-pea-onAccent font-semibold'
                           : 'text-pea-text hover:text-pea-bright'
                       }`}
                     >

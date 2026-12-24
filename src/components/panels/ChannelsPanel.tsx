@@ -36,7 +36,7 @@ const ChannelThumbnail: React.FC<{ channelId: 'rgb' | 'red' | 'green' | 'blue' }
     // Checkerboard
     for (let x = 0; x < canvas.width; x += 4) {
       for (let y = 0; y < canvas.height; y += 4) {
-        ctx.fillStyle = (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0 ? '#1f2127' : '#2b2d35';
+        ctx.fillStyle = (Math.floor(x / 4) + Math.floor(y / 4)) % 2 === 0 ? '#222222' : '#2e2e2e';
         ctx.fillRect(x, y, 4, 4);
       }
     }
@@ -236,7 +236,7 @@ export const ChannelsPanel: React.FC = () => {
         })}
 
         {/* Alpha Channels (Saved Selections) */}
-        <div className="px-3 py-1 bg-pea-darker/60 text-ui-xs uppercase tracking-wider text-pea-text/60 flex items-center justify-between">
+        <div className="px-3 py-1 bg-pea-darker/60 text-ui-xs text-pea-text/60 flex items-center justify-between">
           <span>Alpha channels</span>
           <span className="font-mono">{savedSelections.length}</span>
         </div>

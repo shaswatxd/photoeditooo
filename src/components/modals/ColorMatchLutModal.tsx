@@ -202,7 +202,7 @@ export const ColorMatchLutModal: React.FC = () => {
                   className="w-12 h-12 rounded object-cover border border-pea-border shrink-0"
                 />
               ) : (
-                <Upload size={16} className="text-sky-400 shrink-0" />
+                <Upload size={16} className="text-pea-accent shrink-0" />
               )}
               <div className="min-w-0">
                 <div className="text-pea-bright font-medium truncate">
@@ -239,7 +239,7 @@ export const ColorMatchLutModal: React.FC = () => {
               Load any standard Adobe or DaVinci Resolve 3D <code>.cube</code> LUT file.
             </p>
             <label className="flex items-center gap-3 px-3 py-2.5 rounded-md border border-dashed border-pea-border bg-pea-darkest cursor-pointer hover:border-pea-accent">
-              <Upload size={16} className="text-sky-400 shrink-0" />
+              <Upload size={16} className="text-pea-accent shrink-0" />
               <div className="min-w-0">
                 <div className="text-pea-bright font-medium truncate">
                   {lut ? `${lut.title} (${lut.size}×${lut.size}×${lut.size})` : 'Choose .cube LUT file…'}

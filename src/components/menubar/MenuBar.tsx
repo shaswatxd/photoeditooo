@@ -1552,7 +1552,7 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             aria-expanded={store.isSidebarOpen}
             className={`flex items-center space-x-1.5 px-3 h-9 border rounded-md text-xs cursor-pointer transition-colors ${
               store.isSidebarOpen
-                ? 'bg-pea-accent text-white border-pea-accent font-medium shadow-2xs'
+                ? 'bg-pea-accent text-pea-onAccent border-pea-accent font-medium shadow-2xs'
                 : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
             }`}
           >

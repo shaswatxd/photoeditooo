@@ -361,7 +361,7 @@ export const AdjustmentsModal: React.FC = () => {
       <div role="dialog" aria-modal="true" aria-label="Adjustments" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[420px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
-          <span className="font-semibold text-pea-bright text-xs tracking-wide">
+          <span className="font-semibold text-pea-bright text-xs ">
             Adjustments
           </span>
           <button
@@ -381,7 +381,7 @@ export const AdjustmentsModal: React.FC = () => {
             onClick={() => setActiveTab('light')}
             className={`flex-1 py-2 flex items-center justify-center space-x-1.5 text-xs font-medium cursor-pointer transition-colors ${
               activeTab === 'light'
-                ? 'text-pea-bright bg-pea-panel border-b-2 border-pea-accent'
+                ? 'text-pea-darkest bg-pea-bright'
                 : 'text-pea-text/60 hover:text-pea-text'
             }`}
           >
@@ -393,7 +393,7 @@ export const AdjustmentsModal: React.FC = () => {
             onClick={() => setActiveTab('color')}
             className={`flex-1 py-2 flex items-center justify-center space-x-1.5 text-xs font-medium cursor-pointer transition-colors ${
               activeTab === 'color'
-                ? 'text-pea-bright bg-pea-panel border-b-2 border-pea-accent'
+                ? 'text-pea-darkest bg-pea-bright'
                 : 'text-pea-text/60 hover:text-pea-text'
             }`}
           >
@@ -405,7 +405,7 @@ export const AdjustmentsModal: React.FC = () => {
             onClick={() => setActiveTab('presets')}
             className={`flex-1 py-2 flex items-center justify-center space-x-1.5 text-xs font-medium cursor-pointer transition-colors ${
               activeTab === 'presets'
-                ? 'text-pea-bright bg-pea-panel border-b-2 border-pea-accent'
+                ? 'text-pea-darkest bg-pea-bright'
                 : 'text-pea-text/60 hover:text-pea-text'
             }`}
           >
@@ -711,7 +711,7 @@ export const AdjustmentsModal: React.FC = () => {
                   max="180"
                   value={hue}
                   onChange={(e) => setHue(Number(e.target.value))}
-                  className="w-full accent-indigo-500 cursor-pointer"
+                  className="w-full accent-pea-accent cursor-pointer"
                 />
               </div>
             </div>

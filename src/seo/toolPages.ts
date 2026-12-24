@@ -968,27 +968,27 @@ const jsonLd = (value: unknown): string => JSON.stringify(value).replace(/</g, '
 const STYLE = `
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:#101114;color:#c9ccd3;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-a{color:#7aa2ff}
+body{margin:0;background:#24221f;color:#d4ccbe;font:17px/1.6 Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif}
+a{color:#f3eee3;text-underline-offset:4px}
 header,main,footer{max-width:760px;margin:0 auto;padding:0 20px}
 header{display:flex;align-items:center;justify-content:space-between;padding-top:20px;padding-bottom:20px}
-.brand{display:flex;align-items:center;gap:10px;color:#f2f3f5;font-weight:600;text-decoration:none}
+.brand{display:flex;align-items:center;gap:10px;color:#f3eee3;font-weight:600;text-decoration:none}
 .brand img{width:28px;height:28px}
-h1{color:#f2f3f5;font-size:clamp(28px,5vw,40px);line-height:1.2;margin:24px 0 12px}
-h2{color:#f2f3f5;font-size:20px;margin:40px 0 12px}
-.lead{font-size:18px;color:#d7d9de}
-.cta{display:inline-block;margin:20px 0 8px;padding:12px 22px;border-radius:8px;background:#3b6cf6;color:#fff;font-weight:600;text-decoration:none}
-.cta:hover{background:#2f5be0}
-.cta:focus-visible,a:focus-visible{outline:2px solid #7aa2ff;outline-offset:3px}
+h1{color:#f3eee3;font-size:clamp(28px,5vw,40px);line-height:1.2;margin:24px 0 12px}
+h2{color:#f3eee3;font-size:20px;margin:40px 0 12px}
+.lead{font-size:18px;color:#d4ccbe}
+.cta{display:inline-block;margin:20px 0 8px;padding:12px 22px;background:#ebe1cd;color:#080808;font-weight:600;text-decoration:none}
+.cta:hover{background:#faf3e5}
+.cta:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
 ol,ul{padding-left:22px}
 li{margin:6px 0}
-details{border:1px solid #2a2d35;border-radius:8px;padding:12px 16px;margin:10px 0;background:#16181d}
-summary{cursor:pointer;color:#f2f3f5;font-weight:500}
+details{border:1px solid #4a4640;padding:12px 16px;margin:10px 0;background:#1c1a18}
+summary{cursor:pointer;color:#f3eee3;font-weight:500}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;padding:0;list-style:none}
-.grid a{display:block;height:100%;padding:14px 16px;border:1px solid #2a2d35;border-radius:8px;background:#16181d;color:#f2f3f5;text-decoration:none}
-.grid a:hover{border-color:#3b6cf6}
-.grid span{display:block;margin-top:4px;color:#9a9ea8;font-size:14px}
-footer{margin-top:56px;padding-top:20px;padding-bottom:40px;border-top:1px solid #2a2d35;color:#9a9ea8;font-size:14px}
+.grid a{display:block;height:100%;padding:14px 16px;border:1px solid #4a4640;background:#1c1a18;color:#f3eee3;text-decoration:none}
+.grid a:hover{border-color:#f3eee3}
+.grid span{display:block;margin-top:4px;color:#b8b0a2;font-size:14px}
+footer{margin-top:56px;padding-top:20px;padding-bottom:40px;border-top:1px solid #4a4640;color:#b8b0a2;font-size:14px}
 `;
 
 interface ShellOptions {
@@ -1009,7 +1009,7 @@ function pageShell({ slug, title, description, body, structuredData }: ShellOpti
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#101114" />
+    <meta name="theme-color" content="#080808" />
     <title>${escapeHtml(title)}</title>
     <meta name="description" content="${escapeHtml(description)}" />
     <link rel="canonical" href="${url}" />

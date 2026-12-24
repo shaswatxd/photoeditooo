@@ -392,6 +392,33 @@ const TESTS = {
     await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
   },
 
+  async 'phone: the start screen sorts templates and shows the credits'(first) {
+    const page = await first.browserContext().newPage();
+    await page.setViewport({ width: 390, height: 844 });
+    await page.goto(url, { waitUntil: 'load' });
+    await page.waitForSelector('#template-panel button');
+    const cards = () => page.$$eval('#template-panel button', (all) => all.length);
+    const everything = await cards();
+    await clickText(page, '[role="tab"]', /^Profile$/);
+    await page.waitForFunction((n) => document.querySelectorAll('#template-panel button').length < n, {}, everything);
+    assert.equal(await cards(), 3);
+    await clickText(page, '[role="tab"]', /^All$/);
+    await page.waitForFunction((n) => document.querySelectorAll('#template-panel button').length === n, {}, everything);
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+      false,
+      'the page is wider than the phone'
+    );
+
+    await clickText(page, 'button', /^Credits and licences$/);
+    await page.waitForFunction(() => /DINish/.test(document.querySelector('[role="dialog"]')?.textContent ?? ''));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+
+    await clickText(page, '#template-panel button', /Profile Photo/);
+    await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
+  },
+
   async 'clicking into a number field and typing replaces the number'(page) {
     await settledCanvas(page);
     const field = '.tool-options-bar input[aria-label="Size in pixels"]';

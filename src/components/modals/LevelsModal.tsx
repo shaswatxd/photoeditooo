@@ -77,7 +77,7 @@ const TriangleHandle: React.FC<TriangleHandleProps> = ({
       <polygon
         points="7,1 12.5,12.5 1.5,12.5"
         fill={fill}
-        stroke={active ? '#4f6bed' : stroke}
+        stroke={active ? '#ebe1cd' : stroke}
         strokeWidth={active ? 1.8 : 1.3}
         strokeLinejoin="round"
       />
@@ -150,10 +150,10 @@ export const LevelsModal: React.FC = () => {
     const h = canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    ctx.fillStyle = '#0b0c13';
+    ctx.fillStyle = '#080808';
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = '#282b3f';
+    ctx.strokeStyle = '#4a4640';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 1; i < 4; i++) {
@@ -534,7 +534,7 @@ export const LevelsModal: React.FC = () => {
                     <TriangleHandle
                       handleRef={blackHandleRef}
                       percent={(inBlack / 255) * 100}
-                      fill="#10111a"
+                      fill="#1c1a18"
                       stroke="#f4f5fb"
                       active={activeDrag === 'black'}
                       ariaLabel="Input black point"
@@ -565,7 +565,7 @@ export const LevelsModal: React.FC = () => {
                       handleRef={whiteHandleRef}
                       percent={(inWhite / 255) * 100}
                       fill="#f4f5fb"
-                      stroke="#282b3f"
+                      stroke="#4a4640"
                       active={activeDrag === 'white'}
                       ariaLabel="Input white point"
                       ariaValueMin={inBlack + 1}
@@ -658,7 +658,7 @@ export const LevelsModal: React.FC = () => {
                   <TriangleHandle
                     handleRef={outBlackHandleRef}
                     percent={(outBlack / 255) * 100}
-                    fill="#10111a"
+                    fill="#1c1a18"
                     stroke="#f4f5fb"
                     active={activeDrag === 'outBlack'}
                     ariaLabel="Output black level"
@@ -674,7 +674,7 @@ export const LevelsModal: React.FC = () => {
                     handleRef={outWhiteHandleRef}
                     percent={(outWhite / 255) * 100}
                     fill="#f4f5fb"
-                    stroke="#282b3f"
+                    stroke="#4a4640"
                     active={activeDrag === 'outWhite'}
                     ariaLabel="Output white level"
                     ariaValueMin={0}

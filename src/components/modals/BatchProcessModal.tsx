@@ -195,7 +195,7 @@ export const BatchProcessModal: React.FC = () => {
           }}
           className="flex flex-col items-center justify-center gap-1.5 px-4 py-5 rounded-md border border-dashed border-pea-border bg-pea-darkest cursor-pointer hover:border-pea-accent text-center"
         >
-          <Upload size={18} className="text-sky-400" aria-hidden="true" />
+          <Upload size={18} className="text-pea-accent" aria-hidden="true" />
           <div className="text-pea-bright font-medium">
             Drop multiple photos here or click to select
           </div>

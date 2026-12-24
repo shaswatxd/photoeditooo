@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { SITE_URL, TOOL_PAGES, TOOLS_HUB, seoFiles } from '../../src/seo/toolPages';
-import { TOOL_LINKS } from '../../src/seo/toolLinks';
+import { TOOL_GROUPS, TOOL_LINKS } from '../../src/seo/toolLinks';
 
 const files = seoFiles();
 const slugs = [TOOLS_HUB.slug, ...TOOL_PAGES.map((p) => p.slug)];
@@ -67,6 +67,10 @@ describe('SEO tool pages', () => {
 
   it('links from the start screen to every tool page', () => {
     expect(TOOL_LINKS).toEqual(TOOL_PAGES.map(({ slug, name }) => ({ slug, name })));
+  });
+
+  it('puts every guide in exactly one group on the start screen', () => {
+    expect(TOOL_GROUPS.flatMap((g) => g.slugs).sort()).toEqual(TOOL_LINKS.map((l) => l.slug).sort());
   });
 
   it('lists every page in the sitemap', () => {

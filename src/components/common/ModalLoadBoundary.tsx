@@ -95,7 +95,7 @@ export class ModalLoadBoundary extends Component<Props, State> {
               type="button"
               onClick={this.retry}
               autoFocus
-              className="px-3 py-1.5 text-xs rounded bg-pea-accent hover:bg-pea-accentHover text-white font-medium cursor-pointer"
+              className="px-3 py-1.5 text-xs rounded bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium cursor-pointer"
             >
               Try again
             </button>

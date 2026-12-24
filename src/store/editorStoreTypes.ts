@@ -237,6 +237,7 @@ export interface EditorStore {
     | 'looks'
     | 'layer-styles'
     | 'about'
+    | 'credits'
     | 'filter-gallery'
     | 'text-editor'
     | 'color-range'

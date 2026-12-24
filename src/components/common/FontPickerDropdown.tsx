@@ -177,7 +177,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex items-center justify-between bg-pea-darkest border border-pea-border hover:border-sky-500/60 rounded px-2 text-pea-bright text-xs transition-colors cursor-pointer select-none ${
+        className={`flex items-center justify-between bg-pea-darkest border border-pea-border hover:border-pea-accent/60 rounded px-2 text-pea-bright text-xs transition-colors cursor-pointer select-none ${
           compact ? 'py-0.5 h-6 min-w-[130px] max-w-[160px]' : 'py-1.5 w-full'
         }`}
         title={`Selected font: ${currentFont.label}`}
@@ -239,7 +239,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                   onClick={() => setSelectedCategory(cat.id)}
                   className={`px-2 py-0.5 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
                     selectedCategory === cat.id
-                      ? 'bg-pea-accent text-white font-medium shadow-2xs'
+                      ? 'bg-pea-accent text-pea-onAccent font-medium shadow-2xs'
                       : 'bg-pea-darkest text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover'
                   }`}
                 >
@@ -249,7 +249,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
             </div>
           </div>
 
-          <label className="flex items-center justify-center gap-1.5 px-2 py-1.5 border-b border-pea-border text-xs text-sky-300 hover:bg-pea-hover cursor-pointer focus-within:bg-pea-hover">
+          <label className="flex items-center justify-center gap-1.5 px-2 py-1.5 border-b border-pea-border text-xs text-pea-accent hover:bg-pea-hover cursor-pointer focus-within:bg-pea-hover">
             <Upload size={12} />
             <span>Upload font (.ttf, .otf, .woff)</span>
             <input
@@ -280,7 +280,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                     onClick={() => handleSelect(font)}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded text-left transition-colors cursor-pointer group ${
                       isSelected
-                        ? 'bg-sky-600/20 text-sky-300 border border-sky-500/40'
+                        ? 'bg-pea-accent/15 text-pea-accent border border-pea-accent/40'
                         : 'text-pea-text hover:bg-pea-hover hover:text-pea-bright border border-transparent'
                     }`}
                   >
@@ -314,7 +314,7 @@ export const FontPickerDropdown: React.FC<FontPickerDropdownProps> = ({
                     </div>
 
                     {isSelected && (
-                      <Check size={14} className="text-sky-400 shrink-0 ml-1" />
+                      <Check size={14} className="text-pea-accent shrink-0 ml-1" />
                     )}
                   </button>
                 );
