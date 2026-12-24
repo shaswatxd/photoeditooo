@@ -98,9 +98,9 @@ const Toggle: React.FC<{
     } ${disabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer active:scale-[0.96]'}`}
   >
     <span
-      className={`inline-block h-[18px] w-[18px] transform rounded-full bg-white shadow-[0_1px_4px_rgba(0,0,0,0.42)] transition-all duration-250 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
-        checked ? 'translate-x-[21px]' : 'translate-x-[3px]'
-      } group-active:w-[21px] ${checked ? 'group-active:translate-x-[18px]' : ''}`}
+      className={`inline-block h-[18px] w-[18px] transform rounded-full transition-transform duration-100 ${
+        checked ? 'translate-x-[21px] bg-pea-darkest' : 'translate-x-[3px] bg-pea-bright'
+      }`}
     />
   </button>
 );

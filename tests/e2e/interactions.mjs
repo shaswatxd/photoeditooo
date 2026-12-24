@@ -23,7 +23,7 @@ async function openEditor(browser, url, phone = false) {
   page.errors = [];
   page.on('pageerror', (err) => page.errors.push(err.message));
   await page.goto(url, { waitUntil: 'load' });
-  await clickText(page, 'button', /sample/i);
+  await clickText(page, 'button', /^Bloom Portrait/);
   // The photo has to arrive first; the editor falls back to a drawn sample after 15 s.
   const started = Date.now();
   await page.waitForSelector('canvas.touch-none:not(.pointer-events-none)', { timeout: 25000 });
@@ -388,7 +388,7 @@ const TESTS = {
     // Longer than the 3 s after which the file is asked for again.
     await new Promise((r) => setTimeout(r, 4000));
     assert.deepEqual({ visits, blocked, errors }, { visits: 1, blocked: 1, errors: [] });
-    await clickText(page, 'button', /sample/i);
+    await clickText(page, 'button', /^Bloom Portrait/);
     await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
   },
 

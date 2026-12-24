@@ -25,14 +25,14 @@ const DEFAULT_CHANNEL_POINTS = (): CurvePoint[] => [
 
 function resolveAccentChannels(): [number, number, number] {
   if (typeof window === 'undefined' || typeof getComputedStyle !== 'function') {
-    return [235, 225, 205];
+    return [255, 255, 255];
   }
   const raw = getComputedStyle(document.documentElement).getPropertyValue('--color-accent').trim();
   const parts = raw.split(/\s+/).map(Number);
   if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
     return [parts[0], parts[1], parts[2]];
   }
-  return [235, 225, 205];
+  return [255, 255, 255];
 }
 
 export const CurvesModal: React.FC = () => {
@@ -143,7 +143,7 @@ export const CurvesModal: React.FC = () => {
     }
 
     // Outer frame & 4x4 quarter grid aligned to [0..255]
-    ctx.strokeStyle = '#38352f';
+    ctx.strokeStyle = '#333333';
     ctx.lineWidth = 1;
     ctx.strokeRect(CURVE_PAD, CURVE_PAD, innerW, innerH);
     ctx.beginPath();
@@ -158,7 +158,7 @@ export const CurvesModal: React.FC = () => {
     ctx.stroke();
 
     // 45 degree reference baseline
-    ctx.strokeStyle = '#4a4640';
+    ctx.strokeStyle = '#3d3d3d';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 6]);
     ctx.beginPath();
@@ -214,8 +214,8 @@ export const CurvesModal: React.FC = () => {
         ctx.fill();
       }
 
-      ctx.fillStyle = isSelected ? '#f4f5fb' : channelColor;
-      ctx.strokeStyle = isSelected ? channelColor : '#f4f5fb';
+      ctx.fillStyle = isSelected ? '#ffffff' : channelColor;
+      ctx.strokeStyle = isSelected ? channelColor : '#ffffff';
       ctx.lineWidth = 3;
 
       ctx.beginPath();

@@ -103,24 +103,24 @@
 
     /* Surface tokens (RGB channels for Tailwind alpha modifier support) */
     --color-surface-canvas: 8 8 8; /* #080808, neutral so it does not tint how a photo looks */
-    --color-surface-subtle: 28 26 24; /* #1c1a18 */
-    --color-surface-base: 32 30 27; /* #201e1b */
-    --color-surface-panel: 36 34 31; /* #24221f */
-    --color-surface-hover: 49 46 42; /* #312e2a */
-    --color-surface-active: 84 79 72; /* #544f48 */
+    --color-surface-subtle: 24 24 24; /* #181818 */
+    --color-surface-base: 27 27 27; /* #1b1b1b */
+    --color-surface-panel: 31 31 31; /* #1f1f1f */
+    --color-surface-hover: 44 44 44; /* #2c2c2c */
+    --color-surface-active: 74 74 74; /* #4a4a4a */
 
     /* Border tokens */
-    --color-border-default: 74 70 64; /* #4a4640 */
+    --color-border-default: 61 61 61; /* #3d3d3d */
 
-    /* Text tokens (>= 4.5:1 contrast against panel #24221f) */
-    --color-text-primary: 243 238 227; /* #f3eee3 */
-    --color-text-secondary: 212 204 190; /* #d4ccbe */
-    --color-text-muted: 184 176 162; /* #b8b0a2 */
+    /* Text tokens (>= 4.5:1 contrast against panel #1f1f1f) */
+    --color-text-primary: 255 255 255; /* #ffffff */
+    --color-text-secondary: 208 208 208; /* #d0d0d0 */
+    --color-text-muted: 166 166 166; /* #a6a6a6 */
 
     /* Semantic tokens */
-    --color-accent: 235 225 205; /* #ebe1cd */
-    --color-accent-hover: 250 243 229; /* #faf3e5 */
-    --color-on-accent: 8 8 8; /* text on the accent, 15:1 */
+    --color-accent: 255 255 255; /* #ffffff */
+    --color-accent-hover: 226 226 226; /* #e2e2e2 */
+    --color-on-accent: 8 8 8; /* text on the accent, 20:1 */
     --color-danger: 239 68 68; /* #ef4444 */
     --color-success: 16 185 129; /* #10b981 */
 

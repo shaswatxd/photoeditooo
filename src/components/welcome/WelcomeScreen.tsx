@@ -8,7 +8,7 @@ import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
 import { useUpdateWaiting } from '../../pwa/useUpdateWaiting';
 import { applyUpdate } from '../../pwa/serviceWorkerClient';
 import { aspectLabel } from '../../utils/aspectLabel';
-import { FEATURED_SAMPLE, SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
+import { SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
 import { openSampleProject } from './openSample';
 import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
 import { Plus } from 'lucide-react';
@@ -76,6 +76,9 @@ const TEMPLATE_GROUPS: { name: string; categories?: string[] }[] = [
   { name: 'Posters', categories: ['Editorial'] },
 ];
 
+/** The project shown before and after editing at the top; its pictures are in assets/start. */
+const HERO_SAMPLE = SAMPLE_PROJECTS.find((s) => s.id === 'sample-neon-night') ?? SAMPLE_PROJECTS[0];
+
 /** Every card with a drawn picture, samples first because they are higher on the page. */
 const CARDS: readonly ReadyTemplate[] = [...SAMPLE_PROJECTS, ...READY_TEMPLATES];
 
@@ -110,7 +113,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
 
   const samplesBusy = openingSampleId !== null || openingTemplateId !== null;
 
-  const handleSafeSampleLoad = (sample: SampleProject = FEATURED_SAMPLE) => {
+  const handleSafeSampleLoad = (sample: SampleProject) => {
     if (samplesBusy) return;
     const doLoad = async () => {
       setOpeningSampleId(sample.id);
@@ -317,9 +320,10 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </section>
 
             <BeforeAfter
-              opening={openingSampleId === FEATURED_SAMPLE.id}
+              opening={openingSampleId === HERO_SAMPLE.id}
               disabled={samplesBusy}
-              onOpen={() => handleSafeSampleLoad()}
+              onOpen={() => handleSafeSampleLoad(HERO_SAMPLE)}
+            layerCount={HERO_SAMPLE.layerCount}
             />
           </div>
 
