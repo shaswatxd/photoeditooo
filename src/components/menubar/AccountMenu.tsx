@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, LogOut, Settings, UploadCloud, UserRound } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEditorStore } from '../../store/useEditorStore';
+import { saveToCloud } from '../common/saveToCloud';
 import { notify } from '../common/ToastContainer';
 
 function openSettings(section: string): void {
@@ -106,16 +107,6 @@ export const AccountMenu: React.FC = () => {
       .catch((err: unknown) => notify(err instanceof Error ? err.message : 'Sign-out failed', 'error'));
   };
 
-  const saveToCloud = () => {
-    void useAuthStore
-      .getState()
-      .saveCurrentDocumentToCloud()
-      .then((saved) => {
-        if (saved) notify(`Saved "${saved.name}" to cloud`, 'success');
-      })
-      .catch((err: unknown) => notify(err instanceof Error ? err.message : 'Could not save to cloud', 'error'));
-  };
-
   const status = syncStatus === 'syncing' ? 'Syncing…' : syncStatus === 'error' ? 'Sync failed' : 'Signed in';
   const picture = (size: string) =>
     user.avatarUrl ? (
@@ -165,7 +156,7 @@ export const AccountMenu: React.FC = () => {
               )}
             </div>
           </div>
-          <button type="button" role="menuitem" disabled={!hasDocument || syncStatus === 'syncing'} onClick={run(saveToCloud)} className={itemClass}>
+          <button type="button" role="menuitem" disabled={!hasDocument || syncStatus === 'syncing'} onClick={run(() => void saveToCloud())} className={itemClass}>
             <UploadCloud size={14} aria-hidden="true" />
             <span>Save to cloud</span>
           </button>

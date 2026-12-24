@@ -1025,14 +1025,14 @@ function pageShell({ slug, title, description, body, structuredData }: ShellOpti
     <meta name="twitter:title" content="${escapeHtml(title)}" />
     <meta name="twitter:description" content="${escapeHtml(description)}" />
     <meta name="twitter:image" content="${SITE_URL}/og-image.png" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <style>${STYLE.trim()}</style>
 ${ld}
   </head>
   <body>
     <header>
-      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="28" height="28" />PhotoEditooo</a>
+      <a class="brand" href="/"><img src="/favicon.svg?v=3" alt="" width="28" height="28" />PhotoEditooo</a>
       <a href="/tools">All tools</a>
     </header>
     <main>

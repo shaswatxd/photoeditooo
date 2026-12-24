@@ -13,7 +13,8 @@ import {
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEditorStore } from '../../store/useEditorStore';
 import { formatCloudSize } from '../../core/cloud/cloudSync';
-import { notify } from '../common/ToastContainer';
+import { notify } from './ToastContainer';
+import { saveToCloud } from './saveToCloud';
 
 interface AccountSyncSectionProps {
   toggle: React.ReactNode;
@@ -33,7 +34,6 @@ export const AccountSyncSection: React.FC<AccountSyncSectionProps> = ({ toggle }
   const signOut = useAuthStore((s) => s.signOut);
   const syncPreferencesNow = useAuthStore((s) => s.syncPreferencesNow);
   const refreshCloudProjects = useAuthStore((s) => s.refreshCloudProjects);
-  const saveCurrentDocumentToCloud = useAuthStore((s) => s.saveCurrentDocumentToCloud);
   const openCloudProject = useAuthStore((s) => s.openCloudProject);
   const removeCloudProject = useAuthStore((s) => s.removeCloudProject);
 
@@ -68,15 +68,6 @@ export const AccountSyncSection: React.FC<AccountSyncSectionProps> = ({ toggle }
       notify('Signed out. Local files and settings are untouched.', 'info');
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Sign-out failed', 'error');
-    }
-  };
-
-  const handleSaveProject = async () => {
-    try {
-      const saved = await saveCurrentDocumentToCloud();
-      if (saved) notify(`Saved "${saved.name}" to cloud`, 'success');
-    } catch (err) {
-      notify(err instanceof Error ? err.message : 'Could not save to cloud', 'error');
     }
   };
 
@@ -125,21 +116,12 @@ export const AccountSyncSection: React.FC<AccountSyncSectionProps> = ({ toggle }
               <CloudOff size={16} />
             </span>
             <div className="space-y-1 min-w-0">
-              <p className="text-ui-sm font-medium text-pea-bright">Running in local-only mode</p>
+              <p className="text-ui-sm font-medium text-pea-bright">Sign-in is not available here</p>
               <p className="text-ui-xs text-pea-text/75 leading-relaxed">
-                Everything works offline without an account. To turn on Google or Email login and cloud sync, add your Supabase project keys to <code className="px-1 py-0.5 rounded-xs bg-pea-darkest border border-pea-border font-mono">.env</code> (and Vercel environment variables):
+                Everything works without an account, and your photos stay on this device.
               </p>
             </div>
           </div>
-
-          <pre className="rounded-md bg-pea-darkest border border-pea-border/80 p-3 text-ui-xs font-mono text-pea-text/90 overflow-x-auto">
-{`VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
-VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY`}
-          </pre>
-
-          <p className="text-ui-xs text-pea-text/65">
-            Run <code className="font-mono">supabase/migrations/001_cloud_sync.sql</code> once in the Supabase SQL Editor. Full steps live in <code className="font-mono">docs/CLOUD_SYNC_SETUP.md</code>.
-          </p>
         </div>
       </section>
     );
@@ -218,7 +200,7 @@ VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY`}
 
           {linkSent && (
             <p className="text-ui-xs text-emerald-300" role="status">
-              Sign-in link sent to {email}. Open it on this device to finish signing in.
+              Sign-in link sent to {email}. Open it in this browser to finish signing in.
             </p>
           )}
           {syncError && (
@@ -337,7 +319,7 @@ VITE_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY`}
             <button
               type="button"
               disabled={!hasDocument || syncStatus === 'syncing'}
-              onClick={() => void handleSaveProject()}
+              onClick={() => void saveToCloud()}
               title={hasDocument ? 'Upload current document to cloud' : 'Open a document first'}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-sm bg-pea-bright hover:opacity-90 text-pea-darkest font-semibold text-ui-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
             >

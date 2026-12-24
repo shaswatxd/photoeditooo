@@ -7,7 +7,7 @@
 export const PRECACHE_MAX_BYTES = 2_000_000;
 
 /** Always kept for offline use: the app shell and its icons. */
-export const SHELL_FILES = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg', '/apple-touch-icon.png'];
+export const SHELL_FILES = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg?v=3', '/apple-touch-icon.png'];
 
 export interface BuiltFile {
   fileName: string;

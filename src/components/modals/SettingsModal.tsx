@@ -176,11 +176,7 @@ export const SettingsModal: React.FC = () => {
 
   const [activeSection, setActiveSection] = useState<SectionId>(() => {
     try {
-      const requested = sessionStorage.getItem('photoeditooo:settings-section');
-      if (requested === 'account') {
-        sessionStorage.removeItem('photoeditooo:settings-section');
-        return 'account';
-      }
+      if (sessionStorage.getItem('photoeditooo:settings-section') === 'account') return 'account';
     } catch {
       // Ignore storage errors
     }
@@ -189,7 +185,17 @@ export const SettingsModal: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
 
   useEffect(() => {
+    // Cleared here and not while rendering: React may run the first render more than once.
+    const clearRequest = () => {
+      try {
+        sessionStorage.removeItem('photoeditooo:settings-section');
+      } catch {
+        // Ignore storage errors
+      }
+    };
+    clearRequest();
     const onSwitchSection = (e: Event) => {
+      clearRequest();
       const detail = (e as CustomEvent<SectionId>).detail;
       if (detail) {
         setSearchQuery('');
