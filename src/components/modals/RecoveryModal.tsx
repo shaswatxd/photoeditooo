@@ -8,6 +8,9 @@ interface RecoveryModalProps {
   isRecovering: boolean;
   error: string | null;
   onRecover: () => void;
+  /** Hides the dialog and keeps the snapshot, so it is offered again next time. */
+  onClose: () => void;
+  /** Deletes the snapshot. */
   onDiscard: () => void;
 }
 
@@ -24,12 +27,13 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
   isRecovering,
   error,
   onRecover,
+  onClose,
   onDiscard,
 }) => {
   return (
     <Modal
       open={Boolean(snapshot)}
-      onClose={onDiscard}
+      onClose={onClose}
       titleId="recovery-modal-title"
       title={
         <span className="inline-flex items-center gap-2">
@@ -57,7 +61,8 @@ export const RecoveryModal: React.FC<RecoveryModalProps> = ({
             <span className="text-pea-muted">{formatTimestamp(snapshot.savedAt)}</span>
           </p>
           <p className="text-ui-xs text-pea-muted">
-            Recovering replaces the current workspace. Autosave snapshots stay on this device.
+            Recovering replaces the current workspace. If you close this, the session is kept until your next edit is
+            autosaved.
           </p>
           {error && (
             <p

@@ -1047,6 +1047,7 @@ export const App: React.FC = () => {
               isRecovering={isRecovering}
               error={recoveryError}
               onRecover={() => void handleRecoverSession()}
+              onClose={() => setRecoverySnapshot(null)}
               onDiscard={handleDiscardRecovery}
             />
           )}
