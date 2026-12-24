@@ -393,8 +393,7 @@ const TESTS = {
   },
 
   async 'closing the recovery dialog keeps the saved session'(first) {
-    const context = await first.browser().createBrowserContext();
-    const page = await context.newPage();
+    const page = await first.browserContext().newPage();
     const title = '#recovery-modal-title';
     const load = () => page.goto(url, { waitUntil: 'load' });
     const gone = () => page.waitForFunction((s) => !document.querySelector(s), { timeout: 5000 }, title);
@@ -440,7 +439,7 @@ const TESTS = {
       await new Promise((r) => setTimeout(r, 1500));
       assert.equal(await page.$(title), null, 'a discarded session is not offered again');
     } finally {
-      await context.close();
+      await page.close();
     }
   },
 
