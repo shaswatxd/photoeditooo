@@ -128,7 +128,7 @@ export const CanvasSizeModal: React.FC = () => {
                         selected ? 'bg-pea-accent border-pea-accent' : 'bg-pea-darkest border-pea-border hover:border-pea-accent'
                       }`}
                     >
-                      <span className={`block w-1.5 h-1.5 rounded-full ${selected ? 'bg-white' : 'bg-pea-muted'}`} aria-hidden="true" />
+                      <span className={`block w-1.5 h-1.5 rounded-full ${selected ? 'bg-pea-darkest' : 'bg-pea-muted'}`} aria-hidden="true" />
                     </button>
                   );
                 })

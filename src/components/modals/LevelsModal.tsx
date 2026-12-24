@@ -77,7 +77,7 @@ const TriangleHandle: React.FC<TriangleHandleProps> = ({
       <polygon
         points="7,1 12.5,12.5 1.5,12.5"
         fill={fill}
-        stroke={active ? '#ebe1cd' : stroke}
+        stroke={active ? '#ffffff' : stroke}
         strokeWidth={active ? 1.8 : 1.3}
         strokeLinejoin="round"
       />
@@ -153,7 +153,7 @@ export const LevelsModal: React.FC = () => {
     ctx.fillStyle = '#080808';
     ctx.fillRect(0, 0, w, h);
 
-    ctx.strokeStyle = '#4a4640';
+    ctx.strokeStyle = '#3d3d3d';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 1; i < 4; i++) {
@@ -534,8 +534,8 @@ export const LevelsModal: React.FC = () => {
                     <TriangleHandle
                       handleRef={blackHandleRef}
                       percent={(inBlack / 255) * 100}
-                      fill="#1c1a18"
-                      stroke="#f4f5fb"
+                      fill="#181818"
+                      stroke="#ffffff"
                       active={activeDrag === 'black'}
                       ariaLabel="Input black point"
                       ariaValueMin={0}
@@ -550,7 +550,7 @@ export const LevelsModal: React.FC = () => {
                       handleRef={gammaHandleRef}
                       percent={(midPos / 255) * 100}
                       fill="#8a93ab"
-                      stroke="#f4f5fb"
+                      stroke="#ffffff"
                       active={activeDrag === 'gamma'}
                       ariaLabel="Input midtones (gamma)"
                       ariaValueMin={inBlack}
@@ -564,8 +564,8 @@ export const LevelsModal: React.FC = () => {
                     <TriangleHandle
                       handleRef={whiteHandleRef}
                       percent={(inWhite / 255) * 100}
-                      fill="#f4f5fb"
-                      stroke="#4a4640"
+                      fill="#ffffff"
+                      stroke="#3d3d3d"
                       active={activeDrag === 'white'}
                       ariaLabel="Input white point"
                       ariaValueMin={inBlack + 1}
@@ -658,8 +658,8 @@ export const LevelsModal: React.FC = () => {
                   <TriangleHandle
                     handleRef={outBlackHandleRef}
                     percent={(outBlack / 255) * 100}
-                    fill="#1c1a18"
-                    stroke="#f4f5fb"
+                    fill="#181818"
+                    stroke="#ffffff"
                     active={activeDrag === 'outBlack'}
                     ariaLabel="Output black level"
                     ariaValueMin={0}
@@ -673,8 +673,8 @@ export const LevelsModal: React.FC = () => {
                   <TriangleHandle
                     handleRef={outWhiteHandleRef}
                     percent={(outWhite / 255) * 100}
-                    fill="#f4f5fb"
-                    stroke="#4a4640"
+                    fill="#ffffff"
+                    stroke="#3d3d3d"
                     active={activeDrag === 'outWhite'}
                     ariaLabel="Output white level"
                     ariaValueMin={0}

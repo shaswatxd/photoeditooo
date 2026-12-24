@@ -158,7 +158,7 @@ export const HistogramPanel: React.FC = () => {
     ctx.fillRect(0, 0, w, h);
 
     // Draw horizontal grid lines
-    ctx.strokeStyle = '#38352f';
+    ctx.strokeStyle = '#333333';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, h * 0.25);

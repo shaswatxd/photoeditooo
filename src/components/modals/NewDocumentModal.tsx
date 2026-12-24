@@ -201,7 +201,7 @@ export const NewDocumentModal: React.FC = () => {
                     <span aria-hidden="true" className="w-8 h-8 flex-none flex items-center justify-center">
                       <span
                         className={`block box-border rounded-[2px] border-[1.5px] transition-colors ${
-                          isSelected ? 'border-pea-accent' : 'border-[#8a8275] group-hover/p:border-pea-accent'
+                          isSelected ? 'border-pea-accent' : 'border-[#858585] group-hover/p:border-pea-accent'
                         }`}
                         style={t}
                       />
@@ -293,7 +293,7 @@ export const NewDocumentModal: React.FC = () => {
               className="order-first sm:order-0 basis-full sm:basis-[160px] sm:flex-none flex flex-row sm:flex-col items-center justify-center gap-4 sm:gap-2.5 rounded-xs border border-pea-border bg-pea-darkest py-3 sm:py-4"
             >
               <span
-                className="block box-border border border-[#8a8275] transition-[width,height,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
+                className="block box-border border border-[#858585] transition-[width,height,background-color] duration-300 ease-[cubic-bezier(.16,1,.3,1)]"
                 style={{
                   ...preview,
                   backgroundColor: bgType === 'white' ? '#ffffff' : bgType === 'black' ? '#000000' : '#e5e7eb',

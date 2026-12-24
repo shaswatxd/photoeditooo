@@ -73,10 +73,10 @@ async function run() {
       await page.evaluate(() => document.fonts.ready);
 
       if (scenario.openSample) {
-        // Click "Try a sample photo" button on welcome screen
+        // Open the Bloom Portrait sample from the start screen
         await page.evaluate(() => {
           const buttons = Array.from(document.querySelectorAll('button'));
-          const sampleBtn = buttons.find((b) => /sample/i.test(b.textContent || ''));
+          const sampleBtn = buttons.find((b) => /^Bloom Portrait/.test(b.textContent || ''));
           if (sampleBtn) sampleBtn.click();
         });
         await page.waitForSelector('canvas', { timeout: 10000 });

@@ -1,19 +1,20 @@
 import React, { useState } from 'react';
-import before from '../../assets/start/bloom-before.webp';
-import after from '../../assets/start/bloom-after.webp';
+import before from '../../assets/start/neon-before.webp';
+import after from '../../assets/start/neon-after.webp';
 
 const picture = 'absolute inset-0 h-full w-full object-cover';
-const tag = 'absolute top-3 bg-pea-darkest/80 px-2.5 py-1 text-ui-sm text-pea-bright pointer-events-none';
+const tag = 'absolute bottom-3 bg-pea-darkest/80 px-2.5 py-1 text-ui-sm text-pea-bright pointer-events-none';
 
 interface BeforeAfterProps {
+  layerCount: number;
   opening: boolean;
   disabled: boolean;
   onOpen: () => void;
 }
 
 /** The sample project next to its untouched photo. Dragging across the picture moves the line. */
-export const BeforeAfter: React.FC<BeforeAfterProps> = ({ opening, disabled, onOpen }) => {
-  const [split, setSplit] = useState(46);
+export const BeforeAfter: React.FC<BeforeAfterProps> = ({ layerCount, opening, disabled, onOpen }) => {
+  const [split, setSplit] = useState(66);
   return (
     <figure className="m-0 flex flex-col gap-2.5">
       <div className="relative aspect-3/2 w-full overflow-hidden bg-pea-darker has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-pea-bright">
@@ -47,7 +48,7 @@ export const BeforeAfter: React.FC<BeforeAfterProps> = ({ opening, disabled, onO
         />
       </div>
       <figcaption className="flex items-center justify-between gap-4 text-ui-base text-pea-muted">
-        <span>Edited here with 5 layers. Drag to compare.</span>
+        <span>Edited here with {layerCount} layers. Drag to compare.</span>
         <button
           type="button"
           onClick={onOpen}
