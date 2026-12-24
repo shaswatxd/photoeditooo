@@ -107,45 +107,45 @@ export function applyCubeLut(imgData: ImageData, lut: CubeLut3D, strength = 100)
   const { data } = imgData;
   const { size, domainMin, domainMax, data: table } = lut;
   const maxIdx = size - 1;
-  const invSpanR = 1 / Math.max(1e-6, domainMax[0] - domainMin[0]);
-  const invSpanG = 1 / Math.max(1e-6, domainMax[1] - domainMin[1]);
-  const invSpanB = 1 / Math.max(1e-6, domainMax[2] - domainMin[2]);
 
-  const sample = (ri: number, gi: number, bi: number) =>
-    ((bi * size + gi) * size + ri) * 3;
+  // A byte has 256 values, so where each one falls in the table is worked out once.
+  const low = new Int32Array(768);
+  const high = new Int32Array(768);
+  const part = new Float64Array(768);
+  const strides = [3, size * 3, size * size * 3];
+  for (let axis = 0; axis < 3; axis++) {
+    const invSpan = 1 / Math.max(1e-6, domainMax[axis] - domainMin[axis]);
+    for (let v = 0; v < 256; v++) {
+      const at = clamp01((v / 255 - domainMin[axis]) * invSpan) * maxIdx;
+      const floor = Math.floor(at);
+      const k = axis * 256 + v;
+      low[k] = floor * strides[axis];
+      high[k] = Math.min(maxIdx, floor + 1) * strides[axis];
+      part[k] = at - floor;
+    }
+  }
 
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] === 0) continue;
 
-    const rNorm = clamp01((data[i] / 255 - domainMin[0]) * invSpanR) * maxIdx;
-    const gNorm = clamp01((data[i + 1] / 255 - domainMin[1]) * invSpanG) * maxIdx;
-    const bNorm = clamp01((data[i + 2] / 255 - domainMin[2]) * invSpanB) * maxIdx;
-
-    const r0 = Math.floor(rNorm);
-    const g0 = Math.floor(gNorm);
-    const b0 = Math.floor(bNorm);
-    const r1 = Math.min(maxIdx, r0 + 1);
-    const g1 = Math.min(maxIdx, g0 + 1);
-    const b1 = Math.min(maxIdx, b0 + 1);
-
-    const dr = rNorm - r0;
-    const dg = gNorm - g0;
-    const db = bNorm - b0;
-
-    const c000 = sample(r0, g0, b0);
-    const c100 = sample(r1, g0, b0);
-    const c010 = sample(r0, g1, b0);
-    const c110 = sample(r1, g1, b0);
-    const c001 = sample(r0, g0, b1);
-    const c101 = sample(r1, g0, b1);
-    const c011 = sample(r0, g1, b1);
-    const c111 = sample(r1, g1, b1);
+    const r = data[i];
+    const g = data[i + 1] + 256;
+    const b = data[i + 2] + 512;
+    const dr = part[r];
+    const dg = part[g];
+    const db = part[b];
+    const g0b0 = low[g] + low[b];
+    const g1b0 = high[g] + low[b];
+    const g0b1 = low[g] + high[b];
+    const g1b1 = high[g] + high[b];
+    const r0 = low[r];
+    const r1 = high[r];
 
     for (let ch = 0; ch < 3; ch++) {
-      const c00 = table[c000 + ch] * (1 - dr) + table[c100 + ch] * dr;
-      const c10 = table[c010 + ch] * (1 - dr) + table[c110 + ch] * dr;
-      const c01 = table[c001 + ch] * (1 - dr) + table[c101 + ch] * dr;
-      const c11 = table[c011 + ch] * (1 - dr) + table[c111 + ch] * dr;
+      const c00 = table[g0b0 + r0 + ch] * (1 - dr) + table[g0b0 + r1 + ch] * dr;
+      const c10 = table[g1b0 + r0 + ch] * (1 - dr) + table[g1b0 + r1 + ch] * dr;
+      const c01 = table[g0b1 + r0 + ch] * (1 - dr) + table[g0b1 + r1 + ch] * dr;
+      const c11 = table[g1b1 + r0 + ch] * (1 - dr) + table[g1b1 + r1 + ch] * dr;
       const c0 = c00 * (1 - dg) + c10 * dg;
       const c1 = c01 * (1 - dg) + c11 * dg;
       const out = (c0 * (1 - db) + c1 * db) * 255;
@@ -251,13 +251,15 @@ export function applyColorMatch(
   target: ImageData,
   referenceStats: LabStats,
   strength = 100,
-  luminanceMatch = 70
+  luminanceMatch = 70,
+  /** Averages of the whole photo, when `target` is only a part of it. */
+  wholeStats?: LabStats
 ): void {
   const s = Math.max(0, Math.min(100, strength)) / 100;
   if (s <= 0) return;
 
   const lWeight = (Math.max(0, Math.min(100, luminanceMatch)) / 100) * s;
-  const srcStats = computeLabStats(target);
+  const srcStats = wholeStats ?? computeLabStats(target);
 
   const scaleL = Math.min(2.5, Math.max(0.4, referenceStats.stdL / srcStats.stdL));
   const scaleA = Math.min(2.5, Math.max(0.4, referenceStats.stdA / srcStats.stdA));

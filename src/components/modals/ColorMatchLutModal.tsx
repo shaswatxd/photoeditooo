@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Film, Palette, Upload } from 'lucide-react';
 import { useEditorStore } from '../../store/useEditorStore';
 import {
@@ -9,12 +9,13 @@ import {
   LabStats,
   parseCubeLut,
 } from '../../core/filters/lutAndColorMatch';
-import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { useLivePreview } from '../../hooks/useLivePreview';
+import type { PreviewEffect } from '../../store/livePreview';
 import { Button, Modal } from '../ui';
 import { notify } from '../common/ToastContainer';
 
 export const ColorMatchLutModal: React.FC = () => {
-  const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
+  const { modalOpen, openModal, activeLayerId, pushHistory } = useEditorStore();
   const [tab, setTab] = useState<'match' | 'lut'>('match');
   const [strength, setStrength] = useState(85);
   const [luminanceMatch, setLuminanceMatch] = useState(65);
@@ -27,40 +28,27 @@ export const ColorMatchLutModal: React.FC = () => {
   const [lut, setLut] = useState<CubeLut3D | null>(null);
   const [lutFileName, setLutFileName] = useState('');
 
-  const activeLayer = layers.find((l) => l.id === activeLayerId);
-  const originalRef = useRef<ImageData | null>(null);
+  const open = modalOpen === 'color-match-lut';
+  const liveOriginal = useRef<ImageData | null>(null);
+  const photoStats = useRef<LabStats | null>(null);
+  const wholePhotoStats = useCallback((): LabStats | undefined => {
+    if (!photoStats.current && liveOriginal.current) photoStats.current = computeLabStats(liveOriginal.current);
+    return photoStats.current ?? undefined;
+  }, []);
 
-  useEffect(() => {
-    if (modalOpen !== 'color-match-lut' || !activeLayer) return;
-    originalRef.current = activeLayer.ctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-    return () => {
-      if (originalRef.current && activeLayer) {
-        activeLayer.ctx.putImageData(originalRef.current, 0, 0);
-        useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      }
-      originalRef.current = null;
+  const effect = useMemo<PreviewEffect | null>(() => {
+    if (tab === 'lut') return lut ? { apply: (d) => applyCubeLut(d, lut, strength) } : null;
+    if (!refStats) return null;
+    return {
+      // Measured on the whole photo: a part of it on screen has other averages.
+      apply: (d) => applyColorMatch(d, refStats, strength, luminanceMatch, wholePhotoStats()),
     };
-  }, [modalOpen, activeLayer]);
-
+  }, [tab, refStats, lut, strength, luminanceMatch, wholePhotoStats]);
+  const liveRef = useLivePreview(open, activeLayerId, preview ? effect : null);
   useEffect(() => {
-    if (modalOpen !== 'color-match-lut' || !activeLayer || !originalRef.current) return;
-    const orig = originalRef.current;
-
-    if (!preview || (tab === 'match' && !refStats) || (tab === 'lut' && !lut)) {
-      activeLayer.ctx.putImageData(orig, 0, 0);
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      return;
-    }
-
-    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-    if (tab === 'match' && refStats) {
-      applyColorMatch(working, refStats, strength, luminanceMatch);
-    } else if (tab === 'lut' && lut) {
-      applyCubeLut(working, lut, strength);
-    }
-    putWithinSelection(activeLayer, orig, working);
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-  }, [modalOpen, activeLayer, tab, refStats, lut, strength, luminanceMatch, preview]);
+    liveOriginal.current = open ? liveRef.current?.original ?? null : null;
+    photoStats.current = null;
+  }, [open, activeLayerId, liveRef]);
 
   const handleReferencePhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -109,38 +97,22 @@ export const ColorMatchLutModal: React.FC = () => {
   };
 
   const handleClose = () => {
-    if (originalRef.current && activeLayer) {
-      activeLayer.ctx.putImageData(originalRef.current, 0, 0);
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    }
-    originalRef.current = null;
+    if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
   };
 
   const canApply = (tab === 'match' && Boolean(refStats)) || (tab === 'lut' && Boolean(lut));
 
-  const handleApply = () => {
-    if (!activeLayer || !originalRef.current || !canApply) {
-      openModal(null);
-      return;
-    }
-    const orig = originalRef.current;
-    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-    if (tab === 'match' && refStats) {
-      applyColorMatch(working, refStats, strength, luminanceMatch);
-    } else if (tab === 'lut' && lut) {
-      applyCubeLut(working, lut, strength);
-    }
-    putWithinSelection(activeLayer, orig, working);
-    originalRef.current = null;
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    pushHistory(tab === 'match' ? 'Color Match' : `LUT: ${lut?.title || 'Custom'}`);
+  const handleApply = async () => {
+    const label = tab === 'match' ? 'Color Match' : `LUT: ${lut?.title || 'Custom'}`;
+    if (!canApply || !(await liveRef.current?.commit(effect, label))) return;
+    pushHistory(label);
     openModal(null);
   };
 
   return (
     <Modal
-      open={modalOpen === 'color-match-lut'}
+      open={open}
       onClose={handleClose}
       titleId="color-match-lut-title"
       title={

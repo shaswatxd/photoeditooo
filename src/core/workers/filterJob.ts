@@ -1,5 +1,6 @@
 import { Convolution } from '../filters/Convolution';
 import { Adjustments } from '../filters/Adjustments';
+import { applyDetailEnhance, type DetailEnhanceParams } from '../filters/detailEnhance';
 
 export type FilterId =
   | 'gaussian-blur'
@@ -103,7 +104,8 @@ export interface FilterJobPayload {
 /** A unit of pixel work that can run in the worker or on the main thread. */
 export type ImageJob =
   | ({ kind: 'filter' } & FilterJobPayload)
-  | { kind: 'adjustments'; adjustments: ProAdjustmentParams };
+  | { kind: 'adjustments'; adjustments: ProAdjustmentParams }
+  | { kind: 'detail'; params: DetailEnhanceParams };
 
 export interface ImageJobRequest {
   id: string;
@@ -284,7 +286,8 @@ export function applyJobToPixels(
   }
 
   const imgData = asImageData(pixels, width, height);
-  Adjustments.applyProAdjustments(imgData, job.adjustments);
+  if (job.kind === 'detail') applyDetailEnhance(imgData, job.params);
+  else Adjustments.applyProAdjustments(imgData, job.adjustments);
 }
 
 export function runFilterRequest(request: ImageJobRequest): ImageJobSuccess {

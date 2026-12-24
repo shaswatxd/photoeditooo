@@ -20,8 +20,15 @@ export const DEFAULT_DETAIL_PARAMS: DetailEnhanceParams = {
   denoise: 0,
 };
 
+/** How far a pixel looks at its neighbours when there is no dehaze, in pixels: denoise plus the clarity blur. */
+export const DETAIL_REACH = 13;
+
 function clampByte(v: number): number {
   return v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
+}
+
+function scaledRadius(radius: number, scale: number): number {
+  return Math.max(1, Math.round(radius * scale));
 }
 
 /** O(N) separable horizontal + vertical box blur on a single-channel Float32Array. */
@@ -138,7 +145,7 @@ function applyBilateralDenoise(data: Uint8ClampedArray, width: number, height: n
  * Positive values recover contrast and saturation from hazy scenes;
  * negative values add soft atmospheric mist.
  */
-function applyDehaze(data: Uint8ClampedArray, width: number, height: number, amount: number): void {
+function applyDehaze(data: Uint8ClampedArray, width: number, height: number, amount: number, scale: number): void {
   const norm = Math.max(-100, Math.min(100, amount)) / 100;
   if (norm === 0) return;
 
@@ -186,8 +193,8 @@ function applyDehaze(data: Uint8ClampedArray, width: number, height: number, amo
   }
 
   // Smooth the dark channel so transmission varies gently without halos.
-  const smoothRadius = Math.max(3, Math.min(12, Math.round(Math.min(width, height) * 0.02)));
-  const smoothDark = boxBlurFloat(dark, width, height, smoothRadius);
+  const smoothRadius = Math.max(3, Math.min(12, Math.round((Math.min(width, height) / scale) * 0.02)));
+  const smoothDark = boxBlurFloat(dark, width, height, scaledRadius(smoothRadius, scale));
 
   const omega = 0.82 * norm;
   const minT = 0.22;
@@ -214,7 +221,8 @@ function applyTextureAndClarity(
   width: number,
   height: number,
   texture: number,
-  clarity: number
+  clarity: number,
+  scale: number
 ): void {
   const texNorm = Math.max(-100, Math.min(100, texture)) / 100;
   const claNorm = Math.max(-100, Math.min(100, clarity)) / 100;
@@ -227,8 +235,8 @@ function applyTextureAndClarity(
     luma[i] = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
   }
 
-  const fineBlur = texNorm !== 0 ? boxBlurFloat(luma, width, height, 2) : null;
-  const midBlur = claNorm !== 0 ? boxBlurFloat(luma, width, height, 10) : null;
+  const fineBlur = texNorm !== 0 ? boxBlurFloat(luma, width, height, scaledRadius(2, scale)) : null;
+  const midBlur = claNorm !== 0 ? boxBlurFloat(luma, width, height, scaledRadius(10, scale)) : null;
 
   for (let i = 0; i < n; i++) {
     const idx = i * 4;
@@ -257,8 +265,9 @@ function applyTextureAndClarity(
 
 /**
  * Applies Dehaze, Denoise, Texture, and Clarity in-place to an ImageData buffer.
+ * For a smaller copy of the photo pass its `scale`, so blurs shrink with it.
  */
-export function applyDetailEnhance(imgData: ImageData, params: DetailEnhanceParams): void {
+export function applyDetailEnhance(imgData: ImageData, params: DetailEnhanceParams, scale = 1): void {
   const { width, height, data } = imgData;
   if (width === 0 || height === 0) return;
 
@@ -267,9 +276,9 @@ export function applyDetailEnhance(imgData: ImageData, params: DetailEnhancePara
     applyBilateralDenoise(data, width, height, params.denoise);
   }
   if (params.dehaze !== 0) {
-    applyDehaze(data, width, height, params.dehaze);
+    applyDehaze(data, width, height, params.dehaze, scale);
   }
   if (params.texture !== 0 || params.clarity !== 0) {
-    applyTextureAndClarity(data, width, height, params.texture, params.clarity);
+    applyTextureAndClarity(data, width, height, params.texture, params.clarity, scale);
   }
 }

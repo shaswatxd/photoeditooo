@@ -630,6 +630,34 @@ const TESTS = {
     await page.waitForFunction(() => /Played "Action 1" \(2 steps\)/.test(document.body.textContent));
     assert.equal(await settledCanvas(page), edited, 'playing the action gave a different photo');
   },
+
+  'Levels previews while it is changed, cancels cleanly, and applies as one undo step': async (page) => {
+    await whiteTopLayer(page);
+    const original = await settledCanvas(page);
+    const darken = async () => {
+      await page.evaluate(() => document.activeElement?.blur());
+      await press(page, 'Control', 'l');
+      // Output white: the only handle that changes a white layer.
+      await page.waitForSelector('[role="dialog"][aria-label="Levels"] [role="slider"]');
+      const handle = (await page.$$('[role="dialog"][aria-label="Levels"] [role="slider"]')).at(-1);
+      await handle.focus();
+      for (let i = 0; i < 8; i++) await press(page, 'Shift', 'ArrowLeft');
+    };
+    await darken();
+    assert.notEqual(await settledCanvas(page), original, 'the preview did not show');
+    await page.keyboard.press('Escape');
+    await settledDialogs(page);
+    assert.equal(await settledCanvas(page), original, 'Cancel did not bring the photo back');
+
+    await darken();
+    // Straight away, before the full-size preview has finished.
+    await clickText(page, '[role="dialog"] button', /^Apply$/);
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"][aria-label="Levels"]'));
+    assert.notEqual(await settledCanvas(page), original, 'Apply changed nothing');
+    await page.evaluate(() => document.activeElement?.blur());
+    await press(page, 'Control', 'z');
+    assert.equal(await settledCanvas(page), original, 'undo did not restore the photo');
+  },
 };
 
 const { server, url } = await startDistServer();

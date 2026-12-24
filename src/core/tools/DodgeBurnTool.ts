@@ -1,5 +1,6 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
+import { PixelWindow, type DabPixels } from './PixelWindow';
 
 export interface DodgeBurnOptions {
   mode: 'dodge' | 'burn' | 'sponge';
@@ -39,10 +40,15 @@ export class DodgeBurnTool extends BaseTool {
 
     if (dist >= step) {
       const steps = Math.floor(dist / step);
+      // Room for the dab, its 1px border and rounding.
+      const pixels = PixelWindow.around(layer, [{ x: this.lastX, y: this.lastY }, { x, y }], this.options.size / 2 + 4);
+      if (pixels) {
       for (let i = 1; i <= steps; i++) {
         const ix = this.lastX + (x - this.lastX) * (i / steps);
         const iy = this.lastY + (y - this.lastY) * (i / steps);
-        this.applyAt(ix, iy, layer);
+        this.applyAt(ix, iy, layer, pixels);
+      }
+      pixels.flush();
       }
       this.lastX = x;
       this.lastY = y;
@@ -59,7 +65,7 @@ export class DodgeBurnTool extends BaseTool {
     this.lastY = null;
   }
 
-  public applyAt(docX: number, docY: number, layer: Layer): void {
+  public applyAt(docX: number, docY: number, layer: Layer, pixels: DabPixels = layer.ctx): void {
     if (!layer.visible) return;
 
     const lx = Math.floor(docX - layer.x);
@@ -76,7 +82,7 @@ export class DodgeBurnTool extends BaseTool {
     const h = maxY - minY + 1;
     if (w <= 0 || h <= 0) return;
 
-    const imgData = layer.ctx.getImageData(minX, minY, w, h);
+    const imgData = pixels.getImageData(minX, minY, w, h);
     layer.invalidateRegionEdit();
     const data = imgData.data;
 
@@ -150,7 +156,7 @@ export class DodgeBurnTool extends BaseTool {
       }
     }
 
-    layer.ctx.putImageData(imgData, minX, minY);
+    pixels.putImageData(imgData, minX, minY);
     layer.markPixelsDirty(minX, minY, w, h);
   }
 }

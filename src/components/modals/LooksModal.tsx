@@ -1,4 +1,5 @@
-import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { useLivePreview } from '../../hooks/useLivePreview';
+import { shrinkRegion, type PreviewEffect } from '../../store/livePreview';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LOOK_PRESETS, LookId, LookPreset, applyLook } from '../../core/filters/looks';
@@ -70,26 +71,8 @@ LookThumbnail.displayName = 'LookThumbnail';
 
 function downscaleImageData(source: ImageData): ImageData {
   const scale = Math.min(1, THUMB_MAX_DIM / Math.max(1, source.width, source.height));
-  const tw = Math.max(1, Math.round(source.width * scale));
-  const th = Math.max(1, Math.round(source.height * scale));
-
-  const srcCanvas = document.createElement('canvas');
-  srcCanvas.width = source.width;
-  srcCanvas.height = source.height;
-  const sCtx = srcCanvas.getContext('2d');
-  if (sCtx) sCtx.putImageData(source, 0, 0);
-
-  const dstCanvas = document.createElement('canvas');
-  dstCanvas.width = tw;
-  dstCanvas.height = th;
-  const dCtx = dstCanvas.getContext('2d');
-  if (!dCtx) {
-    return new ImageData(new Uint8ClampedArray(source.data), source.width, source.height);
-  }
-  dCtx.imageSmoothingEnabled = true;
-  dCtx.imageSmoothingQuality = 'medium';
-  dCtx.drawImage(srcCanvas, 0, 0, tw, th);
-  return dCtx.getImageData(0, 0, tw, th);
+  const whole = { x: 0, y: 0, width: source.width, height: source.height };
+  return shrinkRegion(source, whole, Math.max(1, Math.round(source.width * scale)), Math.max(1, Math.round(source.height * scale)));
 }
 
 export const LooksModal: React.FC = () => {
@@ -100,11 +83,14 @@ export const LooksModal: React.FC = () => {
   const [baseThumb, setBaseThumb] = useState<ImageData | null>(null);
 
   const activeLayer = layers.find((l) => l.id === activeLayerId);
-  const origDataRef = useRef<ImageData | null>(null);
-  const prevTriggerRef = useRef<{ lookId: LookId | null; preview: boolean }>({
-    lookId: null,
-    preview: true,
-  });
+  const effect = useMemo<PreviewEffect | null>(
+    () =>
+      selectedLookId
+        ? { apply: (d) => d.data.set(applyLook(d, selectedLookId, intensity).data) }
+        : null,
+    [selectedLookId, intensity]
+  );
+  const liveRef = useLivePreview(modalOpen === 'looks', activeLayerId, preview ? effect : null);
 
   useEffect(() => {
     const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
@@ -112,54 +98,11 @@ export const LooksModal: React.FC = () => {
       setSelectedLookId(null);
       setIntensity(100);
       setPreview(true);
-      prevTriggerRef.current = { lookId: null, preview: true };
-
-      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-      const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-      origDataRef.current = copy;
-      setBaseThumb(downscaleImageData(copy));
+      setBaseThumb(liveRef.current ? downscaleImageData(liveRef.current.original) : null);
     } else {
-      origDataRef.current = null;
       setBaseThumb(null);
     }
-  }, [modalOpen, activeLayerId]);
-
-  useEffect(() => {
-    if (!activeLayer || !origDataRef.current || modalOpen !== 'looks') return;
-
-    const orig = origDataRef.current;
-    const prev = prevTriggerRef.current;
-    const immediate = prev.lookId !== selectedLookId || prev.preview !== preview;
-    prevTriggerRef.current = { lookId: selectedLookId, preview };
-
-    if (!preview || !selectedLookId) {
-      activeLayer.ctx.putImageData(orig, 0, 0);
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      return;
-    }
-
-    const renderLook = () => {
-      const result = applyLook(orig, selectedLookId, intensity);
-      putWithinSelection(activeLayer, origDataRef.current!, result);
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    };
-
-    if (immediate) {
-      renderLook();
-      return;
-    }
-
-    // Debounce + rAF-coalesce rapid intensity slider drags on large photos.
-    let rafId: number | null = null;
-    const timerId = window.setTimeout(() => {
-      rafId = window.requestAnimationFrame(renderLook);
-    }, 45);
-
-    return () => {
-      window.clearTimeout(timerId);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
-    };
-  }, [selectedLookId, intensity, preview, activeLayer, modalOpen]);
+  }, [modalOpen, activeLayerId, liveRef]);
 
   const selectedPreset = useMemo(
     () => (selectedLookId ? LOOK_PRESETS.find((p) => p.id === selectedLookId) ?? null : null),
@@ -167,27 +110,20 @@ export const LooksModal: React.FC = () => {
   );
 
   const handleCancel = useCallback(() => {
-    if (activeLayer && origDataRef.current) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-    }
+    if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
-  }, [activeLayer, openModal]);
+  }, [liveRef, openModal]);
 
-  const handleApply = useCallback(() => {
-    if (!activeLayer) {
-      openModal(null);
+  const handleApply = useCallback(async () => {
+    if (!selectedPreset) {
+      handleCancel();
       return;
     }
-    if (selectedPreset && origDataRef.current) {
-      const result = applyLook(origDataRef.current, selectedPreset.id, intensity);
-      putWithinSelection(activeLayer, origDataRef.current!, result);
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      pushHistory(`Look: ${selectedPreset.name}`);
-    }
-    origDataRef.current = null;
+    const label = `Look: ${selectedPreset.name}`;
+    if (!(await liveRef.current?.commit(effect, label))) return;
+    pushHistory(label);
     openModal(null);
-  }, [activeLayer, selectedPreset, intensity, pushHistory, openModal]);
+  }, [liveRef, selectedPreset, effect, handleCancel, pushHistory, openModal]);
 
   if (modalOpen !== 'looks' || !activeLayer) return null;
 

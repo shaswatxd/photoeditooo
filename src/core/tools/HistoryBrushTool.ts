@@ -1,5 +1,6 @@
 import { BaseTool } from './BaseTool';
 import { Layer } from '../Layer';
+import type { Point } from '../../types/editor';
 
 export interface HistoryBrushOptions {
   size: number;
@@ -16,7 +17,7 @@ export interface HistoryBrushOptions {
 export class HistoryBrushTool extends BaseTool {
   public readonly name = 'history-brush';
   public options: HistoryBrushOptions = { size: 40, opacity: 1, hardness: 0.5 };
-  private source: ImageData | null = null;
+  private source: Layer | null = null;
   private sourceX = 0;
   private sourceY = 0;
   private lastX: number | null = null;
@@ -30,7 +31,7 @@ export class HistoryBrushTool extends BaseTool {
       this.source = null;
       return;
     }
-    this.source = layer.ctx.getImageData(0, 0, layer.width, layer.height);
+    this.source = layer;
     this.sourceX = layer.x;
     this.sourceY = layer.y;
   }
@@ -51,10 +52,9 @@ export class HistoryBrushTool extends BaseTool {
     const dist = Math.hypot(x - this.lastX, y - this.lastY);
     const step = Math.max(1, this.options.size / 5);
     if (dist < step) return;
-    const steps = Math.floor(dist / step);
-    for (let i = 1; i <= steps; i++) {
-      this.applyAt(this.lastX + ((x - this.lastX) * i) / steps, this.lastY + ((y - this.lastY) * i) / steps, layer);
-    }
+    // One pass over the stretch since the last move: reading the photo back for each dab
+    // took about a second per move on a large one.
+    this.applySegment({ x: this.lastX, y: this.lastY }, { x, y }, layer);
     this.lastX = x;
     this.lastY = y;
   }
@@ -74,17 +74,22 @@ export class HistoryBrushTool extends BaseTool {
   }
 
   public applyAt(docX: number, docY: number, layer: Layer): void {
+    this.applySegment({ x: docX, y: docY }, { x: docX, y: docY }, layer);
+  }
+
+  /** Paints everything within the brush radius of the line from `a` to `b` (document pixels). */
+  private applySegment(a: Point, b: Point, layer: Layer): void {
     const src = this.source;
     if (!src || !layer.visible) return;
-    const lx = docX - layer.x;
-    const ly = docY - layer.y;
     const r = Math.max(1, this.options.size / 2);
     const hard = Math.min(0.99, Math.max(0, this.options.hardness)) * r;
     const opacity = Math.min(1, Math.max(0, this.options.opacity));
-    const minX = Math.max(0, Math.floor(lx - r));
-    const minY = Math.max(0, Math.floor(ly - r));
-    const maxX = Math.min(layer.width - 1, Math.ceil(lx + r));
-    const maxY = Math.min(layer.height - 1, Math.ceil(ly + r));
+    const ax = a.x - layer.x, ay = a.y - layer.y;
+    const bx = b.x - layer.x, by = b.y - layer.y;
+    const minX = Math.max(0, Math.floor(Math.min(ax, bx) - r));
+    const minY = Math.max(0, Math.floor(Math.min(ay, by) - r));
+    const maxX = Math.min(layer.width - 1, Math.ceil(Math.max(ax, bx) + r));
+    const maxY = Math.min(layer.height - 1, Math.ceil(Math.max(ay, by) + r));
     const w = maxX - minX + 1;
     const h = maxY - minY + 1;
     if (w <= 0 || h <= 0) return;
@@ -97,16 +102,24 @@ export class HistoryBrushTool extends BaseTool {
     const base = coverage ? this.strokeBase?.getContext('2d')?.getImageData(minX, minY, w, h).data ?? null : null;
     const mask = this.selectionMask && this.selectionMask.hasSelection() ? this.selectionMask : null;
     // Source pixel for a layer pixel: through document coordinates.
-    const offX = layer.x - this.sourceX;
-    const offY = layer.y - this.sourceY;
+    const offX = Math.round(layer.x - this.sourceX);
+    const offY = Math.round(layer.y - this.sourceY);
 
+    // Only the part of the old layer under the brush is read.
+    const srcX = Math.max(0, minX + offX);
+    const srcY = Math.max(0, minY + offY);
+    const srcW = Math.min(src.width, minX + offX + w) - srcX;
+    const srcH = Math.min(src.height, minY + offY + h) - srcY;
+    const old = srcW > 0 && srcH > 0 ? src.ctx.getImageData(srcX, srcY, srcW, srcH).data : null;
+    const dirX = bx - ax, dirY = by - ay;
+    const length2 = dirX * dirX + dirY * dirY;
     for (let py = 0; py < h; py++) {
       const y = minY + py;
-      const dy = y + 0.5 - ly;
       for (let px = 0; px < w; px++) {
         const x = minX + px;
-        const dx = x + 0.5 - lx;
-        const dist = Math.hypot(dx, dy);
+        const cx = x + 0.5 - ax, cy = y + 0.5 - ay;
+        const t = length2 > 0 ? Math.max(0, Math.min(1, (cx * dirX + cy * dirY) / length2)) : 0;
+        const dist = Math.hypot(cx - dirX * t, cy - dirY * t);
         if (dist > r) continue;
         if (mask && !mask.isInside(x + layer.x, y + layer.y)) continue;
         let k = opacity * (dist <= hard ? 1 : 1 - (dist - hard) / (r - hard));
@@ -121,13 +134,13 @@ export class HistoryBrushTool extends BaseTool {
           k = level / 255;
           for (let i = 0; i < 4; i++) d[o + i] = base[o + i];
         }
-        if (sx < 0 || sy < 0 || sx >= src.width || sy >= src.height) {
+        if (!old || sx < srcX || sy < srcY || sx >= srcX + srcW || sy >= srcY + srcH) {
           // The layer had nothing here at that step.
           d[o + 3] = d[o + 3] * (1 - k);
           continue;
         }
-        const s = (sy * src.width + sx) * 4;
-        for (let c = 0; c < 4; c++) d[o + c] = d[o + c] + (src.data[s + c] - d[o + c]) * k;
+        const s = ((sy - srcY) * srcW + sx - srcX) * 4;
+        for (let c = 0; c < 4; c++) d[o + c] = d[o + c] + (old[s + c] - d[o + c]) * k;
       }
     }
     layer.ctx.putImageData(img, minX, minY);

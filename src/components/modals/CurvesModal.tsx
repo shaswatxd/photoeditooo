@@ -1,4 +1,5 @@
-import { putWithinSelection } from '../../core/filters/putWithinSelection';
+import { useLivePreview } from '../../hooks/useLivePreview';
+import type { PreviewEffect } from '../../store/livePreview';
 import {
   CurvePoint,
   insertOrSelectCurvePoint,
@@ -6,7 +7,7 @@ import {
   nudgeCurvePoint,
 } from '../../core/filters/levelsAndCurvesMath';
 import { previewDocked } from '../ui';
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
@@ -36,7 +37,7 @@ function resolveAccentChannels(): [number, number, number] {
 }
 
 export const CurvesModal: React.FC = () => {
-  const { modalOpen, openModal, layers, activeLayerId, pushHistory } = useEditorStore();
+  const { modalOpen, openModal, activeLayerId, pushHistory } = useEditorStore();
   const [channel, setChannel] = useState<CurveChannel>('rgb');
   const [points, setPoints] = useState<Record<CurveChannel, CurvePoint[]>>({
     rgb: DEFAULT_CHANNEL_POINTS(),
@@ -49,8 +50,15 @@ export const CurvesModal: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [preview, setPreview] = useState(true);
 
-  const activeLayer = layers.find((l) => l.id === activeLayerId);
-  const origDataRef = useRef<ImageData | null>(null);
+  /** The current curves as an edit, or null while they are all straight lines. */
+  const effect = useMemo<PreviewEffect | null>(() => {
+    const straight = (list: CurvePoint[]) =>
+      list.length === 2 && list[0].x === 0 && list[0].y === 0 && list[1].x === 255 && list[1].y === 255;
+    if (Object.values(points).every(straight)) return null;
+    const luts = [points.rgb, points.r, points.g, points.b].map((list) => Adjustments.createCurveLut(list));
+    return { apply: (d) => Adjustments.applyCurves(d, luts[0], luts[1], luts[2], luts[3]) };
+  }, [points]);
+  const liveRef = useLivePreview(modalOpen === 'curves', activeLayerId, preview ? effect : null);
   const histogramRef = useRef<{
     r: Uint32Array;
     g: Uint32Array;
@@ -75,15 +83,11 @@ export const CurvesModal: React.FC = () => {
       setIsDragging(false);
       setPreview(true);
 
-      const orig = layer.ctx.getImageData(0, 0, layer.width, layer.height);
-      const copy = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-      origDataRef.current = copy;
-      histogramRef.current = Adjustments.computeHistogram(copy);
+      histogramRef.current = liveRef.current ? Adjustments.computeHistogram(liveRef.current.original) : null;
     } else {
-      origDataRef.current = null;
       histogramRef.current = null;
     }
-  }, [modalOpen, activeLayerId]);
+  }, [modalOpen, activeLayerId, liveRef]);
 
   // Draw 256x256 Curves Grid, Background Histogram, & Spline on 2x retina canvas
   const drawCurvesPlane = useCallback(() => {
@@ -231,36 +235,6 @@ export const CurvesModal: React.FC = () => {
     }
   }, [modalOpen, drawCurvesPlane]);
 
-  const applyCurrentCurves = useCallback(() => {
-    if (!activeLayer || !origDataRef.current) return;
-    const orig = origDataRef.current;
-    const working = new ImageData(new Uint8ClampedArray(orig.data), orig.width, orig.height);
-
-    const masterLut = Adjustments.createCurveLut(points.rgb);
-    const rLut = Adjustments.createCurveLut(points.r);
-    const gLut = Adjustments.createCurveLut(points.g);
-    const bLut = Adjustments.createCurveLut(points.b);
-
-    Adjustments.applyCurves(working, masterLut, rLut, gLut, bLut);
-    putWithinSelection(activeLayer, orig, working);
-    activeLayer.invalidateRenderCache?.();
-    useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-  }, [activeLayer, points]);
-
-  // Live real-time preview
-  useEffect(() => {
-    if (!activeLayer || !origDataRef.current || modalOpen !== 'curves') return;
-
-    if (!preview) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      activeLayer.invalidateRenderCache?.();
-      useEditorStore.setState({ layers: [...useEditorStore.getState().layers] });
-      return;
-    }
-
-    applyCurrentCurves();
-  }, [preview, activeLayer, modalOpen, applyCurrentCurves]);
-
   const clientToCurveCoords = (clientX: number, clientY: number): CurvePoint => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
@@ -364,22 +338,16 @@ export const CurvesModal: React.FC = () => {
   };
 
   const handleCancel = useCallback(() => {
-    if (activeLayer && origDataRef.current) {
-      activeLayer.ctx.putImageData(origDataRef.current, 0, 0);
-      activeLayer.invalidateRenderCache?.();
-      useEditorStore.setState({ layers: [...layers] });
-    }
+    if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
-  }, [activeLayer, layers, openModal]);
+  }, [liveRef, openModal]);
 
-  const handleApply = useCallback(() => {
-    if (!activeLayer) return;
-    if (!preview) applyCurrentCurves();
+  const handleApply = useCallback(async () => {
+    if (!(await liveRef.current?.commit(effect, 'Curves'))) return;
     pushHistory('Apply curves');
     recordPixelEdit({ kind: 'curves', points }, 'Curves');
-    origDataRef.current = null;
     openModal(null);
-  }, [points, activeLayer, preview, applyCurrentCurves, pushHistory, openModal]);
+  }, [liveRef, effect, points, pushHistory, openModal]);
 
   const handleReset = () => {
     setPoints((prev) => ({
@@ -400,7 +368,7 @@ export const CurvesModal: React.FC = () => {
         const target = e.target as HTMLElement | null;
         if (target && (target.closest('button') || target.tagName === 'SELECT')) return;
         e.preventDefault();
-        handleApply();
+        void handleApply();
       }
     };
     window.addEventListener('keydown', handleKeyDown);

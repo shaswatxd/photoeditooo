@@ -1265,38 +1265,44 @@ export class Adjustments {
     const lutData = lut.data;
     const maxIdx = size - 1;
 
+    // A byte has 256 values, so where each one falls in the table is worked out once.
+    const low = new Int32Array(256);
+    const high = new Int32Array(256);
+    const part = new Float64Array(256);
+    for (let v = 0; v < 256; v++) {
+      const at = (v / 255) * maxIdx;
+      low[v] = Math.floor(at);
+      high[v] = Math.min(maxIdx, low[v] + 1);
+      part[v] = at - low[v];
+    }
+    const row = size * 3;
+    const plane = size * size * 3;
+
     for (let i = 0; i < len; i += 4) {
       if (data[i + 3] === 0) continue;
 
-      const r = (data[i] / 255) * maxIdx;
-      const g = (data[i + 1] / 255) * maxIdx;
-      const b = (data[i + 2] / 255) * maxIdx;
-
-      const r0 = Math.floor(r);
-      const r1 = Math.min(maxIdx, r0 + 1);
-      const g0 = Math.floor(g);
-      const g1 = Math.min(maxIdx, g0 + 1);
-      const b0 = Math.floor(b);
-      const b1 = Math.min(maxIdx, b0 + 1);
-
-      const dr = r - r0;
-      const dg = g - g0;
-      const db = b - b0;
-
-      const sample = (ir: number, ig: number, ib: number, ch: number) => {
-        const idx = (ib * size * size + ig * size + ir) * 3 + ch;
-        return lutData[idx];
-      };
+      const r = data[i];
+      const g = data[i + 1];
+      const b = data[i + 2];
+      const dr = part[r];
+      const dg = part[g];
+      const db = part[b];
+      const r0 = low[r] * 3;
+      const r1 = high[r] * 3;
+      const g0b0 = low[g] * row + low[b] * plane;
+      const g1b0 = high[g] * row + low[b] * plane;
+      const g0b1 = low[g] * row + high[b] * plane;
+      const g1b1 = high[g] * row + high[b] * plane;
 
       for (let ch = 0; ch < 3; ch++) {
-        const c000 = sample(r0, g0, b0, ch);
-        const c100 = sample(r1, g0, b0, ch);
-        const c010 = sample(r0, g1, b0, ch);
-        const c110 = sample(r1, g1, b0, ch);
-        const c001 = sample(r0, g0, b1, ch);
-        const c101 = sample(r1, g0, b1, ch);
-        const c011 = sample(r0, g1, b1, ch);
-        const c111 = sample(r1, g1, b1, ch);
+        const c000 = lutData[g0b0 + r0 + ch];
+        const c100 = lutData[g0b0 + r1 + ch];
+        const c010 = lutData[g1b0 + r0 + ch];
+        const c110 = lutData[g1b0 + r1 + ch];
+        const c001 = lutData[g0b1 + r0 + ch];
+        const c101 = lutData[g0b1 + r1 + ch];
+        const c011 = lutData[g1b1 + r0 + ch];
+        const c111 = lutData[g1b1 + r1 + ch];
 
         const c00 = c000 * (1 - dr) + c100 * dr;
         const c10 = c010 * (1 - dr) + c110 * dr;
