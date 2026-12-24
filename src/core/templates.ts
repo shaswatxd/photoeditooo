@@ -266,6 +266,28 @@ function drawVignette(
   ctx.fillRect(0, 0, width, height);
 }
 
+/**
+ * How much smaller the text must be to fit its box, 1 when it already fits. Georgia is
+ * missing on Android and Linux, and the serif font used instead is wider, so a box
+ * sized for Georgia would cut off the last letter.
+ */
+function scaleToFit(ctx: CanvasRenderingContext2D, td: TextData, boxW: number): number {
+  ctx.save();
+  ctx.font = `${td.italic ? 'italic ' : ''}${td.bold ? 'bold ' : ''}${td.fontSize}px ${td.fontFamily}`;
+  ctx.textAlign = td.align ?? 'left';
+  let needed = 0;
+  for (const line of td.text.split('\n')) {
+    const m = ctx.measureText(line);
+    // Slanted letters can reach past the measured width.
+    const left = m.actualBoundingBoxLeft ?? 0;
+    const right = m.actualBoundingBoxRight ?? 0;
+    const ink = td.align === 'center' ? 2 * Math.max(left, right) : td.align === 'right' ? left : right;
+    needed = Math.max(needed, m.width, ink);
+  }
+  ctx.restore();
+  return needed > boxW ? boxW / needed : 1;
+}
+
 export function makeTextLayer(
   docW: number,
   docH: number,
@@ -285,6 +307,14 @@ export function makeTextLayer(
   });
   layer.x = x;
   layer.y = y;
+  const scale = scaleToFit(layer.ctx, textData, boxW);
+  if (scale < 1) {
+    layer.textData = {
+      ...textData,
+      fontSize: Math.floor(textData.fontSize * scale),
+      ...(textData.lineHeight ? { lineHeight: Math.floor(textData.lineHeight * scale) } : {}),
+    };
+  }
   layer.renderTextLayer();
   return layer;
 }
