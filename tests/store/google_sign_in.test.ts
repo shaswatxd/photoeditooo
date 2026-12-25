@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
-import { canReturnFromGoogle, googleSignInUrl, takeGoogleToken } from '../../src/core/cloud/googleSignIn';
+import { canReturnFromGoogle, googleSignInUrl, preferSupabaseRedirect, takeGoogleToken } from '../../src/core/cloud/googleSignIn';
 
 const SITE = 'https://photoeditooo.vercel.app';
 
@@ -34,5 +34,7 @@ describe('Google sign-in', () => {
   it('is used on the live site only', () => {
     expect(canReturnFromGoogle(SITE)).toBe(true);
     expect(canReturnFromGoogle('http://localhost:3000')).toBe(false);
+    preferSupabaseRedirect();
+    expect(canReturnFromGoogle(SITE)).toBe(false);
   });
 });

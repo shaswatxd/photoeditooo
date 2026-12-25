@@ -10,7 +10,12 @@ const CLIENT_ID = '545664127688-mtnrprj2dactj6ilfrnkjq8fp1lbh6k1.apps.googleuser
 const SITE = 'https://photoeditooo.vercel.app';
 const PENDING_KEY = 'photoeditooo-google-sign-in';
 
-export const canReturnFromGoogle = (origin: string) => origin === SITE;
+const FALLBACK_KEY = 'photoeditooo-google-fallback';
+
+export const canReturnFromGoogle = (origin: string) => origin === SITE && sessionStorage.getItem(FALLBACK_KEY) === null;
+
+/** After a failed answer, the next try in this tab goes through Supabase's own redirect. */
+export const preferSupabaseRedirect = () => sessionStorage.setItem(FALLBACK_KEY, '1');
 
 const randomText = () => Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => b.toString(16).padStart(2, '0')).join('');
 

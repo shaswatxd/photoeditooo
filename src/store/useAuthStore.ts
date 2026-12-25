@@ -1,7 +1,7 @@
 import { signInReturnError, withoutSignInResult } from '../core/cloud/signInReturn';
 import { notify } from '../components/common/ToastContainer';
 import { create } from 'zustand';
-import { canReturnFromGoogle, googleSignInUrl, takeGoogleToken } from '../core/cloud/googleSignIn';
+import { canReturnFromGoogle, googleSignInUrl, preferSupabaseRedirect, takeGoogleToken } from '../core/cloud/googleSignIn';
 import type { User } from '@supabase/supabase-js';
 import { getSupabaseClient, isCloudConfigured } from '../core/cloud/supabaseClient';
 import {
@@ -211,6 +211,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         const answer = takeGoogleToken(returnedTo);
         const result = answer && (await client.auth.signInWithIdToken({ provider: 'google', ...answer }));
         if (!result || result.error) {
+          preferSupabaseRedirect();
           const message = 'Google sign-in did not finish. Please try again.';
           set({ syncError: message });
           notify(message, 'error');
