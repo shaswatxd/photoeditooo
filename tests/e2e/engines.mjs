@@ -89,6 +89,10 @@ function pageLikePuppeteer(context, open) {
     waitForFunction: (fn, options, ...args) => ready().waitForFunction(call(fn, args), undefined, options),
     // Puppeteer waits for the element to exist, Playwright for it to be visible.
     waitForSelector: (selector, options) => ready().waitForSelector(selector, { state: 'attached', ...options }),
+    waitForFileChooser: async () => {
+      const chooser = await ready().waitForEvent('filechooser');
+      return { accept: (files) => chooser.setFiles(files) };
+    },
     select: (selector, value) => ready().selectOption(selector, value),
     touchscreen: fingerOn(ready),
   };
