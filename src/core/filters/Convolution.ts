@@ -629,58 +629,68 @@ export class Convolution {
     const src = new Uint8ClampedArray(imageData.data);
     const dst = imageData.data;
     const rSq = r * r;
+    const rows = 2 * r + 1;
 
-    // Precalculate circular kernel sampling offsets
-    const offsets: { dx: number; dy: number }[] = [];
-    for (let dy = -r; dy <= r; dy++) {
-      for (let dx = -r; dx <= r; dx++) {
-        if (dx * dx + dy * dy <= rSq) {
-          offsets.push({ dx, dy });
-        }
-      }
-    }
-    const kernelSize = offsets.length;
+    // The disc as one span per row: half its width at each distance from the center.
+    const half = Array.from({ length: rows }, (_, k) => Math.floor(Math.sqrt(rSq - (k - r) * (k - r))));
     const highlightFactor = 1 + Math.max(0, brightness / 50);
 
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        let rSum = 0, gSum = 0, bSum = 0, aSum = 0, count = 0;
-
-        for (let k = 0; k < kernelSize; k++) {
-          const nx = x + offsets[k].dx;
-          const ny = y + offsets[k].dy;
-          if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-            const idx = (ny * w + nx) * 4;
-            let pr = src[idx];
-            let pg = src[idx + 1];
-            let pb = src[idx + 2];
-            const pa = src[idx + 3];
-
-            if (highlightFactor > 1) {
-              const lum = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
-              if (lum > 0.7) {
-                const boost = (lum - 0.7) * (highlightFactor - 1);
-                pr = Math.min(255, pr * (1 + boost));
-                pg = Math.min(255, pg * (1 + boost));
-                pb = Math.min(255, pb * (1 + boost));
-              }
-            }
-
-            rSum += pr;
-            gSum += pg;
-            bSum += pb;
-            aSum += pa;
-            count++;
+    // Running totals along each source row, so a span is one subtraction however wide it is.
+    // Only the rows the disc touches are kept.
+    const stride = (w + 1) * 4;
+    const totals = new Float64Array(rows * stride);
+    const addRow = (y: number) => {
+      let t = (y % rows) * stride;
+      totals.fill(0, t, t + 4);
+      for (let x = 0, idx = y * w * 4; x < w; x++, idx += 4, t += 4) {
+        let pr = src[idx];
+        let pg = src[idx + 1];
+        let pb = src[idx + 2];
+        if (highlightFactor > 1) {
+          const lum = (0.299 * pr + 0.587 * pg + 0.114 * pb) / 255;
+          if (lum > 0.7) {
+            const boost = (lum - 0.7) * (highlightFactor - 1);
+            pr = Math.min(255, pr * (1 + boost));
+            pg = Math.min(255, pg * (1 + boost));
+            pb = Math.min(255, pb * (1 + boost));
           }
         }
+        totals[t + 4] = totals[t] + pr;
+        totals[t + 5] = totals[t + 1] + pg;
+        totals[t + 6] = totals[t + 2] + pb;
+        totals[t + 7] = totals[t + 3] + src[idx + 3];
+      }
+    };
+    for (let y = 0; y < Math.min(r, h); y++) addRow(y);
 
-        const outIdx = (y * w + x) * 4;
-        if (count > 0) {
-          dst[outIdx] = Math.round(rSum / count);
-          dst[outIdx + 1] = Math.round(gSum / count);
-          dst[outIdx + 2] = Math.round(bSum / count);
-          dst[outIdx + 3] = Math.round(aSum / count);
+    const sums = new Float64Array(w * 4);
+    const counts = new Int32Array(w);
+    for (let y = 0; y < h; y++) {
+      if (y + r < h) addRow(y + r);
+      sums.fill(0);
+      counts.fill(0);
+      for (let k = 0; k < rows; k++) {
+        const ny = y + k - r;
+        if (ny < 0 || ny >= h) continue;
+        const base = (ny % rows) * stride;
+        const reach = half[k];
+        for (let x = 0, o = 0; x < w; x++, o += 4) {
+          const from = x > reach ? x - reach : 0;
+          const to = x + reach + 1 < w ? x + reach + 1 : w;
+          const a = base + from * 4;
+          const b = base + to * 4;
+          sums[o] += totals[b] - totals[a];
+          sums[o + 1] += totals[b + 1] - totals[a + 1];
+          sums[o + 2] += totals[b + 2] - totals[a + 2];
+          sums[o + 3] += totals[b + 3] - totals[a + 3];
+          counts[x] += to - from;
         }
+      }
+      for (let x = 0, o = 0, out = y * w * 4; x < w; x++, o += 4, out += 4) {
+        dst[out] = Math.round(sums[o] / counts[x]);
+        dst[out + 1] = Math.round(sums[o + 1] / counts[x]);
+        dst[out + 2] = Math.round(sums[o + 2] / counts[x]);
+        dst[out + 3] = Math.round(sums[o + 3] / counts[x]);
       }
     }
   }

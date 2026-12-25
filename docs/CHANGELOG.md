@@ -16,6 +16,8 @@ project-format changes, minor for feature sets, patch for fixes.
 ### Added
 
 - **My looks:** save the settings of Light & color under a name and use them on any photo. They come first in Effects on phones, and are in the Presets tab of Adjustments and in Actions. Saving looks needs a free account, which keeps them on every device.
+- **Phone start screen:** Open from URL, Browse stock photos and Install app are buttons under the heading instead of links at the bottom.
+- **Faster Blur background, Lens blur and Depth blur:** the blurring itself takes about a seventh of the time, with the same result.
 - **AI tools can be cancelled** from the progress bar; the photo stays as it was.
 - **Signing in with Google carries on:** the open photo comes back by itself and the tool that asked for the sign-in starts.
 - **Faster first AI use:** on computers with a normal connection, the AI engine is made ready once a signed-in user opens a photo.

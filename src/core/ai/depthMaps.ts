@@ -122,23 +122,55 @@ export function blurAmountMap(depth: Float32Array, focus: number, range = 0.45):
   return out;
 }
 
-/** One separable box blur pass (sliding sum) over interleaved 4-channel floats. */
+/**
+ * One separable box blur pass (sliding sum) over interleaved 4-channel floats. The vertical
+ * pass keeps a sum per column and walks row by row: going down one column at a time would
+ * wait for memory at almost every pixel.
+ */
 function boxPass(src: Float32Array, dst: Float32Array, width: number, height: number, r: number, horizontal: boolean) {
-  const len = horizontal ? width : height;
-  const lines = horizontal ? height : width;
-  const step = horizontal ? 4 : width * 4;
   const norm = 1 / (2 * r + 1);
-  for (let line = 0; line < lines; line++) {
-    const base = horizontal ? line * width * 4 : line * 4;
-    for (let c = 0; c < 4; c++) {
-      let sum = 0;
-      for (let k = -r; k <= r; k++) sum += src[base + Math.min(len - 1, Math.max(0, k)) * step + c];
-      for (let i = 0; i < len; i++) {
-        dst[base + i * step + c] = sum * norm;
-        const out = Math.max(0, i - r);
-        const inn = Math.min(len - 1, i + r + 1);
-        sum += src[base + inn * step + c] - src[base + out * step + c];
+  const row = width * 4;
+  if (horizontal) {
+    for (let base = 0; base < row * height; base += row) {
+      let s0 = 0;
+      let s1 = 0;
+      let s2 = 0;
+      let s3 = 0;
+      for (let k = -r; k <= r; k++) {
+        const i = base + Math.min(width - 1, Math.max(0, k)) * 4;
+        s0 += src[i];
+        s1 += src[i + 1];
+        s2 += src[i + 2];
+        s3 += src[i + 3];
       }
+      for (let x = 0; x < width; x++) {
+        const o = base + x * 4;
+        dst[o] = s0 * norm;
+        dst[o + 1] = s1 * norm;
+        dst[o + 2] = s2 * norm;
+        dst[o + 3] = s3 * norm;
+        const out = base + (x > r ? x - r : 0) * 4;
+        const inn = base + (x + r + 1 < width ? x + r + 1 : width - 1) * 4;
+        s0 += src[inn] - src[out];
+        s1 += src[inn + 1] - src[out + 1];
+        s2 += src[inn + 2] - src[out + 2];
+        s3 += src[inn + 3] - src[out + 3];
+      }
+    }
+    return;
+  }
+  const sums = new Float64Array(row);
+  for (let k = -r; k <= r; k++) {
+    const base = Math.min(height - 1, Math.max(0, k)) * row;
+    for (let i = 0; i < row; i++) sums[i] += src[base + i];
+  }
+  for (let y = 0; y < height; y++) {
+    const o = y * row;
+    const out = Math.max(0, y - r) * row;
+    const inn = Math.min(height - 1, y + r + 1) * row;
+    for (let i = 0; i < row; i++) {
+      dst[o + i] = sums[i] * norm;
+      sums[i] += src[inn + i] - src[out + i];
     }
   }
 }

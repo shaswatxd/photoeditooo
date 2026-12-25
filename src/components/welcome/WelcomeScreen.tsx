@@ -12,7 +12,7 @@ import { aspectLabel } from '../../utils/aspectLabel';
 import { SAMPLE_PROJECTS, SampleProject } from '../../core/sampleProjects';
 import { openSampleProject } from './openSample';
 import { IMAGE_FILE_ACCEPT } from '../../core/io/imageFormats';
-import { Plus } from 'lucide-react';
+import { Plus, Link2, Images, Download, RefreshCw, type LucideIcon } from 'lucide-react';
 import { APP_NAME } from '../../config/appInfo';
 import { SegmentedTabs } from '../ui/SegmentedTabs';
 import { BeforeAfter } from './BeforeAfter';
@@ -256,6 +256,31 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
       )}
     </div>
   );
+  // Phones: the other ways to start, as buttons next to each other right under the heading.
+  const startLinks: { label: string; icon: LucideIcon; run: () => void }[] = [
+    { label: 'Open from URL', icon: Link2, run: () => openModal('open-url') },
+    { label: 'Browse stock photos', icon: Images, run: () => openModal('stock-photos') },
+    ...(canInstall ? [{ label: 'Install app', icon: Download, run: () => void promptInstall() }] : []),
+    ...(showIosHint
+      ? [{ label: 'Add to Home Screen', icon: Download, run: () => notify(IOS_INSTALL_HINT, 'info', 7000) }]
+      : []),
+    ...(updateWaiting ? [{ label: 'Update to the new version', icon: RefreshCw, run: () => applyUpdate() }] : []),
+  ];
+  const startButtons = (
+    <div className="mt-5 grid auto-cols-fr grid-flow-col gap-2">
+      {startLinks.map(({ label, icon: Icon, run }) => (
+        <button
+          key={label}
+          type="button"
+          onClick={run}
+          className="flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-lg border border-pea-border bg-pea-panel px-2 py-2.5 text-center text-ui-base font-medium leading-tight text-pea-bright cursor-pointer touch-manipulation active:bg-pea-hover"
+        >
+          <Icon size={20} aria-hidden="true" />
+          {label}
+        </button>
+      ))}
+    </div>
+  );
   const fileTypes = (
     <p className="m-0 mt-4 text-ui-base text-pea-muted">
       {!isMobile && 'Or drop a file anywhere on this page, or paste one with Ctrl+V. '}
@@ -308,6 +333,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 <p className="m-0 mt-3 text-ui-lg text-pea-muted">
                   No ads. Your photos stay on this device, and the editor works offline.
                 </p>
+                {startButtons}
               </section>
               <StartTiles onPick={(file, action) => onFileSelect?.(file, action)} />
             </>
@@ -491,10 +517,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
           </section>
 
           {isPhone && (
-            <section aria-label="More ways to start">
-              {links}
-              {fileTypes}
-            </section>
+            <section aria-label="File types">{fileTypes}</section>
           )}
 
           <section aria-labelledby="about-heading" className="max-w-[72ch]">
