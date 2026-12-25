@@ -1187,7 +1187,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
 
     setActiveTool: (tool) => {
       if (!AI_TOOLS.has(tool)) set({ activeTool: tool });
-      else void requireAccount('ai').then((ok) => ok && set({ activeTool: tool }));
+      else void requireAccount('ai', { kind: 'tool', name: tool }).then((ok) => ok && set({ activeTool: tool }));
     },
     setCropRect: (rect) => set({ cropRect: rect }),
 
@@ -3200,7 +3200,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         smartFilterEdit: modal === 'filter-gallery' ? state.smartFilterEdit : null,
         isSidebarOpen: modal ? false : state.isSidebarOpen,
       }));
-      if (modal && AI_DIALOGS.has(modal)) void requireAccount('ai').then((ok) => ok && show());
+      if (modal && AI_DIALOGS.has(modal)) void requireAccount('ai', { kind: 'dialog', name: modal }).then((ok) => ok && show());
       else show();
     },
 

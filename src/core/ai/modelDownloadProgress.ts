@@ -22,7 +22,8 @@ export function createDownloadReporter() {
         percent === null ? megabytes(loadedBytes) : `${percent}%`
       }`;
 
-      let id = store.task?.id;
+      // Keeps to its first task: when the user stops that one, the download must not show a new bar.
+      let id = reportedTaskId ?? store.task?.id;
       if (!id) {
         id = store.startTask({ label: 'AI model', detail, percent });
         ownTaskId = id;

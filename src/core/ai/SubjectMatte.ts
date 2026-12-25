@@ -1,3 +1,4 @@
+import { AiCancelled } from './aiCancel';
 import { Layer } from '../Layer';
 import {
   DownloadError,
@@ -280,7 +281,7 @@ export async function computeSubjectMatte(
         }
       });
     } catch (error) {
-      if (error instanceof DownloadError) throw error;
+      if (error instanceof DownloadError || error instanceof AiCancelled) throw error;
       mask = null;
     }
     if (!mask) continue;

@@ -23,7 +23,8 @@ import {
   matteToDocumentMask,
   detectSubjectFaces,
 } from '../../core/ai/SubjectMatte';
-import { runWithProgress } from '../useProgressStore';
+import { runWithProgress as runTask, type RunWithProgressOptions, type ProgressControls } from '../useProgressStore';
+import { AiCancelled, cancelAi, silentWhenCancelled, untilCancelled } from '../../core/ai/aiCancel';
 import { aiInpaint, holeFingerprint } from '../../core/ai/AiInpaint';
 import type { EditorGet, EditorSet, EditorStore, ObjectRemoval } from '../editorStoreTypes';
 
@@ -51,6 +52,24 @@ export type AiSlice = Pick<
   | 'blurFaces'
   | 'createMaskFromSubject'
 >;
+
+/**
+ * Shows progress with a Cancel button. Once stopped, the next `reportAndYield` throws, so work
+ * that is still winding down never changes the photo: call it right before applying a result.
+ */
+function runWithProgress<T>(options: RunWithProgressOptions, work: (controls: ProgressControls) => Promise<T>): Promise<T> {
+  return runTask({ ...options, cancellable: true, onCancel: cancelAi }, (controls) =>
+    untilCancelled(
+      work({
+        ...controls,
+        reportAndYield: async (percent, detail) => {
+          await controls.reportAndYield(percent, detail);
+          if (controls.isCancelled()) throw new AiCancelled();
+        },
+      })
+    )
+  );
+}
 
 export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
   /** Runs a whole-layer matte and makes it the selection (combined by `mode`). */
@@ -257,6 +276,7 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
               },
               (done, total) => report(65 + Math.round((done / total) * 30), 'Blurring by distance…')
             );
+            await reportAndYield(96, 'Updating layer…');
             layer.settlePixelWrites();
             // Painted on, undone or deleted while the blur ran: keep that work.
             if (layer.contentVersion !== version || !get().layers.includes(layer)) return 'changed' as const;
@@ -474,6 +494,7 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
           async ({ reportAndYield }) => {
             await reportAndYield(5, 'Preparing…');
             const result = await aiInpaint(layer.canvas, last.hole);
+            await reportAndYield(95, 'Applying the fill…');
             const current = target();
             if (!result || !current) return false;
             current.ctx.putImageData(result.pixels, result.box.x, result.box.y);
@@ -750,14 +771,16 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
   // AI needs an account, wherever it is started from. The dialogs that use the rest ask when they open.
   return {
     ...commands,
-    selectSubject: withAccount(commands.selectSubject),
-    selectObjectAt: withAccount(commands.selectObjectAt),
-    selectSky: withAccount(commands.selectSky),
-    selectPeople: withAccount(commands.selectPeople),
-    removeBackground: withAccount(commands.removeBackground),
-    blurBackground: withAccount(commands.blurBackground),
-    replaceBackground: withAccount(commands.replaceBackground),
-    blurFaces: withAccount(commands.blurFaces),
-    createMaskFromSubject: withAccount(commands.createMaskFromSubject),
+    applyDepthBlur: silentWhenCancelled(commands.applyDepthBlur),
+    applyPortraitRetouch: silentWhenCancelled(commands.applyPortraitRetouch),
+    selectSubject: withAccount('selectSubject', silentWhenCancelled(commands.selectSubject)),
+    selectObjectAt: withAccount('selectObjectAt', silentWhenCancelled(commands.selectObjectAt)),
+    selectSky: withAccount('selectSky', silentWhenCancelled(commands.selectSky)),
+    selectPeople: withAccount('selectPeople', silentWhenCancelled(commands.selectPeople)),
+    removeBackground: withAccount('removeBackground', silentWhenCancelled(commands.removeBackground)),
+    blurBackground: withAccount('blurBackground', silentWhenCancelled(commands.blurBackground)),
+    replaceBackground: withAccount('replaceBackground', silentWhenCancelled(commands.replaceBackground)),
+    blurFaces: withAccount('blurFaces', silentWhenCancelled(commands.blurFaces)),
+    createMaskFromSubject: withAccount('createMaskFromSubject', silentWhenCancelled(commands.createMaskFromSubject)),
   };
 };

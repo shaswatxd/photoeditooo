@@ -1,8 +1,16 @@
+import type { EditorStore } from './editorStoreTypes';
+
 /** What the user was doing when the sign-in window opened. */
 export type SignInReason = 'general' | 'look' | 'cloud' | 'ai' | 'save';
 
+/** What to start again when signing in replaced the page. */
+export type Resume =
+  | { kind: 'command'; name: string; args: unknown[] }
+  | { kind: 'tool'; name: EditorStore['activeTool'] }
+  | { kind: 'dialog'; name: NonNullable<EditorStore['modalOpen']> };
+
 /** Asks for an account; resolves true once there is one, false when the user declines. */
-type Asker = (reason: SignInReason) => Promise<boolean>;
+type Asker = (reason: SignInReason, resume?: Resume) => Promise<boolean>;
 
 let ask: Asker | null = null;
 
@@ -12,15 +20,18 @@ export function setAccountAsker(asker: Asker): void {
 }
 
 /** True right away for signed-in users, and where the site has no accounts. */
-export const requireAccount: Asker = (reason) => ask?.(reason) ?? Promise.resolve(true);
+export const requireAccount: Asker = (reason, resume) => ask?.(reason, resume) ?? Promise.resolve(true);
 
 /**
  * Wraps a command so it runs once there is an account. When the user declines, the command
  * never answers: its callers would otherwise report a failure, such as "No subject found".
  */
-export function withAccount<A extends unknown[], R>(command: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+export function withAccount<A extends unknown[], R>(
+  name: string,
+  command: (...args: A) => Promise<R>
+): (...args: A) => Promise<R> {
   return async (...args) => {
-    if (!(await requireAccount('ai'))) return new Promise<R>(() => undefined);
+    if (!(await requireAccount('ai', { kind: 'command', name, args }))) return new Promise<R>(() => undefined);
     return command(...args);
   };
 }

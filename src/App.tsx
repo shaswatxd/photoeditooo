@@ -2,6 +2,7 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react
 import { useEditorStore } from './store/useEditorStore';
 import { useIsPhone } from './hooks/useIsPhone';
 import { requireAccount, savingNeedsAccount } from './store/accountGate';
+import { runResume, takeResume } from './store/signInResume';
 import { SignInModal } from './components/modals/SignInModal';
 import { usePhoneStart, type StartAction } from './components/phone/phoneStart';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -292,7 +293,12 @@ export const App: React.FC = () => {
   useEffect(() => {
     let cancelled = false;
     void autosave.readSnapshot().then((snapshot) => {
-      if (!cancelled && snapshot) setRecoverySnapshot(snapshot);
+      if (cancelled) return;
+      // Back from signing in: the photo reopens by itself, and what was asked for starts.
+      const back = takeResume();
+      if (!snapshot) return;
+      if (!back) setRecoverySnapshot(snapshot);
+      else void restoreRef.current(snapshot).then((ok) => (ok ? runResume(back.resume) : setRecoverySnapshot(snapshot)));
     });
     return () => {
       cancelled = true;
@@ -448,12 +454,11 @@ export const App: React.FC = () => {
     void navigator.storage?.persist?.().catch(() => undefined);
   }, []);
 
-  const handleRecoverSession = useCallback(async () => {
-    if (!recoverySnapshot) return;
+  const restoreSession = useCallback(async (snapshot: AutosaveSnapshot): Promise<boolean> => {
     setIsRecovering(true);
     setRecoveryError(null);
     try {
-      const project = await ProjectSerializer.deserialize(recoverySnapshot.projectJson);
+      const project = await ProjectSerializer.deserialize(snapshot.projectJson);
       useEditorStore.getState().openDocumentSafe({
         name: project.name,
         width: project.width,
@@ -466,12 +471,27 @@ export const App: React.FC = () => {
       setRecoverySnapshot(null);
       notify('Recovered autosaved session', 'success');
       reportCanvasWarnings();
+      return true;
     } catch (err: unknown) {
       setRecoveryError(getErrorMessage(err, 'The autosave snapshot could not be restored.'));
+      return false;
     } finally {
       setIsRecovering(false);
     }
-  }, [recoverySnapshot, reportCanvasWarnings]);
+  }, [reportCanvasWarnings]);
+  const restoreRef = useRef(restoreSession);
+
+  const handleRecoverSession = useCallback(async () => {
+    if (recoverySnapshot) await restoreSession(recoverySnapshot);
+  }, [recoverySnapshot, restoreSession]);
+
+  // Signed in with a photo open: AI tools are likely next, so they are made ready while nothing else loads.
+  const readyForAi = useAuthStore((s) => s.user !== null) && hasDocument;
+  useEffect(() => {
+    if (!readyForAi) return;
+    const timer = window.setTimeout(() => void import('./core/ai/warmUp').then((m) => m.warmUpAi()).catch(() => undefined), 2500);
+    return () => window.clearTimeout(timer);
+  }, [readyForAi]);
 
   const handleDiscardRecovery = useCallback(() => {
     void autosave.clear();

@@ -281,7 +281,7 @@ export const ExportModal: React.FC = () => {
 
   const handleExport = async () => {
     if (isExporting) return;
-    if (savingNeedsAccount(format, Math.max(Number(widthText) / base.width, Number(heightText) / base.height)) && !(await requireAccount('save'))) return;
+    if (savingNeedsAccount(format, Math.max(Number(widthText) / base.width, Number(heightText) / base.height)) && !(await requireAccount('save', { kind: 'dialog', name: 'export-as' }))) return;
     setIsExporting(true);
 
     try {
@@ -351,7 +351,7 @@ export const ExportModal: React.FC = () => {
   const handleBatchRetinaExport = async () => {
     if (isExporting || (format !== 'png' && format !== 'jpeg' && format !== 'webp' && format !== 'avif')) return;
     const rasterFormat = format;
-    if (!(await requireAccount('save'))) return;
+    if (!(await requireAccount('save', { kind: 'dialog', name: 'export-as' }))) return;
     setIsExporting(true);
     try {
       const safeBase = sanitizeFilename(filename, 'export');
