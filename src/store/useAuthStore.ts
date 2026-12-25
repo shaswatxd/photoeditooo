@@ -1,6 +1,7 @@
 import { signInReturnError, withoutSignInResult } from '../core/cloud/signInReturn';
 import { notify } from '../components/common/ToastContainer';
 import { create } from 'zustand';
+import { canReturnFromGoogle, googleSignInUrl, preferSupabaseRedirect, takeGoogleToken } from '../core/cloud/googleSignIn';
 import type { User } from '@supabase/supabase-js';
 import { getSupabaseClient, isCloudConfigured } from '../core/cloud/supabaseClient';
 import {
@@ -202,10 +203,23 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
         window.history.replaceState(window.history.state, '', withoutSignInResult(window.location.href));
       }
     };
-    client.auth.getSession().then(
-      ({ data }) => finishStart(data.session?.user),
-      () => finishStart(undefined)
-    );
+    const fromGoogle = new URL(returnedTo).hash.includes('id_token=');
+    const start = async () => {
+      if (fromGoogle) {
+        // The token must not stay in the address or the history.
+        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+        const answer = takeGoogleToken(returnedTo);
+        const result = answer && (await client.auth.signInWithIdToken({ provider: 'google', ...answer }));
+        if (!result || result.error) {
+          preferSupabaseRedirect();
+          const message = 'Google sign-in did not finish. Please try again.';
+          set({ syncError: message });
+          notify(message, 'error');
+        }
+      }
+      return (await client.auth.getSession()).data.session?.user;
+    };
+    start().then(finishStart, () => finishStart(undefined));
 
     // Back from Google's page can restore this one as it was left, with the button still waiting.
     const onPageShow = (e: PageTransitionEvent) => {
@@ -272,6 +286,10 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     if (!client) throw new Error('Cloud sync is not configured yet.');
     set({ busy: true, syncError: null });
     try {
+      if (canReturnFromGoogle(window.location.origin)) {
+        window.location.assign(await googleSignInUrl());
+        return;
+      }
       const { error } = await client.auth.signInWithOAuth({
         provider: 'google',
         options: {
