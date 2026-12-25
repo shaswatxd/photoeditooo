@@ -52,16 +52,16 @@ export const SelectAndMaskModal: React.FC = () => {
       const mask = new Uint8Array(dw * dh);
       const lctx = activeLayer.canvas.getContext('2d');
       if (lctx) {
-        const idata = lctx.getImageData(0, 0, activeLayer.width, activeLayer.height);
-        const data = idata.data;
-        for (let y = 0; y < activeLayer.height; y++) {
-          for (let x = 0; x < activeLayer.width; x++) {
-            const dx = Math.round(activeLayer.x + x);
-            const dy = Math.round(activeLayer.y + y);
-            if (dx >= 0 && dx < dw && dy >= 0 && dy < dh) {
-              const a = data[(y * activeLayer.width + x) * 4 + 3];
-              mask[dy * dw + dx] = a > 20 ? 255 : 0;
-            }
+        const { width, height } = activeLayer;
+        const data = lctx.getImageData(0, 0, width, height).data;
+        const left = Math.round(activeLayer.x), top = Math.round(activeLayer.y);
+        const fromX = Math.max(0, -left), toX = Math.min(width, dw - left);
+        const toY = Math.min(height, dh - top);
+        for (let y = Math.max(0, -top); y < toY; y++) {
+          let alpha = (y * width + fromX) * 4 + 3;
+          let out = (top + y) * dw + left + fromX;
+          for (let x = fromX; x < toX; x++, alpha += 4, out++) {
+            if (data[alpha] > 20) mask[out] = 255;
           }
         }
       }
@@ -118,7 +118,14 @@ export const SelectAndMaskModal: React.FC = () => {
     if (!tempCtx) return;
 
     if (activeLayer) {
-      tempCtx.drawImage(activeLayer.canvas, 0, 0, pw, ph);
+      // The mask covers the document, so a smaller or moved layer keeps its own place in it.
+      tempCtx.drawImage(
+        activeLayer.canvas,
+        activeLayer.x * scale,
+        activeLayer.y * scale,
+        activeLayer.width * scale,
+        activeLayer.height * scale
+      );
     } else {
       tempCtx.fillStyle = '#ffffff';
       tempCtx.fillRect(0, 0, pw, ph);

@@ -72,12 +72,20 @@ export const TextureModal: React.FC = () => {
     };
   }, [doc.width, doc.height]);
 
+  // While a slider moves the preview is drawn at its own size, which is up to 9 times less work.
+  const [settledOpts, setSettledOpts] = useState(opts);
+  useEffect(() => {
+    const timer = setTimeout(() => setSettledOpts(opts), 160);
+    return () => clearTimeout(timer);
+  }, [opts]);
+  const settled = settledOpts === opts;
+
   // The texture for the preview, at the document's scale. Drawn at up to 3x the
   // preview size and shrunk smoothly: sampled straight at preview size, fine
   // patterns such as canvas weave turn into false stripes.
   const previewTexture = useMemo(() => {
     if (!open) return null;
-    const factor = Math.max(1, Math.min(3, doc.width / size.w));
+    const factor = settled ? Math.max(1, Math.min(3, doc.width / size.w)) : 1;
     const w = Math.round(size.w * factor), h = Math.round(size.h * factor);
     const big = createCanvas(w, h);
     const bctx = big.getContext('2d');
@@ -92,7 +100,7 @@ export const TextureModal: React.FC = () => {
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(big, 0, 0, size.w, size.h);
     return canvas;
-  }, [open, opts, size, doc.width]);
+  }, [open, opts, settled, size, doc.width]);
 
   useEffect(() => {
     const canvas = previewRef.current;
