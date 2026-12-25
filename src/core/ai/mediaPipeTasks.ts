@@ -86,14 +86,21 @@ type Delegate = 'GPU' | 'CPU';
 /** What differs between a worker and the page. */
 export interface MediaPipeHost {
   loadVision(): Promise<VisionModule>;
-  /** Folder of the WASM runtime. */
-  wasmPath: string;
-  /** Use the ES module build of the runtime: the only one a module worker can load. */
-  wasmModule: boolean;
+  /** Downloads the WASM runtime and says where it is. */
+  loadRuntime(): Promise<{ wasmLoaderPath: string; wasmBinaryPath: string }>;
   /** Where models run, best first. */
   delegates: readonly [Delegate, Delegate];
   /** Bytes of a file in /public/models. */
   loadModel(file: string): Promise<Uint8Array>;
+}
+
+/** Version of the runtime in /public/mediapipe. In its address, so an update is never mixed with a kept older file. */
+export const RUNTIME_VERSION = '1.3.0';
+
+/** Addresses of the runtime. A module worker can only load its ES module build. */
+export function runtimeFiles(base: string, module: boolean) {
+  const file = `${base}/mediapipe/wasm/vision_wasm${module ? '_module' : ''}_internal`;
+  return { wasmLoaderPath: `${file}.js?v=${RUNTIME_VERSION}`, wasmBinaryPath: `${file}.wasm?v=${RUNTIME_VERSION}` };
 }
 
 export type MediaPipeTasks = ReturnType<typeof createMediaPipeTasks>;
@@ -116,10 +123,7 @@ export function createMediaPipeTasks(host: MediaPipeHost) {
 
   function getFileset(): Promise<unknown> {
     if (!filesetPromise) {
-      filesetPromise = (async () => {
-        const vision = await host.loadVision();
-        return vision.FilesetResolver.forVisionTasks(host.wasmPath, host.wasmModule);
-      })().catch((error) => {
+      filesetPromise = host.loadRuntime().catch((error) => {
         filesetPromise = null;
         throw error;
       });

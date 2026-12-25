@@ -8,6 +8,10 @@
  * with Lanczos, since the model only sees colour.
  */
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
+import { limitAiJob } from './aiWorkerLimit';
+import { prefetchEngine } from './modelCache';
+import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import gpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { createDownloadReporter } from './modelDownloadProgress';
 import { hasWebGpu } from '../gpu/webgpuSupport';
 import { lanczosUpscale } from '../filters/smartUpscale';
@@ -97,7 +101,7 @@ async function ensureWorker(): Promise<void> {
 function sendTile(request: EsrganRequest): Promise<Float32Array> {
   if (idleTimer) clearTimeout(idleTimer);
   const current = worker!;
-  return new Promise<Float32Array>((resolve, reject) => {
+  const job = new Promise<Float32Array>((resolve, reject) => {
     current.onmessage = (event: MessageEvent<EsrganResponse>) => {
       if (event.data.ok) {
         workerHasModel = true;
@@ -112,7 +116,8 @@ function sendTile(request: EsrganRequest): Promise<Float32Array> {
       reject(new Error(event.message || 'The AI engine could not start'));
     };
     current.postMessage(request);
-  }).finally(() => {
+  });
+  return limitAiJob(job, stopWorker).finally(() => {
     if (worker) idleTimer = setTimeout(stopWorker, IDLE_MS);
   });
 }
@@ -190,6 +195,7 @@ export async function aiUpscaleImageData(
     const download = createDownloadReporter();
     try {
       onProgress?.(0, 'Loading on-device AI model…');
+      await prefetchEngine(workerOnGpu ? gpuEngineUrl : cpuEngineUrl, download.report);
       cached = await loadCachedModelBuffer(MODEL_URL, download.report);
       return cached;
     } finally {

@@ -2,12 +2,13 @@
 import * as vision from '@mediapipe/tasks-vision';
 import {
   createMediaPipeTasks,
+  runtimeFiles,
   type MediaPipeTasks,
   type NormalizedPoint,
   type OnStage,
   type SegmentEngine,
 } from '../ai/mediaPipeTasks';
-import { loadCachedModelBuffer } from '../ai/modelCache';
+import { loadCachedModelBuffer, prefetchEngine } from '../ai/modelCache';
 
 export type MediaPipeJob =
   | { task: 'segment'; engine: SegmentEngine }
@@ -48,19 +49,24 @@ class DownloadError extends Error {}
 function start(base: string): MediaPipeTasks {
   // MediaPipe reads every image through WebGL, also when a model runs on the CPU.
   if (!new OffscreenCanvas(1, 1).getContext('webgl2')) throw new Error('No WebGL in workers');
+  const onDownload = (loaded: number, total: number | null) => post({ type: 'download', loaded, total });
+  const asDownload = <T>(work: Promise<T>): Promise<T> =>
+    work
+      .catch((error: unknown) => {
+        throw new DownloadError(String(error));
+      })
+      .finally(() => post({ type: 'downloaded' }));
   return createMediaPipeTasks({
     loadVision: async () => vision,
-    wasmPath: `${base}/mediapipe/wasm`,
-    wasmModule: true,
+    async loadRuntime() {
+      const files = runtimeFiles(base, true);
+      await asDownload(prefetchEngine(files.wasmBinaryPath, onDownload));
+      return files;
+    },
     // Building a model's shaders holds up the graphics chip, and with it the whole
     // page, for seconds. Off the main thread the CPU is quick enough.
     delegates: ['CPU', 'GPU'],
-    loadModel: (file) =>
-      loadCachedModelBuffer(`${base}/models/${file}`, (loaded, total) => post({ type: 'download', loaded, total }))
-        .catch((error: unknown) => {
-          throw new DownloadError(String(error));
-        })
-        .finally(() => post({ type: 'downloaded' })),
+    loadModel: (file) => asDownload(loadCachedModelBuffer(`${base}/models/${file}`, onDownload)),
   });
 }
 

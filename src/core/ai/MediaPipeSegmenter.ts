@@ -9,8 +9,10 @@
  * the ~15 MB runtime is only fetched the first time a user runs an AI tool.
  */
 
+import { notify } from '../../components/common/ToastContainer';
 import {
   createMediaPipeTasks,
+  runtimeFiles,
   type DetectedFace,
   type MediaPipeTasks,
   type NormalizedPoint,
@@ -18,7 +20,7 @@ import {
   type RawAlphaMask,
   type SegmentEngine,
 } from './mediaPipeTasks';
-import { loadCachedModelBuffer } from './modelCache';
+import { loadCachedModelBuffer, prefetchEngine } from './modelCache';
 import { createDownloadReporter } from './modelDownloadProgress';
 import type { MediaPipeJob, MediaPipeReply } from '../workers/mediapipe.worker';
 
@@ -75,8 +77,12 @@ let pageTasks: MediaPipeTasks | null = null;
 function onPage(): MediaPipeTasks {
   pageTasks ??= createMediaPipeTasks({
     loadVision: () => import('@mediapipe/tasks-vision'),
-    wasmPath: `${appBase()}/mediapipe/wasm`,
-    wasmModule: false,
+    async loadRuntime() {
+      const files = runtimeFiles(appBase(), false);
+      const download = createDownloadReporter();
+      await prefetchEngine(files.wasmBinaryPath, download.report).finally(download.done);
+      return files;
+    },
     delegates: ['GPU', 'CPU'],
     async loadModel(file) {
       const download = createDownloadReporter();
@@ -86,7 +92,11 @@ function onPage(): MediaPipeTasks {
   return pageTasks;
 }
 
-class DownloadError extends Error {}
+/** The model or its engine could not be downloaded, so no other way of running it can work. */
+export class DownloadError extends Error {}
+
+/** A worker this long without a word has hung: starting the engine takes a few seconds, a slow phone maybe ten. */
+const WORKER_SILENCE_MS = 60_000;
 
 let worker: Worker | null = null;
 let workerUsable = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined';
@@ -102,8 +112,15 @@ async function runInWorker(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage
   worker ??= new Worker(new URL('../workers/mediapipe.worker.ts', import.meta.url), { type: 'module' });
   const current = worker;
   const download = createDownloadReporter();
+  let timer: ReturnType<typeof setTimeout> | undefined;
   return new Promise<unknown>((resolve, reject) => {
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => reject(new Error('The AI worker stopped answering')), WORKER_SILENCE_MS);
+    };
+    alive();
     current.onmessage = ({ data }: MessageEvent<MediaPipeReply>) => {
+      alive();
       if (data.type === 'stage') onStage?.(data.stage);
       else if (data.type === 'download') download.report(data.loaded, data.total);
       else if (data.type === 'downloaded') download.done();
@@ -112,7 +129,7 @@ async function runInWorker(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage
     };
     current.onerror = (event) => reject(new Error(event.message || 'The AI engine could not start'));
     current.postMessage({ job, image, base: appBase() || location.origin }, [image]);
-  });
+  }).finally(() => clearTimeout(timer));
 }
 
 /** Runs one job after any other in-flight one: MediaPipe models are stateful. */
@@ -125,7 +142,10 @@ function enqueue<T>(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage: OnSta
       try {
         return (await runInWorker(canvas, job, onStage)) as T;
       } catch (error) {
-        if (error instanceof DownloadError) throw error;
+        if (error instanceof DownloadError) {
+          notify('The AI model could not be downloaded, so the result may be less exact. Check your internet connection and try again.', 'warn');
+          throw error;
+        }
         console.warn('[ai] The AI worker failed; running on the page instead.', error);
         dropWorker();
       }

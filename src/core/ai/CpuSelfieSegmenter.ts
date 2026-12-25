@@ -11,6 +11,9 @@
  * with the same weights. Its output matches the original to within 3e-5.
  */
 import { loadCachedModelBuffer, modelUrl, RawAlphaMask } from './MediaPipeSegmenter';
+import { limitAiJob } from './aiWorkerLimit';
+import { prefetchEngine } from './modelCache';
+import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { createDownloadReporter } from './modelDownloadProgress';
 import type { SelfieRequest, SelfieResponse } from '../workers/selfie.worker';
 
@@ -94,7 +97,7 @@ function executeModel(request: SelfieRequest): Promise<Float32Array> {
     workerHasModel = false;
   }
   const current = worker;
-  return new Promise<Float32Array>((resolve, reject) => {
+  const job = new Promise<Float32Array>((resolve, reject) => {
     current.onmessage = (event: MessageEvent<SelfieResponse>) => {
       if (event.data.ok) {
         workerHasModel = true;
@@ -109,7 +112,8 @@ function executeModel(request: SelfieRequest): Promise<Float32Array> {
       reject(new Error(event.message || 'The AI engine could not start'));
     };
     current.postMessage(request, [request.input.buffer]);
-  }).finally(() => {
+  });
+  return limitAiJob(job, stopWorker).finally(() => {
     if (worker) idleTimer = setTimeout(stopWorker, IDLE_MS);
   });
 }
@@ -127,6 +131,7 @@ export async function segmentPersonOnCpu(
   if (!workerHasModel) {
     const download = createDownloadReporter();
     try {
+      await prefetchEngine(cpuEngineUrl, download.report);
       model = await loadCachedModelBuffer(modelUrl(MODEL_FILE), download.report);
     } finally {
       download.done();

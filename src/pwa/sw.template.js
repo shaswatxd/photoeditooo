@@ -40,6 +40,14 @@ self.addEventListener('activate', (event) => {
           if (path.startsWith('/assets/') && !ALL_ASSETS.has(path)) await cache.delete(request);
         }
       })
+      .then(() => caches.open(MODEL_CACHE))
+      .then(async (cache) => {
+        // An engine without a version in its address may be older than the code that uses it.
+        for (const request of await cache.keys()) {
+          const url = new URL(request.url);
+          if (url.pathname.startsWith('/mediapipe/') && !url.search) await cache.delete(request);
+        }
+      })
       .catch(() => undefined)
       .then(() => self.clients.claim())
   );
