@@ -2,6 +2,7 @@
  * AI actions: select subject, remove or blur the background, remove objects and
  * blur faces. Split out of useEditorStore.ts; behaviour unchanged.
  */
+import { withAccount } from '../accountGate';
 import { Layer } from '../../core/Layer';
 import { SelectionMask } from '../../core/SelectionMask';
 import { growMask, strokeMask } from '../../core/removalMask';
@@ -101,7 +102,7 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
     return removalFingerprint(layer, removal.hole, removal.box) === removal.fingerprint ? layer : null;
   };
 
-  return {
+  const commands: AiSlice = {
     selectSubject: async () => {
       const state = get();
       const activeLayer = state.layers.find((l) => l.id === state.activeLayerId);
@@ -744,5 +745,19 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
         set({ aiBusy: false });
       }
     },
+  };
+
+  // AI needs an account, wherever it is started from. The dialogs that use the rest ask when they open.
+  return {
+    ...commands,
+    selectSubject: withAccount(commands.selectSubject),
+    selectObjectAt: withAccount(commands.selectObjectAt),
+    selectSky: withAccount(commands.selectSky),
+    selectPeople: withAccount(commands.selectPeople),
+    removeBackground: withAccount(commands.removeBackground),
+    blurBackground: withAccount(commands.blurBackground),
+    replaceBackground: withAccount(commands.replaceBackground),
+    blurFaces: withAccount(commands.blurFaces),
+    createMaskFromSubject: withAccount(commands.createMaskFromSubject),
   };
 };

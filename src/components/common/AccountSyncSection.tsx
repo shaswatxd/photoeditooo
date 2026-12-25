@@ -109,7 +109,7 @@ export const AccountSyncSection: React.FC<AccountSyncSectionProps> = ({ toggle }
         <div className="mb-3">
           <h3 className="text-ui-md font-semibold text-pea-bright">Account &amp; cloud sync</h3>
           <p className="text-ui-xs text-pea-text/70 mt-0.5">
-            Sign in optionally to sync settings, custom Actions and cloud projects across devices.
+            A free account opens the AI tools, PSD, PDF, TIFF and SVG files, larger sizes and cloud projects.
           </p>
         </div>
 

@@ -16,7 +16,7 @@ project-format changes, minor for feature sets, patch for fixes.
 ### Added
 
 - **My looks:** save the settings of Light & color under a name and use them on any photo. They come first in Effects on phones, and are in the Presets tab of Adjustments and in Actions. Saving looks needs a free account, which keeps them on every device.
-- **Sign-in window:** opens only when a feature needs an account, says what the account is for, and saves the open photo on the device before going to Google. Every editing tool, AI and saving to the device still work without an account.
+- **Free account for AI and professional files:** AI tools, saving PSD, PDF, TIFF and SVG files, and sizes above the original ask for a sign-in, then carry on with what was asked. Other editing, saving pictures at their own size, and saving a project file stay open to everyone. The open photo is saved on the device before going to Google.
 - **Save to cloud** is in the Save window, and cloud projects are on the start screen.
 - **Crop by corners and edges:** drag a corner or any part of an edge, move the box from its middle, or draw a new one. The size is shown while dragging, there are more ratios (Original, 4:5, 2:3, 3:4, 9:16, 3:2), and Esc cancels. The box now stays inside the picture; use Canvas size to make the picture larger.
 - **Selections can be moved:** with a marquee or the lasso, drag from inside the selection, or press the arrow keys (Shift moves 10 px). A click without a drag clears the selection.

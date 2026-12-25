@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AdjustmentData, BlendMode } from '../types/editor';
 import type { FilterId, FilterParams } from '../core/workers/filterJob';
 import { useEditorStore } from './useEditorStore';
+import { requireAccount } from './accountGate';
 import { setActionRecorder } from './actionRecorder';
 import { replayPixelEdit } from './pixelEdits';
 import { parsePixelEdit, type PixelEdit } from '../core/filters/pixelEdit';
@@ -327,6 +328,7 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
             editor.fillSelection(step.color);
             break;
           case 'remove-background':
+            if (!(await requireAccount('ai'))) return { ok: false, ran, name: action.name };
             await editor.removeBackground();
             break;
         }

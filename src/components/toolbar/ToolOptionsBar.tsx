@@ -55,6 +55,7 @@ import { useCloneSourceStore } from '../../store/useCloneSourceStore';
 import { BrushPresetMenu } from './BrushPresetMenu';
 import { BrushTipSelect } from './BrushTipSelect';
 import { CROP_ASPECTS } from '../../core/cropBox';
+import { requireAccount } from '../../store/accountGate';
 import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
 
 const SELECTION_MODES: { id: SelectionMode; label: string; hint: string; icon: React.ReactNode }[] = [
@@ -139,7 +140,7 @@ const RemoveObjectOptions: React.FC = () => {
             <button
               type="button"
               disabled={!ready}
-              onClick={() => void retryRemovalWithAiNotified()}
+              onClick={() => void requireAccount('ai').then((ok) => ok && retryRemovalWithAiNotified())}
               title="Redo the last removal with AI. The first use downloads about 35 MB. Your photo stays on this device."
               className="px-2.5 py-0.5 border border-pea-border bg-pea-darkest text-pea-bright text-xs hover:bg-pea-hover disabled:opacity-40 disabled:cursor-default cursor-pointer"
             >

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { useAuthStore } from './useAuthStore';
+import { setAccountAsker, type SignInReason } from './accountGate';
+import { signedInBefore, useAuthStore } from './useAuthStore';
 
-/** What the user was doing when the sign-in window opened. */
-export type SignInReason = 'general' | 'look' | 'cloud';
+export type { SignInReason };
 
 export const useSignInPrompt = create<{ reason: SignInReason | null }>(() => ({ reason: null }));
 
@@ -10,6 +10,22 @@ export const askToSignIn = (reason: SignInReason) => useSignInPrompt.setState({ 
 
 /** True when a feature that belongs to an account has to ask for one first. */
 export function needsSignIn(): boolean {
-  const { configured, user } = useAuthStore.getState();
-  return configured && !user;
+  const { configured, initialized, user } = useAuthStore.getState();
+  if (!configured || user) return false;
+  // The account cannot be checked offline or while the page starts: trust the last visit.
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  return !((offline || !initialized) && signedInBefore());
 }
+
+setAccountAsker((reason) => {
+  if (!needsSignIn()) return Promise.resolve(true);
+  askToSignIn(reason);
+  return new Promise((resolve) => {
+    // Closing the window, or signing in from it or another tab, answers the question.
+    const stop = useSignInPrompt.subscribe(({ reason: open }) => {
+      if (open === reason) return;
+      stop();
+      resolve(!needsSignIn());
+    });
+  });
+});

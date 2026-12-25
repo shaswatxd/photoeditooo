@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Cloud, MonitorSmartphone, Palette } from 'lucide-react';
+import { Cloud, FileDown, MonitorSmartphone, Sparkles } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { dropWaitingLook } from '../../store/myLooks';
 import { useSignInPrompt, type SignInReason } from '../../store/useSignInPrompt';
@@ -10,11 +10,14 @@ const HEADLINES: Record<SignInReason, string> = {
   general: 'Your work, on every device',
   look: 'Sign in to keep this look',
   cloud: 'Sign in to save to the cloud',
+  ai: 'Sign in to use AI tools',
+  save: 'Sign in to save this file',
 };
 
 const BENEFITS = [
-  { icon: Cloud, text: 'Save projects with their layers and open them anywhere' },
-  { icon: Palette, text: 'Save your own looks and use them on any photo' },
+  { icon: Sparkles, text: 'Remove backgrounds and objects, blur, retouch and enlarge with AI' },
+  { icon: FileDown, text: 'Save PSD, PDF, TIFF and SVG files, and larger sizes' },
+  { icon: Cloud, text: 'Keep projects and your own looks in the cloud' },
   { icon: MonitorSmartphone, text: 'The same settings and actions on phone and computer' },
 ];
 
@@ -45,7 +48,7 @@ export const SignInModal: React.FC = () => {
       </ul>
       <SignInForm />
       <p className="m-0 mt-5 text-ui-sm text-pea-muted">
-        Free. Every editing tool works without an account, and a photo is uploaded only when you choose Save to cloud.{' '}
+        Free. AI runs on your device: a photo is uploaded only when you choose Save to cloud.{' '}
         <a href="/privacy" target="_blank" rel="noreferrer" className="text-pea-text underline underline-offset-2">
           Privacy
         </a>

@@ -18,7 +18,13 @@ export const SignInForm: React.FC = () => {
   const handleGoogle = async () => {
     try {
       // Google's page replaces this one, so the open photo is saved on this device first.
-      if (useEditorStore.getState().hasDocument && useSettingsStore.getState().autosaveEnabled) await autosave.saveNow();
+      const { hasDocument, isDirty, setDirty } = useEditorStore.getState();
+      const kept = hasDocument && useSettingsStore.getState().autosaveEnabled && (await autosave.saveNow().catch(() => false));
+      // Kept, so the browser need not warn about losing it.
+      if (kept && isDirty) {
+        setDirty(false);
+        window.addEventListener('pageshow', () => setDirty(true), { once: true });
+      }
       await signInWithGoogle();
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Google sign-in failed', 'error');

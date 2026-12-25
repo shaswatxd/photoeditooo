@@ -3,6 +3,8 @@ import { keepLookForSignIn, myLooks, saveMyLook, saveWaitingLook } from '../../s
 import { useActionsStore } from '../../src/store/useActionsStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { needsSignIn, useSignInPrompt } from '../../src/store/useSignInPrompt';
+import { savingNeedsAccount, withAccount } from '../../src/store/accountGate';
+import { useEditorStore } from '../../src/store/useEditorStore';
 import { saveToCloud } from '../../src/components/common/saveToCloud';
 
 const looks = () => myLooks(useActionsStore.getState().customActions);
@@ -19,7 +21,7 @@ describe('my looks', () => {
       removeItem: (key: string) => void kept.delete(key),
     });
     useActionsStore.getState().replaceCustomActions([]);
-    useAuthStore.setState({ configured: true, user: null });
+    useAuthStore.setState({ configured: true, initialized: true, user: null });
     useSignInPrompt.setState({ reason: null });
   });
 
@@ -52,5 +54,50 @@ describe('my looks', () => {
     expect(needsSignIn()).toBe(false);
     useAuthStore.setState({ configured: false, user: null });
     expect(needsSignIn()).toBe(false);
+  });
+
+  it('runs an AI command after the sign-in it asked for, and not when declined', async () => {
+    let runs = 0;
+    const command = withAccount(async () => ++runs);
+    void command();
+    await Promise.resolve();
+    expect(useSignInPrompt.getState().reason).toBe('ai');
+    useSignInPrompt.setState({ reason: null });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(runs).toBe(0);
+
+    const second = command();
+    useAuthStore.setState({ user });
+    useSignInPrompt.setState({ reason: null });
+    expect(await second).toBe(1);
+  });
+
+  it('asks before AI tools and dialogs, and leaves the others open to everyone', async () => {
+    const editor = useEditorStore.getState();
+    editor.setActiveTool('brush');
+    editor.openModal('looks');
+    expect(useEditorStore.getState()).toMatchObject({ activeTool: 'brush', modalOpen: 'looks' });
+    editor.setActiveTool('remove-object');
+    editor.openModal('smart-upscale');
+    expect(useEditorStore.getState()).toMatchObject({ activeTool: 'brush', modalOpen: 'looks' });
+    expect(useSignInPrompt.getState().reason).toBe('ai');
+    useSignInPrompt.setState({ reason: null });
+    editor.openModal(null);
+  });
+
+  it('lets a returning user work offline', () => {
+    localStorage.setItem('photoeditooo-signed-in', '1');
+    expect(needsSignIn()).toBe(true);
+    vi.stubGlobal('navigator', { onLine: false });
+    expect(needsSignIn()).toBe(false);
+    localStorage.removeItem('photoeditooo-signed-in');
+    expect(needsSignIn()).toBe(true);
+  });
+
+  it('keeps plain pictures at their own size free to save', () => {
+    for (const format of ['png', 'jpeg', 'webp', 'json']) expect(savingNeedsAccount(format)).toBe(false);
+    for (const format of ['psd', 'pdf', 'tiff', 'svg']) expect(savingNeedsAccount(format)).toBe(true);
+    expect(savingNeedsAccount('png', 2)).toBe(true);
+    expect(savingNeedsAccount('png', 0.5)).toBe(false);
   });
 });

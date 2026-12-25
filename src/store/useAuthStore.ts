@@ -22,6 +22,26 @@ export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
 
 const AUTO_SYNC_KEY = 'photoeditooo-cloud-autosync';
 
+const SIGNED_IN_KEY = 'photoeditooo-signed-in';
+
+/** True when the last visit on this device ended signed in. */
+export function signedInBefore(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function rememberSignedIn(yes: boolean): void {
+  try {
+    if (yes) localStorage.setItem(SIGNED_IN_KEY, '1');
+    else localStorage.removeItem(SIGNED_IN_KEY);
+  } catch {
+    // Storage is blocked: the account is only checked online.
+  }
+}
+
 function readAutoSyncPref(): boolean {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(AUTO_SYNC_KEY) : null;
@@ -155,6 +175,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
     const handleSignedIn = (user: User) => {
       const summary = toUserSummary(user);
       const prevId = get().user?.id;
+      rememberSignedIn(true);
       set({ user: summary, syncError: null });
       if (prevId !== summary.id) {
         // With auto-sync off, settings changed on this device must not be replaced on every visit.
@@ -196,6 +217,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION')) {
         handleSignedIn(session.user);
       } else if (event === 'SIGNED_OUT') {
+        rememberSignedIn(false);
         set({
           user: null,
           syncStatus: 'idle',

@@ -19,6 +19,7 @@ import { linkedSide, requestedImageSize } from './imageSizeMath';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
 import { useAuthStore } from '../../store/useAuthStore';
+import { requireAccount, savingNeedsAccount } from '../../store/accountGate';
 import { saveToCloud } from '../common/saveToCloud';
 import { Cloud, X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
 
@@ -280,6 +281,7 @@ export const ExportModal: React.FC = () => {
 
   const handleExport = async () => {
     if (isExporting) return;
+    if (savingNeedsAccount(format, Math.max(Number(widthText) / base.width, Number(heightText) / base.height)) && !(await requireAccount('save'))) return;
     setIsExporting(true);
 
     try {
@@ -349,6 +351,7 @@ export const ExportModal: React.FC = () => {
   const handleBatchRetinaExport = async () => {
     if (isExporting || (format !== 'png' && format !== 'jpeg' && format !== 'webp' && format !== 'avif')) return;
     const rasterFormat = format;
+    if (!(await requireAccount('save'))) return;
     setIsExporting(true);
     try {
       const safeBase = sanitizeFilename(filename, 'export');
