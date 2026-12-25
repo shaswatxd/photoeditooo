@@ -458,6 +458,24 @@ export const ToolOptionsBar: React.FC = () => {
           <span>{titleLabel}</span>
         </span>
 
+        {/* Phones: always in view, not at the end of a row that scrolls. */}
+        <div className="md:hidden order-2 ml-auto flex gap-2">
+          <button
+            type="button"
+            onClick={() => cancelTransform()}
+            className="px-3.5 rounded-md bg-pea-hover text-pea-bright cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => commitTransform()}
+            className="px-3.5 rounded-md bg-pea-bright text-pea-darkest font-semibold cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
+
         <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-sm:[&_.flex-wrap]:flex-nowrap max-sm:[&_*]:shrink-0 gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
           {isLayerTarget && (
             <div className="flex items-center bg-pea-darkest border border-pea-border rounded-xs p-0.5 space-x-0.5">
@@ -646,7 +664,7 @@ export const ToolOptionsBar: React.FC = () => {
           )}
 
           {/* Commit and Cancel Buttons */}
-          <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
+          <div className="max-md:hidden flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
             <button
               onClick={() => commitTransform()}
               className="px-2.5 py-0.5 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"

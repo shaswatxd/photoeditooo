@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { Point, Rect } from '../../types/editor';
 import { evaluateWarpSurface } from '../../core/transform/warpGrid';
@@ -101,6 +101,9 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
     };
   }, [cursorPos, cropRect, selectionOffset, strokePreview, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, doc, beforeAfterMode, beforeAfterSplit, activeLayerId, cloneSource, sizePreview]);
 
+  /** Counts size changes: a resized canvas is blank, so its handles must be drawn again. */
+  const [resizes, setResizes] = useState(0);
+
   // Keep canvas buffer matching parent container size with HiDPI / Retina resolution
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -119,6 +122,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         canvas.height = targetH;
         canvas.style.width = `${w}px`;
         canvas.style.height = `${h}px`;
+        setResizes((n) => n + 1);
       }
     };
 
@@ -989,7 +993,7 @@ export const OverlayCanvas: React.FC<OverlayCanvasProps> = ({
         cancelAnimationFrame(animId);
       }
     };
-  }, [cursorPos, cropRect, selectionOffset, strokePreview, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc, activeLayerId, cloneSource, sizePreview]);
+  }, [cursorPos, cropRect, selectionOffset, strokePreview, dragSelectionRect, lassoPoints, startPoint, gradientLine, activeTool, toolOptions, zoom, pan, selectionMask, selectionShown, transformState, guides, activeSmartGuides, quickMaskMode, quickMaskCanvas, paths, activePathId, beforeAfterMode, beforeAfterSplit, doc, activeLayerId, cloneSource, sizePreview, resizes]);
 
   return (
     <canvas

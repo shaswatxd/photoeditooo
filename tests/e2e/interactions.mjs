@@ -595,6 +595,25 @@ const TESTS = {
     await page.waitForSelector('[role="dialog"]');
   },
 
+  async 'phone: an added photo leaves the open one in view, and Done keeps it'(page) {
+    await settledCanvas(page);
+    // An added photo leaves the open one in view, and Done keeps it.
+    const count = () => page.evaluate(() => window.__editorStore.getState().layers.length);
+    const layers = await count();
+    await clickText(page, 'nav button', /^Add$/);
+    const [chooser] = await Promise.all([page.waitForFileChooser(), clickText(page, '[role="group"] button', /^Photo$/)]);
+    await chooser.accept(['public/stock/cherry-bowl.jpg']);
+    await page.waitForFunction((n) => window.__editorStore.getState().transformState.active && window.__editorStore.getState().layers.length > n, {}, layers);
+    const added = await page.evaluate(() => {
+      const { layers, document: doc } = window.__editorStore.getState();
+      const top = layers.at(-1);
+      return { share: top.width / doc.width, middle: Math.abs(top.x * 2 + top.width - doc.width) };
+    });
+    assert.ok(added.share < 0.7 && added.middle <= 2, JSON.stringify(added));
+    await clickText(page, '.tool-options-bar button', /^Done$/);
+    await page.waitForFunction(() => !document.querySelector('.tool-options-bar'));
+  },
+
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {
     await runCommand(page, 'image size');
     await page.waitForSelector('#image-size-width');

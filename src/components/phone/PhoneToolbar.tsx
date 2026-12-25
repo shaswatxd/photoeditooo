@@ -134,13 +134,19 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; actions: Phone
   },
 ];
 
-/** Puts a photo from the device on top of the open one, sized to fit. */
+/** An added photo starts at this share of the picture: at full size it looks as if it replaced it. */
+const ADDED_PHOTO_SHARE = 0.6;
+
+/** Puts a photo from the device in the middle of the open one, with handles to move and resize it. */
 async function addPhoto(file: File): Promise<void> {
   try {
     await runWithProgress({ label: 'Adding photo', detail: `Reading ${file.name}…`, percent: 30, completeDetail: 'Photo added' }, async () => {
-      const layer = await ImageLoader.loadFileToLayer(file);
+      const loaded = await ImageLoader.loadFileToLayer(file);
       const { document: target, addLayer } = store();
-      addLayer(placeLayerOnCanvas(layer, target.width, target.height));
+      const layer = placeLayerOnCanvas(loaded, target.width * ADDED_PHOTO_SHARE, target.height * ADDED_PHOTO_SHARE);
+      layer.x = Math.round((target.width - layer.width) / 2);
+      layer.y = Math.round((target.height - layer.height) / 2);
+      addLayer(layer);
     });
     store().setActiveTool('move');
     store().startTransform();
