@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { LayersPanel } from './LayersPanel';
 import { ChannelsPanel } from './ChannelsPanel';
@@ -8,6 +8,7 @@ import { ColorPanel } from './ColorPanel';
 import { PropertiesPanel } from './PropertiesPanel';
 import { HistogramPanel } from './HistogramPanel';
 import { ActionsPanel } from './ActionsPanel';
+import { useIsPhone } from '../../hooks/useIsPhone';
 import { EscapeToCancel } from '../common/EscapeToCancel';
 import { Layers, X, Eye, Spline, ChevronUp, ChevronDown } from 'lucide-react';
 
@@ -45,13 +46,6 @@ const PHONE_TABS: [PrimaryTab | SecondaryTab, string][] = [
   ['paths', 'Paths'],
   ['histogram', 'Histogram'],
 ];
-
-const PHONE = '(max-width: 767px)';
-const onPhoneChange = (notify: () => void) => {
-  const query = window.matchMedia(PHONE);
-  query.addEventListener('change', notify);
-  return () => query.removeEventListener('change', notify);
-};
 
 /** A panel tab: the selected one gets a blue underline that fades in. */
 const PanelTab: React.FC<{
@@ -107,7 +101,7 @@ export const RightSidebar: React.FC = () => {
     setSecondaryTabState(tab);
     if (secondaryCollapsed) setSecondaryCollapsed(false);
   };
-  const isPhone = useSyncExternalStore(onPhoneChange, () => window.matchMedia(PHONE).matches);
+  const isPhone = useIsPhone();
   const activeLayerId = useEditorStore((state) => state.activeLayerId);
   const activeLayerType = useEditorStore(
     (state) => state.layers.find((layer) => layer.id === state.activeLayerId)?.type

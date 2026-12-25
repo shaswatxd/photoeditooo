@@ -284,7 +284,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
   toggleBeforeAfter,
   showCompareAndHistory = false,
 }) => (
-  <div className="order-2 sm:order-3 ml-auto flex items-center space-x-1 sm:space-x-1.5 sm:pl-3 sm:border-l sm:border-pea-border/60 shrink-0">
+  <div className="max-md:hidden order-2 sm:order-3 ml-auto flex items-center space-x-1 sm:space-x-1.5 sm:pl-3 sm:border-l sm:border-pea-border/60 shrink-0">
     {showCompareAndHistory && hasDocument && (
       // Below md, MobileBottomToolbar pins Undo/Redo instead.
       <div className="hidden md:flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
@@ -679,6 +679,17 @@ export const ToolOptionsBar: React.FC = () => {
       >
         {TOOL_INFO[activeTool].name}
       </span>
+
+      {/* Crop has its own Crop and Cancel buttons. */}
+      {activeTool !== 'crop' && (
+        <button
+          type="button"
+          onClick={() => setActiveTool('move')}
+          className="md:hidden order-2 ml-auto px-3.5 rounded-md bg-pea-bright text-pea-darkest font-semibold cursor-pointer"
+        >
+          Done
+        </button>
+      )}
 
       {/* Left tool options (wraps full-width below the header row on narrow mobile screens so no control clips) */}
       <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-sm:[&_.flex-wrap]:flex-nowrap max-sm:[&_*]:shrink-0 gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 sm:gap-y-1 empty:hidden">

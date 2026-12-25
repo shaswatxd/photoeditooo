@@ -473,7 +473,7 @@ const TESTS = {
     await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
 
     await clickText(page, '#template-panel button', /Profile Photo/);
-    await page.waitForSelector('.tool-options-bar', { timeout: 25000 });
+    await page.waitForSelector('nav[aria-label="Editing sections"]', { timeout: 25000 });
   },
 
   async 'clicking into a number field and typing replaces the number'(page) {
@@ -498,7 +498,7 @@ const TESTS = {
 
   async 'phone: the panels open below the photo and fit the screen'(page) {
     await settledCanvas(page);
-    await page.tap('button[aria-label="Toggle Layers & Panels"]');
+    await clickText(page, 'nav button', /^Layers$/);
     await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
     await settledDialogs(page);
     const seen = await page.evaluate(() => {
@@ -516,7 +516,7 @@ const TESTS = {
 
   async 'phone: layer opacity and fill can be cleared and typed again'(page) {
     await settledCanvas(page);
-    await page.tap('button[aria-label="Toggle Layers & Panels"]');
+    await clickText(page, 'nav button', /^Layers$/);
     await page.waitForSelector('[role="dialog"][aria-label="Panels"]');
     await settledDialogs(page);
     const layer = (key) =>
@@ -544,6 +544,55 @@ const TESTS = {
       assert.deepEqual(await layer(key), { value: 0.4, steps: before.steps + 1 });
       assert.equal(await shown(), '40');
     }
+  },
+
+  async 'phone: sections show named actions, and photo actions work with a caption selected'(page) {
+    const state = () =>
+      page.evaluate(() => {
+        const { layers, activeLayerId, activeTool, historyEntries } = window.__editorStore.getState();
+        return { layer: layers.find((l) => l.id === activeLayerId).name, tool: activeTool, steps: historyEntries.length };
+      });
+    const actions = () => page.$$eval('[role="group"] button', (all) => all.map((b) => b.textContent.trim()));
+    assert.equal(await page.$('[role="menubar"]'), null, 'the desktop menu bar is on the phone');
+    assert.equal(await page.$('.tool-options-bar'), null, 'settings show before a tool is chosen');
+    const before = await settledCanvas(page);
+    assert.equal((await state()).layer, 'Caption');
+
+    await clickText(page, 'nav button', /^Effects$/);
+    await clickText(page, '[role="group"] button', /^Black & white$/);
+    await page.waitForFunction(() => window.__editorStore.getState().historyEntries.length > 1);
+    assert.equal((await state()).layer, 'Photo');
+    assert.notEqual(await settledCanvas(page), before);
+    await page.tap('button[aria-label="Undo"]');
+    assert.equal(await settledCanvas(page), before);
+
+    // A tool shows its settings, and Done or another section puts it away.
+    await clickText(page, 'nav button', /^Draw$/);
+    assert.ok((await actions()).includes('Brush'));
+    await clickText(page, '[role="group"] button', /^Brush$/);
+    await page.waitForSelector('.tool-options-bar');
+    await clickText(page, '.tool-options-bar button', /^Done$/);
+    await page.waitForFunction(() => !document.querySelector('.tool-options-bar'));
+    await clickText(page, '[role="group"] button', /^Eraser$/);
+    await clickText(page, 'nav button', /^Adjust$/);
+    assert.equal((await state()).tool, 'move');
+
+    // Add text makes a new one, also with a text selected.
+    await page.evaluate(() => {
+      const s = window.__editorStore.getState();
+      s.selectLayer(s.layers.find((l) => l.name === 'Caption').id);
+    });
+    const count = () => page.evaluate(() => window.__editorStore.getState().layers.length);
+    const layers = await count();
+    await clickText(page, 'nav button', /^Add$/);
+    await clickText(page, '[role="group"] button', /^Text$/);
+    await page.waitForSelector('[role="dialog"] textarea');
+    assert.equal(await count(), layers + 1);
+    await clickText(page, '[role="dialog"] button', /^Cancel$/);
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+
+    await clickText(page, 'header button', /^Save$/);
+    await page.waitForSelector('[role="dialog"]');
   },
 
   async 'phone: a dialog is a bottom sheet that closes when pulled down'(page) {

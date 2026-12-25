@@ -88,7 +88,10 @@ export const DocumentTabs: React.FC = () => {
       ref={stripRef}
       role="tablist"
       aria-label="Open documents"
-      className="h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 select-none overflow-x-auto no-scrollbar text-xs space-x-1 shrink-0 touch-manipulation"
+      className={`${
+        // Phones: one open photo needs no tab, Home is in the top bar.
+        tabCount < (isWelcomeScreen ? 1 : 2) ? 'max-md:hidden' : ''
+      } h-9 sm:h-7 bg-pea-darkest border-b border-pea-border flex items-center px-1.5 select-none overflow-x-auto no-scrollbar text-xs space-x-1 shrink-0 touch-manipulation`}
       style={{ WebkitOverflowScrolling: 'touch' }}
     >
       {/* Home / Start Screen Tab Button */}
