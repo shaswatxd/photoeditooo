@@ -58,7 +58,7 @@ describe('my looks', () => {
 
   it('runs an AI command after the sign-in it asked for, and not when declined', async () => {
     let runs = 0;
-    const command = withAccount(async () => ++runs);
+    const command = withAccount('test', async () => ++runs);
     void command();
     await Promise.resolve();
     expect(useSignInPrompt.getState().reason).toBe('ai');

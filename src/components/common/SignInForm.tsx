@@ -3,6 +3,8 @@ import { Loader2, Mail } from 'lucide-react';
 import { autosave } from '../../core/io/autosave';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEditorStore } from '../../store/useEditorStore';
+import { keepResume } from '../../store/signInResume';
+import { useSignInPrompt } from '../../store/useSignInPrompt';
 import { useSettingsStore } from '../../store/useSettingsStore';
 import { notify } from './ToastContainer';
 
@@ -19,7 +21,8 @@ export const SignInForm: React.FC = () => {
     try {
       // Google's page replaces this one, so the open photo is saved on this device first.
       const { hasDocument, isDirty, setDirty } = useEditorStore.getState();
-      const kept = hasDocument && useSettingsStore.getState().autosaveEnabled && (await autosave.saveNow().catch(() => false));
+      const kept = hasDocument && useSettingsStore.getState().autosaveEnabled && (await autosave.saveBeforeLeaving().catch(() => false));
+      if (kept) keepResume(useSignInPrompt.getState().resume);
       // Kept, so the browser need not warn about losing it.
       if (kept && isDirty) {
         setDirty(false);

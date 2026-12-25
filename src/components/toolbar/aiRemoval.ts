@@ -1,4 +1,5 @@
 import { useEditorStore, type ObjectRemoval } from '../../store/useEditorStore';
+import { AiCancelled } from '../../core/ai/aiCancel';
 import { notify } from '../common/ToastContainer';
 
 /** Resolves once no AI task is running. */
@@ -25,7 +26,9 @@ export async function retryRemovalWithAiNotified(removal?: ObjectRemoval): Promi
     const done = await useEditorStore.getState().retryRemovalWithAi(removal);
     if (!done) notify('The layer changed since that removal. Draw around the object again.', 'warn');
     return done;
-  } catch {
+  } catch (error) {
+    // Stopped by the user: the texture fill stays.
+    if (error instanceof AiCancelled) return false;
     notify('The AI fill could not run. Check your connection and try again.', 'warn');
     return false;
   }

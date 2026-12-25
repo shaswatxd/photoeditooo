@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, CheckCircle2, X } from 'lucide-react';
+import { Loader2, CheckCircle2 } from 'lucide-react';
 import { useProgressStore } from '../../store/useProgressStore';
 
 /**
@@ -49,9 +49,9 @@ export const OperationProgressOverlay: React.FC = () => {
                 onClick={cancelTask}
                 title="Cancel operation"
                 aria-label={`Cancel ${task.label}`}
-                className="p-0.5 rounded text-pea-text/70 hover:text-pea-bright hover:bg-pea-hover transition-colors cursor-pointer"
+                className="-my-2 -mr-2 min-h-9 px-2 rounded text-ui-xs font-medium text-pea-text hover:text-pea-bright hover:bg-pea-hover transition-colors cursor-pointer"
               >
-                <X size={12} />
+                Cancel
               </button>
             )}
           </div>

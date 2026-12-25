@@ -291,6 +291,12 @@ export class AutosaveManager {
     }
   }
 
+  /** Saves what is open now, after any save that is already running. For just before leaving the page. */
+  public async saveBeforeLeaving(): Promise<boolean> {
+    for (let waited = 0; this.saving && waited < 5000; waited += 50) await new Promise((r) => setTimeout(r, 50));
+    return this.saveNow();
+  }
+
   public async readSnapshot(): Promise<AutosaveSnapshot | null> {
     try {
       const snapshot = await this.storage.read();

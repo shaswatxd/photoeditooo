@@ -9,6 +9,7 @@
  */
 import type { Layer } from '../Layer';
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
+import { AiCancelled } from './aiCancel';
 import { limitAiJob } from './aiWorkerLimit';
 import { prefetchEngine } from './modelCache';
 import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
@@ -137,7 +138,7 @@ async function run(request: DepthRequest, onProgress?: DepthProgress): Promise<F
     if (workerOnGpu && !isUsableDepth(raw)) throw new Error('The GPU returned no usable depth');
     return raw;
   } catch (error) {
-    if (!workerOnGpu) throw error;
+    if (!workerOnGpu || error instanceof AiCancelled) throw error;
     gpuBroken = true;
     stopWorker();
     return attempt();

@@ -8,6 +8,7 @@
  * with Lanczos, since the model only sees colour.
  */
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
+import { AiCancelled } from './aiCancel';
 import { limitAiJob } from './aiWorkerLimit';
 import { prefetchEngine } from './modelCache';
 import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
@@ -132,7 +133,7 @@ async function runTile(request: EsrganRequest, loadModel: () => Promise<Uint8Arr
   try {
     return await sendTile(request);
   } catch (error) {
-    if (!workerOnGpu) throw error;
+    if (!workerOnGpu || error instanceof AiCancelled) throw error;
     gpuBroken = true;
     await ensureWorker();
     return sendTile({ ...request, model: await loadModel() });

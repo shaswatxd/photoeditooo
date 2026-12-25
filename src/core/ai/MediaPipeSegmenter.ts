@@ -20,6 +20,7 @@ import {
   type RawAlphaMask,
   type SegmentEngine,
 } from './mediaPipeTasks';
+import { AiCancelled, untilCancelled } from './aiCancel';
 import { loadCachedModelBuffer, prefetchEngine } from './modelCache';
 import { createDownloadReporter } from './modelDownloadProgress';
 import type { MediaPipeJob, MediaPipeReply } from '../workers/mediapipe.worker';
@@ -45,6 +46,9 @@ function appBase(): string {
 export function modelUrl(file: string): string {
   return `${appBase()}/models/${file}`;
 }
+
+/** Address of the engine file the worker downloads. */
+export const segmentEngineUrl = () => runtimeFiles(appBase() || location.origin, true).wasmBinaryPath;
 
 let webglChecked: boolean | null = null;
 
@@ -113,7 +117,7 @@ async function runInWorker(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage
   const current = worker;
   const download = createDownloadReporter();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  return new Promise<unknown>((resolve, reject) => {
+  const answer = new Promise<unknown>((resolve, reject) => {
     const alive = () => {
       clearTimeout(timer);
       timer = setTimeout(() => reject(new Error('The AI worker stopped answering')), WORKER_SILENCE_MS);
@@ -129,6 +133,10 @@ async function runInWorker(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage
     };
     current.onerror = (event) => reject(new Error(event.message || 'The AI engine could not start'));
     current.postMessage({ job, image, base: appBase() || location.origin }, [image]);
+  });
+  return untilCancelled(answer, () => {
+    worker?.terminate();
+    worker = null;
   }).finally(() => clearTimeout(timer));
 }
 
@@ -142,6 +150,7 @@ function enqueue<T>(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage: OnSta
       try {
         return (await runInWorker(canvas, job, onStage)) as T;
       } catch (error) {
+        if (error instanceof AiCancelled) throw error;
         if (error instanceof DownloadError) {
           notify('The AI model could not be downloaded, so the result may be less exact. Check your internet connection and try again.', 'warn');
           throw error;

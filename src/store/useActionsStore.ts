@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AdjustmentData, BlendMode } from '../types/editor';
 import type { FilterId, FilterParams } from '../core/workers/filterJob';
 import { useEditorStore } from './useEditorStore';
+import { AiCancelled, untilCancelled } from '../core/ai/aiCancel';
 import { requireAccount } from './accountGate';
 import { setActionRecorder } from './actionRecorder';
 import { replayPixelEdit } from './pixelEdits';
@@ -329,7 +330,13 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
             break;
           case 'remove-background':
             if (!(await requireAccount('ai'))) return { ok: false, ran, name: action.name };
-            await editor.removeBackground();
+            // Stopped by the user: the rest of the action would run on a photo that is not ready for it.
+            try {
+              await untilCancelled(editor.removeBackground());
+            } catch (error) {
+              if (error instanceof AiCancelled) return { ok: false, ran, name: action.name };
+              throw error;
+            }
             break;
         }
         ran++;
