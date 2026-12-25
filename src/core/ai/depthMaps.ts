@@ -199,3 +199,21 @@ export function depthBlur(
   }
   return out;
 }
+
+export interface DepthBlurJob {
+  rgba: Uint8ClampedArray;
+  width: number;
+  height: number;
+  /** Raw model output, at its own size. */
+  depth: { raw: Float32Array; width: number; height: number };
+  /** Depth kept sharp: 0 (nearest) .. 1 (farthest). */
+  focus: number;
+  radius: number;
+}
+
+/** The whole depth blur of an image, from raw model output. */
+export function blurByDepth(job: DepthBlurJob, onLevel?: (done: number, total: number) => void) {
+  const { rgba, width, height, depth, focus, radius } = job;
+  const near = resizeMap(normalizeDepth(depth.raw), depth.width, depth.height, width, height);
+  return depthBlur(rgba, width, height, blurAmountMap(near, 1 - focus), radius, onLevel);
+}

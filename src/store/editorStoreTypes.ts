@@ -452,7 +452,7 @@ export interface EditorStore {
    * Blurs the active layer by depth: `focus` (0 near .. 1 far) stays sharp,
    * blur grows with distance from it up to `radius` px.
    */
-  applyDepthBlur: (focus: number, radius: number) => Promise<'applied' | 'unavailable'>;
+  applyDepthBlur: (focus: number, radius: number) => Promise<'applied' | 'changed' | 'unavailable'>;
   /** Smooths, evens and brightens skin on the active layer. */
   applyPortraitRetouch: (
     settings: import('../core/filters/portraitRetouch').RetouchSettings

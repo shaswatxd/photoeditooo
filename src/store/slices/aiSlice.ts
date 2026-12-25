@@ -7,7 +7,7 @@ import { SelectionMask } from '../../core/SelectionMask';
 import { growMask, strokeMask } from '../../core/removalMask';
 import { Point, type SelectionMode } from '../../types/editor';
 import { estimateLayerDepth } from '../../core/ai/DepthEstimator';
-import { blurAmountMap, depthBlur, normalizeDepth, resizeMap } from '../../core/ai/depthMaps';
+import { runDepthBlur } from '../../core/workers/DepthBlurRunner';
 import type { SubjectMatte } from '../../core/ai/SubjectMatte';
 import { retouchPortrait } from '../../core/filters/portraitRetouch';
 import { SmartSegmentation } from '../../core/ai/SmartSegmentation';
@@ -242,12 +242,23 @@ export const createAiSlice = (set: EditorSet, get: EditorGet): AiSlice => {
             }
             await reportAndYield(65, 'Blurring by distance…');
             const { width, height } = layer;
-            const near = resizeMap(normalizeDepth(depth.raw), depth.width, depth.height, width, height);
-            const amount = blurAmountMap(near, 1 - focus);
+            layer.settlePixelWrites();
+            const version = layer.contentVersion;
             const img = layer.ctx.getImageData(0, 0, width, height);
-            const out = depthBlur(img.data, width, height, amount, radius, (done, total) =>
-              report(65 + Math.round((done / total) * 30), 'Blurring by distance…')
+            const out = await runDepthBlur(
+              {
+                rgba: img.data,
+                width,
+                height,
+                depth: { raw: depth.raw, width: depth.width, height: depth.height },
+                focus,
+                radius,
+              },
+              (done, total) => report(65 + Math.round((done / total) * 30), 'Blurring by distance…')
             );
+            layer.settlePixelWrites();
+            // Painted on, undone or deleted while the blur ran: keep that work.
+            if (layer.contentVersion !== version || !get().layers.includes(layer)) return 'changed' as const;
             const mask = get().selectionMask;
             if (mask.hasSelection()) {
               // Only change pixels inside the selection.
