@@ -1191,10 +1191,13 @@ export function renderTermsPage(): string {
       <h2>2. Your account &amp; content</h2>
       <p>If you sign in with Google or Email to enable cloud sync, you are responsible for keeping your account secure and for ensuring you have the right to store any files you save to the cloud. Do not upload unlawful or abusive content.</p>
 
-      <h2>3. Availability &amp; warranties</h2>
+      <h2>3. Acceptable use</h2>
+      <p>Edit only pictures you have the right to use. You may not use PhotoEditooo to make sexual or intimate images of anyone without their consent, any sexual image of a minor, or images meant to harass or deceive people.</p>
+
+      <h2>4. Availability &amp; warranties</h2>
       <p>The service is provided &ldquo;as is&rdquo; without warranties of any kind. Always keep local backups (export a <code>.photoeditooo</code> or PSD file) of critical work.</p>
 
-      <h2>4. Changes &amp; contact</h2>
+      <h2>5. Changes &amp; contact</h2>
       <p>We may update these terms as features evolve. Questions? Contact <a href="mailto:srijankumardeo777@gmail.com">srijankumardeo777@gmail.com</a>.</p>`;
   return pageShell({
     slug: 'terms',

@@ -497,6 +497,21 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </section>
           )}
 
+          <section aria-labelledby="about-heading" className="max-w-[72ch]">
+            <h2 id="about-heading" className={headingClass}>
+              What {APP_NAME} is for
+            </h2>
+            <p className={subheadingClass}>
+              {APP_NAME} is a free photo editor that runs in your browser. Use it to crop and resize pictures, correct
+              light and color, remove backgrounds and unwanted objects, add text and filters, and edit PSD files with
+              their layers.
+            </p>
+            <p className={subheadingClass}>
+              Signing in with Google gives us your name, email address and profile picture. We use them only for your
+              account, which opens the AI tools, more file types and cloud projects.
+            </p>
+          </section>
+
           <HomeFooter />
         </div>
       </div>
