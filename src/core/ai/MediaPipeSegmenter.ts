@@ -20,7 +20,7 @@ import {
   type RawAlphaMask,
   type SegmentEngine,
 } from './mediaPipeTasks';
-import { AiCancelled, untilCancelled } from './aiCancel';
+import { AiCancelled, cancelCheck, untilCancelled } from './aiCancel';
 import { loadCachedModelBuffer, prefetchEngine } from './modelCache';
 import { createDownloadReporter } from './modelDownloadProgress';
 import type { MediaPipeJob, MediaPipeReply } from '../workers/mediapipe.worker';
@@ -145,7 +145,9 @@ let queue: Promise<unknown> = Promise.resolve();
 
 function enqueue<T>(canvas: HTMLCanvasElement, job: MediaPipeJob, onStage: OnStage | undefined, page: () => Promise<T>): Promise<T> {
   if (!mediaPipeAvailable()) return noMediaPipe();
+  const check = cancelCheck();
   const run = async (): Promise<T> => {
+    check();
     if (workerUsable) {
       try {
         return (await runInWorker(canvas, job, onStage)) as T;

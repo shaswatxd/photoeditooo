@@ -9,7 +9,7 @@
  */
 import type { Layer } from '../Layer';
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
-import { AiCancelled } from './aiCancel';
+import { AiCancelled, cancelCheck } from './aiCancel';
 import { limitAiJob } from './aiWorkerLimit';
 import { prefetchEngine } from './modelCache';
 import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
@@ -126,9 +126,11 @@ async function loadModel(onProgress?: DepthProgress): Promise<Uint8Array> {
 }
 
 /** Runs the model; when the GPU cannot, it is dropped for the session and the CPU takes over. */
-async function run(request: DepthRequest, onProgress?: DepthProgress): Promise<Float32Array> {
+async function run(request: DepthRequest, check: () => void, onProgress?: DepthProgress): Promise<Float32Array> {
   const attempt = async () => {
+    check();
     await ensureWorker();
+    check();
     const model = workerHasModel ? undefined : await loadModel(onProgress);
     onProgress?.(55, 'Measuring depth…');
     return send({ ...request, model });
@@ -158,9 +160,10 @@ export function estimateLayerDepth(layer: Layer, onProgress?: DepthProgress): Pr
   layer.settlePixelWrites();
   const key = `${layer.id}|${layer.contentVersion}|${layer.width}x${layer.height}`;
   if (cache && cache.key === key) return Promise.resolve(cache.map);
+  const check = cancelCheck();
   const job = queue.then(
-    () => estimate(layer, onProgress),
-    () => estimate(layer, onProgress)
+    () => estimate(layer, check, onProgress),
+    () => estimate(layer, check, onProgress)
   );
   queue = job.catch(() => undefined);
   return job.then((map) => {
@@ -169,7 +172,7 @@ export function estimateLayerDepth(layer: Layer, onProgress?: DepthProgress): Pr
   });
 }
 
-async function estimate(layer: Layer, onProgress?: DepthProgress): Promise<DepthMap> {
+async function estimate(layer: Layer, check: () => void, onProgress?: DepthProgress): Promise<DepthMap> {
   const { width, height } = depthInputSize(layer.width, layer.height);
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -187,6 +190,6 @@ async function estimate(layer: Layer, onProgress?: DepthProgress): Promise<Depth
   for (let p = 0; p < plane; p++) {
     for (let c = 0; c < 3; c++) image[c * plane + p] = (data[p * 4 + c] / 255 - MEAN[c]) / STD[c];
   }
-  const raw = await run({ image, width, height }, onProgress);
+  const raw = await run({ image, width, height }, check, onProgress);
   return { raw, width, height };
 }

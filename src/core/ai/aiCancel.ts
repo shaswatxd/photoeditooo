@@ -15,7 +15,18 @@ export function onAiCancel(listener: () => void): () => void {
   return () => void listeners.delete(listener);
 }
 
+let cancels = 0;
+
+/** Notes this moment; the returned check throws AiCancelled once the user has stopped AI since. For work that waits its turn. */
+export function cancelCheck(): () => void {
+  const before = cancels;
+  return () => {
+    if (cancels !== before) throw new AiCancelled();
+  };
+}
+
 export function cancelAi(): void {
+  cancels++;
   for (const listener of [...listeners]) listener();
 }
 

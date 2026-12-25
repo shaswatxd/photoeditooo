@@ -1,4 +1,5 @@
 /** Downloads AI models once and keeps them in Cache Storage. Safe to use in a worker. */
+import { AiCancelled, onAiCancel } from './aiCancel';
 import { MODEL_BYTES } from './modelSizes';
 
 const MODEL_CACHE_NAME = 'photoeditooo-models-v1';
@@ -21,6 +22,7 @@ async function download(
     clearTimeout(timer);
     timer = setTimeout(() => abort.abort(new Error('The download stopped')), STALL_MS);
   };
+  const stopListening = onAiCancel(() => abort.abort(new AiCancelled()));
   try {
     alive();
     const response = await fetch(url, { signal: abort.signal });
@@ -39,6 +41,7 @@ async function download(
     else for (let part = await reader.read(); !part.done; part = await reader.read()) take(part.value);
     return loaded;
   } finally {
+    stopListening();
     clearTimeout(timer);
   }
 }

@@ -10,6 +10,8 @@ const megabytes = (bytes: number) => `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 export function createDownloadReporter() {
   let ownTaskId: string | null = null;
   let reportedTaskId: string | null = null;
+  const current = useProgressStore.getState().task;
+  const startedIn = current?.status === 'running' ? current.id : null;
 
   return {
     report(loadedBytes: number, totalBytes: number | null): void {
@@ -23,7 +25,7 @@ export function createDownloadReporter() {
       }`;
 
       // Keeps to its first task: when the user stops that one, the download must not show a new bar.
-      let id = reportedTaskId ?? store.task?.id;
+      let id = reportedTaskId ?? startedIn ?? store.task?.id;
       if (!id) {
         id = store.startTask({ label: 'AI model', detail, percent });
         ownTaskId = id;
