@@ -14,6 +14,8 @@ export interface MenuItem {
 
 interface MenuDropdownProps {
   title: string;
+  /** Shown in place of the title, which then only names the button. */
+  icon?: React.ReactNode;
   items: MenuItem[];
   isOpen: boolean;
   onToggle: () => void;
@@ -24,6 +26,7 @@ interface MenuDropdownProps {
 
 export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   title,
+  icon,
   items,
   isOpen,
   onToggle,
@@ -31,7 +34,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
   onMouseEnter,
   onNavigateMenu,
 }) => {
-  const isRightAligned = ['Select', 'Filter', 'View', 'Window', 'More'].includes(title);
+  const isRightAligned = ['Select', 'Filter', 'View', 'Window', 'More', 'Menu'].includes(title);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const dropdownRef = React.useRef<HTMLDivElement>(null);
   const [hoveredSubmenuIdx, setHoveredSubmenuIdx] = useState<number | null>(null);
@@ -83,6 +86,7 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
         type="button"
         role="menuitem"
         aria-haspopup="menu"
+        aria-label={icon ? title : undefined}
         aria-expanded={isOpen}
         onClick={onToggle}
         onPointerEnter={(e) => {
@@ -103,11 +107,11 @@ export const MenuDropdown: React.FC<MenuDropdownProps> = ({
             onNavigateMenu?.(-1);
           }
         }}
-        className={`px-2.5 py-1 max-md:min-h-11 max-md:text-ui-base text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
+        className={`${icon ? 'min-w-11 flex items-center justify-center' : ''} px-2.5 py-1 max-md:min-h-11 max-md:text-ui-base text-pea-text hover:bg-pea-hover hover:text-pea-bright transition-colors rounded-xs cursor-pointer ${
           isOpen ? 'bg-pea-active text-pea-bright font-medium' : ''
         }`}
       >
-        {title}
+        {icon ?? title}
       </button>
 
       {isOpen && (

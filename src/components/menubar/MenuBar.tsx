@@ -16,7 +16,9 @@ import { editPixels } from '../../store/pixelEdits';
 import { hasRawSource } from '../../core/io/rawSources';
 import { canRunDepth } from '../../core/ai/DepthEstimator';
 import { canInspectLayerForAi, canMutateRasterLayerForAi } from '../../core/ai/layerGuards';
-import { Layers, Settings, Search } from 'lucide-react';
+import { MoreVertical, Settings, Search } from 'lucide-react';
+import { useIsPhone } from '../../hooks/useIsPhone';
+import { PhoneTopBar } from '../phone/PhoneTopBar';
 import { fitView, zoomViewBy, zoomViewTo } from '../viewport/viewAnimation';
 import { IOS_INSTALL_HINT, usePwaInstall } from '../../hooks/usePwaInstall';
 
@@ -33,18 +35,9 @@ const PLATFORM_ORDER = ['instagram', 'tiktok', 'youtube', 'whatsapp', 'twitter',
 export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const { canInstall, showIosHint, promptInstall } = usePwaInstall();
-  const [viewportWidth, setViewportWidth] = useState(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1024
-  );
+  const isPhone = useIsPhone();
   const menuBarRef = useRef<HTMLDivElement>(null);
   const store = useEditorStore();
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const handleResize = () => setViewportWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
 
   // Close menus when clicking outside or pressing Escape
   useEffect(() => {
@@ -1400,97 +1393,50 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
   const flattenSubmenus = (items: MenuItem[]): MenuItem[] =>
     items.flatMap((item) => (item.submenu && item.submenu.length > 0 ? flattenSubmenus(item.submenu) : [item]));
 
-  // On mobile screens (<768px), combine secondary menus into More so top bar never overflows or collides with Panels button
-  const mobileMoreItems: MenuItem[] = [
-    // 1. Full Image and Layer menus (they are collapsed into More below 520 px)
-    ...(viewportWidth < 520
-      ? [
-          { label: 'Image', submenu: flattenSubmenus(imageItems) },
-          { label: 'Layer', submenu: flattenSubmenus(layerItems) },
-          { divider: true },
-        ]
-      : []),
-
-    // 2. Selection
-    { label: 'Select all', shortcut: 'Ctrl+A', onClick: () => selectItems[0]?.onClick?.() },
-    { label: 'Deselect', shortcut: 'Ctrl+D', onClick: () => selectItems[1]?.onClick?.() },
-    { label: 'Invert selection', shortcut: 'Ctrl+Shift+I', onClick: () => selectItems[2]?.onClick?.() },
-    {
-      label: 'Select sky',
-      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
-      onClick: () => handleAutoSelect('sky'),
-    },
-    {
-      label: 'Select people',
-      disabled: !store.hasDocument || !isLayerInspectable || store.aiBusy,
-      onClick: () => handleAutoSelect('people'),
-    },
-    { divider: true },
-
-    // 3. View & Navigation
-    { label: 'Zoom in', shortcut: 'Ctrl +', onClick: () => zoomViewBy(1.25) },
-    { label: 'Zoom out', shortcut: 'Ctrl -', onClick: () => zoomViewBy(1 / 1.25) },
-    { label: 'Fit on screen', shortcut: 'Ctrl 0', onClick: () => fitView() },
-    { label: 'Actual size (100%)', shortcut: 'Ctrl 1', onClick: () => zoomViewTo(1) },
-    { label: store.rulerVisible ? 'Hide rulers' : 'Show rulers', onClick: () => store.toggleRuler() },
-    { label: store.gridVisible ? 'Hide grid' : 'Show grid', onClick: () => store.toggleGrid() },
-    { label: 'Snap to guides', checked: store.snapToGuides, onClick: () => store.setSnapToGuides(!store.snapToGuides) },
-    { label: 'Clear guides', disabled: store.guides.length === 0, onClick: () => store.clearGuides() },
-    { divider: true },
-
-    // 4. Workspace
-    {
-      label: 'Reset panels',
-      onClick: () => {
-        store.setRightSidebarTab('layers');
-        store.setSidebarOpen(true);
-        try {
-          window.localStorage.removeItem('photoeditooo:secondary-collapsed');
-        } catch {
-          // ignore storage errors
-        }
-        fitView();
-      },
-    },
-    { divider: true },
-
-    // 5. System / App (includes Find a command…)
-    ...moreItems,
+  const menus = [
+    { title: 'File', items: fileItems },
+    { title: 'Edit', items: editItems },
+    { title: 'Image', items: imageItems },
+    { title: 'Layer', items: layerItems },
+    { title: 'Select', items: selectItems },
+    { title: 'Filter', items: filterItems },
+    { title: 'View', items: viewItems },
+    { title: 'Window', items: windowItems },
+    { title: 'More', items: moreItems },
   ];
 
-  const menus =
-    viewportWidth < 520
-      ? [
-          { title: 'File', items: fileItems },
-          { title: 'Edit', items: editItems },
-          { title: 'Filter', items: filterItems },
-          { title: 'More', items: mobileMoreItems },
-        ]
-      : viewportWidth < 768
-      ? [
-          { title: 'File', items: fileItems },
-          { title: 'Edit', items: editItems },
-          { title: 'Image', items: imageItems },
-          { title: 'Layer', items: layerItems },
-          { title: 'Filter', items: filterItems },
-          { title: 'More', items: mobileMoreItems },
-        ]
-      : [
-          { title: 'File', items: fileItems },
-          { title: 'Edit', items: editItems },
-          { title: 'Image', items: imageItems },
-          { title: 'Layer', items: layerItems },
-          { title: 'Select', items: selectItems },
-          { title: 'Filter', items: filterItems },
-          { title: 'View', items: viewItems },
-          { title: 'Window', items: windowItems },
-          { title: 'More', items: moreItems },
-        ];
+  if (isPhone) {
+    // Everything the bottom bar does not show, in one menu. Window is left out: its panels are under Layers.
+    const phoneMenu: MenuItem[] = [
+      ...menus
+        .filter(({ title }) => !['Window', 'More'].includes(title) && (title === 'File' || store.hasDocument))
+        .map(({ title, items }) => ({ label: title, submenu: flattenSubmenus(items) })),
+      { divider: true },
+      ...moreItems,
+    ].map((item) => ({ ...item, shortcut: undefined }));
+
+    return (
+      <div ref={menuBarRef}>
+        <PhoneTopBar
+          menu={
+            <MenuDropdown
+              title="Menu"
+              icon={<MoreVertical size={20} aria-hidden="true" />}
+              items={phoneMenu}
+              isOpen={activeMenu === 'Menu'}
+              onToggle={() => setActiveMenu(activeMenu === 'Menu' ? null : 'Menu')}
+              onClose={() => setActiveMenu(null)}
+            />
+          }
+        />
+      </div>
+    );
+  }
 
   return (
     <div
       ref={menuBarRef}
-      className="h-7 max-md:h-11 shrink-0 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
+      className="h-7 shrink-0 bg-pea-darkest border-b border-pea-border flex items-center px-1 sm:px-2 select-none relative z-50 overflow-visible justify-between"
     >
       {/* Menu Items - overflow-visible so dropdowns pop down cleanly */}
       <div
@@ -1527,41 +1473,22 @@ export const MenuBar: React.FC<MenuBarProps> = ({ onOpenFile, onSaveFile }) => {
             onClick={() => window.dispatchEvent(new CustomEvent('photoeditooo:open-command-palette'))}
             title="All Commands (Command Palette)"
             aria-label="Open command palette"
-            className="flex items-center justify-center p-1 max-md:size-10 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+            className="flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
           >
-            <Search className="size-[13px] max-md:size-[18px]" />
+            <Search size={13} />
           </button>
         </div>
 
-        {/* On phones Settings is in the More menu */}
         <button
           onClick={() => store.openModal('settings')}
           title="Settings (Ctrl+,)"
           aria-label="Open settings"
-          className="max-md:hidden flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
+          className="flex items-center justify-center p-1 rounded-xs text-pea-text hover:text-pea-bright hover:bg-pea-hover border border-transparent hover:border-pea-border transition-colors cursor-pointer"
         >
           <Settings size={13} />
         </button>
 
         <AccountMenu />
-
-        {/* Mobile right sidebar toggle: there are no panels without a document */}
-        <div className={store.hasDocument ? 'flex items-center md:hidden' : 'hidden'}>
-          <button
-            onClick={store.toggleSidebar}
-            title="Toggle Layers & Panels"
-            aria-label="Toggle Layers & Panels"
-            aria-expanded={store.isSidebarOpen}
-            className={`flex items-center space-x-1.5 px-3 h-9 border rounded-md text-xs cursor-pointer transition-colors ${
-              store.isSidebarOpen
-                ? 'bg-pea-accent text-pea-onAccent border-pea-accent font-medium shadow-2xs'
-                : 'bg-pea-darker hover:bg-pea-hover text-pea-bright border-pea-border'
-            }`}
-          >
-            <Layers size={16} />
-            <span className="max-[359px]:hidden">Panels</span>
-          </button>
-        </div>
       </div>
     </div>
   );

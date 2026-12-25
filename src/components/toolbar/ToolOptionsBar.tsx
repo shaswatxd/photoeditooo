@@ -284,7 +284,7 @@ const ZoomCompareControls: React.FC<ZoomCompareControlsProps> = ({
   toggleBeforeAfter,
   showCompareAndHistory = false,
 }) => (
-  <div className="order-2 sm:order-3 ml-auto flex items-center space-x-1 sm:space-x-1.5 sm:pl-3 sm:border-l sm:border-pea-border/60 shrink-0">
+  <div className="max-md:hidden order-2 sm:order-3 ml-auto flex items-center space-x-1 sm:space-x-1.5 sm:pl-3 sm:border-l sm:border-pea-border/60 shrink-0">
     {showCompareAndHistory && hasDocument && (
       // Below md, MobileBottomToolbar pins Undo/Redo instead.
       <div className="hidden md:flex items-center mr-0.5 sm:mr-1" role="group" aria-label="History">
@@ -457,6 +457,24 @@ export const ToolOptionsBar: React.FC = () => {
         <span className="order-1 font-semibold text-amber-400 text-ui-base sm:pr-2.5 sm:border-r sm:border-pea-border shrink-0 select-none flex items-center space-x-1.5">
           <span>{titleLabel}</span>
         </span>
+
+        {/* Phones: always in view, not at the end of a row that scrolls. */}
+        <div className="md:hidden order-2 ml-auto flex gap-2">
+          <button
+            type="button"
+            onClick={() => cancelTransform()}
+            className="px-3.5 rounded-md bg-pea-hover text-pea-bright cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => commitTransform()}
+            className="px-3.5 rounded-md bg-pea-bright text-pea-darkest font-semibold cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
 
         <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-sm:[&_.flex-wrap]:flex-nowrap max-sm:[&_*]:shrink-0 gap-x-2.5 sm:gap-x-3 gap-y-1.5 sm:gap-y-1 text-xs">
           {isLayerTarget && (
@@ -646,7 +664,7 @@ export const ToolOptionsBar: React.FC = () => {
           )}
 
           {/* Commit and Cancel Buttons */}
-          <div className="flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
+          <div className="max-md:hidden flex items-center space-x-1.5 sm:border-l sm:border-pea-border sm:pl-3">
             <button
               onClick={() => commitTransform()}
               className="px-2.5 py-0.5 bg-pea-accent hover:bg-pea-accentHover text-pea-onAccent font-medium rounded-xs text-xs flex items-center space-x-1 cursor-pointer transition-colors"
@@ -679,6 +697,17 @@ export const ToolOptionsBar: React.FC = () => {
       >
         {TOOL_INFO[activeTool].name}
       </span>
+
+      {/* Crop has its own Crop and Cancel buttons. */}
+      {activeTool !== 'crop' && (
+        <button
+          type="button"
+          onClick={() => setActiveTool('move')}
+          className="md:hidden order-2 ml-auto px-3.5 rounded-md bg-pea-bright text-pea-darkest font-semibold cursor-pointer"
+        >
+          Done
+        </button>
+      )}
 
       {/* Left tool options (wraps full-width below the header row on narrow mobile screens so no control clips) */}
       <div className="order-3 sm:order-2 w-full sm:w-auto sm:flex-1 sm:min-w-0 flex flex-wrap items-center max-sm:flex-nowrap max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 max-sm:[mask-image:linear-gradient(to_right,black_88%,transparent)] max-sm:[&_.flex-wrap]:flex-nowrap max-sm:[&_*]:shrink-0 gap-x-2.5 sm:gap-x-3.5 gap-y-1.5 sm:gap-y-1 empty:hidden">

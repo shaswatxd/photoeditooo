@@ -1,5 +1,6 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
+import { useIsPhone } from './hooks/useIsPhone';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { useDialogMotion } from './hooks/useDialogMotion';
@@ -21,9 +22,9 @@ const ToolOptionsBar = retryableLazy(loadToolOptionsBar);
 const ToolDock = retryableLazy(() =>
   import('./components/tooldock/ToolDock').then((m) => ({ default: m.ToolDock }))
 );
-const MobileBottomToolbar = retryableLazy(() =>
-  import('./components/tooldock/MobileBottomToolbar').then((m) => ({
-    default: m.MobileBottomToolbar,
+const PhoneToolbar = retryableLazy(() =>
+  import('./components/phone/PhoneToolbar').then((m) => ({
+    default: m.PhoneToolbar,
   }))
 );
 const loadRightSidebar = () =>
@@ -198,6 +199,9 @@ export const App: React.FC = () => {
   const docHeight = useEditorStore((s) => s.document.height);
   const zoom = useEditorStore((s) => s.zoom);
   const activeChannel = useEditorStore((s) => s.activeChannel);
+  const isPhone = useIsPhone();
+  const isWelcomeScreen = useEditorStore((s) => s.isWelcomeScreen);
+  const isTransforming = useEditorStore((s) => s.transformState.active);
   const activeTool = useEditorStore((s) => s.activeTool);
   const modalOpen = useEditorStore((s) => s.modalOpen);
   const colorPickerOpen = useEditorStore((s) => s.colorPickerOpen);
@@ -877,7 +881,7 @@ export const App: React.FC = () => {
       <Suspense
         fallback={
           <>
-            <div className="h-7 max-md:h-11 shrink-0 bg-pea-darkest border-b border-pea-border" />
+            <div className="h-7 max-md:h-13 shrink-0 bg-pea-darkest border-b border-pea-border" />
             {/* Fills the window, so the status bar stays at the bottom while the editor loads. */}
             <div role="status" className="flex-1 flex items-center justify-center text-xs text-pea-muted">
               Loading editor…
@@ -894,7 +898,8 @@ export const App: React.FC = () => {
         {/* Contextual Tool Options Bar */}
         {/* This bar and the side panel load once a photo is open. Each has its own
             placeholder, so a slow connection never hides the rest of the editor. */}
-        {hasDocument && (
+        {/* On a phone it shows only while a tool with settings is in use. */}
+        {hasDocument && (!isPhone || (!isWelcomeScreen && (activeTool !== 'move' || isTransforming))) && (
           <Suspense fallback={<div className="min-h-9 sm:min-h-8 shrink-0 bg-pea-darker border-b border-pea-border" />}>
             <ToolOptionsBar />
           </Suspense>
@@ -915,12 +920,12 @@ export const App: React.FC = () => {
           )}
         </div>
 
-        {/* Mobile Bottom Toolbar (replaces left ToolDock below 768px) */}
-        <MobileBottomToolbar />
+        {/* Phones: sections of named actions instead of the tool dock */}
+        {isPhone && <PhoneToolbar />}
       </Suspense>
 
       {/* Bottom Status Bar */}
-      <div className="h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-ui-xs text-pea-text/75 select-none">
+      <div className="max-md:hidden h-5 bg-pea-darker border-t border-pea-border flex items-center justify-between px-3 text-ui-xs text-pea-text/75 select-none">
         <div className="flex items-center space-x-3 font-mono">
           <span>{hasDocument ? `${docWidth} × ${docHeight} px` : 'PhotoEditooo'}</span>
           <span className="text-pea-border">|</span>

@@ -7,6 +7,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Changed
 
+- **New layout on phones:** one row at the top (Home, Undo, Redo, Compare, menu, Save) and five named sections at the bottom (Adjust, Effects, AI, Add, Draw) next to Layers. Each shows only its own actions, and a tool's settings appear only while it is in use. Photo actions pick the photo by themselves when a text is selected. All other commands are in the ⋮ menu.
 - **New look across the whole app:** neutral grays and white instead of blue, square boxes, one DIN typeface, joined rows of choices with the chosen one filled, sliders filled up to their handle, and plain larger titles in dialogs. Dialogs, menus and panels open with a short fade and no longer slide or bounce. The area around the photo is neutral gray, so it does not change how colors look.
 - **Logo and app icons** are white on black, and the picture shown with shared links matches the new look.
 - **Start screen:** a sample photo can be compared before and after editing, files can be dropped anywhere on the page, templates are shown in their own shape and by kind, cards are two in a row on phones, the tool guides are sorted into groups and open in a new tab, and credits and licences are in the footer. A template says it is opening. Card pictures are drawn one at a time, so a click or a scroll is answered in between.
