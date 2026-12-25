@@ -98,6 +98,7 @@ export const DepthBlurModal: React.FC = () => {
     openModal(null);
     void applyDepthBlur(focus, radius).then((result) => {
       if (result === 'unavailable') notify('The depth model could not run on this device', 'warn');
+      if (result === 'changed') notify('The layer changed while it was being blurred. Apply the blur again.', 'warn');
     });
   };
 

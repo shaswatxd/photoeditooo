@@ -2,8 +2,8 @@
  * Copies the MediaPipe vision WASM runtime into public/ so it is served from
  * our own origin (strict CSP forbids loading it from a CDN).
  *
- * Only the classic (non-module) build is copied — that is what
- * FilesetResolver.forVisionTasks(basePath) requests by default.
+ * The module build is for our AI worker (module workers cannot load classic
+ * scripts); the classic build is for browsers that run the models on the page.
  */
 import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -15,7 +15,12 @@ const projectRoot = resolve(here, '..');
 const sourceDir = resolve(projectRoot, 'node_modules/@mediapipe/tasks-vision/wasm');
 const targetDir = resolve(projectRoot, 'public/mediapipe/wasm');
 
-const FILES = ['vision_wasm_internal.js', 'vision_wasm_internal.wasm'];
+const FILES = [
+  'vision_wasm_internal.js',
+  'vision_wasm_internal.wasm',
+  'vision_wasm_module_internal.js',
+  'vision_wasm_module_internal.wasm',
+];
 
 if (!existsSync(sourceDir)) {
   console.warn('[mediapipe] tasks-vision package not installed, skipping wasm copy');
