@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AiCancelled, cancelAi, silentWhenCancelled, untilCancelled } from '../../src/core/ai/aiCancel';
+import { AiCancelled, cancelAi, cancelCheck, silentWhenCancelled, untilCancelled } from '../../src/core/ai/aiCancel';
 import { limitAiJob } from '../../src/core/ai/aiWorkerLimit';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { useEditorStore } from '../../src/store/useEditorStore';
@@ -13,6 +13,14 @@ describe('stopping AI', () => {
     await expect(job).rejects.toBeInstanceOf(AiCancelled);
     expect(stop).toHaveBeenCalledOnce();
     expect(await untilCancelled(Promise.resolve(1))).toBe(1);
+  });
+
+  it('stops work that was still waiting its turn, and not later work', () => {
+    const waiting = cancelCheck();
+    expect(waiting).not.toThrow();
+    cancelAi();
+    expect(waiting).toThrow(AiCancelled);
+    expect(cancelCheck()).not.toThrow();
   });
 
   it('keeps a stopped command silent, but not a failed one', async () => {

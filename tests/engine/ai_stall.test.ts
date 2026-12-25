@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { limitAiJob } from '../../src/core/ai/aiWorkerLimit';
+import { cancelAi } from '../../src/core/ai/aiCancel';
+import { createDownloadReporter } from '../../src/core/ai/modelDownloadProgress';
+import { useProgressStore } from '../../src/store/useProgressStore';
 import { prefetchEngine } from '../../src/core/ai/modelCache';
 
 describe('AI that stops answering', () => {
@@ -25,6 +28,23 @@ describe('AI that stops answering', () => {
     await vi.advanceTimersByTimeAsync(31_000);
     await failed;
     expect(seen).toEqual([10]);
+  });
+
+  it('stops the download with its command, and shows no new bar for it', async () => {
+    let signal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => {
+      signal = init.signal!;
+      return new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)));
+    });
+    const progress = useProgressStore.getState();
+    progress.startTask({ label: 'Depth blur', cancellable: true, onCancel: cancelAi });
+    const reporter = createDownloadReporter();
+    const failed = expect(prefetchEngine('/other.wasm', reporter.report)).rejects.toThrow('cancelled');
+    progress.cancelTask();
+    await failed;
+    expect(signal!.aborted).toBe(true);
+    reporter.report(5, null);
+    expect(useProgressStore.getState().task).toBeNull();
   });
 
   it('ends a job without an answer, and leaves a finished one alone', async () => {
