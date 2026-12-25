@@ -3,9 +3,61 @@ import { MODEL_BYTES } from './modelSizes';
 
 const MODEL_CACHE_NAME = 'photoeditooo-models-v1';
 
+/** A download that brings nothing for this long has stopped, and would never end by itself. */
+const STALL_MS = 30_000;
+
+type OnProgress = (loadedBytes: number, totalBytes: number | null) => void;
+
+/** Reads a file piece by piece and returns its size. Throws when it fails or stops. */
+async function download(
+  url: string,
+  knownBytes: number | undefined,
+  onProgress?: OnProgress,
+  onChunk?: (chunk: Uint8Array) => void
+): Promise<number> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const alive = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => abort.abort(new Error('The download stopped')), STALL_MS);
+  };
+  try {
+    alive();
+    const response = await fetch(url, { signal: abort.signal });
+    if (!response.ok) throw new Error(`Failed to fetch AI model (${response.status})`);
+    const totalHeader = Number(response.headers.get('content-length') || 0);
+    const totalBytes = knownBytes ?? (totalHeader > 0 ? totalHeader : null);
+    const reader = response.body?.getReader();
+    let loaded = 0;
+    const take = (chunk: Uint8Array) => {
+      alive();
+      loaded += chunk.byteLength;
+      onChunk?.(chunk);
+      onProgress?.(loaded, totalBytes);
+    };
+    if (!reader) take(new Uint8Array(await response.arrayBuffer()));
+    else for (let part = await reader.read(); !part.done; part = await reader.read()) take(part.value);
+    return loaded;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const fetched = new Set<string>();
+
+/**
+ * Downloads an AI engine file (4 MB or more) with progress, before the code that needs it
+ * asks for it silently. The browser keeps the file, so that second request is instant.
+ */
+export async function prefetchEngine(url: string, onProgress?: OnProgress): Promise<void> {
+  if (fetched.has(url)) return;
+  await download(url, undefined, (loaded) => onProgress?.(loaded, null));
+  fetched.add(url);
+}
+
 export async function loadCachedModelBuffer(
   url: string,
-  onProgress?: (loadedBytes: number, totalBytes: number | null) => void
+  onProgress?: OnProgress
 ): Promise<Uint8Array> {
   if (typeof caches !== 'undefined') {
     try {
@@ -20,39 +72,14 @@ export async function loadCachedModelBuffer(
     }
   }
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch AI model (${response.status})`);
-  }
-
-  const totalHeader = Number(response.headers.get('content-length') || 0);
   // The known size wins: Content-Length is missing or counts compressed bytes.
-  const knownBytes = MODEL_BYTES[url.slice(url.lastIndexOf('/') + 1)];
-  const totalBytes = knownBytes ?? (totalHeader > 0 ? totalHeader : null);
-  let bytes: Uint8Array;
-
-  if (response.body) {
-    const reader = response.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let loaded = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      if (value) {
-        chunks.push(value);
-        loaded += value.byteLength;
-        onProgress?.(loaded, totalBytes);
-      }
-    }
-    bytes = new Uint8Array(loaded);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-  } else {
-    bytes = new Uint8Array(await response.arrayBuffer());
-    onProgress?.(bytes.byteLength, bytes.byteLength);
+  const chunks: Uint8Array[] = [];
+  const loaded = await download(url, MODEL_BYTES[url.slice(url.lastIndexOf('/') + 1)], onProgress, (chunk) => chunks.push(chunk));
+  const bytes = new Uint8Array(loaded);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
   }
 
   if (typeof caches !== 'undefined') {

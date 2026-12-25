@@ -1,5 +1,6 @@
 import { Layer } from '../Layer';
 import {
+  DownloadError,
   segmentAtPoints,
   segmentSkin,
   segmentSubject,
@@ -278,7 +279,8 @@ export async function computeSubjectMatte(
           onProgress?.(basePct + 18, 'Detecting subject…');
         }
       });
-    } catch {
+    } catch (error) {
+      if (error instanceof DownloadError) throw error;
       mask = null;
     }
     if (!mask) continue;

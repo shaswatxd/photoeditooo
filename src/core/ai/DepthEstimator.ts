@@ -9,6 +9,10 @@
  */
 import type { Layer } from '../Layer';
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
+import { limitAiJob } from './aiWorkerLimit';
+import { prefetchEngine } from './modelCache';
+import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
+import gpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
 import { createDownloadReporter } from './modelDownloadProgress';
 import { hasWebGpu, prefersSmallDownloads } from '../gpu/webgpuSupport';
 import { depthInputSize } from './depthMaps';
@@ -87,7 +91,7 @@ export function isUsableDepth(raw: Float32Array): boolean {
 
 function send(request: DepthRequest): Promise<Float32Array> {
   const current = worker!;
-  return new Promise<Float32Array>((resolve, reject) => {
+  const job = new Promise<Float32Array>((resolve, reject) => {
     current.onmessage = (event: MessageEvent<DepthResponse>) => {
       if (event.data.ok) {
         workerHasModel = true;
@@ -103,7 +107,8 @@ function send(request: DepthRequest): Promise<Float32Array> {
     };
     // The image is copied, not moved, so a GPU failure can send it again to the CPU.
     current.postMessage(request);
-  }).finally(() => {
+  });
+  return limitAiJob(job, stopWorker).finally(() => {
     if (worker) idleTimer = setTimeout(stopWorker, IDLE_MS);
   });
 }
@@ -112,6 +117,7 @@ async function loadModel(onProgress?: DepthProgress): Promise<Uint8Array> {
   onProgress?.(20, 'Loading on-device depth model…');
   const download = createDownloadReporter();
   try {
+    await prefetchEngine(workerOnGpu ? gpuEngineUrl : cpuEngineUrl, download.report);
     return await loadCachedModelBuffer(workerOnGpu ? GPU_MODEL_URL : CPU_MODEL_URL, download.report);
   } finally {
     download.done();

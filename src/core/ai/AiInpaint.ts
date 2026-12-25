@@ -4,6 +4,9 @@
  * photo never leaves the device.
  */
 import { loadCachedModelBuffer } from './MediaPipeSegmenter';
+import { limitAiJob } from './aiWorkerLimit';
+import { prefetchEngine } from './modelCache';
+import cpuEngineUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 import { createDownloadReporter } from './modelDownloadProgress';
 import type { MiganRequest, MiganResponse } from '../workers/migan.worker';
 
@@ -120,7 +123,7 @@ function executeModel(request: MiganRequest): Promise<Uint8Array> {
     workerHasModel = false;
   }
   const current = worker;
-  return new Promise<Uint8Array>((resolve, reject) => {
+  const job = new Promise<Uint8Array>((resolve, reject) => {
     current.onmessage = (event: MessageEvent<MiganResponse>) => {
       if (event.data.ok) {
         workerHasModel = true;
@@ -135,7 +138,8 @@ function executeModel(request: MiganRequest): Promise<Uint8Array> {
       reject(new Error(event.message || 'The AI engine could not start'));
     };
     current.postMessage(request);
-  }).finally(() => {
+  });
+  return limitAiJob(job, stopWorker).finally(() => {
     if (worker) idleTimer = setTimeout(stopWorker, IDLE_MS);
   });
 }
@@ -194,6 +198,7 @@ export async function aiInpaint(
   if (!workerHasModel) {
     const download = createDownloadReporter();
     try {
+      await prefetchEngine(cpuEngineUrl, download.report);
       model = await loadCachedModelBuffer(MODEL_URL, download.report);
     } finally {
       download.done();
