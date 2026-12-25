@@ -1,6 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useIsPhone } from './hooks/useIsPhone';
+import { usePhoneStart, type StartAction } from './components/phone/phoneStart';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
 import { useDialogMotion } from './hooks/useDialogMotion';
@@ -746,6 +747,14 @@ export const App: React.FC = () => {
   openUrlRef.current = handleOpenUrl;
   processFileRef.current = processIncomingFile;
 
+  /** Opens a file chosen on the start screen, then the tool whose tile was tapped. */
+  const openFromStart = async (file: File, start?: StartAction) => {
+    const before = useEditorStore.getState().activeDocumentId;
+    await processIncomingFile(file);
+    // Still the same document when the file could not be opened, or a PDF page is yet to be chosen.
+    if (start && useEditorStore.getState().activeDocumentId !== before) usePhoneStart.setState({ waiting: start });
+  };
+
   // Handle Export / Save
   const handleSaveFile = async (
     format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json' | 'tiff' | 'pdf'
@@ -910,7 +919,7 @@ export const App: React.FC = () => {
           <ToolDock />
           <DocumentViewport
             onOpenFile={triggerOpenFile}
-            onFileSelect={(file) => void processIncomingFile(file)}
+            onFileSelect={(file, start) => void openFromStart(file, start)}
             onOpenUrl={handleOpenUrl}
           />
           {hasDocument && (

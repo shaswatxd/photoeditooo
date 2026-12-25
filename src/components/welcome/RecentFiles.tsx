@@ -115,7 +115,7 @@ export const RecentFiles: React.FC = () => {
                 aria-label={`Open ${item.name}, edited ${timeAgo(item.savedAt)}`}
                 className="w-full text-left cursor-pointer disabled:cursor-wait disabled:opacity-70 focus-visible:outline-none"
               >
-                <span className="relative block aspect-4/3 bg-pea-hover/60 overflow-hidden outline-pea-bright group-hover/recent:outline-2 group-focus-within/recent:outline-2">
+                <span className="relative block aspect-4/3 bg-pea-hover/60 overflow-hidden rounded-lg outline-pea-bright group-hover/recent:outline-2 group-focus-within/recent:outline-2">
                   {item.thumbnail ? (
                     <img
                       src={item.thumbnail}

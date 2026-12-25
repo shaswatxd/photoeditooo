@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   Bandage, Blend, Contrast, Crop, Eraser, FlipHorizontal2, Focus, Grid2x2, Grid3x3, ImageDown, ImagePlus, Images,
   Layers, Maximize2, MoveDiagonal, Paintbrush, PaintBucket, Palette, PersonStanding, RotateCw, Ruler, Scaling, Scan,
@@ -15,7 +15,9 @@ import type { ToolType } from '../../types/editor';
 import { safeHexColor } from '../../utils/canvasHelper';
 import { notify } from '../common/ToastContainer';
 import { AllToolsSheet } from './AllToolsSheet';
+import { LooksStrip } from './LooksStrip';
 import { pickPhotoLayer } from './photoLayer';
+import { usePhoneStart, type StartAction } from './phoneStart';
 
 type SectionId = 'adjust' | 'effects' | 'ai' | 'add' | 'draw';
 
@@ -66,7 +68,6 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; actions: Phone
     label: 'Effects',
     icon: Blend,
     actions: [
-      { label: 'Looks', icon: Images, photo: true, run: open('looks') },
       { label: 'Black & white', icon: Contrast, photo: true, run: preset('grayscale', 'Black and white') },
       { label: 'Color tone', icon: Palette, photo: true, run: open('color-grading') },
       { label: 'Blur', icon: Waves, photo: true, run: () => store().openFilterGallery('gaussian-blur', { gaussianRadius: 5 }) },
@@ -134,6 +135,8 @@ const SECTIONS: { id: SectionId; label: string; icon: LucideIcon; actions: Phone
   },
 ];
 
+const LOOKS: PhoneAction = { label: 'Looks', icon: Images, photo: true, run: open('looks') };
+
 /** An added photo starts at this share of the picture: at full size it looks as if it replaced it. */
 const ADDED_PHOTO_SHARE = 0.6;
 
@@ -166,10 +169,23 @@ export const PhoneToolbar: React.FC = () => {
   const [allToolsOpen, setAllToolsOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  if (!hasDocument || isWelcomeScreen) return null;
+  const editing = hasDocument && !isWelcomeScreen;
+  const waiting = usePhoneStart((s) => s.waiting);
+  // A tile on the start screen named a job before the photo was open: start it now.
+  const startJob = useEffectEvent((job: StartAction) => {
+    usePhoneStart.setState({ waiting: null });
+    const home = SECTIONS.find((s) => s.actions.some((a) => a.label === job));
+    setSection(home?.id ?? 'effects');
+    run(home?.actions.find((a) => a.label === job) ?? LOOKS);
+  });
+  useEffect(() => {
+    if (editing && waiting) startJob(waiting);
+  }, [editing, waiting]);
+
+  if (!editing) return null;
   const current = SECTIONS.find((s) => s.id === section)!;
 
-  const run = (action: PhoneAction) => {
+  function run(action: PhoneAction) {
     const state = store();
     if (state.transformState.active) state.commitTransform();
     if (action.photo) {
@@ -187,7 +203,7 @@ export const PhoneToolbar: React.FC = () => {
       if (activeTool !== 'move') setActiveTool('move');
       action.run?.();
     }
-  };
+  }
 
   const chooseSection = (id: SectionId) => {
     setSidebarOpen(false);
@@ -197,8 +213,13 @@ export const PhoneToolbar: React.FC = () => {
   };
 
   const navClass = (selected: boolean) =>
-    `flex-1 min-w-0 h-14 flex flex-col items-center justify-center gap-1 text-ui-sm cursor-pointer touch-manipulation ${
-      selected ? 'text-pea-bright font-semibold' : 'text-pea-text'
+    `flex-1 min-w-0 h-16 flex flex-col items-center justify-center gap-1 text-ui-sm cursor-pointer touch-manipulation ${
+      selected ? 'text-pea-bright font-semibold' : 'text-pea-muted'
+    }`;
+  /** The lit pill behind the icon of the open section. */
+  const pillClass = (selected: boolean) =>
+    `flex h-8 w-14 max-w-full items-center justify-center rounded-full transition-colors ${
+      selected ? 'bg-pea-bright text-pea-darkest' : ''
     }`;
 
   return (
@@ -217,12 +238,16 @@ export const PhoneToolbar: React.FC = () => {
         }}
       />
 
+      {section === 'effects' && (
+        <LooksStrip disabled={aiBusy} onChoose={(id) => run({ ...LOOKS, run: () => store().openLooks(id) })} />
+      )}
+
       {/* Keyed, so each section starts at its first action. Four and a half fit, so it shows there are more. */}
       <div
         key={section}
         role="group"
         aria-label={current.label}
-        className="flex items-stretch overflow-x-auto no-scrollbar px-1.5 py-1.5 animate-panel-in"
+        className="flex items-stretch overflow-x-auto no-scrollbar px-1.5 pt-2.5 pb-2 animate-panel-in"
       >
         {current.actions.map((action) => {
           const selected = !!action.tool && action.tool === activeTool;
@@ -234,23 +259,28 @@ export const PhoneToolbar: React.FC = () => {
               aria-pressed={action.tool ? selected : undefined}
               disabled={busy}
               onClick={() => run(action)}
-              className={`w-[calc((100vw-0.75rem)/4.5)] max-w-24 min-h-16 shrink-0 px-1 py-1.5 flex flex-col items-center gap-1.5 rounded-md text-ui-sm leading-tight text-center cursor-pointer touch-manipulation disabled:opacity-40 ${
-                selected ? 'bg-pea-bright text-pea-darkest font-semibold' : 'text-pea-bright active:bg-pea-hover'
+              className={`w-[calc((100vw-0.75rem)/4.5)] max-w-24 shrink-0 px-1 flex flex-col items-center gap-1.5 text-ui-sm leading-tight text-center text-pea-bright cursor-pointer touch-manipulation disabled:opacity-40 ${
+                selected ? 'font-semibold' : ''
               }`}
             >
-              <action.icon
-                size={22}
-                aria-hidden="true"
-                className="shrink-0"
-                {...(action.label === 'Color' ? { fill: safeHexColor(foregroundColor, '#000000') } : {})}
-              />
+              <span
+                className={`flex size-13 shrink-0 items-center justify-center rounded-xl ${
+                  selected ? 'bg-pea-bright text-pea-darkest' : 'bg-pea-hover [button:active>&]:bg-pea-active'
+                }`}
+              >
+                <action.icon
+                  size={22}
+                  aria-hidden="true"
+                  {...(action.label === 'Color' ? { fill: safeHexColor(foregroundColor, '#000000') } : {})}
+                />
+              </span>
               <span>{action.label}</span>
             </button>
           );
         })}
       </div>
 
-      <nav aria-label="Editing sections" className="flex border-t border-pea-border bg-pea-darkest">
+      <nav aria-label="Editing sections" className="flex bg-pea-darkest px-1">
         {SECTIONS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -259,7 +289,9 @@ export const PhoneToolbar: React.FC = () => {
             onClick={() => chooseSection(id)}
             className={navClass(!isSidebarOpen && section === id)}
           >
-            <Icon size={20} aria-hidden="true" />
+            <span className={pillClass(!isSidebarOpen && section === id)}>
+              <Icon size={20} aria-hidden="true" />
+            </span>
             {label}
           </button>
         ))}
@@ -269,7 +301,9 @@ export const PhoneToolbar: React.FC = () => {
           onClick={() => setSidebarOpen(!isSidebarOpen)}
           className={navClass(isSidebarOpen)}
         >
-          <Layers size={20} aria-hidden="true" />
+          <span className={pillClass(isSidebarOpen)}>
+            <Layers size={20} aria-hidden="true" />
+          </span>
           Layers
         </button>
       </nav>

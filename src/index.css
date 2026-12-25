@@ -55,6 +55,20 @@
     0 20px 56px rgb(0 0 0 / 0.6);
 }
 
+/* Phones have the round corners of the system around them; larger screens stay square. */
+@media (max-width: 767px) {
+  :root {
+    --radius-2xs: 3px;
+    --radius-xs: 4px;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 14px;
+    --radius-xl: 18px;
+    --radius-2xl: 24px;
+    --radius-3xl: 28px;
+  }
+}
+
 @utility z-dropdown {
   z-index: var(--z-dropdown);
 }
@@ -428,7 +442,7 @@
   min-height: 38px;
   padding: 0 16px;
   border: 1px solid rgb(var(--color-border-default));
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: rgb(var(--color-text-primary));
   font-size: 14px;
@@ -469,7 +483,7 @@
   background-image: none;
   background-color: rgb(var(--color-accent));
   border-color: rgb(var(--color-accent-hover));
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   color: rgb(var(--color-on-accent));
   font-weight: 600;
 }
@@ -483,7 +497,7 @@
 :is([role='dialog'], .fixed.inset-0) textarea {
   background-color: rgb(var(--color-surface-canvas));
   border-color: rgb(var(--color-border-default));
-  border-radius: 0;
+  border-radius: var(--radius-sm);
 }
 
 :is([role='dialog'], .fixed.inset-0) input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']):not(.bg-transparent):hover,
@@ -523,7 +537,7 @@
 }
 
 :is([role='dialog'], .fixed.inset-0) input[type='checkbox'] {
-  border-radius: 0;
+  border-radius: var(--radius-xs);
 }
 
 :is([role='dialog'], .fixed.inset-0) input[type='radio'] {
@@ -554,7 +568,7 @@
 }
 
 :is([role='dialog'], .fixed.inset-0) kbd {
-  border-radius: 0;
+  border-radius: var(--radius-sm);
   border-bottom-width: 2px;
 }
 
@@ -626,7 +640,7 @@
 
 /* Tailwind keeps a fixed radius for the plain `rounded` class. */
 .rounded {
-  border-radius: 0;
+  border-radius: var(--radius-sm);
 }
 
 .font-mono {
@@ -650,7 +664,7 @@
     width: 100%;
     max-width: none;
     max-height: 50dvh;
-    border-radius: 0;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
     animation: sheet-enter 160ms var(--ease-out) backwards;
   }
 
@@ -681,7 +695,7 @@
     width: 100%;
     max-width: none;
     border-width: 1px 0 0;
-    border-radius: 0;
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
 

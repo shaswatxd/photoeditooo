@@ -11,7 +11,7 @@ import { computeBooleanPaths } from '../core/vector/pathBoolean';
 import { CropTool } from '../core/tools/CropTool';
 import { straightenLayers } from '../core/straighten';
 import { anchorOffset, reframeLayers, scaleGuides, shiftGuides } from '../core/canvasReframe';
-import { measureViewport } from '../core/viewportSize';
+import { fitDocument, measureViewport } from '../core/viewportSize';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
 import { createSampleProject } from '../assets/sampleImage';
@@ -801,6 +801,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
 
     modalOpen: null,
 
+    looksPreset: null,
     filterGalleryPreset: null,
     stockPhotosInitialQuery: null,
     setStockPhotosInitialQuery: (query) => set({ stockPhotosInitialQuery: query }),
@@ -3071,29 +3072,16 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       const doc = state.document;
       if (!doc.width || !doc.height) return;
 
-      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-      const padding = isMobile ? 8 : 16;
-
       const measured = vpW && vpH ? null : measureViewport();
-      const w = vpW || measured!.w;
-      const h = vpH || measured!.h;
-
-      const availW = Math.max(60, w - padding * 2);
-      const availH = Math.max(60, h - padding * 2);
-
-      const scale = Math.min(availW / doc.width, availH / doc.height);
-      const targetZoom = Math.min(1.0, Math.max(0.01, scale));
-
-      const panX = Math.round((w - doc.width * targetZoom) / 2);
-      const panY = Math.round((h - doc.height * targetZoom) / 2);
+      const { zoom, pan } = fitDocument(doc, vpW || measured!.w, vpH || measured!.h);
 
       set({
-        zoom: targetZoom,
-        pan: { x: panX, y: panY },
+        zoom,
+        pan,
         document: {
           ...doc,
-          zoom: targetZoom,
-          pan: { x: panX, y: panY },
+          zoom,
+          pan,
         },
       });
     },
@@ -3187,10 +3175,13 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
     openFilterGallery: (filter, params) =>
       set({ modalOpen: 'filter-gallery', filterGalleryPreset: { filter, params }, smartFilterEdit: null, isSidebarOpen: false }),
 
+    openLooks: (look) => set({ modalOpen: 'looks', looksPreset: look, smartFilterEdit: null, isSidebarOpen: false }),
+
     openModal: (modal) =>
       set((state) => ({
         modalOpen: modal,
         filterGalleryPreset: null,
+        looksPreset: null,
         // Leaving the gallery drops any pending "edit this filter" target.
         smartFilterEdit: modal === 'filter-gallery' ? state.smartFilterEdit : null,
         isSidebarOpen: modal ? false : state.isSidebarOpen,

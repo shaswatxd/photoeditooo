@@ -27,3 +27,11 @@ export function measureViewport(): { w: number; h: number } {
     h: hasWindow ? window.innerHeight - (narrow ? 136 : 120) : 700,
   };
 }
+
+/** Zoom and position that show a whole document in the middle of a view, never larger than 100%. */
+export function fitDocument(doc: { width: number; height: number }, w: number, h: number) {
+  const padding = typeof window !== 'undefined' && window.innerWidth < 768 ? 8 : 16;
+  const scale = Math.min(Math.max(60, w - padding * 2) / doc.width, Math.max(60, h - padding * 2) / doc.height);
+  const zoom = Math.min(1, Math.max(0.01, scale));
+  return { zoom, pan: { x: Math.round((w - doc.width * zoom) / 2), y: Math.round((h - doc.height * zoom) / 2) } };
+}

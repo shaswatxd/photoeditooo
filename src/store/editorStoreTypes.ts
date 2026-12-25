@@ -215,6 +215,9 @@ export interface EditorStore {
   // Dialogs & Modals
   /** Filter and values the gallery should open on, set by the Filter menu. */
   filterGalleryPreset: { filter: FilterId; params: FilterParams } | null;
+  /** The look chosen before the Looks dialog opened. */
+  looksPreset: import('../core/filters/looks').LookId | null;
+  openLooks: (look: import('../core/filters/looks').LookId) => void;
   openFilterGallery: (filter: FilterId, params: FilterParams) => void;
   modalOpen:
     | 'new-doc'
