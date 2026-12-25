@@ -16,7 +16,7 @@ interface BeforeAfterProps {
 export const BeforeAfter: React.FC<BeforeAfterProps> = ({ layerCount, opening, disabled, onOpen }) => {
   const [split, setSplit] = useState(66);
   return (
-    <figure className="m-0 flex flex-col gap-2.5">
+    <figure className="m-0 flex flex-col gap-2.5 max-md:-mx-4">
       <div className="relative aspect-3/2 w-full overflow-hidden bg-pea-darker has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-pea-bright">
         <img src={before} alt="" draggable={false} decoding="async" className={picture} />
         <img
@@ -47,7 +47,7 @@ export const BeforeAfter: React.FC<BeforeAfterProps> = ({ layerCount, opening, d
           className="absolute inset-0 m-0 h-full w-full cursor-ew-resize touch-pan-y opacity-0"
         />
       </div>
-      <figcaption className="flex items-center justify-between gap-4 text-ui-base text-pea-muted">
+      <figcaption className="max-md:px-4 flex items-center justify-between gap-4 text-ui-base text-pea-muted">
         <span>Edited here with {layerCount} layers. Drag to compare.</span>
         <button
           type="button"

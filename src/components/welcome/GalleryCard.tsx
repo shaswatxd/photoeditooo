@@ -39,7 +39,7 @@ export const GalleryCard: React.FC<GalleryCardProps> = ({
   >
     <span
       style={{ aspectRatio: shape }}
-      className="relative block w-full overflow-hidden bg-pea-hover/60 outline-pea-bright group-hover/card:outline-2 group-focus-visible/card:outline-2"
+      className="relative block w-full overflow-hidden rounded-lg bg-pea-hover/60 outline-pea-bright group-hover/card:outline-2 group-focus-visible/card:outline-2"
     >
       {thumbUrl ? (
         <img

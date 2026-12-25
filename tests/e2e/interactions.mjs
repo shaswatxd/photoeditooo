@@ -555,10 +555,13 @@ const TESTS = {
     const actions = () => page.$$eval('[role="group"] button', (all) => all.map((b) => b.textContent.trim()));
     assert.equal(await page.$('[role="menubar"]'), null, 'the desktop menu bar is on the phone');
     assert.equal(await page.$('.tool-options-bar'), null, 'settings show before a tool is chosen');
-    const before = await settledCanvas(page);
+    await settledCanvas(page);
     assert.equal((await state()).layer, 'Caption');
 
+    // The row of looks makes the view smaller, so the photo is compared from here on.
     await clickText(page, 'nav button', /^Effects$/);
+    await page.waitForSelector('[role="group"][aria-label="Looks"]');
+    const before = await settledCanvas(page);
     await clickText(page, '[role="group"] button', /^Black & white$/);
     await page.waitForFunction(() => window.__editorStore.getState().historyEntries.length > 1);
     assert.equal((await state()).layer, 'Photo');
@@ -593,6 +596,46 @@ const TESTS = {
 
     await clickText(page, 'header button', /^Save$/);
     await page.waitForSelector('[role="dialog"]');
+  },
+
+  async 'phone: a start tile opens the photo on its tool, and a look is one tap away'(first) {
+    const page = await first.browserContext().newPage();
+    page.setDefaultTimeout(TIMEOUT);
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await page.goto(url, { waitUntil: 'load' });
+    const pick = async (label) => {
+      await page.waitForSelector(`input[aria-label="${label}"]`);
+      const [chooser] = await Promise.all([page.waitForFileChooser(), page.tap(`input[aria-label="${label}"]`)]);
+      await chooser.accept(['public/stock/cherry-bowl.jpg']);
+    };
+    await pick('Remove object: choose a photo');
+    await page.waitForFunction(() => window.__editorStore.getState().activeTool === 'remove-object');
+    await page.waitForSelector('nav button[aria-pressed="true"]');
+    assert.equal(await page.$eval('nav button[aria-pressed="true"]', (b) => b.textContent.trim()), 'AI');
+
+    // The next photo, opened without a tile, starts with no tool.
+    await page.tap('button[aria-label="Home"]');
+    await pick('Open a photo');
+    await page.waitForSelector('nav[aria-label="Editing sections"]');
+    assert.equal(await page.evaluate(() => window.__editorStore.getState().activeTool), 'move');
+
+    await clickText(page, 'nav button', /^Effects$/);
+    await page.waitForSelector('[role="group"][aria-label="Looks"]');
+    const whole = await page.evaluate(() => {
+      const { pan, zoom, document: doc } = window.__editorStore.getState();
+      const view = document.querySelector('canvas.touch-none:not(.pointer-events-none)').parentElement;
+      return pan.y >= 0 && pan.y + doc.height * zoom <= view.clientHeight;
+    });
+    assert.ok(whole, 'the row of looks covers the photo');
+    const before = await settledCanvas(page);
+    await clickText(page, '[role="group"][aria-label="Looks"] button', /^Noir$/);
+    await page.waitForSelector('[role="dialog"][aria-label="Looks"] button[aria-pressed="true"]');
+    await clickText(page, '[role="dialog"] button', /^Apply look$/);
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    assert.notEqual(await settledCanvas(page), before, 'the look changed nothing');
+    await page.tap('button[aria-label="Undo"]');
+    assert.equal(await settledCanvas(page), before);
+    await page.close();
   },
 
   async 'phone: an added photo leaves the open one in view, and Done keeps it'(page) {

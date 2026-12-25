@@ -18,10 +18,13 @@ import { BeforeAfter } from './BeforeAfter';
 import { GalleryCard } from './GalleryCard';
 import { HomeFooter } from './HomeFooter';
 import { useThumbnails } from './useThumbnails';
+import { useIsPhone } from '../../hooks/useIsPhone';
+import { StartBar, StartTiles } from '../phone/PhoneHero';
+import type { StartAction } from '../phone/phoneStart';
 
 interface WelcomeScreenProps {
   onOpenFile?: () => void;
-  onFileSelect?: (file: File) => void;
+  onFileSelect?: (file: File, start?: StartAction) => void;
   onOpenUrl?: (url: string) => void;
 }
 
@@ -88,7 +91,7 @@ const linkAction =
   'min-h-11 text-ui-md text-pea-text underline underline-offset-4 decoration-pea-border hover:text-pea-bright hover:decoration-pea-bright cursor-pointer touch-manipulation';
 const presetClass = 'group/size flex flex-col gap-2 text-left cursor-pointer touch-manipulation';
 const presetStage =
-  'flex h-32 w-full items-center justify-center bg-pea-hover/60 outline-pea-bright group-hover/size:outline-2';
+  'flex h-32 w-full items-center justify-center rounded-lg bg-pea-hover/60 outline-pea-bright group-hover/size:outline-2';
 const headingClass = 'm-0 text-[22px] leading-7 font-semibold text-pea-bright';
 const subheadingClass = 'm-0 mt-0.5 text-ui-md text-pea-muted';
 
@@ -104,6 +107,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
   const [openingSampleId, setOpeningSampleId] = useState<string | null>(null);
   const { canInstall, showIosHint, promptInstall } = usePwaInstall();
   const updateWaiting = useUpdateWaiting();
+  const isPhone = useIsPhone();
 
   useEffect(() => {
     const handleResize = () => setIsMobile(isMobileOrTouchDevice());
@@ -199,6 +203,74 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
     />
   );
 
+  const links = (
+    <div className="mt-2 flex flex-wrap gap-x-5">
+      <button
+        type="button"
+        onPointerDown={() => void import('../modals/OpenUrlModal')}
+        onClick={() => openModal('open-url')}
+        title="Paste a link to an image on the web"
+        className={linkAction}
+      >
+        Open from URL
+      </button>
+      <button
+        type="button"
+        onPointerDown={() => void import('../modals/StockPhotosModal')}
+        onClick={() => openModal('stock-photos')}
+        title="Pick a photo from the built-in library"
+        className={linkAction}
+      >
+        Browse stock photos
+      </button>
+      {canInstall && (
+        <button
+          type="button"
+          onClick={() => void promptInstall()}
+          title="Install PhotoEditooo on your device for offline use"
+          className={linkAction}
+        >
+          Install app
+        </button>
+      )}
+      {showIosHint && (
+        <button
+          type="button"
+          onClick={() => notify(IOS_INSTALL_HINT, 'info', 7000)}
+          title="Add PhotoEditooo to your Home Screen for offline use"
+          className={linkAction}
+        >
+          Add to Home Screen
+        </button>
+      )}
+      {updateWaiting && (
+        <button
+          type="button"
+          onClick={() => applyUpdate()}
+          title="A newer version of PhotoEditooo has downloaded. Reload to use it."
+          className={linkAction}
+        >
+          Update to the new version
+        </button>
+      )}
+    </div>
+  );
+  const fileTypes = (
+    <p className="m-0 mt-4 text-ui-base text-pea-muted">
+      {!isMobile && 'Or drop a file anywhere on this page, or paste one with Ctrl+V. '}
+      Opens PSD, PNG, JPG, WEBP, AVIF, SVG, HEIC, TIFF, camera RAW and PDF files, and PhotoEditooo
+      projects.
+    </p>
+  );
+  const beforeAfter = (
+    <BeforeAfter
+      opening={openingSampleId === HERO_SAMPLE.id}
+      disabled={samplesBusy}
+      onOpen={() => handleSafeSampleLoad(HERO_SAMPLE)}
+      layerCount={HERO_SAMPLE.layerCount}
+    />
+  );
+
   const openLabel = isMobile ? 'Open from device' : 'Open from computer';
   const group = PRESET_GROUPS[groupIdx];
   const { categories } = TEMPLATE_GROUPS[templateGroup];
@@ -224,108 +296,64 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
         </div>
       )}
       <div className="flex-1 overflow-y-auto custom-scrollbar">
-        <div className="max-w-[1120px] mx-auto px-4 sm:px-8 pt-7 sm:pt-12 pb-10 flex flex-col gap-12 sm:gap-16">
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-8 lg:gap-12">
-            <section>
-              <p className="m-0 mb-4 text-ui-lg font-semibold text-pea-muted">{APP_NAME}</p>
-              <h1 className="m-0 text-[30px] sm:text-[40px] leading-[1.08] font-semibold text-pea-bright text-balance">
-                Open an image or start a new canvas
-              </h1>
-              <p className="m-0 mt-3 text-ui-lg text-pea-muted">
-                No ads. Your photos stay on this device, and the editor works offline.
-              </p>
+        <div className="max-w-[1120px] mx-auto px-4 sm:px-8 md:pt-12 pb-10 flex flex-col gap-12 sm:gap-16">
+          {isPhone ? (
+            <>
+              <section>
+                {beforeAfter}
+                <h1 className="m-0 mt-5 text-[34px] leading-[1.05] font-semibold text-pea-bright text-balance">
+                  Make your photos look their best
+                </h1>
+                <p className="m-0 mt-3 text-ui-lg text-pea-muted">
+                  No ads. Your photos stay on this device, and the editor works offline.
+                </p>
+              </section>
+              <StartTiles onPick={(file, action) => onFileSelect?.(file, action)} />
+            </>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-center gap-8 lg:gap-12">
+              <section>
+                <p className="m-0 mb-4 text-ui-lg font-semibold text-pea-muted">{APP_NAME}</p>
+                <h1 className="m-0 text-[30px] sm:text-[40px] leading-[1.08] font-semibold text-pea-bright text-balance">
+                  Open an image or start a new canvas
+                </h1>
+                <p className="m-0 mt-3 text-ui-lg text-pea-muted">
+                  No ads. Your photos stay on this device, and the editor works offline.
+                </p>
 
-              <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <label
-                  role="button"
-                  tabIndex={0}
-                  title="Open an image, a PSD or a saved project (Ctrl+O)"
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onOpenFile?.();
-                    }
-                  }}
-                  className={`${actionClass} relative overflow-hidden border-pea-accent bg-pea-accent text-pea-onAccent hover:bg-pea-accentHover`}
-                >
-                  {fileInput(openLabel)}
-                  <span className="pointer-events-none">{openLabel}</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={() => openModal('new-doc')}
-                  title="Choose a size and background, then start editing (Ctrl+N)"
-                  className={`${actionClass} border-pea-border text-pea-bright hover:border-pea-bright`}
-                >
-                  New project
-                </button>
-              </div>
-
-              <div className="mt-2 flex flex-wrap gap-x-5">
-                <button
-                  type="button"
-                  onPointerDown={() => void import('../modals/OpenUrlModal')}
-                  onClick={() => openModal('open-url')}
-                  title="Paste a link to an image on the web"
-                  className={linkAction}
-                >
-                  Open from URL
-                </button>
-                <button
-                  type="button"
-                  onPointerDown={() => void import('../modals/StockPhotosModal')}
-                  onClick={() => openModal('stock-photos')}
-                  title="Pick a photo from the built-in library"
-                  className={linkAction}
-                >
-                  Browse stock photos
-                </button>
-                {canInstall && (
+                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <label
+                    role="button"
+                    tabIndex={0}
+                    title="Open an image, a PSD or a saved project (Ctrl+O)"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onOpenFile?.();
+                      }
+                    }}
+                    className={`${actionClass} relative overflow-hidden border-pea-accent bg-pea-accent text-pea-onAccent hover:bg-pea-accentHover`}
+                  >
+                    {fileInput(openLabel)}
+                    <span className="pointer-events-none">{openLabel}</span>
+                  </label>
                   <button
                     type="button"
-                    onClick={() => void promptInstall()}
-                    title="Install PhotoEditooo on your device for offline use"
-                    className={linkAction}
+                    onClick={() => openModal('new-doc')}
+                    title="Choose a size and background, then start editing (Ctrl+N)"
+                    className={`${actionClass} border-pea-border text-pea-bright hover:border-pea-bright`}
                   >
-                    Install app
+                    New project
                   </button>
-                )}
-                {showIosHint && (
-                  <button
-                    type="button"
-                    onClick={() => notify(IOS_INSTALL_HINT, 'info', 7000)}
-                    title="Add PhotoEditooo to your Home Screen for offline use"
-                    className={linkAction}
-                  >
-                    Add to Home Screen
-                  </button>
-                )}
-                {updateWaiting && (
-                  <button
-                    type="button"
-                    onClick={() => applyUpdate()}
-                    title="A newer version of PhotoEditooo has downloaded. Reload to use it."
-                    className={linkAction}
-                  >
-                    Update to the new version
-                  </button>
-                )}
-              </div>
+                </div>
 
-              <p className="m-0 mt-4 text-ui-base text-pea-muted">
-                {!isMobile && 'Or drop a file anywhere on this page, or paste one with Ctrl+V. '}
-                Opens PSD, PNG, JPG, WEBP, AVIF, SVG, HEIC, TIFF, camera RAW and PDF files, and PhotoEditooo
-                projects.
-              </p>
-            </section>
+                {links}
+                {fileTypes}
+              </section>
 
-            <BeforeAfter
-              opening={openingSampleId === HERO_SAMPLE.id}
-              disabled={samplesBusy}
-              onOpen={() => handleSafeSampleLoad(HERO_SAMPLE)}
-            layerCount={HERO_SAMPLE.layerCount}
-            />
-          </div>
+              {beforeAfter}
+            </div>
+          )}
 
           <RecentFiles />
 
@@ -339,9 +367,9 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
                 Finished edits with real layers. Open one and change anything.
               </p>
             </div>
-            <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-4 list-none m-0 p-0">
+            <ul className="grid grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-5 sm:gap-x-4 list-none m-0 p-0 max-md:-mx-4 max-md:flex max-md:snap-x max-md:snap-mandatory max-md:scroll-px-4 max-md:overflow-x-auto max-md:px-4 no-scrollbar">
               {SAMPLE_PROJECTS.map((sample) => (
-                <li key={sample.id} className="min-w-0">
+                <li key={sample.id} className="min-w-0 max-md:w-[72%] max-md:shrink-0 max-md:snap-start">
                   <GalleryCard
                     name={sample.name}
                     detail={sample.features}
@@ -460,9 +488,17 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </div>
           </section>
 
+          {isPhone && (
+            <section aria-label="More ways to start">
+              {links}
+              {fileTypes}
+            </section>
+          )}
+
           <HomeFooter />
         </div>
       </div>
+      {isPhone && <StartBar onPick={(file) => onFileSelect?.(file)} onNew={() => openModal('new-doc')} />}
     </div>
   );
 };

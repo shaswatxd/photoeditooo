@@ -24,7 +24,7 @@ export const SegmentedTabs: React.FC<SegmentedTabsProps> = ({
   <div
     role="tablist"
     aria-label={label}
-    className="flex w-full sm:w-auto border border-pea-border"
+    className="flex w-full sm:w-auto border border-pea-border rounded-md overflow-hidden"
     onKeyDown={(e) => {
       const count = options.length;
       const moves: Record<string, number> = {

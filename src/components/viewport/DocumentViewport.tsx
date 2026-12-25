@@ -18,7 +18,9 @@ import { magicErase } from '../../core/tools/magicErase';
 import { isConvexQuad, type Quad } from '../../core/transform/perspective';
 import { SelectionMask } from '../../core/SelectionMask';
 import { Compositor } from '../../core/Compositor';
+import { fitDocument } from '../../core/viewportSize';
 import { WelcomeScreen } from '../welcome/WelcomeScreen';
+import type { StartAction } from '../phone/phoneStart';
 import { createCanvas } from '../../utils/canvasHelper';
 import { TouchTapGesture, computePinchViewport } from '../../core/tools/TouchTapGesture';
 import { followPreviewSheet, registerViewport, stopViewAnimation, targetViewZoom, wheelZoomFactor, zoomViewAt } from './viewAnimation';
@@ -39,7 +41,7 @@ import { useViewportKeys } from './useViewportKeys';
 
 interface DocumentViewportProps {
   onOpenFile?: () => void;
-  onFileSelect?: (file: File) => void;
+  onFileSelect?: (file: File, start?: StartAction) => void;
   onOpenUrl?: (url: string) => void;
 }
 
@@ -145,6 +147,26 @@ export const DocumentViewport: React.FC<DocumentViewportProps> = ({ onOpenFile, 
   useEffect(() => {
     registerViewport(containerRef.current);
     return () => registerViewport(null);
+  }, [store.hasDocument, store.isWelcomeScreen]);
+
+  // Phones: a taller toolbar or a tool's settings make the view smaller. A photo
+  // that was shown whole stays whole; one the user zoomed or moved is left alone.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let size = { w: el.clientWidth, h: el.clientHeight };
+    const observer = new ResizeObserver(() => {
+      const last = size;
+      size = { w: el.clientWidth, h: el.clientHeight };
+      const { document: doc, zoom, pan, fitToScreen } = useEditorStore.getState();
+      if (window.innerWidth >= 768 || !doc.width || !doc.height || size.h < 60) return;
+      const whole = fitDocument(doc, last.w, last.h);
+      const near = (a: number, b: number) => Math.abs(a - b) < 2;
+      if (Math.abs(zoom / whole.zoom - 1) > 0.005 || !near(pan.x, whole.pan.x) || !near(pan.y, whole.pan.y)) return;
+      fitToScreen(size.w, size.h);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
   }, [store.hasDocument, store.isWelcomeScreen]);
 
   // Phones: move the photo above a live-preview sheet or the panels while they are open.

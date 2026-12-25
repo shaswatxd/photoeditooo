@@ -18,6 +18,12 @@ interface LookThumbnailProps {
 const LookThumbnail: React.FC<LookThumbnailProps> = React.memo(
   ({ preset, baseThumb, selected, onSelect }) => {
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const buttonRef = useRef<HTMLButtonElement>(null);
+
+    // The look chosen before the dialog opened may lie outside the row.
+    useEffect(() => {
+      if (selected) buttonRef.current?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    }, [selected]);
 
     useEffect(() => {
       const canvas = canvasRef.current;
@@ -33,11 +39,12 @@ const LookThumbnail: React.FC<LookThumbnailProps> = React.memo(
 
     return (
       <button
+        ref={buttonRef}
         type="button"
         onClick={() => onSelect(preset.id)}
         aria-pressed={selected}
         title={preset.description}
-        className={`group flex flex-col rounded-md overflow-hidden border text-left transition-all cursor-pointer touch-manipulation ${
+        className={`group flex flex-col max-md:w-22 max-md:shrink-0 rounded-md overflow-hidden border text-left transition-all cursor-pointer touch-manipulation ${
           selected
             ? 'border-pea-accent ring-1 ring-pea-accent bg-pea-hover'
             : 'border-pea-border bg-pea-darker/60 hover:border-pea-text/60 hover:bg-pea-hover/60'
@@ -95,7 +102,7 @@ export const LooksModal: React.FC = () => {
   useEffect(() => {
     const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
     if (modalOpen === 'looks' && layer) {
-      setSelectedLookId(null);
+      setSelectedLookId(useEditorStore.getState().looksPreset);
       setIntensity(100);
       setPreview(true);
       setBaseThumb(liveRef.current ? downscaleImageData(liveRef.current.original) : null);
@@ -149,7 +156,8 @@ export const LooksModal: React.FC = () => {
 
         {/* Body */}
         <div className="p-3 space-y-3 overflow-y-auto">
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+          {/* One row on phones, so the photo above stays large. */}
+          <div className="grid grid-cols-4 gap-2 max-md:flex max-md:overflow-x-auto no-scrollbar max-md:-mx-3 max-md:px-3 max-md:py-0.5">
             {LOOK_PRESETS.map((preset) => (
               <LookThumbnail
                 key={preset.id}

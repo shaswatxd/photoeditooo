@@ -17,7 +17,7 @@ const BarButton: React.FC<{
     aria-pressed={pressed}
     onClick={onClick}
     disabled={disabled}
-    className={`size-11 shrink-0 flex items-center justify-center rounded-md cursor-pointer touch-manipulation disabled:opacity-30 ${
+    className={`size-11 shrink-0 flex items-center justify-center rounded-full cursor-pointer touch-manipulation disabled:opacity-30 ${
       pressed ? 'bg-pea-hover text-pea-bright' : 'text-pea-text active:bg-pea-hover'
     }`}
   >
@@ -32,7 +32,7 @@ export const PhoneTopBar: React.FC<{ menu: React.ReactNode }> = ({ menu }) => {
   const editing = hasDocument && !isWelcomeScreen;
 
   return (
-    <header className="h-13 shrink-0 bg-pea-darkest border-b border-pea-border flex items-center gap-0.5 px-1.5 select-none relative z-50">
+    <header className="h-13 shrink-0 bg-pea-darkest flex items-center gap-0.5 px-1.5 select-none relative z-50">
       {editing ? (
         <>
           <BarButton label="Home" onClick={() => setWelcomeScreen(true)}>
@@ -68,7 +68,7 @@ export const PhoneTopBar: React.FC<{ menu: React.ReactNode }> = ({ menu }) => {
           <button
             type="button"
             onClick={() => openModal('export-as')}
-            className="h-10 ml-1 px-3.5 flex items-center gap-1.5 rounded-md bg-pea-accent text-pea-onAccent text-sm font-semibold cursor-pointer touch-manipulation"
+            className="h-10 ml-1 mr-1 px-4 flex items-center gap-1.5 rounded-full bg-pea-accent text-pea-onAccent text-sm font-semibold cursor-pointer touch-manipulation"
           >
             <Download size={16} aria-hidden="true" />
             Save

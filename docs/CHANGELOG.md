@@ -7,6 +7,7 @@ project-format changes, minor for feature sets, patch for fixes.
 
 ### Changed
 
+- **More inviting phone layout:** the start screen opens with a large before and after photo, six picture tiles (Remove background, Remove object, Try looks, Light & color, Blur background, Add text) that open a photo straight on that tool, and an Open a photo button that stays within reach of the thumb. In the editor, Effects shows every look on your own photo, the open section is marked with a pill, and buttons and sheets have round corners. A photo shown whole stays whole when a toolbar gets taller. Larger screens look the same as before.
 - **New layout on phones:** one row at the top (Home, Undo, Redo, Compare, menu, Save) and five named sections at the bottom (Adjust, Effects, AI, Add, Draw) next to Layers. Each shows only its own actions, and a tool's settings appear only while it is in use. Photo actions pick the photo by themselves when a text is selected. All other commands are in the ⋮ menu.
 - **New look across the whole app:** neutral grays and white instead of blue, square boxes, one DIN typeface, joined rows of choices with the chosen one filled, sliders filled up to their handle, and plain larger titles in dialogs. Dialogs, menus and panels open with a short fade and no longer slide or bounce. The area around the photo is neutral gray, so it does not change how colors look.
 - **Logo and app icons** are white on black, and the picture shown with shared links matches the new look.
