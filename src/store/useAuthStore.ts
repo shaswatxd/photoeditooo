@@ -14,6 +14,7 @@ import {
 } from '../core/cloud/cloudSync';
 import { useSettingsStore, type SettingsValues } from './useSettingsStore';
 import { useActionsStore } from './useActionsStore';
+import { saveWaitingLook } from './myLooks';
 import { useEditorStore } from './useEditorStore';
 import { ProjectSerializer } from '../core/io/ProjectSerializer';
 
@@ -157,7 +158,11 @@ export const useAuthStore = create<AuthStoreState>((set, get) => ({
       set({ user: summary, syncError: null });
       if (prevId !== summary.id) {
         // With auto-sync off, settings changed on this device must not be replaced on every visit.
-        if (get().autoSync) void get().pullPreferencesNow();
+        // A look saved just before signing in is added after the pull, which replaces the list.
+        void (get().autoSync ? get().pullPreferencesNow() : Promise.resolve()).then(() => {
+          const look = saveWaitingLook();
+          if (look) notify(`Saved "${look}" to My looks`, 'success');
+        });
         void get().refreshCloudProjects();
       }
     };

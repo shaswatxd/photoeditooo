@@ -35,7 +35,7 @@ const PRIVACY_FAQ: ToolPageFaq = {
 
 const PRICE_FAQ: ToolPageFaq = {
   q: 'Do I need an account?',
-  a: 'No. Open the editor and start; there is nothing to sign up for.',
+  a: 'No. Every editing tool works without one. A free account is only for extras: saving projects to the cloud, saving your own looks, and syncing your settings.',
 };
 
 export const TOOL_PAGES: ToolPage[] = [
@@ -1159,8 +1159,8 @@ export function renderPrivacyPage(): string {
       <h2>2. Optional Google / Email sign-in &amp; cloud sync</h2>
       <p>If you choose to sign in via Google OAuth or an Email magic link (powered by Supabase Auth), we receive only your basic profile information: email address, display name, and avatar URL. We use this data solely to authenticate you and isolate your synced data.</p>
       <ul>
-        <li><strong>Synced settings &amp; custom Actions:</strong> stored in a private database row protected by Row Level Security so only your account can read or update them.</li>
-        <li><strong>Cloud projects:</strong> uploaded only when you explicitly click <em>Save current</em>, and stored in a private per-user storage bucket (up to 50 MB per project).</li>
+        <li><strong>Synced settings, custom Actions &amp; saved looks:</strong> stored in a private database row protected by Row Level Security so only your account can read or update them.</li>
+        <li><strong>Cloud projects:</strong> uploaded only when you explicitly choose <em>Save to cloud</em>, and stored in a private per-user storage bucket (up to 50 MB per project).</li>
       </ul>
 
       <h2>3. Anonymous analytics</h2>

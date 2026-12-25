@@ -802,6 +802,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
     modalOpen: null,
 
     looksPreset: null,
+    adjustmentsPreset: null,
     filterGalleryPreset: null,
     stockPhotosInitialQuery: null,
     setStockPhotosInitialQuery: (query) => set({ stockPhotosInitialQuery: query }),
@@ -3175,6 +3176,9 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
     openFilterGallery: (filter, params) =>
       set({ modalOpen: 'filter-gallery', filterGalleryPreset: { filter, params }, smartFilterEdit: null, isSidebarOpen: false }),
 
+    openAdjustments: (settings) =>
+      set({ modalOpen: 'adjustments', adjustmentsPreset: settings, smartFilterEdit: null, isSidebarOpen: false }),
+
     openLooks: (look) => set({ modalOpen: 'looks', looksPreset: look, smartFilterEdit: null, isSidebarOpen: false }),
 
     openModal: (modal) =>
@@ -3182,6 +3186,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
         modalOpen: modal,
         filterGalleryPreset: null,
         looksPreset: null,
+        adjustmentsPreset: null,
         // Leaving the gallery drops any pending "edit this filter" target.
         smartFilterEdit: modal === 'filter-gallery' ? state.smartFilterEdit : null,
         isSidebarOpen: modal ? false : state.isSidebarOpen,

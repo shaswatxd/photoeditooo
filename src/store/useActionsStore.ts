@@ -200,6 +200,8 @@ interface ActionsStoreState {
   cancelRecording: () => void;
   recordStep: (step: ActionStep) => void;
   playAction: (id: string) => Promise<{ ok: boolean; ran: number; name: string }>;
+  /** False when the list is full. */
+  addAction: (action: EditorAction) => boolean;
   deleteAction: (id: string) => void;
   exportActionJson: (id: string) => string | null;
   importActionsJson: (jsonText: string) => number;
@@ -334,6 +336,15 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
     } finally {
       set({ isPlaying: false });
     }
+  },
+
+  addAction: (action) => {
+    const { customActions } = get();
+    if (customActions.length >= MAX_CUSTOM_ACTIONS) return false;
+    const next = [action, ...customActions];
+    persistCustomActions(next);
+    set({ customActions: next });
+    return true;
   },
 
   deleteAction: (id) => {

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { RecentFiles } from './RecentFiles';
+import { CloudProjects } from './CloudProjects';
 import { READY_TEMPLATES, ReadyTemplate, loadTemplateAssets } from '../../core/templates';
 import { notify } from '../common/ToastContainer';
 import { isMobileOrTouchDevice } from '../../utils/canvasHelper';
@@ -355,6 +356,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ onOpenFile, onFile
             </div>
           )}
 
+          <CloudProjects />
           <RecentFiles />
 
           {/* Finished, layered sample projects */}

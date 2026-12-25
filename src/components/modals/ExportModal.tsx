@@ -18,7 +18,9 @@ import {
 import { linkedSide, requestedImageSize } from './imageSizeMath';
 import { notify } from '../common/ToastContainer';
 import { runWithProgress } from '../../store/useProgressStore';
-import { X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
+import { useAuthStore } from '../../store/useAuthStore';
+import { saveToCloud } from '../common/saveToCloud';
+import { Cloud, X, Lock, Unlock, Download, RefreshCw, Image as ImageIcon } from 'lucide-react';
 
 export type ExportFormatType = 'png' | 'jpeg' | 'webp' | 'avif' | 'bmp' | 'tiff' | 'pdf' | 'svg';
 export type ExportScope = 'entire-document' | 'active-layer' | 'selection-area';
@@ -63,6 +65,8 @@ function encodeCanvas(canvas: HTMLCanvasElement, mime: string, quality: number):
 }
 
 export const ExportModal: React.FC = () => {
+  const cloud = useAuthStore((state) => state.configured);
+  const cloudBusy = useAuthStore((state) => state.syncStatus === 'syncing');
   const {
     modalOpen,
     openModal,
@@ -698,6 +702,18 @@ export const ExportModal: React.FC = () => {
           </div>
 
           <div className="flex items-center justify-end gap-2 flex-wrap sm:flex-nowrap">
+            {cloud && (
+              <button
+                type="button"
+                onClick={() => void saveToCloud()}
+                disabled={isExporting || cloudBusy}
+                title="Save the project with its layers to your account"
+                className="dlg-btn whitespace-nowrap"
+              >
+                <Cloud size={14} className="shrink-0" aria-hidden="true" />
+                {cloudBusy ? 'Saving…' : 'Save to cloud'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => openModal(null)}
@@ -721,7 +737,7 @@ export const ExportModal: React.FC = () => {
               type="button"
               onClick={handleExport}
               disabled={isExporting || (format === 'avif' && avifUnsupported)}
-              className="dlg-btn dlg-btn-primary whitespace-nowrap"
+              className="dlg-btn dlg-btn-primary whitespace-nowrap max-sm:w-full"
             >
               <Download size={13} className="shrink-0" />
               <span>{isExporting ? 'Exporting…' : 'Export'}</span>

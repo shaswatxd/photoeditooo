@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Cloud, LogOut, Settings, UploadCloud, UserRound } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEditorStore } from '../../store/useEditorStore';
+import { askToSignIn } from '../../store/useSignInPrompt';
 import { saveToCloud } from '../common/saveToCloud';
 import { notify } from '../common/ToastContainer';
 
@@ -45,7 +46,7 @@ export const AccountMenu: React.FC = () => {
     return (
       <button
         type="button"
-        onClick={() => openSettings('account')}
+        onClick={() => (configured ? askToSignIn('general') : openSettings('account'))}
         title={configured ? 'Sign in to sync your settings and projects (optional)' : 'Account & cloud sync'}
         aria-label={configured ? 'Sign in' : 'Account and cloud sync'}
         className={`flex items-center justify-center max-md:size-10 rounded-xs border transition-colors cursor-pointer ${

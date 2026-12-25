@@ -1,6 +1,7 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useIsPhone } from './hooks/useIsPhone';
+import { SignInModal } from './components/modals/SignInModal';
 import { usePhoneStart, type StartAction } from './components/phone/phoneStart';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
@@ -1076,6 +1077,7 @@ export const App: React.FC = () => {
           <CommandPalette />
         </Suspense>
       </ModalLoadBoundary>
+      <SignInModal />
       <OperationProgressOverlay />
       <ToastContainer />
       <TooltipLayer />
