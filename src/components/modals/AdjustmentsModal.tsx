@@ -1,12 +1,17 @@
 import { useLivePreview } from '../../hooks/useLivePreview';
 import type { PreviewEffect } from '../../store/livePreview';
 import { previewDocked } from '../ui';
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useEditorStore } from '../../store/useEditorStore';
 import { recordPixelEdit } from '../../store/pixelEdits';
 import { Adjustments } from '../../core/filters/Adjustments';
 import { ProAdjustmentParams } from '../../core/workers/filterJob';
-import { X, Sun, Palette, RotateCcw, Loader2, Film } from 'lucide-react';
+import { myLooks, keepLookForSignIn, saveMyLook } from '../../store/myLooks';
+import { useActionsStore } from '../../store/useActionsStore';
+import { askToSignIn, needsSignIn } from '../../store/useSignInPrompt';
+import { EscapeToCancel } from '../common/EscapeToCancel';
+import { notify } from '../common/ToastContainer';
+import { Bookmark, Trash2, X, Sun, Palette, RotateCcw, Loader2, Film } from 'lucide-react';
 
 interface CinematicPreset {
   id: string;
@@ -91,7 +96,9 @@ const CINEMATIC_PRESETS: CinematicPreset[] = [
 ];
 
 export const AdjustmentsModal: React.FC = () => {
-  const { modalOpen, openModal, activeLayerId, pushHistory } = useEditorStore();
+  const { modalOpen, openModal, activeLayerId, pushHistory, openPromptModal } = useEditorStore();
+  const actions = useActionsStore((s) => s.customActions);
+  const saved = useMemo(() => myLooks(actions), [actions]);
 
   // Active Tab: Light, Color, or Cinematic Presets
   const [activeTab, setActiveTab] = useState<'light' | 'color' | 'presets'>('light');
@@ -147,37 +154,32 @@ export const AdjustmentsModal: React.FC = () => {
   );
   const liveRef = useLivePreview(modalOpen === 'adjustments', activeLayerId, preview ? effect : null, setIsRendering);
 
+  function loadSettings(p: Partial<ProAdjustmentParams>) {
+    setExposure(p.exposure ?? 0);
+    setContrast(p.contrast ?? 0);
+    setHighlights(p.highlights ?? 0);
+    setShadows(p.shadows ?? 0);
+    setWhites(p.whites ?? 0);
+    setBlacks(p.blacks ?? 0);
+    setBrightness(p.brightness ?? 0);
+    setGamma(p.gamma ?? 1.0);
+    setClarity(p.clarity ?? 0);
+    setTemperature(p.temperature ?? 0);
+    setTint(p.tint ?? 0);
+    setVibrance(p.vibrance ?? 0);
+    setSaturation(p.saturation ?? 0);
+    setHue(p.hue ?? 0);
+  }
+
   // Start from neutral settings each time the dialog opens
   useEffect(() => {
     const layer = useEditorStore.getState().layers.find((l) => l.id === activeLayerId);
     if (modalOpen === 'adjustments' && layer) {
-      setExposure(0);
-      setContrast(0);
-      setHighlights(0);
-      setShadows(0);
-      setWhites(0);
-      setBlacks(0);
-      setBrightness(0);
-      setGamma(1.0);
-      setClarity(0);
-      setTemperature(0);
-      setTint(0);
-      setVibrance(0);
-      setSaturation(0);
-      setHue(0);
+      // Or from a saved look, chosen before the dialog opened.
+      loadSettings(useEditorStore.getState().adjustmentsPreset ?? {});
       setPreview(true);
     }
   }, [modalOpen, activeLayerId]);
-
-  const handleCancelRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    if (modalOpen !== 'adjustments') return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') handleCancelRef.current();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [modalOpen]);
 
   if (modalOpen !== 'adjustments') return null;
 
@@ -185,7 +187,21 @@ export const AdjustmentsModal: React.FC = () => {
     if (liveRef.current && !liveRef.current.cancel()) return;
     openModal(null);
   };
-  handleCancelRef.current = handleCancel;
+
+  const saveLook = () =>
+    openPromptModal({
+      title: 'Save as my look',
+      label: 'Name',
+      defaultValue: 'My look',
+      confirmText: 'Save look',
+      onConfirm: (name: string) => {
+        if (needsSignIn()) {
+          keepLookForSignIn(name, adjustments);
+          askToSignIn('look');
+        } else if (saveMyLook(name, adjustments)) notify(`Saved "${name.trim() || 'My look'}" to My looks`, 'success');
+        else notify('Your list of looks and actions is full. Delete one first.', 'warn');
+      },
+    });
 
   const handleApply = async () => {
     if (!(await liveRef.current?.commit(effect, 'Adjustments'))) return;
@@ -218,20 +234,7 @@ export const AdjustmentsModal: React.FC = () => {
   const applyCinematicPreset = (preset: CinematicPreset) => {
     const p = preset.params;
     setActivePresetId(preset.id);
-    setExposure(p.exposure ?? 0);
-    setContrast(p.contrast ?? 0);
-    setHighlights(p.highlights ?? 0);
-    setShadows(p.shadows ?? 0);
-    setWhites(p.whites ?? 0);
-    setBlacks(p.blacks ?? 0);
-    setBrightness(p.brightness ?? 0);
-    setGamma(p.gamma ?? 1.0);
-    setClarity(p.clarity ?? 0);
-    setTemperature(p.temperature ?? 0);
-    setTint(p.tint ?? 0);
-    setVibrance(p.vibrance ?? 0);
-    setSaturation(p.saturation ?? 0);
-    setHue(p.hue ?? 0);
+    loadSettings(p);
   };
 
   return (
@@ -241,6 +244,7 @@ export const AdjustmentsModal: React.FC = () => {
       }}
       className="preview-dock fixed inset-0 z-modal flex items-center justify-center bg-black/60 backdrop-blur-2xs p-3 animate-backdrop-enter"
     >
+      <EscapeToCancel onEscape={handleCancel} />
       <div role="dialog" aria-modal="true" aria-label="Adjustments" className="bg-pea-panel border border-pea-border w-[92vw] max-w-[420px] max-h-[90vh] overflow-y-auto shadow-2xl text-pea-text text-xs rounded-xs">
         {/* Header */}
         <div className="flex items-center justify-between px-3.5 py-2.5 bg-pea-darker border-b border-pea-border">
@@ -477,6 +481,33 @@ export const AdjustmentsModal: React.FC = () => {
                   <span>Reset all</span>
                 </button>
               </div>
+              {saved.length > 0 && (
+                <ul aria-label="My looks" className="m-0 flex list-none flex-col gap-2 p-0">
+                  {saved.map((look) => (
+                    <li key={look.id} className="flex items-center rounded border border-pea-border bg-pea-darkest/80">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActivePresetId(null);
+                          loadSettings(look.adjustments);
+                        }}
+                        className="flex min-h-10 min-w-0 flex-1 items-center gap-2 px-2.5 text-left text-ui-xs font-medium text-pea-bright cursor-pointer"
+                      >
+                        <Bookmark size={14} aria-hidden="true" className="shrink-0" />
+                        <span className="truncate">{look.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${look.name}`}
+                        onClick={() => useActionsStore.getState().deleteAction(look.id)}
+                        className="flex size-10 shrink-0 items-center justify-center text-pea-muted hover:text-pea-bright cursor-pointer"
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 {CINEMATIC_PRESETS.map((preset) => {
                   const isSelected = activePresetId === preset.id;
@@ -622,6 +653,10 @@ export const AdjustmentsModal: React.FC = () => {
 
         {/* Action Buttons */}
         <div className="flex items-center justify-end space-x-2 px-4 py-2.5 bg-pea-darker border-t border-pea-border">
+          <button type="button" onClick={saveLook} disabled={!effect} className="dlg-btn mr-auto">
+            <Bookmark size={14} aria-hidden="true" />
+            Save look
+          </button>
           <button
             type="button"
             onClick={handleCancel}

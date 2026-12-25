@@ -1,5 +1,6 @@
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEditorStore } from '../../store/useEditorStore';
+import { askToSignIn, needsSignIn } from '../../store/useSignInPrompt';
 import { notify } from './ToastContainer';
 
 async function save(existingId?: string): Promise<void> {
@@ -13,6 +14,10 @@ async function save(existingId?: string): Promise<void> {
 
 /** Saves the open document to the cloud, asking before it replaces a different project with the same name. */
 export async function saveToCloud(): Promise<void> {
+  if (needsSignIn()) {
+    askToSignIn('cloud');
+    return;
+  }
   const auth = useAuthStore.getState();
   const linked = auth.linkedCloudProject();
   if (linked) return save(linked.id);

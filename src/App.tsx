@@ -1,6 +1,8 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useEditorStore } from './store/useEditorStore';
 import { useIsPhone } from './hooks/useIsPhone';
+import { requireAccount, savingNeedsAccount } from './store/accountGate';
+import { SignInModal } from './components/modals/SignInModal';
 import { usePhoneStart, type StartAction } from './components/phone/phoneStart';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
 import { useActiveDialogFocusTrap } from './hooks/useDialogFocusTrap';
@@ -759,6 +761,7 @@ export const App: React.FC = () => {
   const handleSaveFile = async (
     format: 'png' | 'jpeg' | 'webp' | 'svg' | 'psd' | 'json' | 'tiff' | 'pdf'
   ) => {
+    if (savingNeedsAccount(format) && !(await requireAccount('save'))) return;
     const liveState = useEditorStore.getState();
     const { document: doc, layers, activeLayerId, selectionMask, savedSelections } = liveState;
     const baseName = doc.name.replace(/\.[^/.]+$/, '');
@@ -1076,6 +1079,7 @@ export const App: React.FC = () => {
           <CommandPalette />
         </Suspense>
       </ModalLoadBoundary>
+      <SignInModal />
       <OperationProgressOverlay />
       <ToastContainer />
       <TooltipLayer />

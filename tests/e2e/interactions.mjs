@@ -638,6 +638,30 @@ const TESTS = {
     await page.close();
   },
 
+  async 'phone: a saved look is offered first and opens with its settings'(first) {
+    const page = await first.browserContext().newPage();
+    page.setDefaultTimeout(TIMEOUT);
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await page.goto(url, { waitUntil: 'load' });
+    await page.evaluate(() => {
+      const edit = { kind: 'adjustments', adjustments: { contrast: 40, saturation: -30 } };
+      const look = { id: 'look-1', name: 'Rainy day', steps: [{ type: 'edit-pixels', edit, label: 'Rainy day' }] };
+      localStorage.setItem('photoeditooo-actions-v1', JSON.stringify([look]));
+    });
+    await page.reload({ waitUntil: 'load' });
+    await clickText(page, 'button', /^Bloom Portrait/);
+    await page.waitForSelector('nav[aria-label="Editing sections"]');
+    await clickText(page, 'nav button', /^Effects$/);
+    await page.waitForSelector('[role="group"][aria-label="Looks"] button');
+    assert.equal(await page.$eval('[role="group"][aria-label="Looks"] button', (b) => b.textContent.trim()), 'Rainy day');
+    await clickText(page, '[role="group"][aria-label="Looks"] button', /^Rainy day$/);
+    await page.waitForSelector('[role="dialog"] input[aria-label="Contrast"]');
+    assert.equal(await page.$eval('[role="dialog"] input[aria-label="Contrast"]', (e) => e.value), '40');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('[role="dialog"]'));
+    await page.close();
+  },
+
   async 'phone: an added photo leaves the open one in view, and Done keeps it'(page) {
     await settledCanvas(page);
     // An added photo leaves the open one in view, and Done keeps it.

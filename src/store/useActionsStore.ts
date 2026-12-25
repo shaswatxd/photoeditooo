@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { AdjustmentData, BlendMode } from '../types/editor';
 import type { FilterId, FilterParams } from '../core/workers/filterJob';
 import { useEditorStore } from './useEditorStore';
+import { requireAccount } from './accountGate';
 import { setActionRecorder } from './actionRecorder';
 import { replayPixelEdit } from './pixelEdits';
 import { parsePixelEdit, type PixelEdit } from '../core/filters/pixelEdit';
@@ -200,6 +201,8 @@ interface ActionsStoreState {
   cancelRecording: () => void;
   recordStep: (step: ActionStep) => void;
   playAction: (id: string) => Promise<{ ok: boolean; ran: number; name: string }>;
+  /** False when the list is full. */
+  addAction: (action: EditorAction) => boolean;
   deleteAction: (id: string) => void;
   exportActionJson: (id: string) => string | null;
   importActionsJson: (jsonText: string) => number;
@@ -325,6 +328,7 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
             editor.fillSelection(step.color);
             break;
           case 'remove-background':
+            if (!(await requireAccount('ai'))) return { ok: false, ran, name: action.name };
             await editor.removeBackground();
             break;
         }
@@ -334,6 +338,15 @@ export const useActionsStore = create<ActionsStoreState>((set, get) => ({
     } finally {
       set({ isPlaying: false });
     }
+  },
+
+  addAction: (action) => {
+    const { customActions } = get();
+    if (customActions.length >= MAX_CUSTOM_ACTIONS) return false;
+    const next = [action, ...customActions];
+    persistCustomActions(next);
+    set({ customActions: next });
+    return true;
   },
 
   deleteAction: (id) => {

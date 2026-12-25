@@ -35,7 +35,7 @@ const PRIVACY_FAQ: ToolPageFaq = {
 
 const PRICE_FAQ: ToolPageFaq = {
   q: 'Do I need an account?',
-  a: 'No. Open the editor and start; there is nothing to sign up for.',
+  a: 'Not for basic editing and saving PNG, JPEG or WebP pictures. AI tools, saving PSD, PDF, TIFF and SVG files, larger sizes and cloud projects need a free account.',
 };
 
 export const TOOL_PAGES: ToolPage[] = [
@@ -44,7 +44,7 @@ export const TOOL_PAGES: ToolPage[] = [
     name: 'PSD editor',
     title: 'Online PSD Editor: Open and Edit PSD Files in Your Browser | PhotoEditooo',
     description:
-      'Open PSD files in your browser with their layers, edit them, and save back to PSD, PNG or JPEG. No install, no account, and files stay on your device.',
+      'Open PSD files in your browser with their layers, edit them, and save back to PSD, PNG or JPEG. No install, and files stay on your device.',
     heading: 'Open and edit PSD files online',
     intro:
       'Drop a Photoshop file into PhotoEditooo and keep working on it: layers, groups, text and layer effects open as layers you can change, then save it again as a PSD or export a flat image.',
@@ -305,7 +305,7 @@ export const TOOL_PAGES: ToolPage[] = [
     name: 'Online photo editor',
     title: 'Free Online Photo Editor with Layers, No Ads | PhotoEditooo',
     description:
-      'A full photo editor in your browser: layers, masks, selections, filters, AI background removal and PSD files. No ads, no account, and photos stay on your device.',
+      'A full photo editor in your browser: layers, masks, selections, filters, AI background removal and PSD files. No ads, and photos stay on your device.',
     heading: 'A full photo editor in your browser',
     intro:
       'PhotoEditooo works like a desktop photo editor, but it opens in a browser tab. Edit with layers, masks, brushes and filters, cut out subjects with on-device AI, and save as PSD, PNG, JPEG, WebP or AVIF.',
@@ -624,7 +624,7 @@ export const TOOL_PAGES: ToolPage[] = [
     name: 'Upscale image',
     title: 'AI Image Upscaler: Enlarge Photos 2× or 4× Online | PhotoEditooo',
     description:
-      'Make a small or blurry picture two or four times bigger with an AI upscaler that runs on your device. Sharper than a plain resize. No upload, no sign-up.',
+      'Make a small or blurry picture two or four times bigger with an AI upscaler that runs on your device. Sharper than a plain resize. No upload.',
     heading: 'Upscale an image with AI',
     intro:
       'A plain resize makes a small picture soft and blocky. The AI detail method in Smart upscale uses Real-ESRGAN to rebuild crisp edges and texture as it enlarges, right in your browser. A fast method is there too, for when you just need the size.',
@@ -948,7 +948,7 @@ export const TOOLS_HUB = {
   slug: 'tools',
   title: 'Free Online Photo Tools | PhotoEditooo',
   description:
-    'Free photo tools in your browser: edit PSDs, remove backgrounds and objects, crop, resize, compress, convert RAW and PDF, and add filters. No upload, no account.',
+    'Free photo tools in your browser: edit PSDs, remove backgrounds and objects, crop, resize, compress, convert RAW and PDF, and add filters. No upload.',
   heading: 'Free photo tools in your browser',
   intro:
     'Every tool below opens the full PhotoEditooo editor, so you can keep going with layers, filters and export once the first job is done.',
@@ -1150,17 +1150,17 @@ ${urls
 
 export function renderPrivacyPage(): string {
   const body = `      <h1>Privacy Policy</h1>
-      <p class="lead">PhotoEditooo processes your photos locally in your browser by default. Cloud sync is strictly optional and only runs when you choose to sign in.</p>
+      <p class="lead">PhotoEditooo processes your photos locally in your browser by default. Signing in opens the AI tools, more file types and cloud sync. AI still runs on your device, and a project is uploaded only when you save it to the cloud.</p>
       <p>Last updated: December 25, 2026</p>
 
       <h2>1. Local-first image editing</h2>
       <p>When you edit images, PSDs, RAW files, or PDFs without signing in, your files never leave your device. Autosave snapshots and preferences stay in your browser's local storage (IndexedDB and localStorage) until you delete them.</p>
 
-      <h2>2. Optional Google / Email sign-in &amp; cloud sync</h2>
+      <h2>2. Google / Email sign-in &amp; cloud sync</h2>
       <p>If you choose to sign in via Google OAuth or an Email magic link (powered by Supabase Auth), we receive only your basic profile information: email address, display name, and avatar URL. We use this data solely to authenticate you and isolate your synced data.</p>
       <ul>
-        <li><strong>Synced settings &amp; custom Actions:</strong> stored in a private database row protected by Row Level Security so only your account can read or update them.</li>
-        <li><strong>Cloud projects:</strong> uploaded only when you explicitly click <em>Save current</em>, and stored in a private per-user storage bucket (up to 50 MB per project).</li>
+        <li><strong>Synced settings, custom Actions &amp; saved looks:</strong> stored in a private database row protected by Row Level Security so only your account can read or update them.</li>
+        <li><strong>Cloud projects:</strong> uploaded only when you explicitly choose <em>Save to cloud</em>, and stored in a private per-user storage bucket (up to 50 MB per project).</li>
       </ul>
 
       <h2>3. Anonymous analytics</h2>
@@ -1174,7 +1174,7 @@ export function renderPrivacyPage(): string {
   return pageShell({
     slug: 'privacy',
     title: 'Privacy Policy — PhotoEditooo',
-    description: 'How PhotoEditooo handles local files, optional Supabase sign-in, and cloud sync data.',
+    description: 'How PhotoEditooo handles local files, Supabase sign-in, and cloud sync data.',
     body,
     structuredData: [],
   });

@@ -239,7 +239,11 @@ export const PhoneToolbar: React.FC = () => {
       />
 
       {section === 'effects' && (
-        <LooksStrip disabled={aiBusy} onChoose={(id) => run({ ...LOOKS, run: () => store().openLooks(id) })} />
+        <LooksStrip
+          disabled={aiBusy}
+          onChoose={(id) => run({ ...LOOKS, run: () => store().openLooks(id) })}
+          onChooseMine={(look) => run({ ...LOOKS, run: () => store().openAdjustments(look.adjustments) })}
+        />
       )}
 
       {/* Keyed, so each section starts at its first action. Four and a half fit, so it shows there are more. */}

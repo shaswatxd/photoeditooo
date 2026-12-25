@@ -217,6 +217,9 @@ export interface EditorStore {
   filterGalleryPreset: { filter: FilterId; params: FilterParams } | null;
   /** The look chosen before the Looks dialog opened. */
   looksPreset: import('../core/filters/looks').LookId | null;
+  /** Settings the Adjustments dialog starts with, from a saved look. */
+  adjustmentsPreset: Partial<import('../core/workers/filterJob').ProAdjustmentParams> | null;
+  openAdjustments: (settings: Partial<import('../core/workers/filterJob').ProAdjustmentParams>) => void;
   openLooks: (look: import('../core/filters/looks').LookId) => void;
   openFilterGallery: (filter: FilterId, params: FilterParams) => void;
   modalOpen:

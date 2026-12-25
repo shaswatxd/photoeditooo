@@ -26,7 +26,7 @@ export const PromptModal: React.FC = () => {
   };
 
   return (
-    <Modal
+    <Modal stacked
       open={isOpen}
       onClose={closePromptModal}
       titleId="prompt-modal-title"

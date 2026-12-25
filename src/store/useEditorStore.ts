@@ -11,6 +11,7 @@ import { computeBooleanPaths } from '../core/vector/pathBoolean';
 import { CropTool } from '../core/tools/CropTool';
 import { straightenLayers } from '../core/straighten';
 import { anchorOffset, reframeLayers, scaleGuides, shiftGuides } from '../core/canvasReframe';
+import { requireAccount } from './accountGate';
 import { fitDocument, measureViewport } from '../core/viewportSize';
 import { PenTool } from '../core/tools/PenTool';
 import { GradientTool } from '../core/tools/GradientTool';
@@ -62,6 +63,10 @@ function applyMaskToLayerPixels(
   }
   layer.ctx.putImageData(imgData, 0, 0);
 }
+
+/** Tools and dialogs that run AI, which needs an account. */
+const AI_TOOLS = new Set<string>(['remove-object', 'object-select']);
+const AI_DIALOGS = new Set<string>(['background-studio', 'depth-blur', 'portrait-retouch', 'smart-upscale']);
 
 export const useEditorStore = create<EditorStore>((set, get, api) => {
   let history = new HistoryManager(25);
@@ -802,6 +807,7 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
     modalOpen: null,
 
     looksPreset: null,
+    adjustmentsPreset: null,
     filterGalleryPreset: null,
     stockPhotosInitialQuery: null,
     setStockPhotosInitialQuery: (query) => set({ stockPhotosInitialQuery: query }),
@@ -1179,7 +1185,10 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
       get().captureBeforeSnapshot();
     },
 
-    setActiveTool: (tool) => set({ activeTool: tool }),
+    setActiveTool: (tool) => {
+      if (!AI_TOOLS.has(tool)) set({ activeTool: tool });
+      else void requireAccount('ai').then((ok) => ok && set({ activeTool: tool }));
+    },
     setCropRect: (rect) => set({ cropRect: rect }),
 
     setToolOptions: (options) =>
@@ -3175,17 +3184,25 @@ export const useEditorStore = create<EditorStore>((set, get, api) => {
     openFilterGallery: (filter, params) =>
       set({ modalOpen: 'filter-gallery', filterGalleryPreset: { filter, params }, smartFilterEdit: null, isSidebarOpen: false }),
 
+    openAdjustments: (settings) =>
+      set({ modalOpen: 'adjustments', adjustmentsPreset: settings, smartFilterEdit: null, isSidebarOpen: false }),
+
     openLooks: (look) => set({ modalOpen: 'looks', looksPreset: look, smartFilterEdit: null, isSidebarOpen: false }),
 
-    openModal: (modal) =>
-      set((state) => ({
+    openModal: (modal) => {
+      const show = () =>
+        set((state) => ({
         modalOpen: modal,
         filterGalleryPreset: null,
         looksPreset: null,
+        adjustmentsPreset: null,
         // Leaving the gallery drops any pending "edit this filter" target.
         smartFilterEdit: modal === 'filter-gallery' ? state.smartFilterEdit : null,
         isSidebarOpen: modal ? false : state.isSidebarOpen,
-      })),
+      }));
+      if (modal && AI_DIALOGS.has(modal)) void requireAccount('ai').then((ok) => ok && show());
+      else show();
+    },
 
     ...createAiSlice(set, get),
   };
